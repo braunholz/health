@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import export_static as es
-from load_model import PLAN_TYPES, clean_event, clean_note, clean_plan, valid_setting
+from load_model import PLAN_TYPES, clean_event, clean_modules, clean_note, clean_plan, valid_setting
 
 HERE = Path(__file__).parent
 DB_PATH = HERE / "strava.db"
@@ -64,7 +64,8 @@ def _upsert(conn: sqlite3.Connection, days: list, source: str, now: str) -> int:
 
 def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
     """Coach feedback from the app (availability, feel, illness, ratings, settings). Same id = same
-    entry. Settings ('lthr' threshold HR 120-210 bpm or null = automatic, 'hrmode' auto/hr/power, 'terms' expert/plain)
+    entry. Settings ('lthr' threshold HR 120-210 bpm or null = automatic, 'hrmode' auto/hr/power, 'terms' expert/plain,
+    'focus' performance/fitness/health, 'modules' {id: bool})
     with an invalid value are dropped; the newest valid one overrides config (load_model.py)."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS coach_feedback (
@@ -86,6 +87,9 @@ def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
             e = clean_note(e)
             if e is None:
                 continue
+        elif e["type"] == "modules" and e.get("value", 0) is not None:   # B62: keep only {id: bool}
+            e = {**e, "modules": clean_modules(e.get("modules"))}
+            e.pop("date", None)
         elif e["type"] in PLAN_TYPES:                    # season plan inputs (B59): cleaned like the Worker does
             e = clean_plan(e)
             if e is None:

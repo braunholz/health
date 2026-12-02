@@ -48,6 +48,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                FocusSettingsSection()
                 EventsSettingsSection()
                 TrainingSettingsSection()
                 CoachChatSettingsSection()

@@ -35,6 +35,7 @@ view shows the same TSS / CTL / ATL.
 """
 import bisect
 import json
+import re
 import sqlite3
 from datetime import date, timedelta
 
@@ -50,11 +51,21 @@ def _has_table(conn, name):
 LTHR_RANGE = (120, 210)
 MODE_PREFS = ("auto", "hr", "power")
 TERMS_PREFS = ("expert", "plain")      # B65: plain-language terms (engine-only setting, see coach_engine.js _plainify)
+FOCUS_PREFS = ("performance", "fitness", "health")   # B62: focus preset (engine-only setting)
+
+
+def clean_modules(m):
+    """B62 Coach module overrides, same rules as cleanModules in cloud/src/model/load_model.js: {id: bool}; None = invalid."""
+    if not isinstance(m, dict):
+        return None
+    return {k: v for k, v in list(m.items())[:40]
+            if isinstance(k, str) and re.fullmatch(r"[A-Za-z]{1,24}", k) and isinstance(v, bool)}
 
 
 def valid_setting(e: dict) -> bool:
     """App settings sent as coach feedback: {type:'lthr', value: 120-210 | null (automatic)}
-    {type:'hrmode', value:'auto'|'hr'|'power'} and {type:'terms', value:'expert'|'plain'}. Other types are not checked here."""
+    {type:'hrmode', value:'auto'|'hr'|'power'} and {type:'terms', value:'expert'|'plain'},
+    {type:'focus', value:'performance'|'fitness'|'health'}, {type:'modules', modules:{id: bool}}. Other types are not checked here."""
     t, v = e.get("type"), e.get("value")
     if t == "lthr":
         return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -63,6 +74,10 @@ def valid_setting(e: dict) -> bool:
         return v in MODE_PREFS
     if t == "terms":
         return v in TERMS_PREFS
+    if t == "focus":
+        return v in FOCUS_PREFS
+    if t == "modules":                  # B62: {modules: {id: bool}} or value null (back to the preset)
+        return ("value" in e and v is None) or clean_modules(e.get("modules")) is not None
     return True
 
 

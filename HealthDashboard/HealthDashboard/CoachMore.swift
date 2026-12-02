@@ -7,7 +7,11 @@ import SwiftUI
 
 struct CoachMoreList: View {
     let model: CoachModel
+    /// B62: module ids to show (season, loadChart, rides, pastWeeks, ftp, trends); nil = all (older engine)
+    var visible: Set<String>? = nil
     var onSheet: (CoachSheet) -> Void = { _ in }
+
+    private func on(_ id: String) -> Bool { visible?.contains(id) ?? true }
 
     @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 30
 
@@ -21,38 +25,41 @@ struct CoachMoreList: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { Divider().padding(.leading, 14 + badge + 12) }
-                row
+        let list = self.rows
+        if !list.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { Divider().padding(.leading, 14 + badge + 12) }
+                    row
+                }
             }
+            .background(Palette.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .background(Palette.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     // MARK: Rows
 
     private var rows: [AnyView] {
         var out: [AnyView] = []
-        if model.phase != nil || nextEvent != nil {
+        if on("season"), model.phase != nil || nextEvent != nil {
             out.append(AnyView(sheetRow(.season, icon: .letter(nextEvent?.priority ?? "A"),
                                         color: EventRow.color(nextEvent?.priority ?? "A"),
                                         title: nextEvent?.name ?? model.phase?.label ?? "Season",
                                         subtitle: seasonLine)))
         }
-        out.append(AnyView(sheetRow(.form, icon: .symbol("chart.xyaxis.line"), color: Palette.tint,
-                                    title: "Load and fitness", subtitle: loadLine)))
-        out.append(AnyView(linkRow(.recentRides, icon: .symbol("figure.outdoor.cycle"), color: Palette.level("g"),
-                                   title: "Recent rides", subtitle: ridesLine)))
-        out.append(AnyView(linkRow(.pastWeeks, icon: .symbol("calendar"), color: Palette.form,
-                                   title: "Past weeks", subtitle: weeksLine)))
-        if let ftp = model.ftpInfo {
+        if on("loadChart") { out.append(AnyView(sheetRow(.form, icon: .symbol("chart.xyaxis.line"), color: Palette.tint,
+                                    title: "Load and fitness", subtitle: loadLine))) }
+        if on("rides") { out.append(AnyView(linkRow(.recentRides, icon: .symbol("figure.outdoor.cycle"), color: Palette.level("g"),
+                                   title: "Recent rides", subtitle: ridesLine))) }
+        if on("pastWeeks") { out.append(AnyView(linkRow(.pastWeeks, icon: .symbol("calendar"), color: Palette.form,
+                                   title: "Past weeks", subtitle: weeksLine))) }
+        if on("ftp"), let ftp = model.ftpInfo {
             out.append(AnyView(sheetRow(.ftp, icon: .symbol("bolt.fill"), color: Palette.fatigue,
                                         title: ftp.short ?? "FTP \(ftp.ftp) W",
                                         subtitle: ftp.shortNote ?? ftp.label.map { "\($0.capitalized) confidence" })))
         }
-        if showsTrendsRow, let w = model.trends?.warning {
+        if on("trends"), showsTrendsRow, let w = model.trends?.warning {
             out.append(AnyView(sheetRow(.trends, icon: .symbol("waveform.path.ecg"), color: Palette.level("a"),
                                         title: "Recovery trends", subtitle: w.text)))
         }
