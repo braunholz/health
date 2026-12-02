@@ -1,0 +1,4223 @@
+// coach_engine.js: shared coaching logic for the web dashboard (inlined by
+// export_static.py) and the iOS app (run via JavaScriptCore). Pure functions,
+// no DOM. Input: the 'coach' block of the export; output: a view model.
+var CoachEngine = (function () {
+'use strict';
+const STEADY_TYPES = ['Endurance', 'Long ride', 'Recovery', 'Tempo'];
+
+function _iso(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function _addDays(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return _iso(d); }
+function _mondayOf(iso) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return _iso(d); }
+function _fmtH(s) { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; }
+const _DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const _MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _MNL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// style: undefined → "Wed 25 Nov", 'dm' → "25 Nov", 'dML' → "25 November", 'wd' → "Wed"
+function _fmtDay(iso, style) {
+  const d = new Date(iso + 'T12:00:00');
+  if (style === 'dm') return `${d.getDate()} ${_MN[d.getMonth()]}`;
+  if (style === 'dML') return `${d.getDate()} ${_MNL[d.getMonth()]}`;
+  if (style === 'wd') return _DN[d.getDay()];
+  return `${_DN[d.getDay()]} ${d.getDate()} ${_MN[d.getMonth()]}`;
+}
+function _median(arr) {
+  const s = [...arr].sort((x, y) => x - y), n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+function _pct(x) { return x == null ? '—' : Math.round(x * 100) + '%'; }
+function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d); }
+
+// ── Athlete feedback (from the iPhone app) ────────────────────────────────────
+// c.feedback = [{id, created, type, date, …}], newest entry per key wins:
+//   avail   {date, minutes}        time available that day (0 = none, null = clear)
+//   pattern {days: {"1": 0, …}}    usual minutes per weekday (1 = Monday)
+//   feel    {date, value, tags}    2 worse · 3 normal · 4 good · 5 great; tags: legs, stress, sleep, sore
+//   sick    {date, value}          'neck' (cold above the neck) or 'body' (fever, chest, aches)
+//   well    {date}                 feeling well again → gradual return
+//   rpe     {activity, value}      how a session felt: 1 easy … 4 very hard, 5 couldn't finish
+//   core    {value}                core / strength sessions per week (default 2)
+//   lthr    {value}                threshold HR in bpm (120–210), null = automatic (see _prefs)
+//   (ftp_info: not feedback; the threshold estimate from the export, see _ftpInfo)
+//   hrmode  {value}                'auto' | 'hr' (always heart rate) | 'power' (prefer power)
+//   terms   {value}                'expert' (default) | 'plain': plain-language terms instead of TSS/CTL/ATL/TSB/ACWR/IF (B65, see _plainify)
+// Season plan inputs (B59). Same id = same entry (newest wins); the same id with value null removes it:
+//   block      {from, to, reason}  days with no training: reason holiday | travel | illness | other (1–60 days)
+//   week_easy  {monday}            make that week a recovery week (races and taper stay as they are)
+//   long_day   {weekday}           preferred long-ride day 1–7 (1 = Monday); weekday null = automatic (Saturday)
+//   hours_week {monday?, hours}    hours available that week (0–40); without monday: the default for every week
+//   move       {from, to}          move the session planned on `from` to `to` (same week, checked: see _userMoves)
+//   skip       {date}              no session that day (the rest of the week is re-planned as for "no time")
+const STRENGTH = ['Workout', 'WeightTraining', 'Crossfit', 'Pilates'];
+// ── Core, strength and mobility content (B18) ─────────────────────────────────
+// EXERCISES: one line each. mode 'reps' (tempo = seconds per rep) or 'time' (a hold in seconds);
+// sides 2 = each side is done (the per-side count or hold is doubled in the time estimate).
+const EXERCISES = {
+  plank:             { name: 'Plank', focus: 'Core', equip: 'Bodyweight', mode: 'time', sides: 1,
+                       cue: 'Elbows under the shoulders, body in one straight line; breathe out slowly.' },
+  side_plank:        { name: 'Side plank', focus: 'Core', equip: 'Bodyweight', mode: 'time', sides: 2,
+                       cue: 'Stack hips and feet, lift the hips off the mat, do not let the top hip sink.' },
+  dead_bug:          { name: 'Dead bug', focus: 'Core', equip: 'Bodyweight', mode: 'reps', sides: 2, tempo: 4,
+                       cue: 'Lower back stays on the floor; move the arm and the opposite leg slowly.' },
+  bird_dog:          { name: 'Bird dog', focus: 'Core', equip: 'Bodyweight', mode: 'reps', sides: 2, tempo: 4,
+                       cue: 'Reach long through the arm and the leg; keep the hips square.' },
+  copenhagen:        { name: 'Copenhagen plank', focus: 'Adductors and core', equip: 'Bench or chair', mode: 'time', sides: 2,
+                       cue: 'Top leg on the bench, hips lifted in one line; start on the knees if it is too hard.' },
+  glute_bridge:      { name: 'Glute bridge', focus: 'Hips and glutes', equip: 'Bodyweight', mode: 'reps', sides: 1, tempo: 3,
+                       cue: 'Drive through the heels, squeeze at the top, ribs down.' },
+  single_leg_bridge: { name: 'Single-leg bridge', focus: 'Hips and glutes', equip: 'Bodyweight', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'One foot on the floor, hips level; the lifted leg stays straight.' },
+  clamshell:         { name: 'Clamshell', focus: 'Hips and glutes', equip: 'Mat, band optional', mode: 'reps', sides: 2, tempo: 2,
+                       cue: 'Feet together, knees open without rolling the pelvis back.' },
+  goblet_squat:      { name: 'Goblet squat', focus: 'Legs', equip: 'Dumbbell or kettlebell, or bodyweight', mode: 'reps', sides: 1, tempo: 3,
+                       cue: 'Weight at the chest, sit down between the heels, knees track over the toes.' },
+  split_squat:       { name: 'Split squat', focus: 'Legs', equip: 'Bodyweight', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Long stance, back knee drops straight down, front foot flat.' },
+  bulgarian_split_squat: { name: 'Bulgarian split squat', focus: 'Legs', equip: 'Chair or bench, dumbbells optional', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Back foot on the bench, front shin upright, lower under control.' },
+  step_up:           { name: 'Step-up', focus: 'Legs', equip: 'Step or stair, dumbbells optional', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Push through the whole front foot; do not push off the back leg.' },
+  rdl_single:        { name: 'Single-leg RDL', focus: 'Hamstrings and glutes', equip: 'Dumbbell or kettlebell, or bodyweight', mode: 'reps', sides: 2, tempo: 4,
+                       cue: 'Hinge at the hip, back flat, reach toward the floor; balance on the standing leg.' },
+  hip_hinge:         { name: 'Hip hinge drill', focus: 'Hamstrings and glutes', equip: 'Dowel or broom handle', mode: 'reps', sides: 1, tempo: 3,
+                       cue: 'Stick along the spine, push the hips back until the hamstrings pull.' },
+  calf_raise:        { name: 'Single-leg calf raise', focus: 'Calves', equip: 'Step', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Full range: heel below the step, rise onto the ball of the foot, slow down.' },
+  push_up:           { name: 'Push-up', focus: 'Upper body', equip: 'Bodyweight, or hands on a bench', mode: 'reps', sides: 1, tempo: 3,
+                       cue: 'Body in one line, lower with the elbows at about 45 degrees.' },
+  row:               { name: 'One-arm row', focus: 'Upper body', equip: 'Dumbbell, band or a full bag', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Pull the elbow to the hip, keep the torso still, squeeze the shoulder blade.' },
+  hip_flexor:        { name: 'Hip flexor stretch', focus: 'Mobility', equip: 'Mat', mode: 'time', sides: 2,
+                       cue: 'Kneeling lunge, tuck the pelvis and shift forward until the front of the hip opens.' },
+  hip_switch:        { name: '90/90 hip switch', focus: 'Mobility', equip: 'Mat', mode: 'reps', sides: 1, tempo: 3,
+                       cue: 'Sit with both knees at 90 degrees and switch sides without using your hands.' },
+  thoracic_rotation: { name: 'Open book', focus: 'Mobility', equip: 'Mat', mode: 'reps', sides: 2, tempo: 3,
+                       cue: 'Side lying, knees stacked; open the top arm to the back and follow it with your eyes.' },
+  cat_cow:           { name: 'Cat-cow', focus: 'Mobility', equip: 'Mat', mode: 'reps', sides: 1, tempo: 4,
+                       cue: 'Round and arch the spine slowly with the breath, moving through the whole spine.' },
+};
+// Progression step (0–2) for this week: one step per two weeks in a row with strength work (counted back from last
+// week; a week without strength ends the run). The newest strength session rated in the last 10 days (RPE on the
+// activity) nudges the next strength session: 1–2 easy → one step up, 4 very hard → one down, 5 couldn't finish → two down.
+function _strStep(past, acts, today, FB) {
+  let n = 0;
+  for (const w of past) { if (n >= 8 || !(w.core > 0)) break; n++; }
+  const base = Math.min(STR_MAX_STEP, Math.floor(n / 2));
+  const last = acts.filter(a => a.kind === 'strength' && a.date >= _addDays(today, -10) && a.date <= today && FB.rpe[a.id] != null)
+                   .sort((x, y) => y.date.localeCompare(x.date))[0];
+  const v = last ? FB.rpe[last.id] : null;
+  const nudge = v == null ? 0 : v <= 2 ? 1 : v === 4 ? -1 : v === 5 ? -2 : 0;
+  const why = nudge ? `Your strength session on ${_fmtDay(last.date)} ${RPE[v]}: the next one is ${nudge > 0 ? 'a step harder' : 'a step easier'}.` : null;
+  return { weeks: n, base, nudge, why, step: Math.max(0, Math.min(STR_MAX_STEP, base + nudge)) };
+}
+// Session templates. Items: [exercise, n, inc, sets?]: n = reps (per side where sides is 2) or seconds for a
+// hold, inc = added per progression step (capped at two steps). Core: sets = rounds of the circuit. rest = seconds
+// between sets; warm = seconds of easy movement before the session.
+const STR_T = {
+  CORE: { code: 'CORE', name: 'Core & stability', zone: 'Core', rest: 15, sets: 3, warm: 180,
+          items: [['dead_bug', 6, 1], ['bird_dog', 8, 1], ['plank', 30, 5], ['side_plank', 20, 5],
+                  ['glute_bridge', 12, 2], ['copenhagen', 15, 5]] },
+  // base / off-season: heavier and progressive; build: the same moves, two sets (maintenance, once a week)
+  STR:  { code: 'STR', name: 'Strength', zone: 'Strength', rest: 45, sets: 3, warm: 180,
+          warmItems: [['clamshell', 10, 0, 1], ['single_leg_bridge', 8, 0, 1]],
+          items: [['goblet_squat', 6, 1], ['rdl_single', 6, 1], ['bulgarian_split_squat', 6, 1], ['push_up', 8, 2],
+                  ['row', 8, 2], ['calf_raise', 12, 3], ['plank', 40, 5, 2]] },
+  MAINT: { code: 'STR', name: 'Strength maintenance', zone: 'Strength', rest: 45, sets: 2, warm: 180,
+           warmItems: [['hip_hinge', 8, 0, 1]],
+           items: [['split_squat', 8, 0], ['rdl_single', 6, 0], ['push_up', 8, 0], ['step_up', 8, 0],
+                   ['row', 8, 0], ['calf_raise', 12, 0], ['plank', 30, 0, 1]] },
+  // recovery week and the weeks around a race: mobility only
+  MOB:  { code: 'MOB', name: 'Mobility', zone: 'Mobility', rest: 0, sets: 2, warm: 180,
+          items: [['hip_flexor', 60, 0, 3], ['hip_switch', 8, 0, 3], ['thoracic_rotation', 8, 0, 3], ['cat_cow', 10, 0, 2]] },
+};
+// Progression: each strength block adds one step every two weeks in a row with strength work (max two steps); a
+// recovery week is mobility only (the deload). The last rated strength session (RPE on the activity) nudges the next one.
+const STR_MAX_STEP = 2;
+// minutes of one session template at a progression step (the same estimate the engine uses everywhere)
+function _strSess(kind, step = 0, opts = {}) {
+  const T = STR_T[kind], sets0 = T.sets || 3;
+  const st = Math.max(0, Math.min(STR_MAX_STEP, step));
+  const E = id => EXERCISES[id];
+  const line = (ex, n, sets, rest, warm) => {
+    const e = E(ex);
+    const per = e.mode === 'time' ? n * e.sides : n * e.sides * e.tempo;
+    return { id: ex, name: e.name, focus: e.focus, equip: e.equip, cue: e.cue, sets,
+             reps: e.mode === 'time' ? `${n} s${e.sides === 2 ? ' per side' : ''}` : `${n}${e.sides === 2 ? ' per side' : ''}`,
+             dose: `${sets} × ${e.mode === 'time' ? `${n} s` : n}${e.sides === 2 ? ' per side' : ''}`,
+             secs: sets * (per + rest), warm: !!warm };
+  };
+  // an item's own set count (warm-up drills, the finisher) wins; the others use the template's sets (core: rounds)
+  const exs = (T.warmItems || []).map(([ex, n, , sets]) => line(ex, n, sets || 1, 0, true))
+    .concat(T.items.map(([ex, n, inc, sets]) => line(ex, n + (inc || 0) * st, sets || sets0, T.rest)));
+  const work = exs.reduce((x, e) => x + e.secs, 0);
+  const secs = T.warm + work;
+  const minutes = Math.round(secs / 60);
+  return { code: T.code, name: T.name, zone: T.zone, minutes, dur: minutes, step: st,
+           rounds: kind === 'CORE' ? sets0 : null, deload: kind === 'MOB' && !!opts.deload,
+           maintenance: kind === 'MAINT', exercises: exs.map(({ secs: _s, ...rest }) => rest) };
+}
+const FEEL = { 2: 'worse than usual', 3: 'normal', 4: 'good', 5: 'great' };
+const TAGS = { legs: 'have heavy legs', stress: 'are stressed', sleep: 'slept badly', sore: 'are sore' };
+const TAG_SHORT = { legs: 'heavy legs', stress: 'stressed', sleep: 'slept badly', sore: 'sore' };
+const _lc = n => /^VO2/.test(n) ? n : n.toLowerCase();
+// Short copy (UX 2): plain words for headlines and one-line reasons; the long texts stay for the detail sheets
+const _KEY_SHORT = { VO2: 'VO2max', THR: 'threshold', SST: 'sweet spot' };
+const _clip = (t, n) => {                                    // safety net: cut at a word, never past n characters
+  t = String(t == null ? '' : t);
+  if (t.length <= n) return t;
+  const k = t.slice(0, n - 1), sp = k.lastIndexOf(' ');
+  return (sp > n * 0.6 ? k.slice(0, sp) : k).replace(/[\s,;:·.]+$/, '') + '…';
+};
+const _durTxt = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`) : `${m} min`; };
+const _firstSentence = t => { const m = String(t || '').match(/^.*?[.!?](?=\s|$)/); return m ? m[0] : String(t || ''); };
+const RPE = { 1: 'felt easy', 2: 'felt moderate', 3: 'felt hard', 4: 'felt very hard', 5: 'was too hard to finish' };
+
+// ── Matching indoor workouts (Zwift, MyWhoosh) ───────────────────────────────
+// c.workouts: your own library, measured from your rides (workouts_lib.py). WORKOUT_CATALOG: classics from
+// the platforms' libraries you haven't ridden yet, with structures from their published descriptions.
+const WORKOUT_CATALOG = [
+  { name: '2×20 FTP Intervals', platform: 'Zwift', code: 'THR', mins: 80, work: 40, note: '2 × 20 min at FTP',
+    url: 'https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals' },
+  { name: '2×15 FTP Intervals', platform: 'Zwift', code: 'THR', mins: null, work: 30, note: '2 × 15 min at FTP, 10 min Z2 between',
+    url: 'https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals' },
+  { name: 'Threshold 20', platform: 'MyWhoosh', code: 'THR', mins: 61, work: 40, note: '2 × 20 min at 95% FTP' },
+  { name: 'Active Recovery', platform: 'Zwift', code: 'REC', mins: 45, work: 0, note: '45 min at 50% FTP, nothing harder',
+    url: 'https://whatsonzwift.com/workouts/active-offseason/week-10-day-5-active-recovery' },
+  { name: 'FTP Builder: Active Recovery', platform: 'Zwift', code: 'REC', mins: 44, work: 0, note: 'Z1 with short 73% cadence spins',
+    url: 'https://whatsonzwift.com/workouts/ftp-builder/week-2-day-5-active-recovery' },
+];
+// A recovery match must be easy by design, not just ridden easy once: no tempo or harder, mostly Z1.
+const _isEasy = w => {
+  if (w.src === 'library') return true;
+  const z = w.zones || {}, tot = Object.values(z).reduce((a, b) => a + (+b || 0), 0) || 1;
+  const hard = Object.entries(z).filter(([k]) => !['rec', 'end'].includes(k)).reduce((a, [, v]) => a + (+v || 0), 0);
+  return hard === 0 && (z.end || 0) / tot <= 0.3 && (w.IF || 0) <= 0.6 &&
+         !/\b(vo2|ftp|threshold|sprint|anaerobic|over|hiit|ramp|\d+\s*by\s*\d+|\d+x\d+)/i.test(w.name);
+};
+const _WLABEL = { VO2: 'above 106% FTP', THR: 'around FTP', SST: 'at 88–94% FTP', OPEN: 'in short surges' };
+function _matches(c, s, cap) {
+  if (!s || !s.dur || s.test || ['REST', 'LONG'].includes(s.base)) return [];
+  const fam = { VO2: ['VO2'], THR: ['THR', 'SST'], SST: ['SST', 'THR'], OPEN: ['OPEN', 'END'], END: ['END', 'OPEN'], REC: ['REC'] }[s.base];
+  if (!fam) return [];
+  const W = s.struct ? s.struct.reps * s.struct.on : s.base === 'OPEN' ? 3 : 0;
+  const pool = [...(c.workouts || []).map(w => ({ ...w, src: 'history' })), ...WORKOUT_CATALOG.map(w => ({ ...w, src: 'library' }))];
+  const scored = pool.filter(w => fam.includes(w.code) && (cap == null || w.mins == null || w.mins <= cap) &&
+                                  (s.base !== 'REC' || _isEasy(w))).map(w => {
+    let sc = w.mins != null ? Math.abs(w.mins - s.dur) / s.dur : 0.3;
+    if (W) sc += Math.abs((w.work || 0) - W) / W;
+    if (w.code !== s.base) sc += 0.35;
+    if (w.src === 'library') sc += 0.15;
+    else sc -= Math.min(0.2, (w.count || 1) * 0.02);
+    return { w, sc };
+  }).filter(x => x.sc < 0.9 && (s.key || x.w.mins == null || Math.abs(x.w.mins - s.dur) / s.dur <= 0.35))
+    .sort((a, b) => a.sc - b.sc);
+  const yr = c.generated ? c.generated.slice(0, 4) : null;
+  const when = d => _fmtDay(d, 'dm') + (d.slice(0, 4) !== yr ? ` ${d.slice(0, 4)}` : '');
+  const out = [], seen = new Set();
+  for (const { w } of scored) {
+    if (seen.has(w.platform + w.name) || out.length >= 3) continue;
+    seen.add(w.platform + w.name);
+    const meta = [w.platform, w.mins != null ? `${w.mins} min` : null,
+                  w.note || (w.work ? `${Math.round(w.work)} min ${_WLABEL[w.code] || ''}`.trim() : null),
+                  w.src === 'history' ? `ridden ${w.count}×, last ${when(w.last)}` : 'from the library'].filter(Boolean).join(' · ');
+    out.push({ name: w.name, platform: w.platform, mins: w.mins, src: w.src, meta, activity: w.src === 'history' ? w.id : null,
+               url: w.url || null });
+  }
+  return out;
+}
+
+function _feedback(c) {
+  const F = (c.feedback || []).filter(f => f && f.type)
+    .sort((a, b) => String(a.created || a.date || '').localeCompare(String(b.created || b.date || '')));
+  const avail = {}, feel = {}, rpe = {}, eps = [];
+  let pattern = null, coreTarget = 2;
+  for (const f of F) {
+    if (f.type === 'avail') { if (f.minutes == null) delete avail[f.date]; else avail[f.date] = Math.max(0, +f.minutes); }
+    else if (f.type === 'feel') { if (f.value == null) delete feel[f.date]; else feel[f.date] = f; }
+    else if (f.type === 'rpe') { if (f.value == null) delete rpe[f.activity]; else rpe[f.activity] = +f.value; }
+    else if (f.type === 'pattern') pattern = f.days || null;
+    else if (f.type === 'core') coreTarget = f.value == null ? 2 : Math.max(0, Math.min(4, +f.value));
+    else if (f.type === 'sick') {
+      const open = eps.find(e => !e.end);
+      if (open) { if (f.value === 'body') open.sev = 'body'; }
+      else eps.push({ start: f.date, end: null, sev: f.value === 'body' ? 'body' : 'neck' });
+    } else if (f.type === 'well') {
+      const open = eps.find(e => !e.end);
+      if (open) open.end = f.date > open.start ? f.date : _addDays(open.start, 1);
+    }
+  }
+  const span = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  // Season projection (B59): an episode nobody closed is assumed over on c._wellBy (next Monday), not after 2 weeks
+  if (c._wellBy) for (const e of eps) if (!e.end) e.end = e.start < c._wellBy ? (_addDays(e.start, 14) < c._wellBy ? _addDays(e.start, 14) : c._wellBy) : _addDays(e.start, 1);
+  // ill days → 'neck' | 'body'; the days after → 'return' (easy only, as many days as you were ill, 2–5)
+  const illness = d => {
+    let st = null;
+    for (const e of eps) {
+      const end = e.end || _addDays(e.start, 14);               // an episode nobody closed ends after 2 weeks
+      if (d >= e.start && d < end) return e.sev;
+      if (d >= end && d < _addDays(end, Math.min(5, Math.max(2, span(e.start, end))))) st = 'return';
+    }
+    return st;
+  };
+  const cap = d => {
+    if (Object.prototype.hasOwnProperty.call(avail, d)) return avail[d];
+    if (pattern) {
+      const wd = String((new Date(d + 'T12:00:00').getDay() + 6) % 7 + 1);
+      if (pattern[wd] != null) return Math.max(0, +pattern[wd]);
+    }
+    return null;
+  };
+  const open = eps.find(e => !e.end) || null;
+  const P = _planInputs(F);
+  const cap0 = cap;
+  const capP = d => (P.blocked(d) || P.skips.has(d)) ? 0 : cap0(d);
+  return { cap: capP, illness, feel, rpe, coreTarget, pattern, open, ...P };
+}
+// Season plan inputs (B59), validated: invalid entries are ignored (the Worker and the Mac inbox drop them already).
+const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
+const BLOCK_LABEL = { holiday: 'Holiday', travel: 'Travel', illness: 'Ill', other: 'Blocked' };
+const BLOCK_WHY = { holiday: 'holiday', travel: 'travelling', illness: 'unwell', other: 'blocked' };
+const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
+const _isoOk = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T12:00:00Z'));
+function _planInputs(F) {
+  const by = {};
+  for (const f of F) {
+    if (!PLAN_TYPES.includes(f.type) || f.id == null) continue;
+    if (f.value === null) { delete by[f.id]; continue; }
+    by[f.id] = f;
+  }
+  const blocks = [], easy = new Set(), hours = {}, moves = [], skips = new Set();
+  let longDay = null, hoursDefault = null, longSet = false, hoursSet = false;
+  for (const f of Object.values(by).sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))) {
+    if (f.type === 'block') {
+      if (!_isoOk(f.from) || !_isoOk(f.to) || f.to < f.from || _span(f.from, f.to) > 59) continue;
+      blocks.push({ id: String(f.id), from: f.from, to: f.to, days: _span(f.from, f.to) + 1,
+                    reason: BLOCK_REASONS.includes(f.reason) ? f.reason : 'other' });
+    } else if (f.type === 'week_easy') { if (_isoOk(f.monday)) easy.add(_mondayOf(f.monday)); }
+    else if (f.type === 'long_day') {                 // newest wins; null = automatic
+      const w = f.weekday == null ? null : +f.weekday;
+      if (w === null || (Number.isInteger(w) && w >= 1 && w <= 7)) { longDay = w; longSet = true; }
+    } else if (f.type === 'hours_week') {
+      const h = f.hours == null ? null : +f.hours;
+      if (h !== null && !(isFinite(h) && h >= 0 && h <= 40)) continue;
+      if (f.monday == null) { hoursDefault = h; hoursSet = true; }
+      else if (_isoOk(f.monday)) { if (h === null) delete hours[_mondayOf(f.monday)]; else hours[_mondayOf(f.monday)] = h; }
+    } else if (f.type === 'move') { if (_isoOk(f.from) && _isoOk(f.to) && f.from !== f.to) moves.push({ id: String(f.id), from: f.from, to: f.to }); }
+    else if (f.type === 'skip') { if (_isoOk(f.date)) skips.add(f.date); }
+  }
+  // a newer move of the same day replaces an older one
+  const mv = {}; for (const m of moves) mv[m.from] = m;
+  const blocked = d => blocks.find(b => d >= b.from && d <= b.to) || null;
+  const hoursWeek = mon => Object.prototype.hasOwnProperty.call(hours, mon) ? hours[mon] : hoursDefault;
+  return { blocks, blocked, easyWeeks: easy, longDay: longSet ? longDay : null, hoursWeek, hoursDefault: hoursSet ? hoursDefault : null, hoursByWeek: hours,
+           moves: Object.values(mv), skips };
+}
+function _coachSeries(c, today) {
+  const s = c.series.map(x => ({ ...x }));
+  const kC = 1 - Math.exp(-1 / 42), kA = 1 - Math.exp(-1 / 7);
+  let last = s[s.length - 1];
+  while (last.date < today) {           // page viewed after the export: let load decay
+    last = { date: _addDays(last.date, 1), tss: 0, train: 0, ctl: last.ctl * (1 - kC), atl: last.atl * (1 - kA) };
+    s.push(last);
+  }
+  return { s, byDate: Object.fromEntries(s.map(x => [x.date, x])), today };
+}
+
+// ── Power or heart-rate mode ──────────────────────────────────────────────────
+// Power mode needs an FTP and at least one ride with real power in the last ~60 days
+// (c.power_rides_60d from the export; older exports: a power-based activity in the window).
+// Otherwise, or when forced with c.hrOnly, key sessions are prescribed by heart rate relative
+// to threshold HR (c.lthr, see load_model.py) and by feel (RPE): HR lags behind the effort,
+// so VO2max reps go by feel with HR as a check. Zones (% of LTHR): Z1 < 81, Z2 81–89,
+// Z3 89–95 (tempo / sweet spot), Z4 95–100 (threshold), Z5 > 100.
+// Power mode prescribes watts; its HR targets use the same LTHR zones (heart rate as a check).
+function _mode(c) {
+  const pref = c._pref || (c.hrOnly ? 'hr' : 'auto');
+  if (pref === 'hr' || !c.ftp) return 'hr';
+  if (pref === 'power') return 'power';
+  if (c.power_rides_60d != null) return c.power_rides_60d > 0 ? 'power' : 'hr';
+  return (c.activities || []).some(a => a.method === 'power') ? 'power' : 'hr';
+}
+// Athlete settings (app → feedback entries, newest wins; the export applies the same entries to
+// config, see load_model.feedback_settings). Precedence: newest 'lthr' / 'hrmode' entry in
+// c.feedback (includes the phone's unsent entries) > top-level c.lthrOverride / c.modePref
+// (optional, for callers that inject them directly) > the export (c.lthr, c.lthr_method, c.hrOnly).
+// "Automatic" (value null) falls back to c.lthr_auto, the calibrated value without any override.
+const LTHR_MIN = 120, LTHR_MAX = 210, MODE_PREFS = ['auto', 'hr', 'power'], TERMS_PREFS = ['expert', 'plain'];
+const _okLthr = v => v != null && v !== '' && isFinite(+v) && +v >= LTHR_MIN && +v <= LTHR_MAX;
+function _prefs(c) {
+  let lt = null, hm = null, tm = null;
+  (c.feedback || []).filter(f => f && (f.type === 'lthr' || f.type === 'hrmode' || f.type === 'terms'))
+    .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
+    .forEach(f => {
+      if (f.type === 'lthr' && (f.value == null || _okLthr(f.value))) lt = f;       // out-of-range entries are ignored
+      if (f.type === 'hrmode' && MODE_PREFS.includes(f.value)) hm = f;
+      if (f.type === 'terms' && TERMS_PREFS.includes(f.value)) tm = f;
+    });
+  const auto = c.lthr_auto != null ? { v: c.lthr_auto, m: c.lthr_auto_method || null }
+             : c.lthr_method !== 'override' && c.lthr ? { v: c.lthr, m: c.lthr_method || null }
+             : { v: null, m: 'default' };
+  let L, m;
+  if (lt) [L, m] = lt.value == null ? [auto.v, auto.m] : [Math.round(+lt.value), 'override'];
+  else if (_okLthr(c.lthrOverride)) [L, m] = [Math.round(+c.lthrOverride), 'override'];
+  else if (c.lthrOverride === null && 'lthrOverride' in c) [L, m] = [auto.v, auto.m];
+  else [L, m] = [c.lthr || null, c.lthr_method || null];
+  const dflt = Math.round((c.max_hr || 190) * 0.89);
+  if (!L) [L, m] = [dflt, 'default'];
+  if (!auto.v) [auto.v, auto.m] = [dflt, 'default'];
+  const pref = hm ? hm.value : MODE_PREFS.includes(c.modePref) ? c.modePref : c.hrOnly ? 'hr' : 'auto';
+  const terms = tm ? tm.value : TERMS_PREFS.includes(c.termsPref) ? c.termsPref : 'expert';
+  return { L, m, pref, terms, autoL: auto.v, autoM: auto.m };
+}
+function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
+// Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
+function _ifh(c, hr) { const r = c.rest_hr || 50, L = _lthr(c); return Math.max(0, (hr - r) / Math.max(1, L - r)); }
+const _LTHR_SRC = { 'power-calibrated': 'calibrated from your power data', 'hr-estimate': 'estimated from heart rate',
+                    override: 'set manually', default: '89% of max HR' };
+
+// ── Plain-language terms (B65) ────────────────────────────────────────────────
+// terms = 'plain' (setting, see _prefs): the model's user-facing strings are rewritten by ONE pass over the
+// finished model (_plainify), so no sentence is duplicated. Numbers stay; only the jargon changes:
+//   TSS → training load / load points · CTL → fitness · ATL → fatigue · TSB → freshness
+//   ACWR → load ramp · IF → intensity · NP → weighted power · VI → variability
+// FTP stays and is explained once, in model.sub. Order matters: the long phrases come first.
+// Keep in sync with the glossary in docs/METHODOLOGY.md and the label helper in the apps (T() / Terms.swift).
+const _PLAIN_RULES = [
+  [/\b(f|F)itness \(CTL\)/g, '$1itness'], [/\b(f|F)orm \(TSB\)/g, (m, f) => f === 'F' ? 'Freshness' : 'freshness'],
+  [/\b(f|F)atigue \(ATL\)/g, '$1atigue'], [/\bintensity factor\b/g, 'intensity'],
+  [/\bIF (\d)/g, 'intensity $1'], [/\bIF about /g, 'intensity about '], [/\bIF\b/g, 'intensity'],
+  [/(\d) TSS\b/g, '$1 load points'], [/\bTSS (\d)/g, 'load $1'], [/\bTSS\b/g, 'training load'],
+  [/\bCTL\b/g, 'fitness'], [/\bATL\b/g, 'fatigue'], [/\bTSB\b/g, 'freshness'], [/\bACWR\b/g, 'load ramp'],
+  [/\bNP (\d)/g, 'weighted power $1'], [/\bVI (\d)/g, 'variability $1'],
+  [/^Form$/, 'Freshness'], [/^Load ratio$/, 'Load ramp'], [/\bform is deep\b/g, 'freshness is very low'],
+];
+const _FTP_NOTE = 'the power you can hold for about an hour';
+function _plainStr(s) { return _PLAIN_RULES.reduce((t, [re, to]) => t.replace(re, to), s); }
+function _plainify(v) {
+  if (typeof v === 'string') return _plainStr(v);
+  if (Array.isArray(v)) return v.map(x => _plainify(x));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = _plainify(v[k]); return o; }
+  return v;
+}
+function _plainModel(M) {
+  const o = _plainify(M);
+  if (typeof o.sub === 'string') o.sub = o.sub.replace(/\bFTP (\d+) W/, `FTP, ${_FTP_NOTE}, $1 W`);
+  return o;
+}
+function _plainFor(c, out) { return c._terms === 'plain' ? _plainify(out) : out; }
+
+// ── Classification of a single activity ───────────────────────────────────────
+function _classify(a, c) {
+  if (a.kind === 'commute') return { type: 'Commute', key: false, zf: null };
+  if (a.kind === 'strength') return { type: 'Core / strength', key: false, zf: null };
+  let zf = null;
+  if (a.z) { const t = a.z.reduce((x, y) => x + y, 0) || 1; zf = a.z.map(v => v / t); }
+  if (a.if != null) {
+    const H = 2.5 * 3600;
+    const hi = zf ? zf[4] + zf[5] + zf[6] : 0, z4 = zf ? zf[3] : 0, mid = zf ? zf[2] + zf[3] : 0;
+    const hiMin = zf ? (a.z[4] + a.z[5] + a.z[6]) / 60 : 0;
+    const structured = a.trainer || (a.vi != null && a.vi <= 1.10);
+    if (zf && !structured && a.if >= 0.70 && (hi >= 0.08 || (a.vi || 0) > 1.15)) {
+      if (a.mt >= H && a.if < 0.80) return { type: 'Long ride', key: false, zf };
+      return a.if >= 0.85 ? { type: 'Hard mixed ride', key: true, zf } : { type: 'Mixed ride', key: false, zf };
+    }
+    if (zf && hi >= 0.10 && hiMin >= 10 && a.mt < H) return { type: 'VO2max / intervals', key: true, zf };
+    if (zf && mid + hi >= 0.40 && a.if >= 0.83 && a.mt < H) return { type: 'Threshold / sweet spot', key: true, zf };
+    if (a.mt >= H && a.if < 0.82) return { type: 'Long ride', key: false, zf };
+    if (a.if >= 0.83) return { type: 'Threshold / sweet spot', key: true, zf };
+    if (a.if < 0.60) return { type: 'Recovery', key: false, zf };
+    if (a.if < 0.76) return { type: 'Endurance', key: false, zf };
+    return { type: 'Tempo', key: false, zf };
+  }
+  if (a.hr && c._hr && !/Run/.test(a.sport_type)) {
+    // HR mode: IF from heart rate on the calibrated scale; avg HR separates hard from easy well,
+    // but cannot tell VO2max from threshold work, so hard rides are just "hard".
+    const i = _ifh(c, a.hr);
+    if (a.mt >= 2.5 * 3600 && i < 0.82) return { type: 'Long ride', key: false, zf: null };
+    if (i >= 0.83) return { type: 'Hard ride', key: true, zf: null };
+    return { type: i < 0.60 ? 'Recovery' : i < 0.76 ? 'Endurance' : 'Tempo', key: false, zf: null };
+  }
+  if (a.hr) {
+    const p = a.hr / c.max_hr, run = /Run/.test(a.sport_type);
+    const base = p < 0.60 ? 'Recovery' : p < 0.70 ? 'Endurance' : p < 0.80 ? 'Tempo' : p < 0.90 ? 'Threshold' : 'Max effort';
+    return { type: run ? (p < 0.70 ? 'Easy run' : base + ' run') : base, key: p >= 0.80, zf: null };
+  }
+  return { type: a.mt >= 2.5 * 3600 ? 'Long ride' : 'Unmeasured', key: false, zf: null };
+}
+// Time in low (Z1–Z2) / moderate (Z3) / high (Z4+): power stream where available,
+// otherwise the whole session goes into the band of its average heart rate.
+function _bands(a, c) {
+  if (a.z) { const z = a.z; return [z[0] + z[1], z[2], z[3] + z[4] + z[5] + z[6]]; }
+  if (a.hr && c._hr && !/Run/.test(a.sport_type)) {
+    // HR mode: cut points fitted so that whole-session avg HR reproduces the power time-in-zone
+    // shares of 122 rides with power + HR (57 / 16 / 27 % → 55 / 17 / 27 %); interval sessions
+    // contain a lot of easy time, so their average sits lower than the classification cut (0.83).
+    const i = _ifh(c, a.hr); return i < 0.84 ? [a.mt, 0, 0] : i < 0.88 ? [0, a.mt, 0] : [0, 0, a.mt];
+  }
+  if (a.hr) { const p = a.hr / c.max_hr; return p < 0.70 ? [a.mt, 0, 0] : p < 0.80 ? [0, a.mt, 0] : [0, 0, a.mt]; }
+  return [a.mt, 0, 0];
+}
+
+// ── Readiness from Apple Health (HRV-guided training) ─────────────────────────
+// Baseline = days d-67 … d-8: mean ± SD of ln(HRV); normal range = mean ± 0.5 SD
+// (smallest worthwhile change, Plews / Kiviniemi). The 7-day rolling mean drives
+// decisions; a single day only counts when far outside the range, because Apple's
+// HRV is an average of a few spot readings. Resting HR and sleep add to it.
+function _healthIndex(c) {
+  if (!c._hIdx) c._hIdx = Object.fromEntries((c.health || []).map(h => [h.date, h]));
+  return c._hIdx;
+}
+function _mean(a) { return a.reduce((x, y) => x + y, 0) / a.length; }
+function _sd(a) { const m = _mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1)); }
+function _healthWindow(c, endIso, from, to, key) {     // values of days end-from … end-to
+  const H = _healthIndex(c), out = [];
+  for (let i = from; i >= to; i--) { const h = H[_addDays(endIso, -i)]; if (h && h[key] != null && h[key] > 0) out.push(h[key]); }
+  return out;
+}
+function _hrvBaseline(c, day) {
+  const b = _healthWindow(c, day, 67, 8, 'hrv').map(Math.log);
+  return b.length >= 20 ? { mu: _mean(b), sd: _sd(b) } : null;
+}
+// Which HRV the readiness uses (B10). Overnight HRV (hrvn, the average while asleep) is far less noisy than
+// Apple's daytime spot samples (hrv), so it wins whenever it has a baseline and enough readings this week.
+// The two are never mixed: different scales, so each has its own baseline. Returns null without a baseline.
+function _hrvSource(c, day) {
+  const mk = (method, key) => {
+    const b = _healthWindow(c, day, 67, 8, key).map(Math.log);
+    return { method, key, nBase: b.length, n7: _healthWindow(c, day, 6, 0, key).length,
+             base: b.length >= 20 ? { mu: _mean(b), sd: _sd(b) } : null };
+  };
+  const ov = mk('overnight', 'hrvn'), sp = mk('spot', 'hrv');
+  if (ov.base && (ov.n7 >= 4 || !sp.base)) return ov;
+  if (sp.base) return sp;
+  return null;
+}
+// Stage shares of one night (deep + REM of the asleep time, awake share of the time in sleep), or null.
+function _stageShares(h) {
+  if (!h) return null;
+  const asleep = (h.core || 0) + (h.deep || 0) + (h.rem || 0);
+  if (!(h.deep > 0 || h.rem > 0) || asleep < 180) return null;
+  return { dr: ((h.deep || 0) + (h.rem || 0)) / asleep, aw: (h.awake || 0) / (asleep + (h.awake || 0)) };
+}
+function _readiness(c, day) {
+  const H = _healthIndex(c);
+  const latest = H[day] || H[_addDays(day, -1)];
+  const src = _hrvSource(c, day);
+  const res = { hasData: false, level: 'n', label: 'No recent health data', items: [], hrvState: null,
+                confidence: 'none', confidenceNote: '', strain: false, hrvMethod: null,
+                summary: 'Readiness needs recent Apple Health data (HRV, resting heart rate, sleep).' };
+  if (!latest) return res;
+  if (!src || !src.base) {                       // new user or too few HRV days: say so, don't guess
+    const have = Math.max(_healthWindow(c, day, 67, 0, 'hrv').length, _healthWindow(c, day, 67, 0, 'hrvn').length);
+    res.confidence = 'low';
+    res.confidenceNote = `only ${have} day${have === 1 ? '' : 's'} of HRV so far, about 20 are needed for your personal normal range`;
+    res.summary = `Readiness is not available yet: ${res.confidenceNote}. It starts once there are about 3 weeks of Apple Health data.`;
+    return res;
+  }
+  const base = src.base, overnight = src.method === 'overnight';
+  res.hasData = true; res.hrvMethod = src.method;
+  const items = [], why = [];
+  const inp = res.inputs = { base, extras: {} };     // raw numbers for the 0-100 score (_readinessScore); not in the model output
+  const hrv7 = _healthWindow(c, day, 6, 0, src.key);
+  if (hrv7.length >= 4) {
+    const m7 = _mean(hrv7.map(Math.log)), z7 = (m7 - base.mu) / base.sd;
+    inp.z7 = z7;
+    const lvl = z7 < -1 ? 'r' : z7 < -0.5 ? 'a' : 'g';
+    res.hrvState = lvl;
+    items.push({ key: 'hrv7', label: overnight ? 'Overnight HRV, 7-day average' : 'HRV, 7-day average', value: `${Math.round(Math.exp(m7))} ms`, level: lvl,
+      detail: `your normal range is ${Math.round(Math.exp(base.mu - 0.5 * base.sd))}–${Math.round(Math.exp(base.mu + 0.5 * base.sd))} ms` });
+  }
+  const todayH = H[day];
+  if (todayH && todayH[src.key] > 0) {
+    const v = todayH[src.key], z = (Math.log(v) - base.mu) / base.sd;
+    inp.z = z;
+    items.push({ key: 'hrv', label: overnight ? 'Overnight HRV' : 'HRV today', value: `${Math.round(v)} ms`, level: z < -2 ? 'r' : z < -1 ? 'a' : 'g',
+      detail: z < -2 ? 'far below normal' : z < -1 ? 'below normal' : z > 1 ? 'above normal' : 'normal' });
+  }
+  // Heart rate: the lowest overnight value when there is a baseline for it, otherwise Apple's resting HR
+  const hmBase = _healthWindow(c, day, 67, 8, 'hrmin');
+  if (hmBase.length >= 20 && todayH && todayH.hrmin > 0) {
+    const rm = _mean(hmBase), d = todayH.hrmin - rm;
+    const r3 = _healthWindow(c, day, 2, 0, 'hrmin'), d3 = r3.length ? _mean(r3) - rm : 0;
+    inp.hr = { d, d3, rm };
+    items.push({ key: 'rhr', label: 'Lowest overnight heart rate', value: `${Math.round(todayH.hrmin)} bpm`,
+      level: d >= 5 ? 'r' : (d >= 3 || d3 >= 3) ? 'a' : 'g',
+      detail: Math.round(d) === 0 ? `same as your ${Math.round(rm)} bpm baseline` : `${_sgn(d, 0)} vs your ${Math.round(rm)} bpm baseline` });
+  } else {
+    const rhrBase = _healthWindow(c, day, 67, 8, 'rhr');
+    if (rhrBase.length >= 20 && latest.rhr > 0) {
+      const rm = _mean(rhrBase), d = latest.rhr - rm;
+      const r3 = _healthWindow(c, day, 2, 0, 'rhr'), d3 = r3.length ? _mean(r3) - rm : 0;
+      inp.hr = { d, d3, rm };
+      items.push({ key: 'rhr', label: 'Resting heart rate', value: `${Math.round(latest.rhr)} bpm`,
+        level: d >= 5 ? 'r' : (d >= 3 || d3 >= 3) ? 'a' : 'g',
+        detail: Math.round(d) === 0 ? `same as your ${Math.round(rm)} bpm baseline` : `${_sgn(d, 0)} vs your ${Math.round(rm)} bpm baseline` });
+    }
+  }
+  if (todayH && todayH.sleep > 0) {                    // the night that ended today
+    const sl = todayH.sleep, s7 = _healthWindow(c, day, 6, 0, 'sleep'), a7 = s7.length ? _mean(s7) : sl;
+    inp.sleep = { h: sl, a7 };
+    items.push({ key: 'sleep', label: 'Sleep last night', value: `${sl.toFixed(1)} h`,
+      level: sl < 5.5 ? 'r' : (sl < 6.5 || a7 < 6.5) ? 'a' : 'g', detail: `7-day average ${a7.toFixed(1)} h` });
+  }
+  const core = items.length;
+  // Optional "body under strain" signals (B10), only when the night has them. Conservative: they never turn red,
+  // one of them alone does not change the level (it is shown as a note), two or more count as one amber signal.
+  const extra = [];
+  if (todayH) {
+    const rb = _healthWindow(c, day, 67, 8, 'resp');
+    if (todayH.resp > 0 && rb.length >= 14) {
+      const rm = _mean(rb), d = todayH.resp - rm;
+      inp.extras.resp = { d, rm };
+      extra.push({ key: 'resp', label: 'Breathing rate', value: `${todayH.resp.toFixed(1)} /min`, flag: d >= 1,
+        detail: d >= 1 ? `${_sgn(d, 1)} vs your ${rm.toFixed(1)} /min baseline` : `usual (${rm.toFixed(1)} /min baseline)` });
+    }
+    const tb = _healthWindow(c, day, 30, 1, 'temp');
+    if (todayH.temp > 0 && tb.length >= 5) {
+      const d = todayH.temp - _median(tb);
+      inp.extras.temp = { d };
+      extra.push({ key: 'temp', label: 'Wrist temperature', value: `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} °C`, flag: d >= 0.5,
+        detail: d >= 0.5 ? 'warmer than your usual nights' : 'close to your usual nights' });
+    }
+    const sh = _stageShares(todayH);
+    if (sh) {
+      const hist = []; for (let i = 67; i >= 8; i--) { const x = _stageShares(H[_addDays(day, -i)]); if (x) hist.push(x); }
+      if (hist.length >= 14) {
+        const dm = _mean(hist.map(x => x.dr)), am = _mean(hist.map(x => x.aw));
+        const lowDeep = sh.dr < dm - 0.08, wakeful = sh.aw > am + 0.05;
+        inp.extras.sleepq = { ddr: dm - sh.dr, daw: sh.aw - am, dm, lowDeep, wakeful };
+        extra.push({ key: 'sleepq', label: 'Sleep quality', value: `${Math.round(sh.dr * 100)}% deep + REM`, flag: lowDeep || wakeful,
+          detail: lowDeep && wakeful ? 'less deep and REM sleep and more time awake than usual' : lowDeep ? `less deep and REM sleep than your usual ${Math.round(dm * 100)}%` : wakeful ? 'more time awake than usual' : `usual (${Math.round(dm * 100)}% deep + REM)` });
+      }
+    }
+  }
+  const coreAmbers = items.filter(i => i.level === 'a').length, reds = items.filter(i => i.level === 'r').length;
+  const flags = extra.filter(e => e.flag);
+  const counts = flags.length >= 2 || coreAmbers + reds > 0;
+  for (const e of extra) {
+    items.push({ key: e.key, label: e.label, value: e.value, detail: e.flag && !counts ? `${e.detail}; not enough on its own to change today's plan` : e.detail,
+                 level: !e.flag ? 'g' : counts ? 'a' : 'n' });
+  }
+  res.strain = flags.length > 0;
+  inp.counts = counts; inp.nFlags = flags.length;
+  const ambers = coreAmbers + (flags.length >= 2 ? 1 : 0);
+  res.level = reds || ambers >= 3 ? 'r' : ambers ? 'a' : 'g';
+  res.label = { g: 'Ready to train', a: 'Take it a bit easier', r: 'Recovery first' }[res.level];
+  res.items = items;
+
+  // Confidence from what the data can support (B10): overnight or spot HRV, readings this week, baseline length,
+  // spot noise, a missing latest night. Low confidence softens the plan's reaction (see planWeek).
+  let conf = 2;
+  const hit = (n, t) => { conf = Math.max(0, conf - n); why.push(t); };
+  if (hrv7.length < 4) hit(2, `only ${hrv7.length} ${overnight ? 'overnight ' : ''}HRV reading${hrv7.length === 1 ? '' : 's'} this week`);
+  else if (hrv7.length < 5) hit(1, `only ${hrv7.length} HRV readings this week`);
+  if (!overnight) {
+    conf = Math.min(conf, 1);
+    why.push('daytime HRV spot samples only, which are noisy');
+    if (base.sd > 0.3) hit(1, 'your HRV readings vary a lot from day to day');
+  }
+  if (src.nBase < 30) hit(1, `your normal range rests on only ${src.nBase} days`);
+  if (!todayH || !(todayH[src.key] > 0)) hit(1, todayH ? 'no HRV reading for last night' : 'latest data is from yesterday');
+  res.confidence = ['low', 'medium', 'high'][conf];
+  res.confidenceNote = conf === 2 ? '' : why.join('; ');
+  const issues = items.filter(i => i.level === 'a' || i.level === 'r').map(i => `${i.label} ${i.value} (${i.detail})`);
+  const notes = items.filter(i => i.level === 'n').map(i => `${i.label} ${i.value} (${i.detail})`);
+  res.summary = issues.length ? `${issues.join('; ')}.` : 'HRV, heart rate and sleep are all in your normal range.';
+  if (notes.length) res.summary += ` Note: ${notes.join('; ')}.`;
+  if (flags.length && counts) res.summary += ' Signs that your body is under strain.';
+  if (!todayH && conf > 0) res.summary += ' Latest data is from yesterday.';
+  if (conf === 0) res.summary = `Readiness is uncertain today: ${res.confidenceNote}. ${res.summary}`;
+  return res;
+}
+
+// ── Readiness score 0-100 (UX PR 1) ───────────────────────────────────────────
+// One number for the hero ring, built from the same signals as the level above. Each core signal gets a
+// sub-score 0-100 on a piecewise-linear curve anchored at the level thresholds: 70 where the signal turns
+// amber, 50 where it turns red, about 85-90 at your usual value. Then
+//   weighted = 0.35 HRV 7-day + 0.20 HRV last night + 0.20 heart rate + 0.25 sleep   (renormalised over what exists)
+//   raw      = min(0.6 x weighted + 0.4 x weakest, weakest + 20) - 5 per counted strain flag (max 10)
+//              (weakest link: one signal pulls the score down, and a red signal alone can never read as green)
+// Phase 1: the level stays the source of truth for the plan and the score is clamped into its band
+// (g 70-100, a 50-69, r 0-49), so the number and the plan never disagree. `raw` keeps the unclamped value.
+const _RS_W = { hrv7: 0.35, hrv: 0.20, rhr: 0.20, sleep: 0.25 };
+const _RS_BAND = { g: [70, 100], a: [50, 69], r: [0, 49] };
+const _RS_LABEL = { g: 'Ready', a: 'Ease off', r: 'Recover' };
+const _RS_CURVE = {
+  hrv7:  [[-2.25, 0], [-1, 50], [-0.5, 70], [0, 85], [0.5, 100]],      // z of the 7-day mean of ln HRV
+  hrv:   [[-4.5, 0], [-2, 50], [-1, 70], [0, 85], [1, 100]],           // z of last night's ln HRV
+  rhr:   [[-3, 100], [0, 85], [3, 70], [5, 50], [10, 0]],               // bpm above the baseline
+  sleep: [[3.5, 0], [5.5, 50], [6.5, 70], [7.5, 90], [8, 100]],         // hours last night
+  sleep7:[[5.5, 50], [6.5, 70], [7, 100]],                              // cap from the 7-day average (never below 50)
+  resp:  [[-1, 100], [0, 90], [1, 70], [3, 40]],                        // breaths/min above the baseline
+  temp:  [[-0.5, 100], [0, 90], [0.5, 70], [1.5, 40]],                  // °C above the 30-day median
+  deep:  [[-0.08, 100], [0, 90], [0.08, 70], [0.2, 40]],                // deep + REM share below usual
+  awake: [[-0.05, 100], [0, 90], [0.05, 70], [0.15, 40]],               // awake share above usual
+};
+function _rsCurve(x, pts) {                            // piecewise linear through pts, flat beyond both ends, 0-100
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, y1] = pts[i];
+    if (x <= x1) { const [x0, y0] = pts[i - 1]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); }
+  }
+  return pts[pts.length - 1][1];
+}
+// R = _readiness(c, day). Returns { score, raw, band, bandLabel, approx, contributors[] } (score null without data).
+function _readinessScore(c, day, R) {
+  const out = { score: null, raw: null, band: 'n', bandLabel: null, approx: false, contributors: [] };
+  if (!R || !R.hasData || !R.inputs) return out;
+  const I = R.inputs, b = I.base, ms = x => Math.round(Math.exp(x));
+  const sub = {}, extra = {};
+  if (I.z7 != null) sub.hrv7 = _rsCurve(I.z7, _RS_CURVE.hrv7);
+  if (I.z != null) sub.hrv = _rsCurve(I.z, _RS_CURVE.hrv);
+  if (I.hr) sub.rhr = Math.min(_rsCurve(I.hr.d, _RS_CURVE.rhr), Math.max(50, _rsCurve(I.hr.d3, _RS_CURVE.rhr)));
+  if (I.sleep) sub.sleep = Math.min(_rsCurve(I.sleep.h, _RS_CURVE.sleep), _rsCurve(I.sleep.a7, _RS_CURVE.sleep7));
+  const E = I.extras || {};
+  if (E.resp) extra.resp = _rsCurve(E.resp.d, _RS_CURVE.resp);
+  if (E.temp) extra.temp = _rsCurve(E.temp.d, _RS_CURVE.temp);
+  if (E.sleepq) extra.sleepq = Math.min(_rsCurve(E.sleepq.ddr, _RS_CURVE.deep), _rsCurve(E.sleepq.daw, _RS_CURVE.awake));
+  const keys = Object.keys(_RS_W).filter(k => sub[k] != null);
+  const wsum = keys.reduce((x, k) => x + _RS_W[k], 0);
+  const penalty = I.counts ? Math.min(10, 5 * (I.nFlags || 0)) : 0;
+  if (keys.length) {
+    const weighted = keys.reduce((x, k) => x + _RS_W[k] * sub[k], 0) / wsum;
+    const weakest = Math.min(...keys.map(k => sub[k]));
+    const raw = Math.max(0, Math.min(100, Math.round(Math.min(0.6 * weighted + 0.4 * weakest, weakest + 20) - penalty)));
+    const [lo, hi] = _RS_BAND[R.level] || [0, 100];
+    out.raw = raw;
+    out.score = Math.max(lo, Math.min(hi, raw));
+    out.band = R.level;
+  } else out.band = R.level;                           // a level without any core number: band word only
+  out.bandLabel = _RS_LABEL[out.band] || null;
+  out.approx = R.confidence === 'low';
+
+  // Contributors: what the detail sheet shows, in the order of the items. Short sentences (<= 90 characters).
+  const ov = R.hrvMethod === 'overnight';
+  for (const it of R.items) {
+    const k = it.key;
+    let detail = '', normal = null, score = null, weight = 0, pen = 0;
+    if (k === 'hrv7') {
+      const lo = ms(b.mu - 0.5 * b.sd), hi = ms(b.mu + 0.5 * b.sd), z = I.z7;
+      normal = `${lo}–${hi} ms`;
+      detail = `${z < -1 ? 'Well below' : z < -0.5 ? 'Below' : z > 0.5 ? 'Above' : 'Within'} your normal ${lo}–${hi} ms this week.`;
+    } else if (k === 'hrv') {
+      const lo = ms(b.mu - b.sd), hi = ms(b.mu + b.sd), z = I.z;
+      normal = `${lo}–${hi} ms`;
+      const one = ov ? 'night' : 'reading';
+      detail = z < -2 ? `Far below your usual ${lo}–${hi} ms. One ${one} counts less than the week.`
+             : z < -1 ? `Below your usual ${lo}–${hi} ms. One ${one} counts less than the week.`
+             : z > 1 ? `Above your usual ${lo}–${hi} ms for a single ${one}.`
+             : `Normal for a single ${one} (${lo}–${hi} ms).`;
+    } else if (k === 'rhr') {
+      const { d, d3, rm } = I.hr, r = Math.round(rm), dd = Math.round(d);
+      normal = `up to ${Math.round(rm + 2)} bpm`;
+      detail = (dd === 0 ? `Same as your usual ${r} bpm` : `${_sgn(d, 0)} bpm vs your usual ${r} bpm`) +
+               (d < 3 && d3 >= 3 ? ', but higher over the last 3 days.' : '.');
+    } else if (k === 'sleep') {
+      const { h, a7 } = I.sleep, s60 = _healthWindow(c, day, 67, 8, 'sleep');
+      if (s60.length >= 14) { const m = _mean(s60), sd = _sd(s60); normal = `${(m - 0.5 * sd).toFixed(1)}–${(m + 0.5 * sd).toFixed(1)} h`; }
+      detail = (h < 5.5 ? 'Very short night.' : h < 6.5 ? 'Short night.' : h < 7.5 ? 'A bit under 7.5 h.' : 'Enough sleep.') +
+               (a7 < 6.5 ? ` Short all week: 7-day average ${a7.toFixed(1)} h.` : ` 7-day average ${a7.toFixed(1)} h.`);
+    } else if (k === 'resp') {
+      const { d, rm } = E.resp;
+      normal = `up to ${(rm + 1).toFixed(1)} /min`;
+      detail = d >= 1 ? `${_sgn(d, 1)} /min vs your usual ${rm.toFixed(1)} /min.` : `Usual for you (${rm.toFixed(1)} /min).`;
+    } else if (k === 'temp') {
+      normal = 'within +0.5 °C of usual';
+      detail = E.temp.d >= 0.5 ? 'Warmer than your usual nights.' : 'Close to your usual nights.';
+    } else if (k === 'sleepq') {
+      const q = E.sleepq;
+      normal = `${Math.round((q.dm - 0.08) * 100)}% deep + REM or more`;
+      detail = q.lowDeep && q.wakeful ? 'Less deep and REM sleep, more time awake than usual.'
+             : q.lowDeep ? `Less deep and REM sleep than your usual ${Math.round(q.dm * 100)}%.`
+             : q.wakeful ? 'More time awake than usual.' : `Usual for you (${Math.round(q.dm * 100)}% deep + REM).`;
+    }
+    if (_RS_W[k] != null) { score = sub[k] != null ? Math.round(sub[k]) : null; weight = sub[k] != null ? +(_RS_W[k] / wsum).toFixed(2) : 0; }
+    else {
+      score = extra[k] != null ? Math.round(extra[k]) : null;
+      if (it.level === 'a') pen = 5;                   // a counted strain flag (level 'n' = flagged, but alone)
+      if (it.level === 'n') detail += ' Alone, no change to the plan.';
+    }
+    out.contributors.push({ key: k, label: it.label, value: it.value, detail, normal, level: it.level, score, weight,
+                            penalty: pen || undefined });
+  }
+  // the cap of 10 points: keep the penalty on the first two counted flags only
+  let left = penalty;
+  for (const ct of out.contributors) if (ct.penalty) { ct.penalty = Math.min(ct.penalty, left) || undefined; left -= ct.penalty || 0; }
+  return out;
+}
+// The score for each of the last 14 days (oldest first), for the sparkline in the readiness sheet.
+function _readinessHistory(c, today, Rtoday) {
+  const out = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = _addDays(today, -i), R = i === 0 && Rtoday ? Rtoday : _readiness(c, d), S = _readinessScore(c, d, R);
+    out.push({ date: d, score: S.score, band: S.band, approx: S.approx || undefined });
+  }
+  return out;
+}
+
+// ── Daily scores: sleep, strain, stress, energy (B58) ─────────────────────────
+// Four 0-100 numbers from Apple Health and the training log, each { score, label, confidence, drivers, text }.
+// Every driver has a sub-score on a piecewise-linear curve (_rsCurve); the score is the weighted mean of the
+// drivers that exist. Personal baselines come from the athlete's own history; with little history the
+// confidence drops instead of guessing. score null = not enough data, text then says why.
+// The readiness (above) does not use these: it stays the source of truth for the plan.
+const _SC_LBL = (s, t) => s == null ? null : t.find(([lo]) => s >= lo)[1];
+const _SC_EFF = s => s >= 80 ? 'positive' : s < 60 ? 'negative' : 'neutral';
+const _SC_CONF = ['low', 'medium', 'high'];
+const _SC_NONE = (text) => ({ score: null, label: null, confidence: 'none', drivers: [], text });
+const _scDrv = (name, value, sub, text) => ({ name, value, effect: _SC_EFF(sub), text: _clip(text, 90), score: Math.round(sub) });
+function _scWeighted(subs, W) {
+  const ks = Object.keys(W).filter(k => subs[k] != null), w = ks.reduce((x, k) => x + W[k], 0);
+  return ks.length ? ks.reduce((x, k) => x + W[k] * subs[k], 0) / w : null;
+}
+function _scDayTss(c, d) {                             // load of one day from the export's series (0 after its end)
+  if (!c._scS) c._scS = Object.fromEntries((c.series || []).map(x => [x.date, x]));
+  const x = c._scS[d];
+  return x ? x.tss || 0 : 0;
+}
+const _hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+// Sleep. Need = your median night over the last 30 (at least 7 h, at most 9 h; 7.5 h with < 7 nights),
+// plus up to 45 min after a hard training day (TSS above 50). Drivers and weights:
+//   duration 0.40 (hours vs need) · debt 0.20 (shortfall over 7 nights) · stages 0.15 (deep + REM share vs yours)
+//   · interruptions 0.15 (awake minutes, wake-ups) · consistency 0.10 (bedtime / wake-time spread, 7 nights)
+// A short night cannot be hidden by the rest: score <= duration sub-score + 25.
+const _SL_W = { dur: 0.40, debt: 0.20, stages: 0.15, wake: 0.15, cons: 0.10 };
+const _SL_CURVE = {
+  dur:    [[0.6, 10], [0.75, 40], [0.9, 75], [1.0, 92], [1.05, 100]],     // hours / need
+  debt:   [[0, 100], [2, 85], [4, 65], [7, 35], [10, 10]],                // hours short over 7 nights
+  stages: [[-0.12, 30], [-0.06, 60], [0, 88], [0.04, 100]],               // deep + REM share minus your usual
+  stAbs:  [[0.2, 40], [0.3, 65], [0.4, 88], [0.45, 100]],                 // the same without your own baseline yet
+  awake:  [[10, 100], [30, 85], [60, 60], [120, 25]],                     // minutes awake in the night
+  wakes:  [[2, 100], [5, 85], [10, 60], [20, 30]],                        // wake-ups
+  cons:   [[15, 100], [30, 85], [60, 55], [120, 20]],                     // spread (SD) of bed and wake times, min
+};
+const _SL_LABEL = [[85, 'Great'], [70, 'Good'], [50, 'Fair'], [0, 'Poor']];
+function _sleepNeed(c, day) {
+  const hist = _healthWindow(c, day, 30, 1, 'sleep');
+  const base = hist.length >= 7 ? Math.max(7, Math.min(9, _median(hist))) : 7.5;
+  const tss = _scDayTss(c, _addDays(day, -1)), add = Math.max(0, Math.min(0.75, (tss - 50) / 200));
+  return { base, add, need: base + add, n: hist.length, tss };
+}
+function _sleepScore(c, day) {
+  const H = _healthIndex(c), h = H[day];
+  if (!h || !(h.sleep > 0)) return _SC_NONE('No sleep recorded for last night.');
+  const N = _sleepNeed(c, day), sub = {}, drv = [];
+  const nights = _healthWindow(c, day, 30, 0, 'sleep').length;
+  // duration
+  sub.dur = _rsCurve(h.sleep / N.need, _SL_CURVE.dur);
+  drv.push(_scDrv('Duration', `${h.sleep.toFixed(1)} h`, sub.dur,
+    `${h.sleep.toFixed(1)} h of your ${N.need.toFixed(1)} h need` + (N.add > 0 ? ' (more after yesterday\'s training).' : '.')));
+  // debt: shortfall vs the base need over the last 7 nights, a long night pays back at most 1 h
+  const s7 = _healthWindow(c, day, 6, 0, 'sleep');
+  if (s7.length >= 3) {
+    const debt = Math.max(0, s7.reduce((x, s) => x + Math.max(-1, N.base - s), 0) * 7 / s7.length);
+    sub.debt = _rsCurve(debt, _SL_CURVE.debt);
+    drv.push(_scDrv('Sleep debt', `${debt.toFixed(1)} h`, sub.debt,
+      debt < 0.5 ? 'No sleep debt this week.' : `${debt.toFixed(1)} h short of your need over the last 7 nights.`));
+  }
+  // stages, only when the night has them
+  const sh = _stageShares(h);
+  let stagesOwn = false;
+  if (sh) {
+    const hist = []; for (let i = 30; i >= 1; i--) { const x = _stageShares(H[_addDays(day, -i)]); if (x) hist.push(x.dr); }
+    stagesOwn = hist.length >= 7;
+    const dm = stagesOwn ? _mean(hist) : null;
+    sub.stages = stagesOwn ? _rsCurve(sh.dr - dm, _SL_CURVE.stages) : _rsCurve(sh.dr, _SL_CURVE.stAbs);
+    drv.push(_scDrv('Deep + REM', `${Math.round(sh.dr * 100)}%`, sub.stages,
+      stagesOwn ? `${Math.round(sh.dr * 100)}% deep + REM sleep, your usual is ${Math.round(dm * 100)}%.`
+                : `${Math.round(sh.dr * 100)}% deep + REM sleep; your own usual needs a week of nights.`));
+  }
+  // interruptions
+  const aw = h.awake != null ? h.awake : null, wk = h.wakes != null ? h.wakes : null;
+  if (aw != null || wk != null) {
+    sub.wake = Math.min(aw != null ? _rsCurve(aw, _SL_CURVE.awake) : 100, wk != null ? _rsCurve(wk, _SL_CURVE.wakes) : 100);
+    const v = [aw != null ? `${Math.round(aw)} min awake` : null, wk != null ? `${wk} wake-up${wk === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
+    drv.push(_scDrv('Interruptions', v, sub.wake, sub.wake >= 80 ? `${v}: a quiet night.` : `${v}: a restless night.`));
+  }
+  // consistency: spread of bed and wake times over the last 7 nights
+  const on = [], wa = [];
+  for (let i = 6; i >= 0; i--) { const x = H[_addDays(day, -i)]; if (x && x.onset != null && x.wake != null) { on.push(x.onset); wa.push(x.wake); } }
+  if (on.length >= 4) {
+    const spread = (_sd(on) + _sd(wa)) / 2;
+    sub.cons = _rsCurve(spread, _SL_CURVE.cons);
+    drv.push(_scDrv('Consistency', `±${Math.round(spread)} min`, sub.cons,
+      spread <= 30 ? 'Regular bed and wake times this week.' : `Bed and wake times vary by about ${Math.round(spread)} min this week.`));
+  }
+  const w = _scWeighted(sub, _SL_W), score = Math.round(Math.max(0, Math.min(100, Math.min(w, sub.dur + 25))));
+  let conf = 2; const why = [];
+  if (!sh) { conf--; why.push('no sleep stages'); }
+  if (nights <= 7) { conf = 0; why.push(`only ${nights} night${nights === 1 ? '' : 's'} of history`); }
+  else if (N.n < 14) { conf--; why.push('under 2 weeks of history'); }
+  const label = _SC_LBL(score, _SL_LABEL);
+  const worst = drv.filter(d => d.effect === 'negative').sort((a, b) => a.score - b.score)[0];
+  const text = worst ? `${label}: ${worst.text.charAt(0).toLowerCase()}${worst.text.slice(1)}` : `${label}: ${drv[0].text}`;
+  return { score, label, confidence: _SC_CONF[conf], confidenceNote: why.length ? why.join('; ') : undefined, drivers: drv,
+           text: _clip(text, 90), need: +N.need.toFixed(1), hours: h.sleep };
+}
+
+// Strain: today's load on a log-like 0-100 scale, strain = 100 x ln(1 + L/30) / ln(1 + 400/30)
+// (50 TSS ~ 37, 100 ~ 55, 200 ~ 76, 300 ~ 90). L = training TSS + untracked activity: steps above 1.25x
+// your 30-day median count 2 TSS per 1000 (at most 40), so a busy day on foot shows, ordinary days do not.
+// Target range: 70-125 % of today's planned TSS (the plan already reacts to readiness; a caller without the plan
+// passes the readiness level: ease off x0.75, recover x0.5);
+// a rest day (or no session) is the low band 0-20.
+const _strainOf = L => Math.round(Math.max(0, Math.min(100, 100 * Math.log(1 + Math.max(0, L) / 30) / Math.log(1 + 400 / 30))));
+const _ST_LABEL = [[80, 'Very high'], [60, 'High'], [35, 'Moderate'], [0, 'Light']];
+function _strainScore(c, day, plan) {
+  if (!c.series || !c.series.length) return _SC_NONE('Strain needs your training log.');
+  const tss = _scDayTss(c, day), H = _healthIndex(c), h = H[day], drv = [];
+  const stHist = _healthWindow(c, day, 30, 1, 'steps');
+  let extra = 0, conf = 2;
+  drv.push({ name: 'Training', value: `${Math.round(tss)} TSS`, effect: tss > 0 ? 'negative' : 'neutral',
+             text: tss > 0 ? `Training load today: ${Math.round(tss)} TSS.` : 'No training recorded today.', score: _strainOf(tss) });
+  if (h && h.steps > 0 && stHist.length >= 7) {
+    const base = _median(stHist), over = h.steps - 1.25 * base;
+    extra = Math.max(0, Math.min(40, over / 1000 * 2));
+    drv.push({ name: 'Untracked activity', value: `${Math.round(h.steps).toLocaleString('en-US')} steps`, effect: extra > 0 ? 'negative' : 'neutral',
+               text: extra > 0 ? `More on your feet than usual (about ${Math.round(base).toLocaleString('en-US')} steps a day).`
+                               : `Steps close to your usual ${Math.round(base).toLocaleString('en-US')} a day.`, score: _strainOf(extra) });
+  } else conf--;
+  const score = _strainOf(tss + extra);
+  let target = null;
+  if (plan) {
+    if (plan.rest || !(plan.tss > 0)) target = { low: 0, high: 20, why: 'rest day' };
+    else {
+      const f = { a: 0.75, r: 0.5 }[plan.level] || 1, t = plan.tss * f;
+      target = { low: _strainOf(0.7 * t), high: _strainOf(1.25 * t), why: f < 1 ? 'planned session, eased for readiness' : 'planned session' };
+    }
+  }
+  const label = _SC_LBL(score, _ST_LABEL);
+  const text = !target ? `${label} strain today.`
+    : score > target.high ? (target.why === 'rest day' ? 'Above the rest-day range: keep the rest of the day easy.' : 'Above today\'s target range.')
+    : target.why === 'rest day' ? 'In the rest-day range.'
+    : score >= target.low ? 'In today\'s target range.' : `Target for today: ${target.low}–${target.high}.`;
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, target, load: Math.round(tss + extra) };
+}
+
+// Stress (daytime): HRV from Apple's daytime readings vs your 60-day baseline (z of ln HRV), and the daytime
+// heart rate above your resting rate vs your usual gap (health key hrday, when the export has it).
+// Mean of what exists; null without either. A training day raises both, so the text says so.
+const _SR_CURVE = {
+  hrv: [[-2, 85], [-1, 65], [-0.5, 50], [0, 35], [1, 15], [2, 5]],        // z of today's ln HRV
+  hr:  [[-10, 10], [0, 35], [5, 55], [10, 75], [20, 95]],                 // bpm above your usual daytime gap
+};
+const _SR_LABEL = [[60, 'High'], [35, 'Medium'], [0, 'Low']];
+function _stressScore(c, day) {
+  const H = _healthIndex(c), h = H[day], sub = {}, drv = [];
+  let conf = 2;
+  const hb = _healthWindow(c, day, 60, 1, 'hrv');
+  if (h && h.hrv > 0 && hb.length >= 14) {
+    const L = hb.map(Math.log), mu = _mean(L), sd = Math.max(0.05, _sd(L)), z = (Math.log(h.hrv) - mu) / sd;
+    sub.hrv = _rsCurve(z, _SR_CURVE.hrv);
+    drv.push({ name: 'Daytime HRV', value: `${Math.round(h.hrv)} ms`, effect: sub.hrv >= 50 ? 'negative' : 'positive', score: Math.round(sub.hrv),
+               text: z < -1 ? `Below your usual ${Math.round(Math.exp(mu))} ms.` : z > 1 ? `Above your usual ${Math.round(Math.exp(mu))} ms.`
+                            : `Close to your usual ${Math.round(Math.exp(mu))} ms.` });
+    if (hb.length < 30) conf--;
+  }
+  if (h && h.hrday > 0) {
+    const gaps = []; for (let i = 30; i >= 1; i--) { const x = H[_addDays(day, -i)]; if (x && x.hrday > 0 && x.rhr > 0) gaps.push(x.hrday - x.rhr); }
+    const rest = h.rhr > 0 ? h.rhr : null;
+    if (rest && gaps.length >= 7) {
+      const g = _median(gaps), d = (h.hrday - rest) - g;
+      sub.hr = _rsCurve(d, _SR_CURVE.hr);
+      drv.push({ name: 'Daytime heart rate', value: `${Math.round(h.hrday)} bpm`, effect: sub.hr >= 50 ? 'negative' : 'positive', score: Math.round(sub.hr),
+                 text: d >= 5 ? `${Math.round(d)} bpm higher above resting than usual.` : 'Usual for you, given your resting rate.' });
+    }
+  }
+  const ks = Object.keys(sub);
+  if (!ks.length) return _SC_NONE(h && (h.hrv > 0 || h.hrday > 0) ? 'Stress needs about 2 weeks of daytime HRV or heart rate.'
+                                                                    : 'Stress needs daytime HRV or heart rate from Apple Health.');
+  if (ks.length === 1) conf--;
+  if (!sub.hr) conf = Math.min(conf, 1);            // spot HRV alone is noisy
+  const score = Math.round(_mean(ks.map(k => sub[k]))), label = _SC_LBL(score, _SR_LABEL);
+  const trained = _scDayTss(c, day) >= 40;
+  const text = score >= 60 ? 'Your body shows signs of a demanding day.' : score >= 35 ? 'A fairly normal day for your body.' : 'Your body looks calm today.';
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv,
+           text: _clip(trained && score >= 35 ? `${text} Training adds to it.` : text, 90) };
+}
+
+// Energy bank for a moment of the day: starts at wake-up from recovery (mean of the readiness and sleep
+// scores), drains 2.5 points per waking hour, by 0.35 x today's strain and by 0.25 per stress point above 35
+// (stress scaled by the share of the day gone). Floor 0. A level, not a measurement.
+const _EN_LABEL = [[70, 'High'], [40, 'Medium'], [20, 'Low'], [0, 'Very low']];
+function _energyScore(c, day, now, RS, SL, ST, SR) {
+  const parts = [RS && RS.score, SL && SL.score].filter(x => x != null);
+  if (!parts.length) return _SC_NONE('Energy needs a readiness or sleep score for today.');
+  const h = _healthIndex(c)[day], wakeMin = h && h.wake != null && h.wake > 180 && h.wake < 780 ? h.wake : 420;
+  const t = now.getHours() * 60 + now.getMinutes(), awakeH = Math.max(0, t - wakeMin) / 60;
+  const start = _mean(parts), dayShare = Math.min(1, awakeH / 16);
+  const dIdle = 2.5 * awakeH, dStrain = ST && ST.score != null ? 0.35 * ST.score : 0;
+  const dStress = SR && SR.score != null ? 0.25 * Math.max(0, SR.score - 35) * dayShare : 0;
+  const score = Math.round(Math.max(0, Math.min(100, start - dIdle - dStrain - dStress)));
+  const drv = [
+    { name: 'Recovery', value: `${Math.round(start)}`, effect: _SC_EFF(start), score: Math.round(start),
+      text: `Started the day at ${Math.round(start)} from readiness and sleep.` },
+    { name: 'Day so far', value: `−${Math.round(dIdle)}`, effect: 'neutral', score: Math.round(dIdle),
+      text: `${awakeH.toFixed(1)} h awake since ${_hm(wakeMin)}.` },
+  ];
+  if (dStrain >= 1) drv.push({ name: 'Strain', value: `−${Math.round(dStrain)}`, effect: 'negative', score: Math.round(dStrain), text: `Today's strain of ${ST.score} uses energy.` });
+  if (dStress >= 1) drv.push({ name: 'Stress', value: `−${Math.round(dStress)}`, effect: 'negative', score: Math.round(dStress), text: 'A demanding day for your body uses energy too.' });
+  const confs = [RS && RS.score != null ? RS.conf : null, SL && SL.score != null ? SL.confidence : null].filter(Boolean);
+  const conf = Math.min(...confs.map(x => Math.max(0, _SC_CONF.indexOf(x))));
+  const label = _SC_LBL(score, _EN_LABEL);
+  const text = score >= 70 ? 'Plenty of energy left for today.' : score >= 40 ? 'Enough left; pace the rest of the day.'
+             : score >= 20 ? 'Running low: keep the rest of the day easy.' : 'Little left: rest and sleep early.';
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, at: _hm(t) };
+}
+// All four for a day. plan = { tss, rest, level } of today (model passes the planned session), now = Date.
+function _scores(c, day, R, RSc, plan, now) {
+  const RS = RSc && RSc.score != null ? { score: RSc.score, conf: R && R.confidence } : null;
+  const sleep = _sleepScore(c, day), strain = _strainScore(c, day, plan), stress = _stressScore(c, day);
+  const energy = _energyScore(c, day, now, RS, sleep, strain, stress);
+  return { sleep, strain, stress, energy };
+}
+// today's planned session from planWeek's result, for the strain target
+function _scPlan(P, day) {
+  const p = (P.plan || []).find(x => x.date === day);
+  if (!p) return null;
+  const s = p.sess, rest = !s || s.code === 'REST' || s.base === 'REST' || !(s.tss > 0);
+  return { tss: rest ? 0 : s.tss, rest, level: 'g' };   // planWeek has already eased today's session for readiness
+}
+// "now" for the energy bank: c.now (ISO time) when given; the clock when the day is today; else 21:00 of the day
+function _scNow(c, day) {
+  if (c.now) { const d = new Date(c.now); if (!isNaN(d)) return d; }
+  const n = new Date();
+  return _iso(n) === day ? n : new Date(`${day}T21:00:00`);
+}
+
+// ── Weekly statistics + verdict ───────────────────────────────────────────────
+function _weekStats(mon, acts, S, c) {
+  const days = [...Array(7)].map((_, i) => _addDays(mon, i));
+  const elapsed = days.filter(d => d <= S.today).length;
+  const end = days[elapsed - 1];
+  const wa = acts.filter(a => a.date >= mon && a.date <= days[6]);
+  const tr = wa.filter(a => a.kind === 'training'), cm = wa.filter(a => a.kind === 'commute');
+  const sum = (arr, f) => arr.reduce((x, a) => x + (f(a) || 0), 0);
+  const bands = [0, 0, 0]; tr.forEach(a => _bands(a, c).forEach((v, i) => bands[i] += v));
+  const bt = bands[0] + bands[1] + bands[2];
+  const dl = days.slice(0, elapsed).map(d => (S.byDate[d] || { tss: 0 }).tss);
+  const mean = dl.reduce((x, y) => x + y, 0) / dl.length;
+  const sd = Math.sqrt(dl.reduce((x, y) => x + (y - mean) ** 2, 0) / dl.length);
+  let a7 = 0, a28 = 0;
+  for (let i = 0; i < 28; i++) { const t = (S.byDate[_addDays(end, -i)] || { tss: 0 }).tss; if (i < 7) a7 += t; a28 += t; }
+  const trainDays = new Set(tr.filter(a => a.tss >= 20).map(a => a.date));
+  const prev = S.byDate[_addDays(mon, -1)], fin = S.byDate[end];
+  const efs = tr.filter(a => a.ef && !a.trainer).map(a => a.ef);
+  const H = _healthIndex(c);
+  const hd = days.slice(0, elapsed).map(d => H[d]).filter(Boolean);
+  const hAvg = k => { const v = hd.map(h => h[k]).filter(x => x != null && x > 0); return v.length >= 3 ? _mean(v) : null; };
+  const hrvLn = hd.map(h => h.hrv).filter(x => x > 0).map(Math.log);
+  const hb = _hrvBaseline(c, end);
+  return {
+    hrvAvg: hAvg('hrv'), rhrAvg: hAvg('rhr'), sleepAvg: hAvg('sleep'),
+    hrvZ: hb && hrvLn.length >= 3 ? (_mean(hrvLn) - hb.mu) / hb.sd : null,
+    mon, days, elapsed, partial: elapsed < 7, wa, tr, cm, bands,
+    hTrain: sum(tr, a => a.mt) / 3600, hCommute: sum(cm, a => a.mt) / 3600,
+    km: sum(tr, a => a.dist), elev: sum(tr, a => a.elev),
+    tss: sum(wa, a => a.tss), tssTrain: sum(tr, a => a.tss), tssCommute: sum(cm, a => a.tss),
+    ctl: fin.ctl, atl: fin.atl, tsb: fin.ctl - fin.atl, dCtl: prev ? fin.ctl - prev.ctl : null,
+    acwr: a28 > 0 ? a7 / (a28 / 4) : null,
+    low: bt ? bands[0] / bt : null, mid: bt ? bands[1] / bt : null, high: bt ? bands[2] / bt : null,
+    keys: tr.filter(a => _classify(a, c).key).length,
+    core: wa.filter(a => a.kind === 'strength').length, coreTarget: c._coreTarget != null ? c._coreTarget : 2,
+    longest: Math.max(0, ...tr.map(a => a.mt)),
+    restDays: days.slice(0, elapsed).filter(d => !trainDays.has(d)).length,
+    monotony: sd > 0 ? mean / sd : null,
+    ef: efs.length ? _median(efs) : null, sessions: tr.length,
+  };
+}
+
+function _weekVerdict(w) {
+  const f = [];   // [level, badge, sentence]
+  if (w.dCtl != null) {
+    const b = `Fitness ${_sgn(w.dCtl)}`;
+    if (w.dCtl > 7) f.push(['r', b, 'fitness ramp too steep (over +7 CTL/week): injury and illness risk']);
+    else if (w.dCtl >= 2) f.push(['g', b, 'productive build']);
+    else if (w.dCtl >= -2) f.push(['n', b, 'load held steady']);
+    else f.push(['a', b, 'fitness dropping (fine if it was a planned recovery week)']);
+  }
+  if (w.acwr != null) {
+    const b = `ACWR ${w.acwr.toFixed(2)}`;
+    if (w.acwr > 1.5) f.push(['r', b, 'load spike against the last 4 weeks']);
+    else if (w.acwr > 1.3) f.push(['a', b, 'load rising quickly against the last 4 weeks']);
+    else if (w.acwr >= 0.8) f.push(['g', b, null]);
+    else f.push(['a', b, 'load well below your recent level']);
+  }
+  if (w.low != null) {
+    const b = w.mid > 0.25 ? 'Grey zone' : w.low < 0.70 ? 'Easy share low' : (w.high < 0.05 && w.sessions >= 3) ? 'No intensity' : 'Balanced mix';
+    if (w.mid > 0.25) f.push(['r', b, `too much grey-zone riding (${_pct(w.mid)} in Z3)`]);
+    else if (w.low < 0.70) f.push(['a', b, `easy share only ${_pct(w.low)} (aim for about 80%)`]);
+    else if (w.high < 0.05 && w.sessions >= 3) f.push(['a', b, 'no high-intensity stimulus']);
+    else f.push(['g', b, null]);
+  }
+  if (w.sleepAvg != null) {
+    const b = `Sleep ${w.sleepAvg.toFixed(1)} h`;
+    if (w.sleepAvg < 6.5) f.push(['a', b, `short sleep (${w.sleepAvg.toFixed(1)} h a night)`]);
+    else f.push(['g', b, null]);
+  }
+  if (w.hrvZ != null) {
+    const b = `HRV ${Math.round(w.hrvAvg)} ms`;
+    if (w.hrvZ < -1) f.push(['r', b, 'HRV well below your normal range: recovery is lagging behind the load']);
+    else if (w.hrvZ < -0.5) f.push(['a', b, 'HRV below your normal range']);
+    else f.push(['g', b, null]);
+  }
+  if (!w.partial) {
+    if (w.keys === 0) f.push(['a', '0 key', 'no quality session']);
+    else if (w.keys > 3) f.push(['r', `${w.keys} key`, `${w.keys} hard sessions is too many to absorb`]);
+    else f.push(['g', `${w.keys} key`, null]);
+    if (w.longest >= 2 * 3600) f.push(['g', `Long ${_fmtH(w.longest)}`, null]);
+    else f.push(['a', w.longest ? `Long ${_fmtH(w.longest)}` : 'No long', 'no long ride of 2 h or more']);
+    if (w.coreTarget > 0) {
+      if (w.core === 0) f.push(['a', 'No core', 'no core or strength session']);
+      else f.push(['g', `${w.core} core`, null]);
+    }
+    if (w.restDays === 0) f.push(['r', '0 rest', 'no rest day']);
+    else f.push(['g', `${w.restDays} rest`, null]);
+    if (w.monotony != null) {
+      if (w.monotony > 2) f.push(['r', `Monotony ${w.monotony.toFixed(1)}`, 'days too similar: vary hard and easy days']);
+      else if (w.monotony > 1.5) f.push(['a', `Monotony ${w.monotony.toFixed(1)}`, 'little contrast between hard and easy days']);
+      else f.push(['g', `Monotony ${w.monotony.toFixed(1)}`, null]);
+    }
+  }
+  const pts = { g: 2, n: 1.5, a: 1, r: 0 };
+  const score = f.length ? f.reduce((x, [l]) => x + pts[l], 0) / (2 * f.length) : null;
+  const issues = f.filter(x => x[0] === 'r').concat(f.filter(x => x[0] === 'a')).map(x => x[2]).filter(Boolean);
+  const good = f.filter(x => x[0] === 'g' && x[2]).map(x => x[2]);
+  let text = issues.length ? issues.slice(0, 3).join('; ') : 'Well-balanced week';
+  if (issues.length && good.length) text = good[0] + ', but ' + text;
+  text = text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  const grade = w.partial ? 'in progress' : score >= 0.85 ? 'A' : score >= 0.7 ? 'B' : score >= 0.55 ? 'C' : 'D';
+  return { flags: f, score, grade, text };
+}
+
+// ── Per-activity verdict ──────────────────────────────────────────────────────
+function _actVerdict(a, cls, c, S, efNorm) {
+  const out = [];   // [level, text]
+  const f = c.ftp, min = s => Math.round(s / 60);
+  if (a.kind === 'commute') return [['n', `Active commute, counted as light load (TSS ${Math.round(a.tss)}).`]];
+  if (a.kind === 'strength') return [['g', `Core / strength session (${_fmtH(a.mt)}): counts toward your ${c._coreTarget != null ? c._coreTarget : 2} core sessions a week.`]];
+  const t = cls.type, zf = cls.zf, z = a.z;
+  const steady = STEADY_TYPES.includes(t);
+  if (zf) {
+    if (['Endurance', 'Long ride', 'Recovery'].includes(t)) {
+      const mid = zf[2] + zf[3];
+      if (mid > 0.30) out.push(['a', `Drifted into the grey zone: ${_pct(mid)} in Z3–Z4. Keep endurance rides under ${Math.round(f * 0.75)} W.`]);
+      else out.push(['g', `Clean aerobic session: ${_pct(zf[0] + zf[1])} in Z1–Z2.`]);
+    } else if (t === 'VO2max / intervals') {
+      const m = min(z[4] + z[5] + z[6]);
+      out.push(m >= 12 ? ['g', `${m} min in Z5+: a real VO2max stimulus.`]
+                       : ['a', `Only ${m} min in Z5+; aim for 15–20 min per VO2max session.`]);
+    } else if (t === 'Threshold / sweet spot') {
+      const m = min(z[2] + z[3]), m4 = min(z[3]);
+      out.push(m >= 30 ? ['g', `${m} min in Z3–Z4 (${m4} min at threshold) at IF ${a.if.toFixed(2)}: solid quality session.`]
+                       : ['a', `Only ${m} min in Z3–Z4; 30–45 min of work is the usual target for this session type.`]);
+    } else if (t === 'Hard mixed ride' || t === 'Mixed ride') {
+      const hm = min(z[4] + z[5] + z[6]), m4 = min(z[3]);
+      out.push(['a', `${hm} min in Z5+ and ${m4} min in Z4 from surges and climbs (VI ${(a.vi || 0).toFixed(2)}). ` +
+        (t === 'Hard mixed ride' ? 'Counts as a hard day, but it does not replace structured intervals.'
+                                 : 'Neither real Z2 nor structured intervals: decide which one the ride is meant to be.')]);
+    }
+    if (t === 'Tempo') out.push(['a', `Tempo ride (IF ${a.if.toFixed(2)}): this is the grey zone. Make it either truly easy or a structured interval session.`]);
+  } else if (a.if != null) {
+    out.push(['n', `${t} by intensity factor ${a.if.toFixed(2)} (no power stream for zone detail).`]);
+  } else if (a.hr && c._hr) {
+    out.push(['n', `${Math.round(a.hr / _lthr(c) * 100)}% of threshold HR on average; load from heart rate (TSS ${Math.round(a.tss)}).`]);
+  } else if (a.hr) {
+    out.push(['n', `${Math.round(a.hr / c.max_hr * 100)}% of max HR on average; load from heart rate (TSS ${Math.round(a.tss)}).`]);
+  } else {
+    out.push(['n', 'No power or heart rate: load estimated from duration.']);
+  }
+  if (a.vi && steady) {
+    if (a.vi > 1.15) out.push(['a', `Uneven pacing (VI ${a.vi.toFixed(2)}): surges and coasting make a Z2 ride less effective.`]);
+    else if (a.vi <= 1.05) out.push(['g', `Very even pacing (VI ${a.vi.toFixed(2)}).`]);
+  }
+  if (a.ef && steady) {
+    const n = efNorm[a.trainer ? 'in' : 'out'];
+    if (n) {
+      const d = a.ef / n - 1;
+      if (d >= 0.07) out.push(['g', `Efficiency factor ${a.ef.toFixed(2)}, ${_sgn(d * 100, 0)}% vs your 6-week ${a.trainer ? 'indoor' : 'outdoor'} steady-ride norm: aerobic fitness showing.`]);
+      else if (d <= -0.07) out.push(['a', `Efficiency factor ${a.ef.toFixed(2)}, ${_sgn(d * 100, 0)}% vs your norm: fatigue, heat or HR drift?`]);
+    }
+  }
+  if (a.np && !a.hr) out.push(['n', 'No heart rate recorded: efficiency checks unavailable.']);
+  const ctl = (S.byDate[_addDays(a.date, -1)] || {}).ctl;
+  if (ctl && a.tss > 2.5 * ctl) out.push(['n', `Big day: TSS ${Math.round(a.tss)} is ${(a.tss / ctl).toFixed(1)}× your daily fitness load. Plan an easy day after.`]);
+  return out;
+}
+
+// ── Session library for the plan ──────────────────────────────────────────────
+// ── Threshold estimate: confidence, breakthrough, test prompt (B09) ───────────────
+// c.ftp_info comes from load_model.py ftp_info_at (older exports have none: nothing below applies):
+//   {ftp, raw, source: auto|manual|none, confidence: high|medium|low|manual, last_hard, age_days, hard_84d,
+//    decay_pct, breakthrough: {date, ftp, prior} | null}
+// A manual FTP always wins and is never questioned. A low-confidence automatic FTP triggers a test
+// (replacing the week's threshold session) unless a race, taper, recovery or illness is in the way.
+const _CONF = { high: 'high', medium: 'medium', low: 'low', manual: 'set manually' };
+function _ago(days) {
+  if (days == null) return '';
+  if (days < 14) return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return days < 70 ? `${Math.round(days / 7)} weeks ago` : `${Math.round(days / 30.4)} months ago`;
+}
+function _ftpInfo(c, today) {
+  const i = c.ftp_info;
+  if (!i || !i.source || i.source === 'none' || !c.ftp) return null;
+  const out = { ftp: Math.round(c.ftp), source: i.source, confidence: i.confidence || null,
+                label: _CONF[i.confidence] || null, ageText: i.age_days != null ? _ago(i.age_days) : null, note: null, breakthrough: null, testSuggested: false, testReason: null };
+  const age = i.age_days != null ? _ago(i.age_days) : null;
+  if (i.source === 'manual') out.note = 'Set by you: always used as is, never changed automatically.';
+  else if (i.confidence === 'high') out.note = `Reliable: ${i.hard_84d} hard efforts in the last 12 weeks, the latest ${age}.`;
+  else if (i.confidence === 'medium') out.note = `Fairly reliable: the latest hard effort was ${age}${i.hard_84d > 1 ? '' : ', and it is the only one in 12 weeks'}.`;
+  else out.note = `Uncertain: your last hard effort was ${age}${i.decay_pct > 0 ? `, so the estimate has been lowered by ${i.decay_pct}%` : ''}. A test would give a fresh number.`;
+  // short variants for the first screen (UX 2): "FTP 211 W · medium confidence" + one fact
+  out.short = i.source === 'manual' ? `FTP ${out.ftp} W · set by you` : `FTP ${out.ftp} W · ${out.label || 'unknown'} confidence`;
+  out.shortNote = i.source === 'manual' ? 'used as is' : i.confidence === 'high' ? `${i.hard_84d} hard efforts in 12 weeks`
+                : i.hard_84d > 0 ? `${i.hard_84d} hard effort${i.hard_84d === 1 ? '' : 's'} in 12 weeks` : `last hard effort ${age || 'a while ago'}`;
+  const b = i.breakthrough;
+  if (b && i.source === 'auto' && _span(b.date, today) <= 21)
+    out.breakthrough = `New best effort on ${_fmtDay(b.date)}: FTP raised from ${Math.round(b.prior)} to ${Math.round(b.ftp)} W right away.`;
+  return out;
+}
+// Is a test allowed this week? Never in race week, taper, peak or recovery phases, around any race
+// (within 2 weeks, or this week), when ill, or in heart-rate mode (a test needs a power meter).
+function _testBlock(c, mon, today, type, wp, ill) {
+  if (c._hr) return 'heart-rate mode';
+  if (type !== 'build' && type !== 'maintain') return type === 'taper' ? 'race week or taper' : type === 'recovery' ? 'recovery week' : 'peak week before a race';
+  if (wp && wp.key !== 'build' && wp.key !== 'base') return 'a race is close';
+  if (ill.some(x => x)) return 'you are unwell';
+  const sun = _addDays(mon, 6), lim = _addDays(today, 14);
+  if ((c._events || []).some(e => e.date >= mon && (e.date <= sun || (e.date <= lim && e.prio !== 'C')))) return 'a race is close';
+  return null;
+}
+
+function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
+  const f = c.ftp, m = c.max_hr;
+  const pw = (lo, hi) => `${Math.round(f * lo)}–${Math.round(f * hi)} W`;
+  const hr = (lo, hi) => `${Math.round(m * lo)}–${Math.round(m * hi)} bpm`;
+  const mm = code.match(/^(END|LONG)(\d+)$/);
+  const base = mm ? mm[1] : code, n = mm ? +mm[2] : 0;
+  // Key sessions as structure (minutes, power as a fraction of FTP). `short` keeps the intensity with
+  // fewer reps; kf nudges the targets after "how did it feel" ratings (see _coachPlan).
+  const kf = (c._kf && c._kf[base]) || 1;
+  const KS = {
+    VO2: short ? { wu: 10, reps: 4, on: 4, off: 3, cd: 5, lo: 1.06, hi: 1.18, p: 1.12 }
+               : { wu: 15, reps: 5, on: 4, off: 4, cd: 10, lo: 1.06, hi: 1.18, p: 1.12 },
+    THR: short ? { wu: 10, reps: 3, on: 10, off: 3, cd: 6, lo: 0.95, hi: 1.02, p: 0.98 }
+               : { wu: 15, reps: 2, on: 20, off: 5, cd: 10, lo: 0.95, hi: 1.02, p: 0.98 },
+    SST: short ? { wu: 10, reps: 2, on: 15, off: 4, cd: 5, lo: 0.88, hi: 0.94, p: 0.91 }
+               : { wu: 15, reps: 3, on: 12, off: 4, cd: 7, lo: 0.88, hi: 0.94, p: 0.91 },
+  };
+  const kdur = k => k.wu + k.reps * (k.on + k.off) + k.cd;
+  const kdesc = (k, tail) => `${k.wu} min warm-up, ${k.reps} × ${k.on} min at ${pw(k.lo * kf, k.hi * kf)} with ${k.off} min easy, ` +
+                             `${k.cd} min cool-down.${tail ? ' ' + tail : ''}`;
+  const kst = k => ({ wu: k.wu, reps: k.reps, on: k.on, off: k.off, cd: k.cd, p: +(k.p * kf).toFixed(3),
+                     lo: +(k.lo * kf).toFixed(3), hi: +(k.hi * kf).toFixed(3) });
+  const lib = {
+    REST: { name: 'Rest day', zone: 'Off', zi: -1, dur: 0, ifv: 0,
+            desc: 'No training (commuting is fine). Sleep, eat well, a little mobility.' },
+    REC:  { name: 'Recovery spin', zone: 'Z1', zi: 0, dur: 40, ifv: 0.50, pw: `< ${Math.round(f * 0.55)} W`, hr: `< ${Math.round(m * 0.60)} bpm`,
+            desc: 'Very easy, 90+ rpm. Optional: skip it if legs are heavy.' },
+    END:  { name: 'Endurance', zone: 'Z2', zi: 1, dur: n || 75, ifv: 0.68, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
+            desc: 'Steady Z2 at 85–95 rpm. No surges; ease off on climbs instead of pushing into tempo.' },
+    LONG: { name: 'Long endurance ride', zone: 'Z2', zi: 1, dur: n || 180, ifv: 0.68, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
+            desc: 'Outdoors if possible. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start.' },
+    OPEN: { name: 'Endurance + openers', zone: 'Z2 · Z5', zi: 1, dur: 50, ifv: 0.66, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
+            desc: `45 min Z2 with 3 × 1 min at ${pw(1.10, 1.20)}, 3 min easy between. Keeps you sharp without adding fatigue.` },
+    PRE:  { name: 'Pre-race opener', zone: 'Z2 · Z5', zi: 1, dur: 40, ifv: 0.65, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
+            desc: `30–40 min easy with 4 × 1 min building to race effort (up to ${pw(1.05, 1.15)}) and 2 × 10 s sprints, 2–3 min easy between. Legs should feel snappy, not tired.` },
+    VO2:  { name: 'VO2max intervals', zone: 'Z5', zi: 4, dur: kdur(KS.VO2), ifv: 0.84, pw: pw(1.06 * kf, 1.18 * kf),
+            hr: `> ${Math.round(m * 0.88)} bpm late in each rep`, struct: kst(KS.VO2),
+            desc: kdesc(KS.VO2, 'Last rep should match the first.') },
+    THR:  { name: 'Threshold intervals', zone: 'Z4', zi: 3, dur: kdur(KS.THR), ifv: 0.86, pw: pw(0.95 * kf, 1.02 * kf), hr: hr(0.83, 0.90),
+            struct: kst(KS.THR), desc: kdesc(KS.THR, 'Smooth, seated, 85–95 rpm.') },
+    SST:  { name: 'Sweet spot', zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pw(0.88 * kf, 0.94 * kf), hr: hr(0.80, 0.87),
+            struct: kst(KS.SST), desc: kdesc(KS.SST, '') },
+  };
+  if (c._hr) {
+    // HR mode: targets in bpm from threshold HR, effort by feel. `struct` keeps its %FTP values:
+    // a .zwo file is relative to the FTP set in Zwift, so it still works on a smart trainer.
+    const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
+    const kd = (k, what, tail) => `${k.wu} min warm-up, ${k.reps} × ${k.on} min ${what} with ${k.off} min easy, ` +
+                                  `${k.cd} min cool-down. ${tail}`;
+    const kh = (k, lo, hi) => ({ ...kst(k), hrLo: lo ? b(lo) : null, hrHi: hi ? b(hi) : null });
+    const H = {
+      REC:  { hr: `< ${b(0.81)} bpm`, desc: 'Very easy (RPE 1–2), 90+ rpm. Optional: skip it if legs are heavy.' },
+      END:  { hr: hb(0.81, 0.89), desc: `Steady Z2 at 85–95 rpm, conversational (RPE 3–4). Keep heart rate below ${b(0.89)} bpm; ease off on climbs instead of pushing into tempo.` },
+      LONG: { hr: hb(0.81, 0.89), desc: `Outdoors if possible. Steady Z2 (RPE 3–4): heart rate below ${b(0.89)} bpm, also on climbs; it drifts up late in the ride, so ease off rather than let it creep. Eat 60–80 g carbs per hour from the start.` },
+      OPEN: { hr: hb(0.81, 0.89), desc: `45 min Z2 with 3 × 1 min hard (RPE 8), 3 min easy between. Go by feel: heart rate can't catch up in 1 min. Keeps you sharp without adding fatigue.` },
+      PRE:  { hr: hb(0.81, 0.89), desc: `30–40 min easy with 4 × 1 min building to race effort (RPE 7–8) and 2 × 10 s sprints, 2–3 min easy between. Go by feel, not heart rate. Legs should feel snappy, not tired.` },
+      VO2:  { hr: `> ${L} bpm by the end of each rep`, struct: kh(KS.VO2, 1.0, null),
+              desc: kd(KS.VO2, 'hard (RPE 8–9, the hardest effort you can repeat for every rep)',
+                       `Heart rate lags behind the effort: it should pass ${L} bpm by the end of each rep, not at the start. Last rep should match the first.`) },
+      THR:  { hr: hb(0.95, 1.00), struct: kh(KS.THR, 0.95, 1.00),
+              desc: kd(KS.THR, `at ${hb(0.95, 1.00)} (RPE 7, comfortably hard)`, 'Build into the range over the first 2–3 min of each rep instead of starting hard. Smooth, seated, 85–95 rpm.') },
+      SST:  { hr: hb(0.90, 0.95), struct: kh(KS.SST, 0.90, 0.95),
+              desc: kd(KS.SST, `at ${hb(0.90, 0.95)} (RPE 6)`, 'Let heart rate settle into the range over the first few minutes.') },
+    };
+    for (const k in H) lib[k] = { ...lib[k], pw: null, ...H[k] };
+  } else {
+    // Power mode: watts unchanged; HR as a check in the same LTHR zones as HR mode
+    // (Z1 < 81 %, Z2 81–89 %, Z3 89–95 %, Z4 95–100 %, Z5 > 100 % of threshold HR).
+    const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
+    const PH = { REC: `< ${b(0.81)} bpm`, END: hb(0.81, 0.89), LONG: hb(0.81, 0.89), OPEN: hb(0.81, 0.89), PRE: hb(0.81, 0.89),
+                 VO2: `> ${L} bpm late in each rep`, THR: hb(0.95, 1.00), SST: hb(0.90, 0.95) };
+    for (const k in PH) lib[k] = { ...lib[k], hr: PH[k] };
+  }
+  if (base === 'THR' && c._ftpTest) {
+    // 20-min FTP test (B09): replaces the threshold session when the FTP estimate is uncertain
+    lib.THR = { name: 'FTP test (20 min)', zone: 'Test', zi: 4, dur: 60, ifv: 0.88, test: true, hr: null,
+                pw: `start near ${Math.round(f * 0.98)} W, then as even as you can`,
+                struct: { wu: 30, reps: 1, on: 20, off: 0, cd: 10, p: 1.0 },
+                desc: '20 min easy warm-up with 3 × 1 min fast pedalling, 10 min easy, then 20 min as hard as you can hold evenly: ' +
+                      'start steady, empty the tank in the last 5 min. 10 min cool-down. Your new FTP is 95% of the 20-minute average power. ' +
+                      'On a smart trainer a ramp test works too (FTP = 75% of your best minute); do either one fresh, after an easy day.' };
+  }
+  const s = { ...lib[base], code, base, key: ['VO2', 'THR', 'SST'].includes(base) };
+  if (s.key && short && !s.test) { s.short = true; s.name = s.name + ' (short)'; }
+  if (base === 'END') s.dur = Math.min(120, Math.max(45, Math.round(s.dur * fEnd / 15) * 15));
+  if (base === 'LONG') s.dur = Math.max(90, Math.round(s.dur * fLong / 30) * 30);
+  s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
+  return s;
+}
+
+// A session cut to the minutes available. Key sessions keep their intensity with fewer reps;
+// below that they become an easy ride or rest. capNote says what changed and why.
+function _fit(c, s, cap, fEnd, fLong) {
+  if (cap == null || !s || !s.dur || s.dur <= cap) return s;
+  const tss = (dur, ifv) => Math.round(dur / 60 * ifv * ifv * 100);
+  if (s.key) {
+    const sh = _sess(c, s.base, fEnd, fLong, true);
+    if (sh.dur <= cap) return { ...sh, capNote: `Short version to fit your ${cap} min: same intensity, fewer reps.` };
+    if (cap >= 30) {
+      const e = _sess(c, 'END'), dur = Math.floor(cap / 5) * 5;
+      return { ...e, dur, tss: tss(dur, e.ifv), capNote: `Only ${cap} min: too short for the ${_lc(s.name)}, so steady Z2 instead.` };
+    }
+    return { ..._sess(c, 'REST'), capNote: `Only ${cap} min today: rest, or use the time for core work.` };
+  }
+  if (cap >= 30 || (s.base === 'REC' && cap >= 20)) {
+    const dur = Math.floor(cap / 5) * 5;
+    return { ...s, dur, tss: tss(dur, s.ifv), capNote: `Cut to ${dur} min to fit your time.` };
+  }
+  return { ..._sess(c, 'REST'), capNote: `Only ${cap} min today: skip the ride.` };
+}
+
+// ── Planned vs done: compliance scoring (B07) ─────────────────────────────────
+// Every training ride of the last COMP_DAYS days is matched to the session the coach planned for it and
+// scored. "Planned" means what the plan said on that morning: the engine re-runs the plan for each of those
+// days with only the data known then (model(c', day)), so the targets are the ones you saw, including the
+// reactions below. Matching: the planned session of the day; a key session you moved by one day (yesterday's
+// unclaimed key session, or tomorrow's) when the ride shows that work. Rides on rest days, races, openers,
+// tests and runs are not scored (nothing was planned that could be missed).
+// c.activities[].ps (export, power rides of the last 15 days): the 1 Hz watts stream as 30 s averages (whole
+// watts, half up). Without it the ride is scored from its summary (IF, zones, average HR); heart rate only
+// has an average (the export has no HR stream), so "time in zone" is the average against the zone.
+// Result: {status completed | partly | tooeasy | missed | toohard, score 0–100, line, method power | summary | hr | time}.
+//  - Key session with a stream: work intervals = runs of samples >= 88% of the target power (gaps up to
+//    60 s tolerated) lasting >= 65% of the planned minutes; a longer run counts as several reps. Per
+//    interval: duration share, average % of target. Score = 75% interval quality (97% of target = full,
+//    80% = none, times the duration share) + 25% time inside the target range (lo-3% … hi+5%).
+//    completed = all reps (each >= 85% of its duration) and score >= 85, missed = no interval found, else partly.
+//  - Endurance / long / recovery: duration vs plan and intensity cap (Z2 = 75% FTP, recovery 55% FTP, +5%
+//    tolerance): too hard when > 20% of the ride (30% for long rides: climbs) is above the cap.
+const COMP_DAYS = 10;
+const COMP_RES = 30;
+const COMP_LABEL = { completed: 'Completed', partly: 'Partly done', missed: 'Missed', toohard: 'Too hard', tooeasy: 'Too easy' };
+const COMP_LEVEL = { completed: 'g', partly: 'a', missed: 'r', toohard: 'r', tooeasy: 'a' };
+// 'missed' = nothing was ridden; 'tooeasy' = a key session was ridden but without the work (UX 2: never call a ride "missed")
+const _noWork = st => st === 'missed' || st === 'tooeasy';
+// minutes against the plan: over the plan it reads "82 min (planned 65)", never "82 of 65 min"
+const _minTxt = (mn, plan) => mn > plan ? `${mn} min (planned ${plan})` : `${mn} of ${plan} min`;
+const COMP_EASY = { END: 0.75, LONG: 0.75, REC: 0.55 };
+const _isBike = a => /Ride/.test(a.sport_type || '');
+const _cl = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const _p100 = x => Math.round(x * 100) + '%';
+const _compMean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+
+function _compIntervals(w, st, ftp) {
+  const R = COMP_RES, mid = st.p * ftp, lo = st.lo * ftp, hi = st.hi * ftp;
+  const T = 0.88 * mid, onN = st.on * 60 / R, gapN = Math.round(60 / R);
+  const up = w.map(v => v >= T);
+  for (let i = 0; i < up.length;) {                        // short drops inside an effort do not end it
+    if (up[i]) { i++; continue; }
+    let j = i; while (j < up.length && !up[j]) j++;
+    if (i > 0 && j < up.length && j - i <= gapN) for (let k = i; k < j; k++) up[k] = true;
+    i = j;
+  }
+  const runs = [];
+  for (let i = 0; i < up.length;) {
+    if (!up[i]) { i++; continue; }
+    let j = i; while (j < up.length && up[j]) j++;
+    if (j - i >= 0.65 * onN) runs.push([i, j]);
+    i = j;
+  }
+  const wins = [];
+  for (const [s, e] of runs) {
+    const k = Math.max(1, Math.floor((e - s) / onN + 0.35));
+    for (let m = 0; m < k; m++) wins.push(m === 0 && k === 1 ? [s, e] : [s + Math.round((e - s) * m / k), s + Math.round((e - s) * (m + 1) / k)]);
+  }
+  const ivs = [];
+  for (const [s, e] of wins) {
+    const len = Math.min(e - s, onN), seg = w.slice(s, s + Math.round(len));
+    const work = seg.filter(v => v >= T);
+    const level = work.length ? _compMean(work) / mid : 0;
+    const win = w.slice(s, s + Math.round(onN));
+    ivs.push({ at: s * R, dur: Math.min(1, work.length / onN), level,
+               inRange: win.filter(v => v >= lo * 0.97 && v <= hi * 1.05).length });
+  }
+  return ivs;
+}
+
+function _compKey(cx, s, a) {
+  const st = s.struct, ftp = cx.ftp, reps = st.reps, on = st.on;
+  const ivs = _compIntervals(a.ps, st, ftp).slice(0, reps), done = ivs.length;
+  const q = ivs.map(v => v.dur * _cl((v.level - 0.80) / 0.17, 0, 1));
+  const inShare = _cl(ivs.reduce((x, v) => x + v.inRange, 0) / (reps * on * 60 / COMP_RES), 0, 1);
+  const score = Math.round(100 * (0.75 * q.reduce((x, y) => x + y, 0) / reps + 0.25 * inShare));
+  const status = done === 0 ? 'tooeasy' : done >= reps && score >= 85 && ivs.every(v => v.dur >= 0.85) ? 'completed' : 'partly';
+  const inMin = Math.round(inShare * reps * on), lv = ivs.map(v => v.level);
+  let line, short;
+  if (!done) { line = `No sustained effort at target found (looked for ${on} min at about ${Math.round(st.p * ftp)} W).`; short = 'No effort at target power found'; }
+  else {
+    const head = `${done} of ${reps} interval${reps === 1 ? '' : 's'}`;
+    const last = ivs[done - 1], others = lv.slice(0, -1), om = _compMean(others);
+    if (done >= 2 && (last.dur < 0.85 || last.level < om - 0.04)) {
+      line = `${head}, ${others.length} at ${_p100(om)} of target; the last ${last.dur < 0.85
+        ? `was cut short after ${Math.max(1, Math.round(last.dur * on))} of ${on} min` : `faded to ${_p100(last.level)}`}.`;
+      short = `${head}, last one ${last.dur < 0.85 ? 'cut short' : 'faded'}`;
+    } else { line = `${head} at ${_p100(_compMean(lv))} of target.`; short = `${head} at ${_p100(_compMean(lv))} of target`; }
+    line += ` ${inMin} of ${reps * on} min in the target range.`;
+  }
+  return { status, score, line, short, method: 'power', intervals: { planned: reps, done, pct: lv.map(x => Math.round(x * 100)),
+           inRangeMin: inMin, plannedMin: reps * on } };
+}
+
+function _compEasy(cx, s, a) {
+  const plan = s.minutes || 60, mins = a.mt / 60, dur = Math.min(1, mins / plan), cap = COMP_EASY[s.code];
+  const long = s.code === 'LONG', mn = Math.round(mins);
+  let over = null, method = 'time', why = null, whyShort = null, intensity = '';
+  if (a.ps && cx.ftp) {
+    const lim = (cap + 0.05) * cx.ftp;
+    over = a.ps.filter(v => v > lim).length / a.ps.length; method = 'power';
+    if (over > (long ? 0.30 : 0.20)) { why = `${_p100(over)} of the ride was above ${Math.round(lim)} W, over the easy cap of ${Math.round(cap * cx.ftp)} W`; whyShort = `${_p100(over)} of the ride over ${Math.round(lim)} W`; }
+    else intensity = `${_p100(over)} above ${Math.round(lim)} W`;
+  } else if (a.if != null) {
+    over = _cl((a.if - (cap + 0.05)) / 0.2, 0, 1); method = 'summary';
+    const lim = s.code === 'REC' ? 0.66 : 0.80;
+    if (a.if >= lim) { why = `the intensity factor was ${a.if.toFixed(2)} while easy rides stay below ${lim.toFixed(2)}`; whyShort = `IF ${a.if.toFixed(2)} · easy rides stay under ${lim.toFixed(2)}`; }
+    else intensity = `IF ${a.if.toFixed(2)}`;
+  } else if (a.hr) {
+    const L = cx._L, lim = Math.round(L * (s.code === 'REC' ? 0.81 : 0.89)) + (s.code === 'REC' ? 2 : 0);
+    over = _cl((a.hr - lim) / 15, 0, 1); method = 'hr';
+    if (a.hr > lim) { why = `the average heart rate was ${Math.round(a.hr)} bpm while easy rides stay below ${lim} bpm`; whyShort = `Average HR ${Math.round(a.hr)} · easy rides stay under ${lim}`; }
+    else intensity = `average heart rate ${Math.round(a.hr)} bpm`;
+  }
+  const score = Math.round(100 * (0.5 * dur + 0.5 * (over == null ? 1 : 1 - _cl((over - 0.05) / 0.35, 0, 1))));
+  const nm = _lc(s.name);
+  let status, line, short;
+  if (why) { status = 'toohard'; line = `Planned ${nm} (${plan} min, easy), but ${why}. Keep it truly easy.`; short = whyShort; }
+  else {
+    status = dur >= 0.85 ? 'completed' : dur >= 0.35 ? 'partly' : 'missed';
+    line = status === 'completed' ? `${_minTxt(mn, plan)}, easy as planned${intensity ? ` (${intensity})` : ''}.`
+                                  : `${mn} of ${plan} min planned${intensity ? ` (${intensity})` : ''}.`;
+    short = status === 'completed' ? `${_minTxt(mn, plan)} · easy as planned` : `${mn} of ${plan} min`;
+  }
+  return { status, score, line, short, method, why: why || undefined };
+}
+
+// Key session without a stream (older exports, HR-only rides): duration plus "was it hard work at all"
+function _compKeySummary(cx, s, a) {
+  const plan = s.minutes || 60, dur = Math.min(1, a.mt / 60 / plan), mn = Math.round(a.mt / 60);
+  const k = _classify(a, cx), hard = k.key, hr = a.hr ? `, average heart rate ${Math.round(a.hr)} bpm` : '';
+  const method = a.if != null ? 'summary' : a.hr ? 'hr' : 'time';
+  const score = Math.round(100 * (0.6 * dur + 0.4 * (hard ? 1 : 0)));
+  let status, line, short;
+  const kn = _KEY_SHORT[s.base || s.code] || 'the session';
+  if (!hard) { status = 'tooeasy'; line = `${_minTxt(mn, plan)}, but the ride was too easy for ${_lc(s.name)}${a.if != null ? ` (IF ${a.if.toFixed(2)})` : hr ? hr.slice(1) : ''}.`;
+               short = `${_minTxt(mn, plan)} · too easy for ${kn}`; }
+  else { status = dur >= 0.85 ? 'completed' : 'partly';
+         line = `${_minTxt(mn, plan)}, ridden as hard work${hr}. Interval detail needs a power stream.`;
+         short = `${_minTxt(mn, plan)}, hard · no power for interval check`; }
+  return { status, score, line, short, method };
+}
+
+function _compScore(cx, s, a) {
+  if (s.key) {
+    if (a.ps && a.ps.length && s.struct && s.struct.lo != null && cx.ftp) return _compKey(cx, s, a);
+    return _compKeySummary(cx, s, a);
+  }
+  return _compEasy(cx, s, a);
+}
+
+function _compRun(c, today) {
+  const out = { days: COMP_DAYS, sessions: [], byId: {}, byPlanned: {} };
+  if (c._noComp || !c.activities || !c.series || !c.series.length) return out;
+  const from = _addDays(today, -(COMP_DAYS - 1));
+  const rides = {};
+  c.activities.filter(a => a.kind === 'training' && _isBike(a) && a.mt >= 1200 && a.date >= from && a.date <= today)
+    .forEach(a => { (rides[a.date] = rides[a.date] || []).push(a); });
+  if (!Object.keys(rides).length) return out;
+  const usable = s => s && !s.test && ['VO2', 'THR', 'SST', 'END', 'LONG', 'REC'].includes(s.code) ? s : null;
+  const plan = {}, next = {}, claimed = new Set(), res = [];
+  const cname = (s, d) => `${s.name} on ${_fmtDay(d)}`;
+  for (let x = from; x <= today; x = _addDays(x, 1)) {
+    const cc = { ...c, weather: null, activities: c.activities.filter(a => a.date < x), series: c.series.filter(r => r.date < x),
+                 _noComp: true, _compHist: res.slice() };
+    let M;
+    try { M = _model(cc, x); } catch (e) { continue; }
+    const pd = M.plan.days.find(p => p.date === x), nd = M.plan.days.find(p => p.date === _addDays(x, 1));
+    plan[x] = pd ? pd.sess : null; next[x] = nd ? nd.sess : null;
+    const cx = { ...c, _hr: M.mode === 'hr', _L: M.lthr };
+    const prev = _addDays(x, -1);
+    const P0 = usable(plan[x]);
+    const alts = [];
+    const pm = usable(plan[prev]);
+    if (pm && pm.key && !claimed.has(prev + '|' + pm.code)) alts.push({ s: pm, d: prev });
+    const pp = usable(next[x]);
+    if (pp && pp.key) alts.push({ s: pp, d: _addDays(x, 1) });
+    const picks = [];
+    for (const a of (rides[x] || []).sort((p, q) => q.mt - p.mt)) {
+      let best = P0 ? { s: P0, d: x, r: _compScore(cx, P0, a) } : null;
+      const cand = alts.filter(al => !(P0 && P0.key && al.s.code === P0.code))
+        .map(al => ({ ...al, r: _compScore(cx, al.s, a) }))
+        // a move needs evidence: intervals found in the stream, or (summary only) hard work of about the planned length
+        .filter(al => !_noWork(al.r.status) && (al.r.method === 'power' || (a.mt / 60 >= 0.6 * al.s.minutes && a.mt / 60 <= 1.25 * al.s.minutes)))
+        .sort((p, q) => q.r.score - p.r.score)[0];
+      if (cand && (!best || !best.s.key || _noWork(best.r.status))) best = { ...cand, moved: true };
+      if (best) picks.push({ a, ...best });
+    }
+    picks.sort((p, q) => (q.s.key && !_noWork(q.r.status)) - (p.s.key && !_noWork(p.r.status)) || 0);
+    const pk = picks[0];
+    if (pk) {
+      claimed.add(pk.d + '|' + pk.s.code);
+      const r = { id: pk.a.id, date: x, plannedDate: pk.d, moved: !!pk.moved, code: pk.s.code, name: pk.s.name, key: !!pk.s.key,
+                  status: pk.r.status, label: COMP_LABEL[pk.r.status], level: COMP_LEVEL[pk.r.status], score: pk.r.score,
+                  line: (pk.moved ? `Moved from ${_fmtDay(pk.d)}. ` : '') + pk.r.line, method: pk.r.method,
+                  short: pk.moved && pk.r.short.length <= 52 ? `Moved · ${pk.r.short}` : pk.r.short,
+                  intervals: pk.r.intervals || undefined, why: pk.r.why, dayLabel: _fmtDay(x) };
+      res.push(r);
+    }
+    // a key session of the day before that nobody rode, and that was not planned again, is missed
+    const y = prev, py = usable(plan[y]);
+    if (x <= _addDays(today, -1) && x > from && py && py.key && !claimed.has(y + '|' + py.code) && !(rides[y] || []).length &&
+        !(usable(plan[x]) && plan[x].key && plan[x].code === py.code)) {
+      res.push({ id: null, date: null, plannedDate: y, moved: false, code: py.code, name: py.name, key: true, status: 'missed',
+                 label: COMP_LABEL.missed, level: 'r', score: 0, method: 'none', dayLabel: _fmtDay(y),
+                 line: `No ${_lc(py.name)} ridden on ${_fmtDay(y)} or the day after.`, short: `No ride on ${_fmtDay(y)} or the day after` });
+    }
+  }
+  out.sessions = res.slice().sort((p, q) => (q.date || q.plannedDate).localeCompare(p.date || p.plannedDate));
+  out.sessions.forEach(r => { if (r.id != null) out.byId[r.id] = r; else out.byPlanned[r.plannedDate] = r; });
+  return out;
+}
+
+const _compOut = r => r ? { id: r.id, status: r.status, label: r.label, level: r.level, score: r.score, line: r.line, short: r.short, method: r.method,
+  code: r.code, name: r.name, key: r.key, date: r.date, plannedDate: r.plannedDate, dayLabel: r.dayLabel, moved: r.moved || undefined,
+  intervals: r.intervals } : undefined;
+
+// How the plan reacts (key sessions only; the readiness functions are untouched). Families: VO2, THR (= THR + SST).
+// Last two scored rides of a family within 3 weeks:
+//   both not completed and below 97% of target on average  -> targets 2% lower
+//   the last one not completed                             -> same targets (cancels a raise from an easy rating)
+//   the last one completed with a score of 90+ (power stream)             -> same targets are kept (a raise still comes from the
+//                                                             "how did it feel" rating, see RPE above)
+// Too-hard easy rides: the next easy session gets a reminder of the cap. No-shows never change targets.
+function _compReact(c, today) {
+  const H = (c._compHist || []).filter(r => r.id != null && r.date >= _addDays(today, -21) && r.date <= today);
+  const out = { fam: {}, easy: null };
+  const fam = r => r.code === 'SST' ? 'THR' : r.code;
+  for (const k of ['VO2', 'THR']) {
+    const L = H.filter(r => r.key && fam(r) === k).sort((p, q) => q.date.localeCompare(p.date));
+    if (!L.length) continue;
+    const [r1, r2] = L, nm = _lc(r1.name.replace(/ \(short\)$/, ''));
+    const weak = r => r.status !== 'completed', lv = r => r.intervals ? _compMean(r.intervals.pct) / 100 : null;
+    const how = r => r.intervals ? `${r.intervals.done} of ${r.intervals.planned} intervals` : `${_lc(r.label)}`;
+    if (r2 && weak(r1) && weak(r2) && r1.method === 'power' && r2.method === 'power' && _compMean([lv(r1) || 0, lv(r2) || 0]) < 0.97)
+      out.fam[k] = { f: 0.98, note: `${c._hr ? 'Stay in the lower half of the range' : 'Targets 2% lower'}: your last two ${nm} sessions (${r2.dayLabel}, ${r1.dayLabel}) fell short of the plan (${how(r2)}, then ${how(r1)}, below target power). Rebuild from there.` };
+    else if (weak(r1) && r1.status !== 'toohard')
+      out.fam[k] = { f: 1, note: `Same targets as last time (${how(r1)} on ${r1.dayLabel}). Finish every interval before the targets go up.` };
+    else if (r1.status === 'completed' && r1.score >= 90 && r1.method === 'power')
+      out.fam[k] = { f: null, note: `You nailed your last ${nm} session on ${r1.dayLabel} (score ${r1.score}). Targets stay; they go up when you rate a session easy.` };
+  }
+  const E = H.filter(r => !r.key).sort((p, q) => q.date.localeCompare(p.date))[0];
+  if (E && E.status === 'toohard' && E.date >= _addDays(today, -7))
+    out.easy = `Your last easy ride (${E.dayLabel}) was too hard: ${E.why}. Keep this one below the cap, also on climbs.`;
+  return out;
+}
+
+// ── Races and events (B08) ────────────────────────────────────────────────────
+// Feedback entries of type 'event' (one per race, same id = same race, newest wins):
+//   {id, type: 'event', created, date, name, priority: 'A'|'B'|'C' (also sent as value), sport,
+//    duration_h | distance_km, elevation_m, notes}; delete = the same id with value null.
+// A races are periodised (base → build → peak → taper → race → recovery), B races get a mini-taper,
+// C races are a hard training day. Every change to the plan gets a plain-language note.
+const EV_PRIO = ['A', 'B', 'C'], EV_RANK = { A: 3, B: 2, C: 1 };
+const EV_SPORTS = ['road', 'gravel', 'mtb', 'granfondo', 'tt', 'run', 'other'];
+const EV_LABEL = { road: 'road race', gravel: 'gravel race', mtb: 'MTB race', granfondo: 'gran fondo', tt: 'time trial', run: 'run', other: 'event' };
+const EV_SPEED = { road: 32, granfondo: 27, gravel: 23, mtb: 15, tt: 38, run: 10, other: 25 };       // km/h on the flat
+const EV_HOURS = { road: 3, granfondo: 4.5, gravel: 4, mtb: 2, tt: 1, run: 1, other: 2 };            // when nothing is given
+// Race-specific emphasis: key sessions in build and peak, the sharpening session of race week, long-ride focus.
+const EV_EMPH = {
+  gravel:    { build: ['SST', 'THR'], peak: ['THR', 'SST'], tkey: 'THR', long: true, text: 'long rides and sweet spot / threshold durability' },
+  granfondo: { build: ['SST', 'THR'], peak: ['THR', 'SST'], tkey: 'THR', long: true, text: 'long rides and sweet spot / threshold durability' },
+  mtb:       { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'VO2', long: false, text: 'threshold and VO2max for the punchy climbs' },
+  road:      { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'VO2', long: false, text: 'threshold and VO2max' },
+  tt:        { build: ['THR', 'SST'], peak: ['THR', 'VO2'], tkey: 'THR', long: false, text: 'sustained threshold power' },
+  run:       { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'THR', long: false, text: 'threshold and VO2max, by heart rate' },
+  other:     { build: null, peak: null, tkey: 'THR', long: false, text: 'a balanced mix' },
+};
+const _DNL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const _span = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+const _num = (v, lo, hi) => v != null && v !== '' && isFinite(+v) && +v > lo && +v <= hi ? +v : null;
+
+// Expected race intensity (IF) by duration: the longer, the lower; a time trial is ridden at threshold.
+function _evIF(sport, h) {
+  const i = h <= 1 ? 0.95 : h <= 2 ? 0.88 : h <= 3 ? 0.83 : h <= 5 ? 0.78 : 0.72;
+  return +Math.min(1.0, i + (sport === 'tt' ? 0.03 : 0)).toFixed(2);
+}
+function _events(c) {
+  const by = {};
+  (c.feedback || []).filter(f => f && f.type === 'event' && f.id != null)
+    .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
+    .forEach(f => {
+      const prio = EV_PRIO.includes(f.priority) ? f.priority : EV_PRIO.includes(f.value) ? f.value : null;
+      if (f.value === null || !prio || !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) delete by[f.id];
+      else by[f.id] = { f, prio };
+    });
+  return Object.values(by).map(({ f, prio }) => {
+    const sport = EV_SPORTS.includes(f.sport) ? f.sport : 'other';
+    const km = _num(f.distance_km, 0, 2000), elev = _num(f.elevation_m, 0, 20000);
+    let hours = _num(f.duration_h, 0, 48), est = false;
+    if (hours == null) {
+      est = true;
+      hours = km ? km / EV_SPEED[sport] + (elev || 0) / 1000 * (sport === 'run' ? 0.6 : 0.5) : EV_HOURS[sport];
+    }
+    hours = Math.max(0.25, Math.min(48, hours));
+    const ifv = _evIF(sport, hours);
+    return { id: String(f.id), date: f.date, name: String(f.name || '').trim().slice(0, 80) || `${prio} ${EV_LABEL[sport]}`,
+             prio, sport, hours: +hours.toFixed(2), est, km, elev, ifv, tss: Math.round(hours * ifv * ifv * 100),
+             notes: f.notes ? String(f.notes).slice(0, 500) : null };
+  }).sort((a, b) => a.date.localeCompare(b.date) || EV_RANK[b.prio] - EV_RANK[a.prio]);
+}
+// Taper length for an A race: longer events need more freshness (7–10 days).
+function _taperDays(e) { return e.hours >= 4 ? 10 : e.hours >= 2 ? 8 : 7; }
+// Easy days after a race, scaled by the expected race load against your fitness (CTL).
+function _recDays(e, ctl) {
+  const r = e.tss / Math.max(20, ctl || 0);
+  return e.prio === 'A' ? Math.min(5, Math.max(2, Math.round(r)))
+       : e.prio === 'B' ? Math.min(3, Math.max(1, Math.round(r * 0.6))) : 1;
+}
+function _miniTaper(e) { return e.hours >= 3 ? 3 : 2; }
+// Where a B or C race sits relative to the A races: normal, inside the taper (it becomes the last
+// hard effort), or too close to the A race / inside its recovery (ride easy or skip: A wins).
+function _evMode(e, EV, ctl) {
+  if (e.prio === 'A') return { mode: 'normal' };
+  for (const a of EV) {
+    if (a.prio !== 'A' || a.id === e.id) continue;
+    const g = _span(e.date, a.date);
+    if (g >= 0 && g <= 4) return { mode: 'easy', a, g };
+    if (g > 4 && g <= _taperDays(a)) return { mode: 'taper', a, g };
+    if (g < 0 && -g <= _recDays(a, ctl)) return { mode: 'easy', a, g };
+  }
+  return { mode: 'normal' };
+}
+// Season phase relative to the next A race (or the recovery after the last one).
+function _phase(EV, today, ctl) {
+  const lastA = EV.filter(e => e.prio === 'A' && e.date < today).pop();
+  const nextA = EV.find(e => e.prio === 'A' && e.date >= today);
+  const LBL = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', raceweek: 'Race week', race: 'Race day', recovery: 'Post-race recovery' };
+  const RAMP = { base: 3, build: 4, peak: 1, taper: null, raceweek: null, race: null, recovery: null };
+  const out = (key, e, d) => ({ key, label: LBL[key], ev: e, daysToRace: d, weeksToRace: d != null ? Math.ceil(d / 7) : null, ramp: RAMP[key] });
+  if (nextA) {
+    const d = _span(today, nextA.date), T = _taperDays(nextA);
+    const key = d === 0 ? 'race' : d <= 6 ? 'raceweek' : d <= T ? 'taper' : d <= T + 14 ? 'peak' : d <= T + 14 + 56 ? 'build' : 'base';
+    if (lastA && _span(lastA.date, today) <= _recDays(lastA, ctl) && !['race', 'raceweek', 'taper'].includes(key)) {
+      const p = out('recovery', lastA, null); p.next = nextA; return p;
+    }
+    return out(key, nextA, d);
+  }
+  if (lastA && _span(lastA.date, today) <= _recDays(lastA, ctl)) return out('recovery', lastA, null);
+  return null;
+}
+// Fuelling for race day: carbs per hour by duration and intensity (runs tolerate a little less).
+function _fuel(e) {
+  const h = e.hours, run = e.sport === 'run';
+  let t;
+  if (h < 1) t = 'Under an hour: no food needed during the race; a few sips of sports drink (or a carb mouth rinse) are enough. A normal carb-rich meal 2–3 h before.';
+  else if (h < 2) t = `${run ? '30–45' : '30–60'} g carbs per hour (sports drink plus a gel), starting in the first 20 minutes. Breakfast with 1–2 g carbs per kg body weight 2–3 h before.`;
+  else if (h < 3) t = `${run ? '45–60' : '60–80'} g carbs per hour from the first 20 minutes, 500–750 ml fluid per hour.`;
+  else t = `${run ? '60–80' : '80–90'} g carbs per hour (up to 90–120 g if your gut is trained to it, glucose + fructose mixes), from the first 20–30 minutes; 500–750 ml fluid and 300–600 mg sodium per hour, more in the heat.`;
+  if (h >= 1.5) t += ' The day before: carb-rich meals (about 6–8 g per kg body weight), little fibre.';
+  return t;
+}
+// ── Session fuelling (B15) ────────────────────────────────────────────────────
+// sess.fuel on every planned session and race: carbs per hour by duration and intensity, fluid per hour,
+// a bottle/gel plan, a timing and pre-ride note. Plain language, generic (no brands, no medical advice).
+// Race days use the race-day table of _fuel above, so the race note and the session object always agree.
+// Training (g carbs per hour; hard = IF >= 0.80, easy = IF < 0.70):
+//   under 75 min and not hard: none (water); 60–74 min and hard: 30; 75–150 min: 30–60 (easy 30–45, hard 45–60);
+//   over 150 min: 60–90 (easy 60–75). Goal inside the band: base phase → low end, A race ahead → high end, else middle.
+// The plan uses one 500 ml bottle of sports drink (about 6 %, 30 g) per hour and gels of 25 g for the rest.
+const FUEL_DRINK_G = 30, FUEL_DRINK_ML = 500, FUEL_GEL_G = 25;
+function _carbBand(min, ifv, run, race) {
+  if (race) {
+    const h = min / 60;
+    if (h < 1) return null;
+    const t = h < 2 ? (run ? [30, 45] : [30, 60]) : h < 3 ? (run ? [45, 60] : [60, 80]) : (run ? [60, 80] : [80, 90]);
+    return { lo: t[0], hi: t[1] };
+  }
+  const hard = ifv >= 0.80, easy = ifv < 0.70;
+  if (min < 75) return hard && min >= 60 ? { lo: 30, hi: 30 } : null;
+  const t = min <= 150 ? (hard ? [45, 60] : easy ? [30, 45] : [30, 60]) : (easy ? [60, 75] : [60, 90]);
+  return { lo: t[0], hi: t[1] };
+}
+function _sessFuel(c, s, wx) {
+  const min = Math.round(s.dur || 0);
+  if (!min || s.code === 'REST' || s.base === 'REST') return null;
+  const ifv = s.ifv || 0.6, hard = ifv >= 0.80, race = !!s.race && !s.easy, aRace = race && s.prio === 'A';
+  const run = s.sport === 'run', hours = min / 60, ph = c._phase || null;
+  const b = _carbBand(min, ifv, run, race);
+  const goal = aRace ? 'hi' : (!race && ph && ph.key === 'base') ? 'lo' : 'mid';
+  const carbs = !b ? 0 : Math.round((goal === 'hi' ? b.hi : goal === 'lo' ? b.lo : (b.lo + b.hi) / 2) / 5) * 5;
+  const fluidOn = min >= 60 || (hard && min >= 45), F = hard || race ? 750 : 500;
+  const notes = [];
+  let plan, timing = null, pre = null, gels = 0, perH = 0;
+  if (!carbs) {
+    plan = race ? 'A few sips of sports drink (or a carb mouth rinse) are enough.'
+                : fluidOn ? 'Water is enough: about 500 ml an hour.' : 'Water is enough; drink to thirst.';
+  } else {
+    gels = Math.max(0, Math.round((carbs - FUEL_DRINK_G) / FUEL_GEL_G));
+    perH = FUEL_DRINK_G + gels * FUEL_GEL_G;
+    plan = `1 bottle of sports drink (${FUEL_DRINK_ML} ml, about ${FUEL_DRINK_G} g) per hour` +
+           (gels ? ` + ${gels} gel${gels > 1 ? 's' : ''} (about ${FUEL_GEL_G} g each)` : '') +
+           (F > FUEL_DRINK_ML ? `, plus water to about ${F} ml` : '') + '.';
+    if (min >= 75) timing = min >= 180 && gels ? 'Start drinking early; the first hour on the drink alone, gels from the second hour on.'
+                                              : 'Start within the first 20–30 min, then small amounts every 15–20 min.';
+    if (race) pre = hours >= 2.5 ? 'Breakfast or a meal 2–3 h before with about 1–2 g carbs per kg body weight, low in fibre; a small snack 30–60 min before.'
+      : 'A carb-rich snack 1–2 h before, then a small one 30 min before.';
+    else if (min >= 150) pre = 'A carb-rich meal 2–3 h before (about 1–2 g carbs per kg body weight), low in fibre; a small snack 30–60 min before.';
+    else if (min >= 90) pre = 'A carb-rich snack 1–2 h before (toast, porridge, a banana or similar).';
+    else if (hard && min >= 60) pre = 'A small carb snack 30–60 min before.';
+    if (race && hours >= 1.5) notes.push('The day before: carb-rich meals (about 6–8 g per kg body weight), little fibre.');
+    if (race && aRace) notes.push('Race day: use only what you have practised on long training rides.');
+    else if (!race && min >= 120 && ph && ph.ev && ph.ev.prio === 'A' && ph.daysToRace != null && ph.daysToRace <= 56 &&
+             ['base', 'build', 'peak'].includes(ph.key))
+      notes.push(`Gut training: practise this plan on long rides before ${ph.ev.name}, so the same intake works on race day.`);
+  }
+  // Heat (B16): with a forecast for the ride the hint is data-driven (from 25 °C); without one it stays the generic line.
+  const heat = wx && wx.tmax != null ? (wx.tmax >= WX.hot ? 2 : wx.tmax >= WX.heat ? 1 : 0) : null;
+  if (heat) {
+    const t = Math.round(wx.tmax);
+    notes.push(heat === 2
+      ? `Hot: ${t} °C forecast during the ride. Drink about 500 ml more per hour (up to 1 litre an hour) with 600–1000 mg sodium per hour, start well hydrated, take cold bottles and ride the first part easy; if your heart rate drifts up, ease off.`
+      : `Warm: ${t} °C forecast during the ride. Drink about 250 ml more per hour (750–1000 ml in total) and add 500–700 mg sodium per hour.`);
+  } else if (heat === null && fluidOn) notes.push('Hot or humid day: add about 250 ml an hour.');
+  const band = !b ? null : b.lo === b.hi ? `about ${b.lo} g` : `${b.lo}–${b.hi} g`;
+  return {
+    carbs: band ? `${band} carbs per hour` : race ? 'Sips only' : 'No food needed',
+    fluid: heat === 2 && min >= 30 ? '750–1250 ml per hour' : heat === 1 && min >= 30 ? '750–1000 ml per hour' : fluidOn ? '500–750 ml per hour' : null,
+    plan, timing, pre, notes,
+    totalG: perH ? Math.round(perH * hours / 5) * 5 : null,   // what the plan adds up to, over the session
+  };
+}
+// ── Weather (B16) ─────────────────────────────────────────────────────────────
+// c.weather (coach.json, built by the Worker from Open-Meteo for the athlete's rounded home location; absent
+// without a location = the whole feature is off): {v: 1, local_date, local_hour, days: {date: {tmax, tmin, rain,
+// pop, wind, gust, sunrise, sunset, dl, h: {t, r, p, w, g}}}}, h = 24 hourly values (index = local hour):
+// °C, mm, rain probability %, wind km/h, gusts km/h. Today and the next 6 days.
+// Riding window: the best stretch of whole hours inside daylight (sunrise to sunset; today only from the hour of the
+// forecast on) as long as the session. A day is unfit for an outdoor END / LONG ride of an hour or more when even the
+// best window has one of: heavy rain (>= 5 mm, or >= 70 % average probability with >= 2 mm), ice risk (min temp
+// <= 1 °C and >= 0.3 mm of rain in the 8 h before or during the ride), gusts >= 50 km/h, or fewer daylight hours
+// than the ride needs. Then: swap with a dry day within 3 days when that keeps hard and easy days apart, else offer
+// the indoor version (steady Z2, 85–115 % of the TSS, at most 3 h). Races, openers and key sessions are never moved.
+// Heat: from 25 °C in the window the fuelling note is data-driven (see _sessFuel).
+const WX = { rain: 5, pop: 70, popMm: 2, ice: 1, wet: 0.3, wetBack: 8, gust: 50, heat: 25, hot: 30, minRide: 60, swapDays: 3 };
+const _DAYL = d => _DNL[new Date(d + 'T12:00:00').getDay()];
+const _wxData = (c, d) => { const W = c && c.weather; return W && W.v === 1 && W.days && W.days[d] ? W : null; };
+const _wxMin = t => t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
+const _wxHH = h => `${String(h).padStart(2, '0')}:00`;
+const _wxN = x => +(+x).toFixed(1);
+function _wxAt(W, d, h, k) {
+  if (h < 0) { d = _addDays(d, -1); h += 24; }
+  const D = W.days[d], v = D && D.h && D.h[k] ? D.h[k][h] : null;
+  return v == null ? null : v;
+}
+function _wxEval(W, d, s, n) {
+  const vals = (k, a, b) => { const o = []; for (let h = a; h < b; h++) { const v = _wxAt(W, d, h, k); if (v != null) o.push(v); } return o; };
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const rainA = vals('r', s, s + n), pA = vals('p', s, s + n), tA = vals('t', s, s + n), wA = vals('w', s, s + n), gA = vals('g', s, s + n);
+  const rain = sum(rainA), pop = pA.length ? sum(pA) / pA.length : null;
+  const tmin = tA.length ? Math.min(...tA) : null, tmax = tA.length ? Math.max(...tA) : null;
+  const wind = wA.length ? Math.max(...wA) : null, gust = gA.length ? Math.max(...gA) : null;
+  const wet = sum(vals('r', s - WX.wetBack, s + n)) >= WX.wet;
+  const reasons = [];
+  if (rain >= WX.rain || (pop != null && pop >= WX.pop && rain >= WX.popMm)) reasons.push('rain');
+  if (tmin != null && tmin <= WX.ice && wet) reasons.push('ice');
+  if (gust != null && gust >= WX.gust) reasons.push('gust');
+  return { s, e: s + n, rain, pop, tmin, tmax, wind, gust, reasons };
+}
+const _wxLess = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+// The best riding window of a session of `minutes` on day d (null without a forecast for that day).
+function _wxWindow(c, d, minutes) {
+  const W = _wxData(c, d);
+  if (!W) return null;
+  const D = W.days[d];
+  let sh = D.sunrise ? Math.ceil(_wxMin(D.sunrise) / 60) : 7;
+  const eh = D.sunset ? Math.floor(_wxMin(D.sunset) / 60) : 19;
+  if (d === W.local_date && W.local_hour != null) sh = Math.max(sh, W.local_hour);
+  const n = Math.max(1, Math.ceil(minutes / 60)), avail = Math.max(0, eh - sh);
+  if (avail < n) {                                         // not enough daylight for the ride
+    const w = avail ? _wxEval(W, d, sh, avail) : { s: sh, e: sh, rain: 0, pop: null, tmin: null, tmax: null, wind: null, gust: null, reasons: [] };
+    return { ...w, reasons: ['dark', ...w.reasons], dark: true, avail, W, D };
+  }
+  let best = null;
+  for (let s = sh; s + n <= eh; s++) {
+    const w = _wxEval(W, d, s, n);
+    const key = [w.reasons.length, w.rain, w.gust || 0, Math.abs(s - 9)];
+    if (!best || _wxLess(key, best.key)) best = { ...w, key };
+  }
+  return { ...best, avail, W, D };
+}
+function _wxReasonText(w, minutes) {
+  const hrs = Math.max(1, w.e - w.s), dayMm = w.D && w.D.rain != null ? Math.round(w.D.rain) : null;
+  const r = { rain: `rain (${_wxN(w.rain)} mm even in the best ${hrs} h window${dayMm != null && dayMm > w.rain ? `, ${dayMm} mm over the day` : ''})`, ice: `ice risk (${Math.round(w.tmin)} °C and wet roads)`,
+              gust: `gusts up to ${Math.round(w.gust)} km/h`,
+              dark: `only about ${w.avail} h of daylight for a ${_fmtH(minutes * 60)} ride` };
+  return w.reasons.map(k => r[k]).join(', ');
+}
+// Indoor version of an outdoor endurance / long ride: same intent (steady Z2), 85–115 % of its TSS, at most 3 h.
+function _wxIndoor(s) {
+  if (!s || !s.dur) return null;
+  const ifv = s.dur <= 90 ? s.ifv : Math.min(0.73, (s.ifv || 0.68) + 0.05);
+  const tssOf = m => m / 60 * ifv * ifv * 100;
+  let dur = s.dur;
+  if (s.dur > 90) {
+    let bestD = null;
+    for (let m = 60; m <= Math.min(180, s.dur); m += 15) {
+      const r = tssOf(m) / (s.tss || tssOf(s.dur)), ok = r >= 0.85 && r <= 1.15;
+      if (!bestD || (ok && !bestD.ok) || (ok === bestD.ok && Math.abs(r - 0.9) < Math.abs(bestD.r - 0.9))) bestD = { m, r, ok };
+    }
+    dur = bestD ? bestD.m : s.dur;
+  }
+  const tss = Math.round(tssOf(dur));
+  return { minutes: dur, dur: _fmtH(dur * 60), tss, ifv, text: `${_fmtH(dur * 60)} indoors, steady Z2 (about ${tss} TSS)` };
+}
+const _wxIcon = w => w.reasons.includes('ice') ? 'ice' : w.reasons.includes('gust') ? 'wind' : w.reasons.includes('rain') || w.rain >= 1 || (w.pop != null && w.pop >= 60) ? 'rain'
+  : w.tmax != null && w.tmax >= WX.heat ? 'heat' : w.pop != null && w.pop >= 40 ? 'cloud' : 'sun';
+// Compact weather of one day for the plan (null without a forecast): numbers are those of the best riding window.
+function _wxDay(c, d, sess) {
+  const minutes = sess && sess.dur ? sess.dur : 120;
+  const w = _wxWindow(c, d, minutes);
+  if (!w) return null;
+  const D = w.D, bits = [];
+  if (w.tmin != null) bits.push(w.tmin === w.tmax || Math.round(w.tmin) === Math.round(w.tmax) ? `${Math.round(w.tmax)} °C` : `${Math.round(w.tmin)}–${Math.round(w.tmax)} °C`);
+  bits.push(w.rain >= 0.1 ? `rain ${_wxN(w.rain)} mm${w.pop != null ? ` (${Math.round(w.pop)} %)` : ''}` : 'dry');
+  if (w.wind != null) bits.push(`wind ${Math.round(w.wind)} km/h${w.gust != null && w.gust >= w.wind + 8 ? `, gusts ${Math.round(w.gust)}` : ''}`);
+  if (D.dl != null) bits.push(`${_wxN(D.dl)} h daylight`);
+  return { tmax: w.tmax, tmin: w.tmin, rain: _wxN(w.rain), pop: w.pop != null ? Math.round(w.pop) : null,
+           wind: w.wind, gust: w.gust, dayTmax: D.tmax, dayTmin: D.tmin, dayRain: D.rain, dl: D.dl, sunrise: D.sunrise, sunset: D.sunset,
+           from: w.dark ? null : _wxHH(w.s), to: w.dark ? null : _wxHH(w.e), reasons: w.reasons, minutes, heat: w.tmax != null && w.tmax >= WX.heat,
+           icon: _wxIcon(w), line: bits.join(' · '), alert: null, alt: null, moved: null };
+}
+
+function _raceSess(c, e, mode) {
+  const dur = Math.round(e.hours * 60), easy = mode === 'easy';
+  const ifv = easy ? 0.68 : e.ifv, tss = Math.round(dur / 60 * ifv * ifv * 100);
+  const L = _lthr(c);
+  const what = [`${e.prio} ${EV_LABEL[e.sport]}`, `${e.est ? '≈ ' : ''}${_fmtH(dur * 60)}`, e.km ? `${Math.round(e.km)} km` : null,
+                e.elev ? `${Math.round(e.elev)} m climbing` : null].filter(Boolean).join(' · ');
+  let pace;
+  if (easy) pace = 'Ride it as an easy training ride (Z2, no racing): your A race comes first.';
+  else if (e.sport === 'tt') pace = 'Warm up 20–25 min with 2–3 × 1 min hard. Start at threshold, not above it, and empty the tank in the last quarter.';
+  else if (e.hours >= 2.5) pace = `Warm up 10–15 min easy. Start controlled: the first hour below threshold (${c._hr ? `heart rate under ${Math.round(L * 0.95)} bpm` : `under ${Math.round(c.ftp * 0.9)} W`}); long races are decided late.`;
+  else pace = 'Warm up 15–20 min with 2–3 short hard efforts, then race.';
+  return { code: 'RACE', base: 'RACE', name: e.name + (easy ? ' (easy)' : ''), zone: 'Race', zi: easy ? 1 : 4, dur, ifv, tss,
+           key: false, race: true, easy, sport: e.sport, prio: e.prio, pw: !c._hr && c.ftp && !easy ? `≈ ${Math.round(c.ftp * ifv)} W average (IF ${ifv.toFixed(2)})` : null,
+           hr: easy ? `< ${Math.round(L * 0.89)} bpm` : e.sport === 'tt' ? `${Math.round(L * 0.97)}–${Math.round(L * 1.02)} bpm`
+             : e.hours >= 2.5 ? `< ${Math.round(L * 0.95)} bpm in the first hour` : `${Math.round(L * 0.92)}–${L} bpm`,
+           desc: `${what}. ${pace} Fuelling: ${_fuel(e)}` };
+}
+// Day roles of one week (index → role) from all races that touch it: taper, opener, race, recovery.
+function _eventRoles(EV, days, ctl) {
+  const R = {}, dayEv = {};
+  const idx = Object.fromEntries(days.map((d, i) => [d, i]));
+  const set = (d, r) => {
+    const i = idx[d];
+    if (i === undefined) return;
+    const cur = R[i];
+    if (cur) {
+      const cr = EV_RANK[cur.ev.prio], nr = EV_RANK[r.ev.prio];
+      if (cur.role === 'race' && r.role !== 'race' && cr >= nr) return;     // a race day is never turned into taper / recovery of an equal or lower race
+      if (r.role !== 'race' && nr < cr) return;                              // a lower-priority race never overrides a higher one
+      if (r.role !== 'race' && cur.role !== 'race' && nr === cr && cur.role === 'opener') return;
+    }
+    R[i] = r;
+  };
+  const order = [...EV].sort((a, b) => EV_RANK[a.prio] - EV_RANK[b.prio] || a.date.localeCompare(b.date));
+  for (const e of order) {
+    const m = _evMode(e, EV, ctl), at = n => _addDays(e.date, n);
+    if (idx[e.date] !== undefined) (dayEv[idx[e.date]] = dayEv[idx[e.date]] || []).push({ e, m });
+    if (e.prio === 'A') {
+      set(at(0), { role: 'race', ev: e, m });
+      set(at(-1), { role: 'opener', ev: e });
+      set(at(-2), { role: 'rest', ev: e });
+      set(at(-3), { role: 'tkey', ev: e });
+      set(at(-4), { role: 'easy', ev: e, min: 60 });
+      const n = _recDays(e, ctl);
+      for (let k = 1; k <= n; k++) set(at(k), { role: k === 1 ? 'rest' : 'recovery', ev: e, post: true, n, k });
+    } else if (m.mode === 'easy') {
+      set(at(0), { role: 'race', ev: e, m });
+    } else if (e.prio === 'B') {
+      set(at(0), { role: 'race', ev: e, m });
+      if (m.mode === 'normal') {
+        set(at(-1), { role: 'opener', ev: e });
+        for (let k = 2; k <= _miniTaper(e); k++) set(at(-k), { role: 'easy', ev: e, min: k === 2 ? 45 : 60 });
+      }
+      const n = m.mode === 'taper' ? 1 : _recDays(e, ctl);
+      for (let k = 1; k <= n; k++) set(at(k), { role: k === 1 && n >= 2 ? 'rest' : 'recovery', ev: e, post: true, n, k });
+    } else {
+      set(at(0), { role: 'race', ev: e, m });
+      set(at(1), { role: 'recovery', ev: e, post: true, n: 1, k: 1 });
+    }
+  }
+  return { R, dayEv };
+}
+
+// Long-ride day (B59, feedback long_day): the week template with Saturday's session (the long one) on day L
+// (0 = Monday). The day after it is easy, the two key sessions stay apart and never follow the long ride.
+function _tmpl(T, L) {
+  if (L == null || L === 5) return T;
+  const rest = T.filter((x, i) => i !== 5), out = Array(7).fill(null);
+  const take = pred => { const k = rest.findIndex(pred); return k < 0 ? null : rest.splice(k, 1)[0]; };
+  const isK = x => x === 'K' || x === 'OPEN';
+  out[L] = T[5];
+  if (L + 1 < 7) out[L + 1] = take(x => x === 'REC') || take(x => x === 'REST') || take(x => !isK(x));
+  for (const i of [1, 3, 2, 4, 5, 0, 6]) {
+    if (out[i] || !rest.some(isK) || (i > 0 && isK(out[i - 1])) || (i < 6 && isK(out[i + 1]))) continue;
+    out[i] = take(isK);
+  }
+  if (rest.includes('REST')) { const i = [0, 4, 2, 6, 3, 1, 5].find(x => !out[x]); if (i !== undefined) out[i] = take(x => x === 'REST'); }
+  for (let i = 0; i < 7; i++) if (!out[i]) out[i] = rest.shift() || 'REST';
+  return out;
+}
+const _KEYC = ['VO2', 'THR', 'SST'];
+function _coachPlan(c, S, acts, weeks, d6) {
+  const today = S.today, mon = _mondayOf(today);
+  const days = [...Array(7)].map((_, i) => _addDays(mon, i));
+  const FB = _feedback(c);
+  const cap = days.map(d => FB.cap(d));
+  const ill = days.map(d => FB.illness(d));
+  const isIll = i => ill[i] === 'neck' || ill[i] === 'body';
+  const changes = [];
+  const st = S.byDate[_addDays(mon, -1)];
+  const ctl0 = st.ctl, tsb0 = st.ctl - st.atl;
+  let a7 = 0, a28 = 0;
+  let nB = 0;                                               // days you blocked (B59) among the last 28
+  for (let i = 1; i <= 28; i++) {
+    const d = _addDays(mon, -i), t = (S.byDate[d] || { tss: 0 }).tss; if (i <= 7) a7 += t; a28 += t;
+    if (FB.blocked(d) || ['neck', 'body'].includes(FB.illness(d))) nB++;
+  }
+  // After a break you reported (blocked days, or days you were ill), the chronic load is the average of the days you could train: a holiday must not
+  // make the first normal week look like a load spike (or the week before it like a safe one).
+  const acwr0 = nB >= 3 ? (28 - nB >= 7 && a28 > 0 ? a7 / (a28 / (28 - nB) * 7) : 1) : a28 > 0 ? a7 / (a28 / 4) : 1;
+  const past = weeks.filter(w => w.mon < mon).sort((a, b) => b.mon.localeCompare(a.mon));
+  let builds = 0; for (const w of past) { if (w.dCtl != null && w.dCtl >= 2) builds++; else break; }
+
+  let type;
+  if (tsb0 < -25 || acwr0 > 1.5 || builds >= 3) type = 'recovery';
+  // A projected week (B59) carries the planned fatigue of the build block, so the build goes on down to TSB −20 (the
+  // Coach tab: −12, which also catches fatigue nobody planned), and up to ACWR 1.5: the ramp guard below holds its
+  // load so the ratio stays in the safe band, instead of flipping the week to maintain.
+  else if (c._proj ? tsb0 > -20 : tsb0 > -12 && acwr0 <= 1.3) type = 'build';
+  else type = 'maintain';
+  // Health check as of Monday: a clearly suppressed HRV trend makes the week one step easier.
+  const Rw = _readiness(c, mon);
+  let healthDowngrade = false;
+  // (not on weak evidence: a low-confidence reading does not change the week)
+  if (Rw.hasData && Rw.confidence !== 'low' && (Rw.level === 'r' || Rw.hrvState === 'r') && type !== 'recovery') {
+    type = type === 'build' ? 'maintain' : 'recovery';
+    healthDowngrade = true;
+  }
+  // Trend early warning (B45): HRV, resting HR and sleep drifting the wrong way together. Conservative:
+  // only a build week becomes a maintain week (never stronger), and the note says so.
+  const TRw = c._proj ? { warning: null } : _trends(c, mon);      // a projected week (B59) has no health data
+  let trendDowngrade = false;
+  if (TRw.warning && type === 'build' && !healthDowngrade) { type = 'maintain'; trendDowngrade = true; }
+  // Being ill this week overrides the load logic: easy week, intervals only once you're back.
+  const illToday = FB.illness(today);
+  let illDowngrade = false;
+  if ((illToday || ill.some(x => x === 'body') || ill.filter(x => x === 'neck').length >= 3) && type !== 'recovery') {
+    type = 'recovery';
+    illDowngrade = true;
+  }
+  // only the easy days after an illness this week (no symptoms): the week is the re-entry after being ill
+  const illReentry = illDowngrade && !ill.some(x => x === 'neck' || x === 'body') && (illToday === 'return' || ill.includes('return'));
+  // Races (B08): the season phase and the races around this week shape it. Safety rules stay on top:
+  // illness and deep fatigue still win; A races win over B and C races.
+  const EV = c._events || [], evOn = EV.length > 0, PH = c._phase || null;
+  const ER = evOn ? _eventRoles(EV, days, ctl0) : { R: {}, dayEv: {} };
+  let wp = null;
+  if (evOn) {
+    const sun = days[6];
+    const aWeek = EV.find(e => e.prio === 'A' && e.date >= mon && e.date <= sun);
+    const aNext = EV.find(e => e.prio === 'A' && e.date > sun && _span(sun, e.date) <= _taperDays(e));
+    const aLast = EV.filter(e => e.prio === 'A' && e.date < mon).pop();
+    if (aWeek) wp = { key: aWeek.date >= today ? 'race' : 'recovery', ev: aWeek };
+    else if (aNext) wp = { key: 'taper', ev: aNext };
+    else if (aLast && _span(aLast.date, today) <= _recDays(aLast, ctl0)) wp = { key: 'recovery', ev: aLast };
+    else if (PH && ['base', 'build', 'peak'].includes(PH.key)) wp = { key: PH.key, ev: PH.ev };
+    if (wp) {
+      if (wp.key === 'race' || wp.key === 'taper') { if (!illDowngrade) type = 'taper'; }
+      else if (wp.key === 'recovery') type = 'recovery';
+      else if (wp.key === 'peak' && !illDowngrade && !healthDowngrade && !trendDowngrade && tsb0 >= -25 && acwr0 <= 1.5) type = 'peak';
+    }
+  }
+  // Season plan inputs (B59): a week you marked easy becomes a recovery week (race and taper weeks stay); after a
+  // break of 7 days or more (3 when ill) the next week is a re-entry week: at most a maintain week, one key session.
+  const userEasy = FB.easyWeeks.has(mon) && ['build', 'maintain', 'peak'].includes(type);
+  if (userEasy) type = 'recovery';
+  const reentry = FB.blocks.filter(b => (b.days >= 7 || (b.reason === 'illness' && b.days >= 3)) &&
+                                        b.to >= _addDays(mon, -7) && b.to < days[6]).pop() || null;
+  const reentryOn = !!reentry && (type === 'build' || type === 'peak');
+  if (reentryOn) type = 'maintain';
+  const blockedN = days.filter(d => FB.blocked(d)).length;
+  const emph = wp ? EV_EMPH[wp.ev.sport] : null;
+  const dayName = d => _DNL[new Date(d + 'T12:00:00').getDay()];
+  const evDay = d => (d >= mon && d <= days[6]) ? dayName(d) : (d < mon && d >= _addDays(mon, -7)) ? `last ${dayName(d)}`
+                   : (d > days[6] && d <= _addDays(days[6], 7)) ? `next ${dayName(d)}` : _fmtDay(d);
+  const why = [];
+  why.push(`Start of week: fitness (CTL) ${ctl0.toFixed(0)}, form (TSB) ${_sgn(tsb0, 0)}, ACWR ${acwr0.toFixed(2)}` +
+           (builds ? `, ${builds} build week${builds > 1 ? 's' : ''} in a row.` : '.'));
+  if (type === 'recovery') {
+    const r = [];
+    if (builds >= 3) r.push(`${builds} build weeks in a row: time to absorb the work`);
+    if (tsb0 < -25) r.push(`form is deep (TSB ${tsb0.toFixed(0)})`);
+    if (acwr0 > 1.5) r.push(`last week's load spiked (ACWR ${acwr0.toFixed(2)})`);
+    if (userEasy && !illDowngrade) {
+      why.push('**Recovery week**: you marked this week as easy. About 40% less load, no hard intervals, short openers only.');
+    } else if (wp && wp.key === 'recovery' && !illDowngrade) {
+      const n = _recDays(wp.ev, ctl0);
+      why.push(`**Recovery week** after ${wp.ev.name} (${evDay(wp.ev.date)}): ${n} easy days first (expected race load ≈ ${wp.ev.tss} TSS against fitness ${ctl0.toFixed(0)}), no intervals until your legs have recovered.`);
+    } else if (illDowngrade || !r.length) {
+      const sev = illToday || (ill.includes('body') ? 'body' : 'neck');
+      why.push(sev === 'body'
+        ? '**Recovery week**: you reported fever or symptoms below the neck. Rest completely until you feel well again, then ease back in.'
+        : sev === 'neck'
+        ? '**Recovery week**: you reported cold symptoms above the neck. Easy riding at most until you feel well again; no intervals, no core.'
+        : "**Recovery week**: you're getting back from being ill. A few easy days first; intervals return once your body has caught up.");
+    } else {
+      why.push(`**Recovery week**: ${r.join(', ')}. About 40% less load, no hard intervals, short openers only.`);
+    }
+  } else if (type === 'build' && wp && wp.key === 'build') {
+    why.push(`**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +4 fitness points. Focus for ${wp.ev.name}: ${emph.text}.`);
+  } else if (type === 'build') {
+    why.push(`**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.`);
+  } else if (type === 'peak') {
+    why.push(`**Peak week**: race-like quality for ${wp.ev.name} (${emph.text}) at a steady load (about +1 fitness point)${builds >= 3 ? `; no extra recovery week after ${builds} build weeks, because the taper starting ${_fmtDay(_addDays(wp.ev.date, -_taperDays(wp.ev)))} does that job` : ''}.`);
+  } else if (type === 'taper') {
+    why.push(wp.key === 'race'
+      ? `**Race week**: ${wp.ev.name} on ${evDay(wp.ev.date)}. Volume down by about half while the intensity stays: one short, sharp session, a rest day two days before and an opener the day before.`
+      : `**Taper week**: ${wp.ev.name} on ${_fmtDay(wp.ev.date)}. Volume about 30% lower while the intensity stays (short versions of the key sessions), no long ride.`);
+  } else {
+    why.push(reentryOn
+      ? `**Re-entry week** after your ${reentry.days}-day break (${BLOCK_LABEL[reentry.reason].toLowerCase()}, ${_fmtDay(reentry.from, 'dm')}–${_fmtDay(reentry.to, 'dm')}): hold the load at about your current fitness with one key session. The build continues next week.`
+      : healthDowngrade
+      ? `**Maintain week**: the training load alone would allow a build, but your recovery markers on Monday were low: ${Rw.summary.replace(/\.$/, '')}. Hold the load steady this week.`
+      : trendDowngrade
+      ? `**Maintain week**: the training load alone would allow a build, but your recovery trends have drifted the wrong way together. Hold the load steady this week.`
+      : `**Maintain week**: some fatigue is on board (TSB ${tsb0.toFixed(0)}${acwr0 > 1.3 ? `, ACWR ${acwr0.toFixed(2)}` : ''}). Hold the load steady and keep the quality.`);
+  }
+  if (TRw.warning && ['build', 'maintain', 'recovery'].includes(type)) why.push(`Trend warning: ${TRw.warning.text}`);
+  if (trendDowngrade && type === 'maintain') changes.push('Held at a maintain week instead of a build week: HRV, resting heart rate or sleep have drifted the wrong way together (see Trends).');
+  if (healthDowngrade && type === 'recovery') why.push(`Recovery markers on Monday were low as well: ${Rw.summary.replace(/\.$/, '')}.`);
+  if (PH && PH.key !== 'recovery')
+    why.push(`Season: **${PH.label}**, ${PH.daysToRace === 0 ? 'race day' : `${PH.weeksToRace} week${PH.weeksToRace === 1 ? '' : 's'} to`} ${PH.ev.name} (A race, ${_fmtDay(PH.ev.date)}).` +
+             (PH.key === 'base' ? ' Aerobic base first: steady endurance volume and long rides; race-specific work starts about 10 weeks out.' : ''));
+  else if (PH && PH.next) why.push(`Next A race: ${PH.next.name} on ${_fmtDay(PH.next.date)}.`);
+  if (evOn && c._runFocus) why.push('Your A race is a run: targets by heart rate. Run at least two of the endurance days (same heart-rate zones; your running threshold HR is usually 5–10 bpm higher than on the bike).');
+  for (const i of Object.keys(ER.dayEv)) for (const { e, m } of ER.dayEv[i]) {
+    if (e.prio === 'A' || days[i] < today) continue;
+    const wd = evDay(e.date);
+    if (m.mode === 'easy') why.push(`${e.name} (${e.prio} race, ${wd}) is ${m.g >= 0 ? `${m.g} day${m.g === 1 ? '' : 's'} before` : `${-m.g} day${m.g === -1 ? '' : 's'} after`} your A race ${m.a.name}: ride it easy or skip it, the A race comes first.`);
+    else if (m.mode === 'taper') why.push(`${e.name} (${e.prio} race, ${wd}) falls into the taper for ${m.a.name}: it is the last hard effort, with one easy day after.`);
+    else if (e.prio === 'B') { const n = _recDays(e, ctl0); why.push(`${e.name} (B race, ${wd}): ${_miniTaper(e)} lighter days with an opener before it, ${n} easy day${n === 1 ? '' : 's'} after.`); }
+    else why.push(`${e.name} (C race, ${wd}) counts as a hard training day: no taper, no intervals the day before or after.`);
+  }
+  const commuteWk = past.slice(0, 4).reduce((x, w) => x + w.tssCommute, 0) / Math.max(1, Math.min(4, past.length));
+  let target = Math.max(3.5 * ctl0, 7 * (ctl0 + 6 * ({ build: 3, maintain: 0, recovery: -4 }[type] || 0)));
+  const raceTssWk = Object.keys(ER.R).filter(i => ER.R[i].role === 'race' && days[i] >= today)
+    .reduce((x, i) => x + _raceSess(c, ER.R[i].ev, ER.R[i].m && ER.R[i].m.mode).tss, 0);
+  if (type === 'taper') target = 7 * ctl0 * (wp.key === 'race' ? 0.5 : 0.7) + raceTssWk;
+  else if (type === 'peak') target = Math.max(3.5 * ctl0, 7 * (ctl0 + 6 * 1));
+  else if (type === 'build' && wp && wp.key === 'build') target = Math.max(3.5 * ctl0, 7 * (ctl0 + 6 * 4));
+  // blocked days (B59) are not made up on the other days: the target shrinks with the days left (races stay)
+  if (blockedN) {
+    target = (target - raceTssWk) * (7 - blockedN) / 7 + raceTssWk;
+    why.push(`${blockedN} day${blockedN === 1 ? '' : 's'} blocked this week (${[...new Set(days.map(d => FB.blocked(d)).filter(Boolean).map(b => BLOCK_LABEL[b.reason].toLowerCase()))].join(', ')}): ` +
+             `the target is scaled to the ${7 - blockedN} day${blockedN === 6 ? '' : 's'} left, nothing is made up later.`);
+  }
+  // Ramp guard for projected weeks (B59): a build week may not lift next Monday's load ratio (ACWR, counted as above
+  // over the days you could train) past 1.25, so the following week can build again instead of flipping to maintain.
+  // Floor: 3.5 × CTL, the engine's minimum. (The Coach tab checks ACWR only at the start of the week.)
+  let rampCapped = false;
+  if (c._proj && (type === 'build' || type === 'peak')) {
+    let A = 0, D = 7;                                         // the last 21 days you could train + this week
+    for (let i = 1; i <= 21; i++) {
+      const d = _addDays(mon, -i);
+      if (FB.blocked(d) || ['neck', 'body'].includes(FB.illness(d))) continue;
+      A += (S.byDate[d] || { tss: 0 }).tss; D++;
+    }
+    const R = 1.25, k = R * 7 / D;                            // target ≤ k × (A + target)
+    const capT = k < 1 ? Math.max(7 * ctl0, k * A / (1 - k)) : Infinity;
+    if (target > capT) { target = capT; rampCapped = true; why.push('Load held so it rises gradually from your recent weeks (load ratio at most 1.25).'); }
+  }
+  let trainTarget = Math.max(0, target - commuteWk);
+
+  let keys = type === 'recovery' ? [] : (d6.high != null && d6.high > 0.15 ? ['THR', 'VO2'] : ['VO2', 'THR']);
+  const evKeys = !!(emph && type !== 'recovery' && ['build', 'peak', 'taper', 'race'].includes(wp.key) && (type !== 'maintain' || wp.key === 'build'));
+  if (evKeys) {
+    const k = emph[wp.key === 'build' ? 'build' : 'peak'] || keys;
+    keys = wp.key === 'race' ? [k[1]] : [...k];
+  }
+  if (reentryOn) keys = [keys.includes('SST') ? 'SST' : 'THR'];      // re-entry: one key session, no VO2max yet
+  if (d6.low != null) {
+    const mix = `Your last 6 weeks: ${_pct(d6.low)} easy, ${_pct(d6.mid)} Z3, ${_pct(d6.high)} Z4+ (target about 80 / 10 / 10).`;
+    const cap = c._hr ? `${Math.round(_lthr(c) * 0.89)} bpm` : `${Math.round(c.ftp * 0.75)} W / ${Math.round(_lthr(c) * 0.89)} bpm`;
+    const unstr = d6.unstructured > 0.35
+      ? ` ${_pct(d6.unstructured)} of your Z4+ time came from unstructured outdoor riding (surges, climbs, group pace), not from planned intervals.` : '';
+    if (d6.mid > 0.20) why.push(`${mix} That is a lot of grey-zone riding. Keep endurance days strictly below ${cap} and put the intensity into the key sessions.${unstr}`);
+    else if (d6.high > 0.15 && d6.low < 0.75) why.push(`${mix} Too much hard riding for the volume.${unstr} The weekend ride is planned as true Z2: stay below ${cap}, even on climbs and in a group.`);
+    else if (d6.high < 0.08) why.push(`${mix} Little high-intensity work, so this week includes ${evKeys && !keys.includes('VO2') ? 'race-specific intervals' : 'a VO2max session'}.`);
+    else if (d6.low >= 0.75) why.push(`${mix} Good balance; keep it.`);
+    else why.push(`${mix} The easy share is a little low: keep endurance days below ${cap}.`);
+  }
+
+  const wk = acts.filter(a => a.date >= mon && a.date <= days[6]);
+  const doneTrain = wk.filter(a => a.kind === 'training');
+  const doneTss = wk.reduce((x, a) => x + a.tss, 0);
+  const doneTrainTss = doneTrain.reduce((x, a) => x + a.tss, 0);
+  const KMAP = { 'VO2max / intervals': 'VO2', 'Threshold / sweet spot': 'THR', 'Hard mixed ride': 'VO2', 'Hard ride': 'THR' };
+  const hardIdx = new Set();
+  days.forEach((d, i) => {
+    const t = doneTrain.filter(a => a.date === d);
+    if (t.some(a => _classify(a, c).key) || t.reduce((x, a) => x + a.tss, 0) >= 1.8 * ctl0) hardIdx.add(i);
+  });
+  doneTrain.forEach(a => {
+    const k = KMAP[_classify(a, c).type];
+    if (!k || !keys.length) return;
+    let j = keys.indexOf(k);
+    if (j < 0 && (k === 'SST' || k === 'THR')) j = keys.findIndex(x => x === 'THR' || x === 'SST');
+    if (j < 0) j = keys.length - 1;
+    keys.splice(j, 1);
+  });
+
+  // FTP test (B09): low confidence in the estimate, and nothing (race, taper, illness) in the way
+  const FI = c._ftpInfo;
+  c._ftpTest = false;
+  let testWhy = null, testSkip = null;
+  if (FI && FI.source === 'auto' && FI.confidence === 'low' && c.ftp) {
+    const blk = _testBlock(c, mon, today, type, wp, ill.concat([illToday]));
+    if (blk) testSkip = blk;
+    else if (keys.includes('THR')) {
+      c._ftpTest = true;
+      testWhy = `**FTP test** instead of the threshold intervals: your last hard effort was ${FI.ageText}, ` +
+                `so your FTP of ${FI.ftp} W is a guess and all power targets depend on it. A 20-minute test gives a real number.`;
+    }
+  }
+  let T = type === 'recovery' ? ['REST', 'OPEN', 'END60', 'REST', 'REC', 'END120', 'END60']
+          : type === 'build'    ? ['REST', 'K', 'END75', 'K', 'REC', 'LONG180', 'END90']
+          :                       ['REST', 'K', 'END60', 'K', 'REST', 'LONG150', 'END60'];
+  if (type === 'taper') T = ['REST', 'K', 'END60', 'K', 'REC', 'END120', 'END60'];
+  else if (type === 'peak') {
+    const h = wp.ev.hours, simLong = emph.long && h >= 3;
+    T = ['REST', 'K', 'END75', 'K', 'REC', simLong ? `LONG${Math.min(300, Math.max(180, Math.round(h * 60 * 0.8 / 30) * 30))}` : wp.ev.sport === 'tt' ? 'LONG150' : 'LONG180', 'END60'];
+  } else if (type === 'build' && wp && wp.key === 'build' && emph.long && wp.ev.hours >= 4) T = ['REST', 'K', 'END75', 'K', 'REC', 'LONG210', 'END90'];
+  if (FB.longDay != null) T = _tmpl(T, FB.longDay - 1);       // your long-ride day (B59)
+  const todayIdx = days.indexOf(today);
+  const firstPlan = doneTrain.some(a => a.date === today) ? todayIdx + 1 : todayIdx;
+  const slots = days.map((d, i) => i >= firstPlan ? (T[i] === 'K' ? 'END60' : T[i]) : null);
+  const adj = {};
+  const add = (i, t) => { adj[i] = adj[i] ? `${adj[i]} ${t}` : t; };
+  // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
+  c._kf = {};
+  const rated = {};
+  const KTYPE = { 'VO2max / intervals': 'VO2', 'Threshold / sweet spot': 'THR', 'Hard ride': 'THR' };
+  acts.filter(a => a.kind === 'training' && a.date >= _addDays(today, -21) && FB.rpe[a.id] != null)
+      .sort((x, y) => x.date.localeCompare(y.date))
+      .forEach(a => {
+        const k = KTYPE[_classify(a, c).type];
+        if (!k) return;
+        const v = FB.rpe[a.id];
+        const f = { 1: 1.03, 2: 1.02, 3: 1, 4: 1, 5: 0.97 }[v] || 1;
+        c._kf[k] = f; if (k === 'THR') c._kf.SST = f;
+        rated[k] = { a, v }; if (k === 'THR') rated.SST = rated[k];
+      });
+  // Planned vs done (B07): a session that fell short keeps or lowers the targets (never above what the rating says)
+  const CR = _compReact(c, today);
+  for (const k of ['VO2', 'THR']) {
+    const r = CR.fam[k];
+    if (!r || r.f == null) continue;
+    const f = Math.min(c._kf[k] != null ? c._kf[k] : 1, r.f);
+    c._kf[k] = f; if (k === 'THR') c._kf.SST = f;
+  }
+  let easyNoted = false;
+  // Race days and the days around them (taper, opener, recovery) are fixed; key sessions and the
+  // long ride are planned around them. Each fixed day says why.
+  const locked = [], shortDays = new Set(), raceS = {}, rnote = {}, offTxt = {};
+  const offWhy = i => { const b = FB.blocked(days[i]); return b ? BLOCK_WHY[b.reason] : FB.skips.has(days[i]) ? 'skipped' : 'no time'; };
+  const role = i => (i >= 0 && i < 7 && ER.R[i]) || null;
+  const radd = (i, t) => { rnote[i] = t; };                 // the race note of a fixed day; dropped if illness or time change the day
+  for (let i = firstPlan; i < 7 && evOn; i++) {
+    const r = role(i);
+    if (r) {
+      const e = r.ev, rd = evDay(e.date), me = dayName(days[i]);
+      locked[i] = true;
+      if (r.role === 'race') {
+        slots[i] = 'RACE'; raceS[i] = _raceSess(c, e, r.m && r.m.mode);
+        if (e.prio !== 'A' && r.m.mode !== 'easy' && keys.length) {       // a B or C race is this week's hard session
+          const j = keys.indexOf(EV_EMPH[e.sport].tkey); keys.splice(j >= 0 ? j : keys.length - 1, 1);
+        }
+      }
+      else if (r.role === 'opener') { slots[i] = 'PRE'; radd(i, `${me} is short with a few openers because of ${rd}'s race: sharp legs, no fatigue.`); }
+      else if (r.role === 'rest') { slots[i] = 'REST'; radd(i, r.post ? `Rest day after ${rd}'s race.` : `${me} is a rest day: ${rd}'s race comes first.`); }
+      else if (r.role === 'easy') { slots[i] = `END${r.min}`; radd(i, `${me} is short and easy because of ${rd}'s race.`); }
+      else if (r.role === 'recovery') { slots[i] = r.k <= 2 ? 'REC' : 'END60'; radd(i, `Recovery after ${rd}'s race (easy day ${r.k} of ${r.n}): no intervals.`); }
+      else if (r.role === 'tkey') {
+        const k = EV_EMPH[e.sport].tkey, j = keys.indexOf(k);
+        slots[i] = k; shortDays.add(i);
+        if (j >= 0) keys.splice(j, 1);
+        radd(i, `Short and sharp: the intensity stays while the volume drops for ${rd}'s race.`);
+      }
+    }
+    for (const { e, m } of ER.dayEv[i] || []) {
+      if (e.prio === 'A') continue;
+      if (m.mode === 'easy') add(i, `${e.name} is too close to your A race (${m.a.name}): ride it easy or skip it.`);
+      else if (m.mode === 'taper') add(i, `${e.name} is the last hard effort of your taper for ${m.a.name}.`);
+      else if (e.prio === 'C') add(i, `${e.name} (C race) is this week's hard day: race it as training, no taper.`);
+    }
+  }
+  // Illness and "no time" come first: those days can't hold a planned session.
+  for (let i = firstPlan; i < 7; i++) {
+    if (ill[i] === 'body') {
+      if (slots[i] === 'RACE') add(i, `No racing with fever or chest symptoms: skip ${raceS[i].name}.`);
+      delete rnote[i]; slots[i] = 'REST'; add(i, 'Unwell: rest. With fever or chest symptoms, no training at all.');
+    }
+    else if (ill[i] === 'neck') {
+      if (slots[i] === 'RACE') add(i, 'Cold symptoms: only start if they stay above the neck and you feel fine on race morning; otherwise ride easy or skip it.');
+      else { if (slots[i] !== 'REST') slots[i] = 'REC'; delete rnote[i]; add(i, 'Cold symptoms: an easy spin at most. Stop if you feel worse.'); }
+    }
+    else if (ill[i] === 'return') {
+      if (/^LONG/.test(slots[i])) slots[i] = 'END90';
+      else if (['VO2', 'THR', 'SST'].includes(slots[i])) { slots[i] = 'END60'; delete rnote[i]; }
+      add(i, 'Getting back after being ill: keep it easy today.');
+    }
+    const bl = FB.blocked(days[i]), sk = !bl && FB.skips.has(days[i]);
+    if (cap[i] === 0 && slots[i] === 'RACE' && bl)
+      add(i, `${raceS[i].name} falls inside your ${bl.reason === 'other' ? 'blocked days' : BLOCK_LABEL[bl.reason].toLowerCase() + ' block'}: races stay in the plan. Remove the race if you won't start.`);
+    if (cap[i] === 0 && slots[i] !== 'RACE') {
+      if (slots[i] !== 'REST') delete rnote[i];
+      if (bl) { delete rnote[i]; add(i, `${BLOCK_LABEL[bl.reason]} (${_fmtDay(bl.from, 'dm')}–${_fmtDay(bl.to, 'dm')}): no training planned.`); offTxt[i] = `${BLOCK_LABEL[bl.reason]}: no training planned.`; }
+      else if (sk) { if (slots[i] !== 'REST') { add(i, 'Skipped as you asked: rest day.'); changes.push(`${_fmtDay(days[i])}: skipped as you asked.`); } offTxt[i] = 'Skipped as you asked: rest day.'; }
+      else if (slots[i] !== 'REST') { add(i, 'You have no time today: rest day.'); changes.push(`${_fmtDay(days[i])}: no time, so it's a rest day.`); }
+      slots[i] = 'REST';
+    }
+  }
+  for (let i = firstPlan + 1; i < 7 && evOn; i++) {         // no time on the opener day: open the day before
+    const r = role(i);
+    if (!r || r.role !== 'opener' || cap[i] !== 0 || ill[i]) continue;
+    const j = i - 1;
+    if (locked[j] && slots[j] === 'REST' && cap[j] !== 0 && !ill[j] && role(j) && !role(j).post) {
+      slots[j] = 'PRE'; delete rnote[j];
+      add(j, `Opener moved here: no time on ${dayName(days[i])}. Still fine two days before the race.`);
+      changes.push(`Opener moved to ${_fmtDay(days[j])} (no time on ${_fmtDay(days[i])}).`);
+    }
+  }
+  const keyMin = k => _sess(c, k, 1, 1, true).dur;
+  const keyOk = (i, k) => !ill[i] && !locked[i] && (cap[i] == null || cap[i] >= keyMin(k));
+  const blockedK = [];
+  for (let i = firstPlan; i < 7; i++) if (T[i] === 'K' && !locked[i] && !keyOk(i, 'VO2')) blockedK.push(i);
+  const isRace = i => slots[i] === 'RACE' && raceS[i] && raceS[i].zi === 4;
+  const isHard = i => hardIdx.has(i) || ['VO2', 'THR', 'SST'].includes(slots[i]) || isRace(i);
+  const bigIdx = new Set(days.map((d, i) => doneTrain.filter(a => a.date === d).reduce((x, a) => x + a.tss, 0) >= 1.8 * ctl0 ? i : -1));
+  const isBig = i => bigIdx.has(i) || /^LONG/.test(slots[i] || '') || isRace(i);
+  // Where can key session k go (days in 'order')? An easy day that isn't next to another hard day,
+  // or the long ride's day, with the long ride moved to a later day that has the time. Long after
+  // intervals is a classic weekend block; intervals the day after a long ride are not.
+  const placeKey = (k, order) => {
+    const j = order.find(i => /^(END|REC)/.test(slots[i]) && keyOk(i, k) && !isHard(i - 1) && !isHard(i + 1) && !isBig(i - 1));
+    if (j !== undefined) return { j };
+    for (const i of order) {
+      if (!/^LONG/.test(slots[i] || '') || !keyOk(i, k) || isHard(i - 1) || isBig(i - 1)) continue;
+      const m = [...Array(7).keys()].find(x => x > i && /^END/.test(slots[x]) && !ill[x] && !locked[x] && (cap[x] == null || cap[x] >= 150) &&
+                                              !isHard(x + 1));
+      if (m === undefined) continue;
+      slots[m] = slots[i];
+      add(m, `Long ride moved here to make room for the ${_lc(_sess(c, k).name)} on ${_fmtDay(days[i])}.`);
+      changes.push(`Long ride moved to ${_fmtDay(days[m])} to make room for the ${_lc(_sess(c, k).name)}.`);
+      return { j: i, long: m };
+    }
+    return null;
+  };
+  const longIdx = () => [...Array(7).keys()].find(i => i >= firstPlan && /^LONG/.test(slots[i] || '') && !ill[i]);
+  // The long ride needs time: move it to a day that has it.
+  for (let i = firstPlan; i < 7; i++) {
+    if (!/^LONG/.test(slots[i]) || cap[i] == null || cap[i] >= 120) continue;
+    const j = [...Array(7).keys()].find(x => x >= firstPlan && x !== i && /^END/.test(slots[x]) && !ill[x] && !locked[x] &&
+                                         (cap[x] == null || cap[x] >= 150) && !isHard(x - 1) && !isHard(x + 1));
+    if (j !== undefined) {
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+      const why = cap[i] === 0 ? offWhy(i) : `only ${cap[i]} min`;
+      add(j, `Long ride moved here: ${why} on ${_fmtDay(days[i])}.`);
+      changes.push(`Long ride moved to ${_fmtDay(days[j])} (${why} on ${_fmtDay(days[i])}).`);
+    }
+  }
+
+  const notes = [];
+  for (const k of [...keys]) {
+    const pref = [];
+    for (let i = firstPlan; i < 7; i++) if (T[i] === 'K') pref.push(i);
+    for (let i = firstPlan; i < 7; i++) if (T[i] !== 'K') pref.push(i);
+    const pk = placeKey(k, pref), j = pk ? pk.j : undefined;
+    if (j !== undefined) {
+      slots[j] = k; keys.splice(keys.indexOf(k), 1);
+      if (T[j] !== 'K' && blockedK.length) {
+        const b = blockedK[0], why = ill[b] ? 'you were unwell' : cap[b] === 0 ? offWhy(b) : `only ${cap[b]} min`;
+        add(j, `Moved here: ${why} on ${_fmtDay(days[b])}.`);
+        changes.push(`${_sess(c, k).name} moved to ${_fmtDay(days[j])} (${why} on ${_fmtDay(days[b])}).`);
+      }
+    }
+  }
+  if (keys.length) {
+    const ks = keys.map(k => _sess(c, k).name).join(' and ');
+    if (ill.slice(firstPlan).some(x => x)) notes.push(`No ${ks} while you're unwell or getting back. It returns next week.`);
+    else {
+      const L = longIdx();
+      notes.push((blockedK.length ? `The ${ks} didn't fit around your available time without stacking hard days.`
+                                  : `No room left for the ${ks} without stacking hard days.`) +
+                 (L !== undefined ? ` If you feel good, put a short version into the long ride on ${_fmtDay(days[L])}: after a 30-min warm-up, 3 × 4 min hard with 4 min easy, then ride the rest in Z2.`
+                                  : ` Don't cram it in; next week's plan starts fresh.`));
+    }
+  }
+  // Your moves (B59, feedback move): the session swaps with the one on the target day, when the week stays safe:
+  // no two hard days in a row, no intervals the day after a long ride, no hard session the day before an A or B
+  // race, race days and the days around them fixed, the day must have the time. Otherwise the nearest day that
+  // works (with a note), or it stays where it was (with a note).
+  const userMoves = [];
+  const hardS = (sl, x) => x >= 0 && x < 7 && (x < firstPlan ? hardIdx.has(x) : _KEYC.includes(sl[x]) || (sl[x] === 'RACE' && raceS[x] && raceS[x].zi === 4));
+  const bigS = (sl, x) => x >= 0 && x < 7 && (x < firstPlan ? bigIdx.has(x) : /^LONG/.test(sl[x] || '') || (sl[x] === 'RACE' && raceS[x] && raceS[x].zi === 4));
+  const slotName = x => slots[x] === 'RACE' ? raceS[x].name : _sess(c, slots[x]).name;
+  const moveWhy = (i, j) => {
+    if (j < firstPlan) return 'that day has passed';
+    if (locked[j] || slots[j] === 'RACE') return 'race days and the days around a race are fixed';
+    const need = _sess(c, slots[i]).dur || 0;
+    if (ill[j] && slots[i] !== 'REST') return 'you are unwell that day';
+    if (need && cap[j] === 0) return offWhy(j) === 'no time' ? 'no time that day' : offWhy(j) === 'skipped' ? 'you skipped that day' : `that day is blocked (${offWhy(j)})`;
+    if (need && cap[j] != null && cap[j] < need) return `only ${cap[j]} min that day`;
+    const sl = slots.slice(); [sl[i], sl[j]] = [sl[j], sl[i]];
+    for (const x of [i - 1, i, j - 1, j]) if (hardS(sl, x) && hardS(sl, x + 1)) return 'it would put two hard days in a row';
+    for (const x of [i, j]) {
+      if (_KEYC.includes(sl[x]) && bigS(sl, x - 1)) return 'intervals never go the day after a long ride';
+      const n = role(x + 1);
+      if (hardS(sl, x) && n && n.role === 'race' && n.ev.prio !== 'C') return 'a hard session never goes the day before a race';
+    }
+    return null;
+  };
+  for (const mv of FB.moves) {
+    const i = days.indexOf(mv.from);
+    if (i < 0 || i < firstPlan || !slots[i]) continue;          // another week, or already past
+    const name = slotName(i), j0 = days.indexOf(mv.to);
+    const res = { id: mv.id, from: mv.from, to: mv.to, at: null, ok: false, note: null };
+    let why0 = j0 < 0 ? 'sessions move within their week only' : locked[i] || slots[i] === 'RACE' ? 'race days and the days around a race are fixed' : moveWhy(i, j0);
+    let j = why0 ? undefined : j0;
+    if (why0 && j0 >= 0 && !(locked[i] || slots[i] === 'RACE'))
+      j = [...Array(7).keys()].filter(x => x !== i && x !== j0 && x >= firstPlan).sort((a, b) => Math.abs(a - j0) - Math.abs(b - j0) || a - b)
+        .find(x => !moveWhy(i, x));
+    if (j !== undefined) {
+      const other = slots[j];
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+      res.at = days[j]; res.ok = true;
+      res.note = why0 ? `${name} moved to ${dayName(days[j])} instead of ${dayName(mv.to)}: ${why0}.`
+                      : `${name} moved to ${dayName(days[j])} as you asked.`;
+      add(j, res.note);
+      if (other !== 'REST') add(i, `${_sess(c, other).name} moved here from ${dayName(days[j])} to make room.`);
+      changes.push(res.note);
+    } else {
+      res.note = `${name} stays on ${dayName(mv.from)}, not moved to ${j0 >= 0 ? dayName(mv.to) : _fmtDay(mv.to)}: ${why0 || 'no other day works'}.`;
+      add(i, res.note);
+      changes.push(res.note);
+    }
+    userMoves.push(res);
+  }
+  // scale endurance volume so the week lands near the target
+  const remain = trainTarget - doneTrainTss;
+  let planned = 0, endT = 0, longT = 0;
+  const isShort = i => shortDays.has(i) || (type === 'taper' && ['VO2', 'THR', 'SST'].includes(slots[i]));
+  for (let i = firstPlan; i < 7; i++) {
+    if (slots[i] === 'RACE') { planned += raceS[i].tss; continue; }
+    const s0 = _sess(c, slots[i], 1, 1, isShort(i));
+    if (cap[i] != null && s0.dur > cap[i]) { planned += _fit(c, s0, cap[i], 1, 1).tss; continue; }   // fixed by your time
+    planned += s0.tss;
+    if (locked[i]) continue;                                                                          // fixed by a race
+    if (/^END/.test(slots[i])) endT += s0.tss; if (/^LONG/.test(slots[i])) longT += s0.tss;
+  }
+  const delta = remain - planned;
+  let fEnd = endT > 0 ? Math.min(1.3, Math.max(0.6, 1 + delta / endT)) : 1;
+  const delta2 = delta - endT * (fEnd - 1);
+  let fLong = longT > 0 ? Math.min(1.0, Math.max(0.75, 1 + delta2 / longT)) : 1;
+  if (delta2 > 40 && firstPlan > 0)
+    notes.push(`The week target is out of reach without cramming in the missed sessions. That's fine: consistency beats catching up.`);
+  if (remain <= 0) {
+    for (let i = firstPlan; i < 7; i++) if (!locked[i] && !offTxt[i]) slots[i] = (i % 2) ? 'REC' : 'REST';
+    notes.push('The weekly load target is already reached: only easy days from here.');
+  }
+  // Hours this week (B59, feedback hours_week): the week is fitted to the time, cutting the least important first:
+  // endurance volume to its minimum, then endurance days, recovery spins, short key sessions, the long ride
+  // (to 2 h at most), and finally a key session. Races stay.
+  const hoursCap = FB.hoursWeek(mon);
+  let hoursCut = null;
+  if (hoursCap != null) {
+    const budget = Math.max(0, hoursCap * 60 - doneTrain.reduce((x, a) => x + (a.mt || 0) / 60, 0));
+    const durOf = i => slots[i] === 'RACE' ? raceS[i].dur : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong).dur || 0;
+    const est = () => [...Array(7).keys()].filter(i => i >= firstPlan).reduce((x, i) => x + durOf(i), 0);
+    const cut = [];
+    const free = i => i >= firstPlan && !locked[i] && slots[i] !== 'RACE';
+    const steps = [
+      () => { if (fEnd > 0.6 || fLong > 0.75) { fEnd = Math.min(fEnd, 0.6); fLong = Math.min(fLong, 0.75); return 'E'; } },
+      () => { const i = [...Array(7).keys()].filter(x => free(x) && /^END/.test(slots[x])).sort((a, b) => durOf(b) - durOf(a))[0];
+              if (i !== undefined) { slots[i] = 'REST'; return `D${i}`; } },
+      () => { const i = [...Array(7).keys()].reverse().find(x => free(x) && (slots[x] === 'REC' || slots[x] === 'OPEN'));
+              if (i !== undefined) { slots[i] = 'REST'; return `D${i}`; } },
+      () => { const i = [...Array(7).keys()].find(x => free(x) && _KEYC.includes(slots[x]) && !isShort(x));
+              if (i !== undefined) { shortDays.add(i); return 'K'; } },
+      () => { const i = [...Array(7).keys()].find(x => free(x) && /^LONG/.test(slots[x]));
+              if (i !== undefined) { slots[i] = 'END120'; return 'L'; } },
+      () => { const i = [...Array(7).keys()].reverse().find(x => free(x) && _KEYC.includes(slots[x]));
+              if (i !== undefined) { const n = _lc(_sess(c, slots[i]).name); slots[i] = 'REST'; return `no ${n}`; } },
+    ];
+    for (let pass = 0, more = true; more && pass < 3; pass++) {   // a long ride cut to 2 h can still go in the next pass
+      more = false;
+      for (const st of steps) {
+        while (est() > budget) { const r = st(); if (!r) break; cut.push(r); more = true; }
+        if (est() <= budget) { more = false; break; }
+      }
+    }
+    if (cut.length) {
+      const hTxt = _durTxt(hoursCap * 60);
+      // one plain list: "shorter endurance rides, no ride on Wednesday and Friday, short key sessions"
+      const offD = [...Array(7).keys()].filter(i => cut.includes(`D${i}`) && slots[i] === 'REST').map(i => _fmtDay(days[i], 'wd'));
+      const parts = [cut.includes('E') ? 'shorter endurance rides' : null,
+                     offD.length ? `no ride on ${offD.length > 1 ? offD.slice(0, -1).join(', ') + ' and ' + offD[offD.length - 1] : offD[0]}` : null,
+                     cut.includes('K') ? 'short key sessions' : null, cut.includes('L') ? 'a shorter long ride' : null,
+                     cut.filter(x => /^no /.test(x)).length ? `${cut.filter(x => /^no /.test(x)).length === 1 ? 'one key session' : 'both key sessions'} dropped` : null];
+      hoursCut = { hours: hoursCap, cut: parts.filter(Boolean) };
+      notes.push(`Fitted to your ${hTxt} this week: ${hoursCut.cut.join(', ')}.` + (est() > budget ? ' Races and the days around them stay as they are.' : ''));
+      changes.push(`Week fitted to your ${hTxt}.`);
+    }
+  }
+  // Fit to the target (B59): the week template has minimum durations (endurance 45 min, long ride 75% of its length,
+  // a fixed recovery week), so at low fitness an easy week planned more than its target, and at high fitness a build
+  // week less. Planned load is brought to within ±10% of the target: lighter first by shorter endurance rides, then
+  // endurance days become recovery spins, openers spins, spins rest days, key sessions short versions, the long ride
+  // 2 h; heavier, in projected weeks only (no hours limit, nobody ill; the Coach tab never crams in missed load mid-week) by longer endurance rides (to 2 h) and a long ride
+  // up to 25% longer. Race days and the days around them stay.
+  const fitTo = { down: [], up: false };
+  if (remain > 0) {
+    const tssOf = i => slots[i] === 'RACE' ? raceS[i].tss : (_fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong).tss || 0);
+    const est = () => [...Array(7).keys()].filter(i => i >= firstPlan).reduce((x, i) => x + tssOf(i), 0);
+    const free = i => i >= firstPlan && !locked[i] && slots[i] !== 'RACE' && !offTxt[i];
+    const pick = (re, asc = true) => [...Array(7).keys()].filter(x => free(x) && re.test(slots[x] || ''))
+      .sort((a, b) => (asc ? 1 : -1) * (tssOf(a) - tssOf(b)) || b - a)[0];
+    // each step returns [tag, undo, redo]: the last step is taken back when that lands closer to the target
+    const setSlot = (i, v, tag) => { const o = slots[i]; slots[i] = v; return [tag, () => { slots[i] = o; }, () => { slots[i] = v; }]; };
+    const steps = [
+      () => { if (fEnd > 0.6 || fLong > 0.75) {
+                const o = [fEnd, fLong];
+                if (fEnd > 0.6) fEnd = Math.max(0.6, +(fEnd - 0.05).toFixed(2)); else fLong = Math.max(0.75, +(fLong - 0.05).toFixed(2));
+                const n = [fEnd, fLong];
+                return ['E', () => { [fEnd, fLong] = o; }, () => { [fEnd, fLong] = n; }]; } },
+      () => { const i = pick(/^END/); if (i !== undefined) return setSlot(i, 'REC', 'R'); },
+      () => { const i = pick(/^OPEN$/); if (i !== undefined) return setSlot(i, 'REC', 'O'); },
+      () => { const i = pick(/^REC$/); if (i !== undefined) return setSlot(i, 'REST', 'X'); },
+      () => { const i = [...Array(7).keys()].find(x => free(x) && _KEYC.includes(slots[x]) && !isShort(x));
+              if (i !== undefined) { shortDays.add(i); return ['K', () => shortDays.delete(i), () => shortDays.add(i)]; } },
+      () => { const i = pick(/^LONG/); if (i !== undefined && _sess(c, slots[i], 1, fLong).dur > 120) return setSlot(i, 'END120', 'L'); },
+      () => { const ks = [...Array(7).keys()].filter(x => free(x) && _KEYC.includes(slots[x]));      // keep one key session
+              if (ks.length >= 2) return setSlot(ks[ks.length - 1], 'REC', 'D'); },
+    ];
+    let last = null;
+    const HI = 1.05 * remain;                                 // aim just above the target: a heavier week lifts next week's ACWR
+    for (let pass = 0, more = true; more && pass < 3 && est() > HI; pass++) {
+      more = false;
+      for (const st of steps) {
+        while (est() > HI) { const r = st(); if (!r) break; fitTo.down.push(r[0]); last = r; more = true; }
+        if (est() <= HI) break;
+      }
+    }
+    if (last && est() < 0.9 * remain) {
+      const e1 = Math.abs(est() - remain); last[1]();
+      if (Math.abs(est() - remain) > e1 || est() > 1.1 * remain) last[2](); else fitTo.down.pop();
+    }
+    if (c._proj && hoursCap == null && !ill.some(Boolean) && type !== 'taper') {
+      while (est() < 0.9 * remain && fEnd < 1.5) { fEnd = +(fEnd + 0.05).toFixed(2); fitTo.up = true; }
+      while (est() < 0.9 * remain && fLong < 1.25) { fLong = +(fLong + 0.05).toFixed(2); fitTo.up = true; }
+    }
+    // a projected week with days fixed by a race (taper, opener, race, the easy days after) or days you blocked or
+    // skipped can't take more without cramming: its target is what the week holds
+    if (c._proj && (locked.some(Boolean) || Object.keys(offTxt).length) && est() < 0.9 * remain) {
+      const cut = remain - est(); target -= cut; trainTarget = Math.max(0, trainTarget - cut); fitTo.raceHeld = true;
+    }
+  }
+  const ranRecently = acts.some(a => /Run/.test(a.sport_type) && a.kind === 'training') || !!c._runFocus;
+
+  // Today's readiness and how you say you feel adjust today's session (and make tomorrow's key
+  // session conditional). Your feeling counts as much as the data; disagreements are spelled out.
+  const R = _readiness(c, today);
+  const KEYS = ['VO2', 'THR', 'SST'];
+  const fT = FB.feel[today] || null;
+  // Low confidence softens the reaction (B10): a red reading acts as amber, an amber one only informs.
+  const Rlvl = !R.hasData ? null : R.confidence === 'low' ? { r: 'a', a: 'g', g: 'g' }[R.level] : R.level;
+  const softened = R.hasData && Rlvl !== R.level;
+  let lvl = Rlvl, src = 'data';
+  const tagTxt = fT ? (fT.tags || []).filter(t => TAGS[t]).map(t => TAGS[t]) : [];
+  const feelTxt = fT ? (tagTxt.length ? tagTxt.join(' and ') : `feel ${FEEL[fT.value] || 'off'}`) : '';
+  if (fT && !ill[todayIdx]) {
+    const v = +fT.value;
+    if (v <= 2 || tagTxt.length) { src = R.hasData && Rlvl !== 'g' ? 'both' : 'feel'; lvl = lvl === 'a' || lvl === 'r' ? 'r' : 'a'; }
+    else if (v >= 4 && lvl === 'r') { src = 'conflict'; lvl = 'a'; }
+    else if (v >= 4 && lvl === 'a') src = 'conflict';
+  }
+  const who = src === 'feel'
+      ? `You said you ${feelTxt}` + (R.hasData && Rlvl === 'g' && !softened ? ' (HRV and sleep look normal, so likely fatigue or stress rather than illness)' : '')
+    : src === 'both' ? `You ${feelTxt} and your recovery markers are down`
+    : src === 'conflict' ? `You feel ${FEEL[fT.value]}, but your recovery markers are ${Rlvl === 'r' ? 'low' : 'reduced'}`
+    : softened ? `Readiness looks ${R.level === 'r' ? 'low' : 'reduced'}, but the evidence is weak (${R.confidenceNote})`
+    : lvl === 'r' ? 'Readiness is low' : 'Readiness is reduced';
+  let reducedToday = false;
+  let rx = null, condIdx = null;                            // short copy (UX 2): how today's readiness reaction went
+  if (lvl && lvl !== 'g' && !ill[todayIdx] && todayIdx >= firstPlan && slots[todayIdx] === 'RACE') {
+    add(todayIdx, `${who}: start conservatively and decide after the first 20–30 minutes; if you feel unwell, ride easy or stop.`);
+    rx = { kind: 'race' };
+  }
+  else if (lvl && lvl !== 'g' && !ill[todayIdx] && cap[todayIdx] !== 0 && todayIdx >= firstPlan && slots[todayIdx]) {
+    const cur = slots[todayIdx], isKey = KEYS.includes(cur), name = _lc(_sess(c, cur, fEnd, fLong).name);
+    if (src !== 'data') changes.push(`Today: ${who.charAt(0).toLowerCase()}${who.slice(1)}.`);
+    if (lvl === 'r') {
+      if (isKey) {
+        slots[todayIdx] = 'REC';
+        const order = [...Array(7).keys()].filter(i => i > todayIdx + 1).concat(todayIdx + 1 < 7 ? [todayIdx + 1] : []);
+        const pk = placeKey(cur, order), j = pk ? pk.j : undefined;
+        if (j !== undefined) {
+          slots[j] = cur;
+          add(j, (src === 'data' ? 'Moved here from today because your readiness was low.' : 'Moved here from today because you felt off.') +
+                 (j === todayIdx + 1 ? ` Only if you feel fine that morning and HRV is back in range; otherwise ride easy${pk.long !== undefined ? ` and keep ${_fmtDay(days[pk.long])}'s long ride` : ''}, and pick up the ${name} next week.` : ''));
+          add(todayIdx, `${who}, so we move the ${name} to ${_fmtDay(days[j])}. Easy spin or rest today.`);
+          rx = { kind: 'moved', key: cur, to: j };
+          changes.push(`${_sess(c, cur).name} moved from today to ${_fmtDay(days[j])}.`);
+        } else {
+          const L = longIdx();
+          rx = { kind: 'nomove', key: cur };
+          add(todayIdx, `${who}: no good day left for the ${name} on its own. Easy spin or rest today.` +
+              (L !== undefined ? ` If you feel good by ${_fmtDay(days[L])}, put a short version into the long ride (3 × 4 min hard after the warm-up).` : ''));
+        }
+      } else if (cur !== 'REST' && cur !== 'REC') {
+        slots[todayIdx] = 'REC';
+        add(todayIdx, `${who}: easy spin or rest instead of the planned ${name}.`);
+        rx = { kind: 'rec' };
+      } else {
+        add(todayIdx, `${who}: good that today is easy. Prioritise sleep.`);
+        rx = { kind: 'easyok' };
+      }
+    } else {
+      if (isKey) reducedToday = true;
+      // the zone in the wording follows the session: a recovery spin is Z1, endurance and long rides are Z2 (UX 2 copy fix)
+      const keep = cur === 'REC' ? 'keep it very easy (Z1)' : /^(END|LONG)/.test(cur) ? 'keep it strictly in Z2' : 'keep it easy';
+      if (cur !== 'REST') add(todayIdx, isKey
+        ? `${who}: do the session, but cut the main set by a third and stop if ${c._hr ? 'the effort feels much harder than usual' : 'power fades'} or heart rate runs unusually high.`
+        : `${who}: ${keep} and cut it short if your legs feel heavy.`);
+      if (cur !== 'REST') rx = { kind: isKey ? 'keyreduced' : 'easyreduced', key: cur };
+    }
+  }
+  if (softened && lvl === 'g' && !ill[todayIdx] && todayIdx >= firstPlan && slots[todayIdx] && slots[todayIdx] !== 'REST' && slots[todayIdx] !== 'REC') {
+    rx = { kind: 'softened' };
+    add(todayIdx, `Readiness looks reduced, but the evidence is weak (${R.confidenceNote}), so the plan stays as it is. Go by feel and ease off if the session feels harder than usual.`);
+  }
+  if (lvl && lvl !== 'g') {
+    const t = todayIdx + 1;
+    if (t >= firstPlan && t < 7 && KEYS.includes(slots[t]) && !adj[t]) {
+      adj[t] = 'Only if you feel fine and your HRV is back in its normal range that morning. The plan re-checks when you open the app.'; condIdx = t;
+    }
+  }
+
+  // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
+  const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
+    : locked[i] ? _fit(c, _sess(c, slots[i], 1, 1, isShort(i)), cap[i], 1, 1)
+    : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong);
+  const wxOn = !!c.weather && c.weather.v === 1 && c.weather.local_date >= _addDays(today, -1);
+  const wxNoted = new Set(), wxNoSwap = new Set(), wxMoved = {};
+  const wxOutdoor = (i, s) => !!s && !locked[i] && !ill[i] && slots[i] !== 'RACE' && (s.base === 'END' || s.base === 'LONG') && s.dur >= WX.minRide;
+  if (wxOn) {
+    const kind = (sl, x) => x < 0 || x > 6 ? 'E' : x < firstPlan ? (hardIdx.has(x) ? 'H' : bigIdx.has(x) ? 'L' : 'E')
+      : sl[x] === 'RACE' ? 'H' : ['VO2', 'THR', 'SST'].includes(sl[x]) ? 'H' : /^LONG/.test(sl[x] || '') ? 'L' : 'E';
+    const viol = (sl, x) => { const a = kind(sl, x), b = kind(sl, x + 1); return x >= 0 && x < 6 && ((b === 'H' && a !== 'E') || (a === 'L' && b === 'L')); };
+    const spacingOk = (i, j) => {
+      const sl = slots.slice(); [sl[i], sl[j]] = [sl[j], sl[i]];
+      // as for moving a long ride elsewhere: the day it lands on has no hard day next to it
+      return ![i - 1, i, j - 1, j].some(x => viol(sl, x)) && kind(sl, j - 1) !== 'H' && kind(sl, j + 1) !== 'H';
+    };
+    const nearEvent = x => [x - 1, x, x + 1].some(y => y >= 0 && y < 7 && (locked[y] || (ER.dayEv[y] || []).length));
+    const fixed = new Set();
+    const order = [...Array(7).keys()].filter(i => i >= firstPlan);
+    const rank = i => /^LONG/.test(slots[i] || '') ? 0 : 1;
+    order.sort((a, b) => rank(a) - rank(b) || a - b);
+    for (const i of order) {
+      const s = finOf(i);
+      if (fixed.has(i) || !wxOutdoor(i, s) || !(s.base === 'LONG' || s.dur >= 90)) continue;
+      const w = _wxWindow(c, days[i], s.dur);
+      if (!w || !w.reasons.length) continue;
+      const cands = [...Array(7).keys()].filter(j => j >= firstPlan && j !== i && Math.abs(j - i) <= WX.swapDays && !fixed.has(j) && !locked[j] && !ill[j] &&
+                                                   /^(END|REC)/.test(slots[j] || '') && !(ER.dayEv[j] || []).length &&
+                                                   (cap[j] == null || cap[j] >= s.dur) && (s.base !== 'LONG' || !nearEvent(j)))
+        .sort((a, b) => Math.abs(a - i) - Math.abs(b - i) || b - a);
+      const j = cands.find(x => { const wj = _wxWindow(c, days[x], s.dur); return wj && !wj.reasons.length && spacingOk(i, x); });
+      if (j === undefined) { wxNoSwap.add(i); continue; }
+      const wj = _wxWindow(c, days[j], s.dur), other = finOf(j), alt = _wxIndoor(s);
+      const name = _lc(s.name), why = _wxReasonText(w, s.dur);
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+      const ai = adj[i], aj = adj[j];
+      if (aj === undefined) delete adj[i]; else adj[i] = aj;
+      if (ai === undefined) delete adj[j]; else adj[j] = ai;
+      fixed.add(i); fixed.add(j); wxNoted.add(i); wxNoted.add(j);
+      wxMoved[j] = `from ${_fmtDay(days[i], 'wd')}`;
+      add(i, `${_DAYL(days[i])}: ${why} forecast. The ${name} moves to ${_DAYL(days[j])} (${wj.rain >= 0.1 ? `${_wxN(wj.rain)} mm of rain` : 'dry'}), and ${_DAYL(days[j])}'s ${_lc(other.name)} comes here. ` +
+             `If you prefer to keep the ${name} today: ${alt.text}.`);
+      add(j, `${name.charAt(0).toUpperCase()}${name.slice(1)} moved here from ${_DAYL(days[i])}: ${why} forecast there, a dry window here (${_wxHH(wj.s)}–${_wxHH(wj.e)}).`);
+      changes.push(`${s.name} moved to ${_fmtDay(days[j])}: ${why} forecast on ${_fmtDay(days[i])}.`);
+    }
+  }
+  // Race-specific long ride (gravel, gran fondo): durability late in the ride and race fuelling.
+  if (emph && emph.long && (type === 'peak' || (wp.key === 'build' && type !== 'recovery'))) {
+    const Li = longIdx();
+    if (Li !== undefined && Li >= todayIdx) {
+      const sst = c._hr ? `${Math.round(_lthr(c) * 0.90)}–${Math.round(_lthr(c) * 0.95)} bpm` : `${Math.round(c.ftp * 0.88)}–${Math.round(c.ftp * 0.94)} W`;
+      add(Li, `${type === 'peak' ? 'Race simulation' : 'Race focus'} for ${wp.ev.name}: in the last hour, 2 × 15 min at sweet spot (${sst}) to train durability on tired legs; eat and drink as planned for race day (${wp.ev.hours >= 3 ? '80–90' : '60–80'} g carbs per hour).`);
+    }
+  }
+  for (const i of Object.keys(rnote)) adj[i] = adj[i] ? `${rnote[i]} ${adj[i]}` : rnote[i];
+  // Final sessions, cut to the time available
+  const fin = days.map((d, i) => finOf(i));
+  fin.forEach((s, i) => { if (s && i >= firstPlan) fin[i] = { ...s, workouts: _matches(c, s, cap[i]) }; });
+  // Weather (B16): the forecast for each remaining day, the indoor version and a note where the ride is unfit
+  const WXI = [];
+  if (wxOn) fin.forEach((s, i) => {
+    if (i < firstPlan || !s) return;
+    const w = _wxDay(c, days[i], s);
+    if (!w) return;
+    WXI[i] = w;
+    if (wxOutdoor(i, s) && w.reasons.length) {
+      const alt = _wxIndoor(s);
+      w.alert = w.reasons; w.alt = alt;
+      if (!wxNoted.has(i)) {
+        const wr = _wxWindow(c, days[i], s.dur);
+        add(i, `${_DAYL(days[i])}: ${_wxReasonText(wr, s.dur)} forecast for the ${_lc(s.name)}. ` +
+               `Ride it indoors instead: ${alt.text}${alt.tss < 0.85 * s.tss ? `, about ${Math.round(alt.tss / s.tss * 100)} % of the outdoor load` : ''}, or pick a dry window if one opens up.` +
+               (wxNoSwap.has(i) ? ' No dry day nearby fits without stacking hard days.' : ''));
+        changes.push(`${_fmtDay(days[i])}: ${_lc(s.name)} suggested indoors (${_wxReasonText(wr, s.dur)}).`);
+      }
+    }
+    if (wxMoved[i]) w.moved = wxMoved[i];
+  });
+  fin.forEach((s, i) => { const f = s && _sessFuel(c, s, WXI[i]); if (f) fin[i] = { ...fin[i], fuel: f }; });   // fuelling (B15), heat from the forecast (B16)
+  let testPlaced = false;
+  fin.forEach((s, i) => {
+    if (!s) return;
+    if (s.test && i >= firstPlan && !testPlaced) { testPlaced = true; why.push(testWhy); add(i, 'Test day: do it fresh, after an easy day. If it goes well, your power zones update with the new FTP.'); }
+    if (s.capNote) { add(i, s.capNote); changes.push(`${_fmtDay(days[i])}: ${s.capNote.charAt(0).toLowerCase()}${s.capNote.slice(1)}`); }
+    if (i === todayIdx && reducedToday && s.key) fin[i] = { ...s, reduced: true };
+    const r = s.key && rated[s.base];
+    const cf = s.key && !s.test ? CR.fam[s.base === 'SST' ? 'THR' : s.base] : null;
+    const held = !!(cf && cf.f != null);                    // the session fell short: no raise, whatever the rating says
+    if (r && r.a.date < days[i]) {
+      const t = `your last ${_classify(r.a, c).type.toLowerCase()} session on ${_fmtDay(r.a.date)} ${RPE[r.v]}`;
+      if (c._hr && r.v === 5) add(i, `Ease off a little and stay in the lower half of the range: ${t}.`);
+      else if (c._hr && r.v <= 2) { if (!held) add(i, `Aim for the upper half of the range this time: ${t}.`); }
+      else if (r.v === 5) add(i, `Targets 3% lower: ${t}.`);
+      else if (r.v <= 2) { if (!held) add(i, `Targets ${r.v === 1 ? 3 : 2}% higher: ${t}.`); }
+      else if (r.v === 4) add(i, `Same targets as last time (${t}); focus on finishing every rep.`);
+    }
+    if (cf && i >= firstPlan && !(cf.f == null && r)) add(i, cf.note);
+    if (CR.easy && !easyNoted && i >= firstPlan && ['END', 'LONG', 'REC'].includes(s.base)) { easyNoted = true; add(i, CR.easy); }
+  });
+
+  if (FI && FI.source === 'auto' && FI.confidence === 'low' && testSkip && testSkip !== 'heart-rate mode')
+    notes.push(`Your FTP of ${FI.ftp} W is uncertain, but no test this week (${testSkip}). Test once things are calmer.`);
+  if (c._ftpTest && !testPlaced)
+    notes.push(`Your FTP of ${FI.ftp} W is uncertain: a 20-minute test would help, but it didn't fit this week.`);
+  if (FI && FI.breakthrough) notes.push(FI.breakthrough);
+
+  // Core & stability: target sessions per week, at least 48 h apart, on easy days first.
+  const coreDone = new Set(wk.filter(a => a.kind === 'strength').map(a => days.indexOf(a.date)).filter(i => i >= 0));
+  let needCore = Math.max(0, FB.coreTarget - coreDone.size);
+  // What the extra session is (B18): core circuit, strength or mobility, by phase. Race season (peak, taper,
+  // race week, after a race) and recovery weeks: mobility only. Build: one maintenance strength session a week,
+  // the rest core. Base or no race: the first session is progressive strength, the rest core.
+  const phKey = wp ? wp.key : PH ? PH.key : 'base';
+  const mobWeek = type === 'recovery' || type === 'taper' || type === 'peak' || ['peak', 'taper', 'raceweek', 'race', 'recovery'].includes(phKey);
+  const restKind = mobWeek ? 'MOB' : 'CORE';
+  const firstKind = mobWeek ? 'MOB' : phKey === 'build' ? 'MAINT' : 'STR';
+  const kindMin = k => _strSess(k, 0).minutes;
+  const coreDays = new Map();                                    // day index -> 'CORE' | 'STR' | 'MAINT' | 'MOB'
+  const near = i => [...coreDone, ...coreDays.keys()].some(x => Math.abs(x - i) < 2);
+  const rank = i => { const b = fin[i] ? fin[i].base : 'REST'; return b === 'REST' ? 0 : b === 'REC' ? 1 : (b === 'END' || b === 'OPEN') ? 2 : b === 'LONG' ? 4 : 3; };
+  const coreFrom = coreDone.has(todayIdx) ? todayIdx + 1 : todayIdx;
+  // no core on race day, the two days before it or the first day after it
+  const noCore = i => { const r = role(i), n1 = role(i + 1), n2 = role(i + 2);
+    return !!r && (r.role === 'race' || r.role === 'opener' || (r.post && r.k === 1)) ||
+           !!(n1 && n1.role === 'race' && n1.ev.prio !== 'C') || !!(n2 && n2.role === 'race' && n2.ev.prio === 'A'); };
+  // heavy work never goes the day before a key session (the strength session is the one with load)
+  const beforeKey = i => !!(fin[i + 1] && fin[i + 1].key);
+  const fitsKind = (i, k) => cap[i] == null || cap[i] - ((fin[i] && fin[i].dur) || 0) >= kindMin(k);
+  const cand = [...Array(7).keys()]
+    .filter(i => i >= coreFrom && !isIll(i) && !(i === todayIdx && lvl && lvl !== 'g'))   // no extras on a reduced day
+    .filter(i => !noCore(i))
+    .sort((a, b) => rank(a) - rank(b) || a - b);
+  let strDone = firstKind === restKind;
+  for (const i of cand) {
+    if (needCore <= 0 || near(i)) continue;
+    const k = !strDone && !beforeKey(i) && fitsKind(i, firstKind) ? firstKind : restKind;
+    if (!fitsKind(i, k)) continue;
+    if (k === firstKind) strDone = true;
+    coreDays.set(i, k); needCore--;
+  }
+  // progression step (B18): strength weeks in a row, minus a step after a hard strength session
+  const prog = _strStep(past, acts, today, FB);
+  if (needCore > 0 && FB.coreTarget > 0 && !ill.slice(todayIdx).some(x => x === 'neck' || x === 'body') && evOn &&
+      [...Array(7).keys()].some(i => i >= coreFrom && noCore(i)))
+    notes.push(`${needCore === 1 ? 'One core session' : `${needCore} core sessions`} fewer this week: no core around the race. Back to ${FB.coreTarget} next week.`);
+  else if (needCore > 0 && FB.coreTarget > 0 && !ill.slice(todayIdx).some(x => x === 'neck' || x === 'body'))
+    notes.push(`${needCore === 1 ? 'One core session doesn\'t' : `${needCore} core sessions don't`} fit this week with 48 h between them. That's fine; aim for ${FB.coreTarget} next week.`);
+
+  // the week's strength session takes the rating nudge (the next strength session); the core sessions use the base step
+  if (prog.why && [...coreDays.values()].some(k => k === 'STR' || k === 'MAINT')) notes.push(prog.why);
+  const strIdx = [...coreDays.keys()].filter(i => coreDays.get(i) === 'STR' || coreDays.get(i) === 'MAINT').sort((a, b) => a - b)[0];
+  const plan = days.map((d, i) => {
+    const done = wk.filter(a => a.date === d);
+    const status = i < firstPlan ? (d === today ? 'today-done' : 'past') : (d === today ? 'today' : 'future');
+    const kind = coreDays.get(i);
+    let extra = null;
+    if (kind) {
+      const step = i === strIdx ? prog.step : prog.base;
+      extra = _strSess(kind, step, { deload: type === 'recovery' });
+      const after = fin[i] && fin[i].key ? 'After the ride. ' : '';
+      const note = kind === 'MOB' ? (type === 'recovery' ? 'Deload week: mobility only. ' : 'Mobility only this week. ')
+                 : kind === 'CORE' ? `${extra.rounds} rounds of the circuit. `
+                 : kind === 'MAINT' ? 'Maintenance: two sets, no progression. ' : `Progressive: step ${step + 1} of ${STR_MAX_STEP + 1}. `;
+      extra.desc = after + note + (kind === 'CORE' ? 'Slow and controlled; stop a set before your form breaks.'
+                 : kind === 'STR' ? 'Heavier with each step: add load when the last reps are still clean.' : '');
+      extra.desc = extra.desc.trim();
+    }
+    return { date: d, i, status, done, sess: fin[i], adj: adj[i] || null, extra, coreDone: coreDone.has(i), cap: cap[i], ill: ill[i],
+             evs: ER.dayEv[i] || null, role: role(i) ? role(i).role : null, weather: WXI[i] || null };
+  });
+  for (const i of Object.keys(raceS)) if (raceS[i].tss && fin[i] && fin[i].race && ill[i] !== 'body') {
+    const e = ER.R[i].ev;
+    if (!(ER.R[i].m && ER.R[i].m.mode === 'easy')) notes.push(`Fuelling for ${e.name}: ${_fuel(e)}`);
+  }
+  const plannedTss = plan.reduce((x, p) => x + (p.sess ? p.sess.tss : 0), 0);
+  if (hoursCut && doneTrainTss + plannedTss + commuteWk < target) {     // the ring stays reachable within your hours
+    target = doneTrainTss + plannedTss + commuteWk; trainTarget = Math.max(0, target - commuteWk);
+  }
+  const short = _shortCopy({ c, days, todayIdx, firstPlan, fin, ill, cap, role, ER, adj, rx, condIdx, R, lvl, src, fT, tagTxt, softened, CR, plan, dayName, offTxt });
+  const feedback = {
+    feel: fT ? { value: +fT.value, label: FEEL[fT.value] || null, tags: fT.tags || [], text: feelTxt,
+                 chip: (fT.tags || []).filter(t => TAG_SHORT[t]).map(t => TAG_SHORT[t]).join(', ') || FEEL[fT.value] || '' } : null,
+    sick: FB.open ? { since: FB.open.start, sinceLabel: _fmtDay(FB.open.start), severity: FB.open.sev } : null,
+    illToday: illToday || null,
+    coreTarget: FB.coreTarget, coreDone: coreDone.size, corePlanned: coreDays.size,
+    pattern: FB.pattern,
+  };
+  return { type, why, notes, target, trainTarget, commuteWk, doneTss, doneTrainTss, plannedTss, plan, ranRecently, readiness: R,
+           changes, feedback, raceWeek: wp && wp.key === 'race', ftpTest: testPlaced, short,
+           // season plan (B59): what shaped this week, for model.season
+           wpKey: wp ? wp.key : null, wpEv: wp ? wp.ev : null, keysLeft: keys.slice(),
+           fit: fitTo, rampCapped,
+           user: { easy: userEasy, reentry: reentryOn ? reentry : null, illReentry, blocked: blockedN, hours: hoursCut, longDay: FB.longDay, moves: userMoves,
+                   off: Object.fromEntries(Object.keys(offTxt).map(i => [days[i], offTxt[i]])) } };
+}
+
+
+// An event as it appears in the model (upcoming list, phase banner, day card).
+function _evOut({ e, m }) {
+  const today = _evOut.today;
+  const d = _span(today, e.date), ctl = _evOut.ctl;
+  return { id: e.id, date: e.date, label: _fmtDay(e.date), name: e.name, priority: e.prio, sport: e.sport, sportLabel: EV_LABEL[e.sport],
+           hours: e.hours, dur: _fmtH(e.hours * 3600), estimated: e.est, distanceKm: e.km, elevationM: e.elev, notes: e.notes,
+           tss: e.tss, daysTo: d, weeksTo: d >= 0 ? Math.ceil(d / 7) : null, past: d < 0,
+           taperDays: e.prio === 'A' ? _taperDays(e) : e.prio === 'B' && m.mode === 'normal' ? _miniTaper(e) : 0,
+           recoveryDays: m.mode === 'easy' ? 0 : m.mode === 'taper' ? 1 : _recDays(e, ctl),
+           mode: m.mode, conflictWith: m.a ? m.a.name : null, fuel: _fuel(e) };
+}
+
+// ── Short copy for the first screen (UX 2) ────────────────────────────────────
+// Next to the long texts (kept for the detail sheets) the model carries short variants, with fixed maximum lengths
+// (tests/test_coach_copy.mjs checks them on every scenario):
+//   todayCard {headline <= 40, reason <= 90, chips[] <= 40 each, next {weekday, title <= 40, sub <= 60}}
+//     (todayCard, not today: model.today is the ISO date that the apps already decode as a String)
+//   plan.days[].sess.why <= 90 (one sentence: cause, then action), compliance.short <= 60, ftpInfo.short <= 40,
+//   weeks[].chips[] <= 40, phase.short <= 40, insights[] {key, level, title <= 28, text <= 90, route}
+// Rules: no jargon in headlines, "40 min" (never 40′), no nested brackets, no medical claims, at most one number per sentence.
+const _CORE_ITEMS = ['hrv7', 'hrv', 'rhr', 'sleep'];
+// The one-line cause of a reduced readiness reaction: what the athlete said, or the weakest recovery signal
+function _causeShort(R, src, fT, tagTxt, softened) {
+  if (softened) return 'Signals look off, but the data is thin.';
+  const feel = fT ? (tagTxt.length ? tagTxt.join(' and ') : `feel ${FEEL[fT.value] || 'off'}`) : '';
+  if (src === 'feel' || src === 'both') return _clip(`You said you ${feel}.`, 60);
+  if (src === 'conflict') return `You feel ${FEEL[fT.value]}, but recovery signals are down.`;
+  const bad = (R.items || []).filter(i => _CORE_ITEMS.includes(i.key) && (i.level === 'a' || i.level === 'r'));
+  const grp = [...new Set(bad.map(i => i.key === 'hrv7' ? 'hrv' : i.key))];             // the 7-day and the daily HRV are one signal
+  if (grp.length === 1) {
+    const i = bad.find(x => (x.key === 'hrv7' ? 'hrv' : x.key) === grp[0]);
+    return i.key === 'sleep' ? `Sleep was ${i.value}.` : i.key === 'rhr' ? 'Resting heart rate is up.' : 'HRV is below your normal range.';
+  }
+  if (grp.length === 2) return `${grp.map(k => ({ sleep: 'Sleep', hrv: 'HRV', rhr: 'Resting heart rate' })[k]).join(' and ')} are off.`;
+  if (!bad.length && (R.items || []).some(i => ['resp', 'temp', 'sleepq'].includes(i.key) && i.level === 'a'))
+    return 'Breathing, temperature or sleep differ from your usual.';
+  return 'Recovery signals are down.';
+}
+// E: the planner's state at the end of _coachPlan. Returns {why[i], today {headline, reason, chips}, cond}
+function _shortCopy(E) {
+  const { c, days, todayIdx, firstPlan, fin, ill, cap, role, ER, adj, rx, condIdx, R, lvl, src, fT, tagTxt, softened, CR, plan, dayName } = E;
+  const off = E.offTxt || {};
+  const hr = !!c._hr, L = _lthr(c);
+  const nextKey = i => {                                   // the next key session (or test) within 3 days after day i
+    for (let k = i + 1; k < Math.min(7, i + 4); k++) {
+      const s = fin[k];
+      if (s && s.key && !s.test && ill[k] !== 'body') return { k, name: _KEY_SHORT[s.base], when: k === i + 1 ? "tomorrow's" : `${dayName(days[k])}'s` };
+    }
+    return null;
+  };
+  const soft = !!(rx && rx.kind === 'softened');
+  const cause = (lvl && lvl !== 'g') || soft ? _causeShort(R, src, fT, tagTxt, soft) : null;
+  const raceName = i => (ER.R[i] && ER.R[i].ev ? ER.R[i].ev.name : 'the race');
+  // a race role only counts while the session is still the one the role planned (an opener moved to another day is no longer "opener")
+  const roleOf = i => {
+    const r = role(i), s = fin[i];
+    if (!r || !s) return null;
+    const ok = { race: s.race, opener: s.base === 'PRE', rest: s.base === 'REST', easy: s.base === 'END', tkey: s.key, recovery: s.base === 'REC' || s.base === 'END' }[r.role];
+    return ok ? r : null;
+  };
+  const DEF = {
+    REC: 'Very easy spin to loosen the legs.', END: 'Steady endurance builds your aerobic base.',
+    LONG: 'Long and steady: endurance for the season.', VO2: 'Short hard efforts to lift your top-end power.',
+    THR: 'Efforts at threshold raise the power you can hold.', SST: 'Long steady efforts just below threshold build stamina.',
+    OPEN: 'Short efforts keep your legs sharp.', PRE: 'Openers: sharp legs for race day.', REST: 'Rest day: let the training sink in.',
+  };
+  const why = days.map((d, i) => {
+    const s = fin[i];
+    if (!s || i < firstPlan) return null;
+    const nk = nextKey(i);
+    // 1. illness and race days: fixed wording
+    if (ill[i] === 'body') return 'No training with fever or chest symptoms. Rest until you feel well.';
+    if (ill[i] === 'neck') return s.race ? 'Cold symptoms: only start if you feel fine on race morning.' : 'Cold symptoms: an easy spin at most. Stop if you feel worse.';
+    if (ill[i] === 'return') return 'Getting back after being ill: keep it easy.';
+    const r = roleOf(i);
+    if (r && s.race) return r.m && r.m.mode === 'easy' ? 'Ride it easy: your A race comes first.' : 'Race day: warm up well and start controlled.';
+    if (r) {
+      if (r.role === 'opener') return 'Openers keep your legs sharp for the race.';
+      if (r.role === 'rest') return r.post ? 'Rest day after the race.' : "Rest day: the race comes first.";
+      if (r.role === 'easy') return 'Short and easy ahead of the race.';
+      if (r.role === 'recovery') return `Easy recovery after the race, day ${r.k} of ${r.n}.`;
+      if (r.role === 'tkey') return 'Short and sharp: intensity stays, volume drops.';
+    }
+    if (cap[i] === 0) return off[i] || 'No time today: rest day.';
+    // 2. today's readiness reaction: cause, then action
+    if (i === todayIdx && rx && cause) {
+      const kn = rx.key ? _KEY_SHORT[rx.key] : null;
+      if (rx.kind === 'race') return _clip(`${cause} Start easy and decide after 20 min.`, 90);
+      if (rx.kind === 'moved') return _clip(`${cause} The ${kn} moves to ${dayName(days[rx.to])}.`, 90);
+      if (rx.kind === 'nomove') return _clip(`${cause} Easy spin or rest; the ${kn} waits.`, 90);
+      if (rx.kind === 'rec') return _clip(`${cause} Easy spin or rest instead.`, 90);
+      if (rx.kind === 'easyok') return _clip(`${cause} ${s.base === 'REST' ? 'Rest suits' : 'Easy suits'} today. Prioritise sleep.`, 90);
+      if (rx.kind === 'keyreduced') return _clip(`${cause} Do it, but cut the main set by a third.`, 90);
+      if (rx.kind === 'easyreduced')
+        return _clip(s.base === 'REC' && nk ? `${cause} Spin easy, 90+ rpm, so ${nk.when} ${nk.name} session lands.`
+                                            : `${cause} Keep it easy, and short if your legs feel heavy.`, 90);
+      if (rx.kind === 'softened') return _clip(`${cause} The plan stays; go by feel.`, 90);
+    }
+    // 3. a fixed adjustment of the day: its first sentence, when it is short and plain
+    if (s.capNote && s.capNote.length <= 90 && !/\(/.test(s.capNote)) return s.capNote;
+    if (s.test) return 'FTP test: your estimate is a guess, a real number sets your targets.';
+    if (condIdx === i) return 'Only if you wake up fresh. We re-check that morning.';
+    if (rx && rx.kind === 'moved' && rx.to === i) return i === todayIdx + 1 ? 'Moved from today. Only if you wake up fresh.' : 'Moved here from today to keep your week on track.';
+    const a1 = _firstSentence(adj[i]);
+    if (a1 && a1.length <= 90 && !/[()]/.test(a1) && !/^(Readiness|You said|Your last easy)/.test(a1) && !/^Only if/.test(a1)) return a1;
+    // 4. the default reason of the session, tied to the next key session on easy days
+    if ((s.base === 'REC' || s.base === 'END') && nk && !s.key) return _clip(`${s.base === 'REC' ? 'Easy spin' : 'Keep it steady'} so ${nk.when} ${nk.name} session lands.`, 90);
+    return DEF[s.base] || null;
+  });
+  const cond = new Set();
+  if (condIdx != null) cond.add(condIdx);
+  if (rx && rx.kind === 'moved') cond.add(rx.to);
+
+  // today: headline (<= 40, a decision, no jargon), reason (the session's why), target and caution chips
+  const s = todayIdx >= firstPlan ? fin[todayIdx] : null, p = plan[todayIdx];
+  let headline = null, reason = null, chips = [];
+  if (s) {
+    reason = why[todayIdx];
+    const rr = roleOf(todayIdx), kn = _KEY_SHORT[s.base];
+    if (ill[todayIdx] === 'body') headline = "Rest: you said you're sick.";
+    else if (ill[todayIdx] === 'neck') headline = "Go easy: you said you're sick.";
+    else if (ill[todayIdx] === 'return') headline = 'Ease back in after being sick.';
+    else if (s.race) headline = `Race day: ${_clip(raceName(todayIdx), 28)}`;
+    else if (rr && rr.role === 'easy') headline = 'Short and easy before the race.';
+    else if (rr && rr.role === 'recovery') headline = 'Easy recovery after the race.';
+    else if (rr && rr.role === 'tkey') headline = 'Short and sharp: keep the intensity.';
+    else if (s.base === 'REST') headline = cap[todayIdx] === 0 ? (off[todayIdx] ? _clip(off[todayIdx].replace('no training planned', 'no training today'), 40) : 'No time today: rest day.') : rr && rr.role === 'rest' ? (rr.post ? 'Rest day after the race.' : 'Rest day before the race.') : 'Rest day. Sleep is training too.';
+    else if (s.base === 'PRE' || s.base === 'OPEN') headline = 'Short and sharp: openers today.';
+    else if (s.test) headline = 'Test day: find your FTP.';
+    else if (s.key) headline = rx && rx.kind === 'keyreduced' ? 'Do it, but cut the main set.' : `Go: ${s.short ? 'short ' : ''}${kn} day.`;
+    else if (s.base === 'REC') headline = rx && rx.kind === 'moved' ? `Easy spin: ${_KEY_SHORT[rx.key]} moves to ${_fmtDay(days[rx.to], 'wd')}.`
+                                        : rx && (rx.kind === 'rec' || rx.kind === 'nomove') ? 'Easy spin or rest today.' : 'Easy day: keep it light.';
+    else if (s.base === 'LONG') headline = 'Long ride: keep it steady.';
+    else headline = rx && rx.kind === 'easyreduced' ? 'Easy ride: keep it light.' : 'Ride steady: endurance day.';
+    // target chips: power and heart rate (heart rate first in heart-rate mode), then cautions, core, fuel
+    const pwT = !s.pw ? null : s.test ? `Open near ${(s.pw.match(/near (\d+ W)/) || [])[1] || '—'}` : s.race ? `Average ≈ ${(s.pw.match(/≈ (\d+ W)/) || [])[1] || '—'}` : `Power ${s.pw}`;
+    const hrT = s.hr ? `HR ${s.hr}` : null;
+    chips = (hr ? [hrT, pwT] : [pwT, hrT]).filter(Boolean);
+    const easyCap = CR && CR.easy && ['END', 'LONG', 'REC'].includes(s.base) && adj[todayIdx] && adj[todayIdx].includes(CR.easy);
+    if (easyCap) chips.push(`Last ride too hard · stay under ${hr ? `${Math.round(L * (s.base === 'REC' ? 0.81 : 0.89)) + (s.base === 'REC' ? 2 : 0)} bpm` : `${Math.round(c.ftp * (s.base === 'REC' ? 0.55 : 0.75))} W`}`);
+    if (s.reduced) chips.push('Main set cut by a third');
+    if (s.short && s.key && !s.test) chips.push('Short version');
+    if (p && p.extra) chips.push(`Core · ${p.extra.dur} min`);
+    if (s.fuel && s.fuel.carbs && !/^No food/.test(s.fuel.carbs) && `Fuel: ${s.fuel.carbs}`.length <= 40) chips.push(`Fuel: ${s.fuel.carbs}`);
+    chips = chips.map(t => _clip(t, 40)).slice(0, 4);
+  }
+  return { why, cond, today: { headline, reason, chips } };
+}
+
+// What needs attention, ranked red before amber, at most 3 (UX 2). Each insight names the detail sheet that holds the substance.
+function _insights(o) {
+  const { c, d6, mixLevel, R, TRM, FI, ftpDay, COMP, planDays } = o, out = [];
+  if (d6.low != null && mixLevel !== 'g') {
+    const cap = c._hr ? `${Math.round(_lthr(c) * 0.89)} bpm` : `${Math.round(c.ftp * 0.75)} W`;
+    if (d6.mid > 0.20) out.push({ key: 'mix', level: mixLevel, title: 'Too much grey zone', text: `${_pct(d6.mid)} of 6 weeks in Z3 (aim for 10%). Keep easy days under ${cap}.`, route: 'form' });
+    else if (d6.high > 0.15) out.push({ key: 'mix', level: mixLevel, title: 'Too much hard riding', text: `${_pct(d6.high)} of 6 weeks in Z4 and up (aim for 10%). Keep easy days easy.`, route: 'form' });
+    else out.push({ key: 'mix', level: mixLevel, title: 'Easy share is low', text: `Only ${_pct(d6.low)} of 6 weeks was easy riding (aim for 80%). Keep easy days under ${cap}.`, route: 'form' });
+  }
+  if (R.hasData && R.items.some(i => ['resp', 'temp', 'sleepq'].includes(i.key) && i.level === 'a'))
+    out.push({ key: 'strain', level: 'a', title: 'Body signals differ', text: 'Breathing, temperature or sleep differ from your usual.', route: 'readiness' });
+  if (TRM && TRM.warning) {
+    const nm = { hrv: 'HRV', rhr: 'resting HR', sleep: 'sleep' }, ks = (TRM.warning.keys || []).map(k => nm[k] || k);
+    out.push({ key: 'trends', level: 'a', title: 'Recovery trends slipping', text: `${ks.slice(0, -1).join(', ')}${ks.length > 1 ? ' and ' : ''}${ks[ks.length - 1]} are drifting the wrong way.`.replace(/^./, ch => ch.toUpperCase()), route: 'trends' });
+  }
+  if (FI && FI.source === 'auto' && FI.confidence === 'low') {
+    const ago = FI.ageText ? `Your last hard effort was ${FI.ageText}.` : 'Your FTP is a guess.';
+    out.push({ key: 'ftp', level: 'a', title: 'FTP test due', route: 'ftp',
+               text: ftpDay ? `${ago} A 20 min test is planned on ${ftpDay}.` : `${ago} A 20 min test would reset your targets.` });
+  }
+  const miss = (COMP.sessions || []).filter(r => r.key && _noWork(r.status));
+  if (miss.length) {
+    const inWeek = new Set(planDays.map(p => p.date)), r = miss[0], dt = r.date || r.plannedDate;
+    const nm = _KEY_SHORT[r.code] || 'key';
+    out.push(miss.length > 1
+      ? { key: 'missed', level: 'a', title: 'Key sessions off plan', text: `${miss.length} key sessions were not done as planned. Don't chase them.`, route: 'week' }
+      : { key: 'missed', level: 'a', title: r.status === 'tooeasy' ? 'Key session too easy' : 'Key session missed', route: inWeek.has(dt) ? `day:${dt}` : 'week',
+          text: r.status === 'tooeasy' ? `The ride on ${_fmtDay(dt)} was too easy for ${nm}. Don't chase it.` : `No ${nm} session on ${_fmtDay(r.plannedDate)}. Don't chase it.` });
+  }
+  const rank = { r: 0, a: 1 };
+  return out.map((x, i) => ({ x, i })).sort((p, q) => rank[p.x.level] - rank[q.x.level] || p.i - q.i).map(o2 => o2.x).slice(0, 3);
+}
+
+// Week-row chips: only the findings that need attention, red first, at most 4. A chip that the week before already
+// showed (same finding) is left out, so the rows show what changed instead of repeating one flag six times.
+function _weekChipsRaw(w) {
+  const k = [];
+  const add = (key, level, text) => k.push({ key, level, text });
+  if (w.dCtl != null) { if (w.dCtl > 7) add('ramp', 'r', 'Ramp too steep'); else if (w.dCtl < -2) add('fit', 'a', `Fitness ${_sgn(w.dCtl, 0)}`); }
+  if (w.acwr != null) { if (w.acwr > 1.5) add('load', 'r', 'Load spike'); else if (w.acwr > 1.3) add('load', 'a', 'Load rising fast'); else if (w.acwr < 0.8) add('load', 'a', 'Light week'); }
+  if (w.low != null) {
+    if (w.mid > 0.25) add('mix', 'r', `Grey zone ${_pct(w.mid)}`);
+    else if (w.low < 0.70) add('mix', 'a', `Easy share ${_pct(w.low)}`);
+    else if (w.high < 0.05 && w.sessions >= 3) add('mix', 'a', 'No intensity');
+  }
+  if (w.sleepAvg != null && w.sleepAvg < 6.5) add('sleep', 'a', `Sleep ${w.sleepAvg.toFixed(1)} h`);
+  if (w.hrvZ != null) { if (w.hrvZ < -1) add('hrv', 'r', 'HRV well below normal'); else if (w.hrvZ < -0.5) add('hrv', 'a', 'HRV below normal'); }
+  if (!w.partial) {
+    if (w.keys === 0) add('keys', 'a', 'No key session'); else if (w.keys > 3) add('keys', 'r', `${w.keys} key sessions`);
+    if (w.longest < 2 * 3600) add('long', 'a', 'No 2 h ride');
+    if (w.coreTarget > 0 && w.core === 0) add('core', 'a', 'No core');
+    if (w.restDays === 0) add('rest', 'r', 'No rest day');
+    if (w.monotony != null) { if (w.monotony > 2) add('mono', 'r', 'Days too similar'); else if (w.monotony > 1.5) add('mono', 'a', 'Little hard-easy contrast'); }
+  }
+  return k;
+}
+
+// ── Public: full view model for a given "today" ───────────────────────────────
+// ── Glance block (UX PR 1) ────────────────────────────────────────────────────
+// week: training done against the week target (percent), what the remaining plan brings it to, and key sessions.
+//   keyPlanned = key sessions planned this week: past ones from the compliance records (done or missed),
+//   today's and later ones from the plan. keyDone = those ridden with the work (completed, partly done or too hard; not missed or too easy).
+// form: TSB with fixed zones, the same limits as the form KPI plus one for long breaks:
+//   <= -30 overreaching · to -10 productive · to +5 neutral · to +25 fresh · above +25 detraining (label 'Very fresh')
+const _FORM_ZONE = [[-30, 'overreaching', 'Overreaching'], [-10, 'productive', 'Productive'], [5, 'neutral', 'Neutral'],
+                    [25, 'fresh', 'Fresh'], [Infinity, 'detraining', 'Very fresh']];
+function _formZone(tsb) { const z = _FORM_ZONE.find(([hi]) => tsb <= hi); return { zone: z[1], label: z[2] }; }
+function _glance(c, S, P, COMP, expected, tsb, ctlDelta7, ctl) {
+  const mon = _mondayOf(S.today), target = Math.round(P.target), done = Math.round(P.doneTss);
+  const keyDays = new Map();                           // planned date -> ridden?
+  for (const r of COMP.sessions) {
+    if (!r.key || r.plannedDate < mon || r.plannedDate > S.today) continue;
+    keyDays.set(r.plannedDate, keyDays.get(r.plannedDate) || (r.status !== 'missed' && r.status !== 'tooeasy'));
+  }
+  for (const p of P.plan) if (p.date >= S.today && p.sess && p.sess.key && !keyDays.has(p.date)) keyDays.set(p.date, false);
+  const pct = x => target > 0 ? Math.round(100 * x / target) : null;
+  const t = Math.round(tsb), fz = _formZone(tsb);   // zone from the unrounded value, like the form KPI
+  return {
+    week: { pct: pct(done), plannedPct: pct(Math.round(expected)), done, target, expected: Math.round(expected),
+            keyDone: [...keyDays.values()].filter(Boolean).length, keyPlanned: keyDays.size },
+    form: { tsb: t, zone: fz.zone, label: fz.label, ctl: Math.round(ctl), ctlDelta7: +ctlDelta7.toFixed(1) },
+  };
+}
+
+// ── Season plan (B59) ─────────────────────────────────────────────────────────
+// model.season: this week and the weeks ahead, to the last A or B race plus one recovery week, at least 12 and at
+// most 26 weeks. Week 0 is the Coach tab's week (the same _coachPlan result). Every later week is the same
+// _coachPlan run on its Monday, on a projected load series: the days before it carry the planned load of the weeks
+// before it (sessions + your usual commuting, none on blocked days), as if you ride the plan. So week types,
+// recovery weeks (after three build weeks), phases, taper, race weeks, ramp limits and your inputs (blocks, easy
+// weeks, hours, long-ride day, moves, skips) follow exactly the rules of the current week. What a projection cannot
+// know (readiness, how you feel, illness not reported yet, the weather, an FTP test) is left out of future weeks.
+const SEASON_MIN = 12, SEASON_MAX = 26;
+const _KC = 1 - Math.exp(-1 / 42), _KA = 1 - Math.exp(-1 / 7);
+const _SEASON_TL = { build: 'Build week', maintain: 'Maintain week', recovery: 'Recovery week', peak: 'Peak week', taper: 'Taper week' };
+const _PHASE_LBL = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', race: 'Race', recovery: 'Recovery' };
+// the days of one planned week, as "tap a week" shows them
+function _seasonDays(c, Pw) {
+  return Pw.plan.map(p => {
+    const s = p.sess, bl = Pw.user.off[p.date] || null;
+    return {
+      date: p.date, label: _fmtDay(p.date), weekday: _fmtDay(p.date, 'wd'), status: p.status,
+      sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: !!s.key, race: !!s.race,
+                  minutes: s.dur, dur: s.dur ? _fmtH(s.dur * 60) : null, tss: s.tss, desc: s.desc, pw: s.pw || null, hr: s.hr || null,
+                  struct: s.struct || null, short: !!s.short } : null,
+      done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss) })),
+      extra: p.extra ? { code: p.extra.code, name: p.extra.name, minutes: p.extra.dur } : null,
+      adj: p.adj, off: bl, cap: p.cap, ill: p.ill || null,
+      eventRole: p.role || null, event: p.evs ? _evOut(p.evs[p.evs.length - 1]) : null,
+    };
+  });
+}
+function _season(c, S, P, acts, weeks, d6) {
+  const today = S.today, mon0 = _mondayOf(today), EV = c._events || [], FB = _feedback(c);
+  const fut = EV.filter(e => (e.prio === 'A' || e.prio === 'B') && e.date >= today);
+  const lastR = fut.length ? fut[fut.length - 1] : null;
+  let n = SEASON_MIN;
+  if (lastR) n = Math.max(n, _span(mon0, _mondayOf(lastR.date)) / 7 + 2);          // race week + one recovery week
+  const beyond = n > SEASON_MAX; n = Math.min(n, SEASON_MAX);
+  // projected load series: the real days before today, then the plan
+  const ser = S.s.filter(x => x.date < today).map(x => ({ ...x }));
+  const by = Object.fromEntries(ser.map(x => [x.date, x]));
+  let st = ser.length ? ser[ser.length - 1] : { ctl: 0, atl: 0 };
+  const push = (d, tss) => { st = { date: d, tss, train: tss, ctl: st.ctl + (tss - st.ctl) * _KC, atl: st.atl + (tss - st.atl) * _KA }; ser.push(st); by[d] = st; };
+  const commDay = (P.commuteWk || 0) / 7;
+  const comm = d => FB.blocked(d) ? 0 : commDay;
+  const mins = p => (p.sess && p.sess.dur ? p.sess.dur : 0) + p.done.filter(a => a.kind === 'training').reduce((x, a) => x + (a.mt || 0) / 60, 0);
+  // the projection context: no health data, weather, FTP test or compliance history (a week ahead can't know them)
+  const c2 = { ...c, health: [], _hIdx: null, weather: null, _ftpInfo: null, _compHist: [], _noComp: true, _proj: true };
+  // an illness you have not closed with "well again" is assumed over by next Monday (then the usual easy days back)
+  const wellBy = FB.open ? _addDays(mon0, 7) : null;
+  if (wellBy) c2._wellBy = wellBy;
+  const proj = weeks.filter(w => w.mon < mon0).map(w => ({ mon: w.mon, dCtl: w.dCtl, tssCommute: w.tssCommute, core: w.core }));
+  let recent = weeks.filter(w => w.mon < mon0).slice(-4);
+  const recentTss = recent.length ? recent.reduce((x, w) => x + w.tss, 0) / recent.length : null;
+  const recentH = recent.length ? recent.reduce((x, w) => x + w.hTrain, 0) / recent.length : null;
+  const out = [], days = {};
+  for (let w = 0; w < n; w++) {
+    const mon = _addDays(mon0, 7 * w), prev = by[_addDays(mon, -1)] || st;
+    let Pw;
+    if (w === 0) Pw = P;
+    else {
+      c2._phase = EV.length ? _phase(EV, mon, prev.ctl) : null;
+      Pw = _coachPlan(c2, { s: ser, byDate: by, today: mon }, acts, proj, d6);
+    }
+    let tssW = 0, comW = 0;
+    Pw.plan.forEach(p => {
+      if (w === 0 && p.date < today) return;                     // already in the series
+      if (w === 0 && p.status === 'today-done') { const t = (S.byDate[p.date] || { tss: 0 }).tss; push(p.date, t); return; }
+      const t = (p.sess ? p.sess.tss : 0) + comm(p.date);
+      comW += comm(p.date); push(p.date, t);
+    });
+    const end = by[_addDays(mon, 6)];
+    let a7 = 0, a28 = 0, nB = 0;                                  // end-of-week ACWR, blocked days as in _coachPlan
+    for (let i = 0; i < 28; i++) { const d = _addDays(mon, 6 - i), t = (by[d] || { tss: 0 }).tss; if (i < 7) a7 += t; a28 += t; if (FB.blocked(d) || ['neck', 'body'].includes(FB.illness(d))) nB++; }
+    const acwr = nB >= 3 ? (28 - nB >= 7 && a28 > 0 ? a7 / (a28 / (28 - nB) * 7) : null) : a28 > 0 ? a7 / (a28 / 4) : null;
+    for (let i = 0; i < 7; i++) tssW += by[_addDays(mon, i)] ? by[_addDays(mon, i)].tss : 0;
+    // the recovery rhythm: the Coach tab counts a week as a build week when fitness rose by 2 or more; a planned build
+    // week counts as one here too (the projected rise flattens as fitness approaches the planned load)
+    proj.push({ mon, dCtl: Pw.type === 'build' && !Pw.user.blocked ? Math.max(2, end.ctl - prev.ctl) : end.ctl - prev.ctl, tssCommute: w === 0 ? (P.doneTss - P.doneTrainTss) + comW : comW,
+                core: Pw.plan.filter(p => p.extra || p.coreDone).length });
+    days[mon] = _seasonDays(c, Pw);
+    // the week's summary
+    const keySessions = [];
+    Pw.plan.forEach(p => {
+      if (p.sess && p.sess.key) keySessions.push({ date: p.date, weekday: _fmtDay(p.date, 'wd'), code: p.sess.base, name: p.sess.name, minutes: p.sess.dur, done: false });
+      p.done.filter(a => a.kind === 'training' && _classify(a, c).key)
+        .forEach(a => keySessions.push({ date: p.date, weekday: _fmtDay(p.date, 'wd'), code: null, name: _classify(a, c).type, minutes: Math.round(a.mt / 60), done: true }));
+    });
+    keySessions.sort((a, b) => a.date.localeCompare(b.date));
+    const L = Pw.plan.find(p => p.sess && p.sess.base === 'LONG');
+    const races = EV.filter(e => e.date >= mon && e.date <= _addDays(mon, 6))
+      .map(e => ({ id: e.id, name: e.name, priority: e.prio, date: e.date, weekday: _fmtDay(e.date, 'wd'), sport: e.sport }));
+    const hours = Pw.plan.reduce((x, p) => x + mins(p), 0) / 60;
+    const planned = w === 0 ? P.doneTss + P.plannedTss + Math.max(0, P.commuteWk - (P.doneTss - P.doneTrainTss)) : tssW;
+    const U = Pw.user, notes = [];
+    if (U.easy) notes.push('You marked this week as easy: a recovery week.');
+    if (U.reentry) notes.push(`Re-entry after your ${U.reentry.days}-day break: one key session, the build continues the week after.`);
+    if (U.illReentry && w > 0) notes.push('Re-entry after being ill: easy days first, intervals once you are back.');
+    if (U.blocked) notes.push(`${U.blocked} day${U.blocked === 1 ? '' : 's'} blocked: the target is scaled to the days left.`);
+    if (U.hours) notes.push(`Fitted to your ${_durTxt(U.hours.hours * 60)}: ${U.hours.cut.join(', ')}.`);
+    U.moves.forEach(m => notes.push(m.note));
+    Pw.plan.filter(p => p.sess && p.sess.race && p.adj && /inside your/.test(p.adj)).forEach(p => notes.push(_firstSentence(p.adj)));
+    if (FB.easyWeeks.has(mon) && !U.easy && Pw.type !== 'recovery') notes.push(`Your easy-week request is not applied: ${Pw.type === 'taper' ? 'race and taper weeks stay as they are' : 'this week is already easy'}.`);
+    const phase = Pw.wpKey || null, rw = races.find(r => r.priority === 'A') || races.find(r => r.priority === 'B') || races[0];
+    const typeLabel = U.reentry || (U.illReentry && w > 0) ? 'Re-entry week' : Pw.type === 'taper' && Pw.raceWeek ? 'Race week' : _SEASON_TL[Pw.type];
+    const offAll = Pw.plan.every(p => U.off[p.date]);
+    const label = _clip(offAll ? `${BLOCK_LABEL[(FB.blocked(mon) || FB.blocked(_addDays(mon, 6)) || { reason: 'other' }).reason]} · no training`
+                        : rw ? `${typeLabel.replace(' week', '')} · ${rw.name}`
+                        : `${typeLabel.replace(' week', '')} · ${_durTxt(hours * 60)} · ${keySessions.length} key`, 40);
+    out.push({
+      monday: mon, sunday: _addDays(mon, 6), label: _fmtDay(mon, 'dm'), short: label, index: w, projected: w > 0, current: w === 0,
+      phase, phaseLabel: phase ? _PHASE_LBL[phase] : null, weekType: offAll ? 'break' : Pw.type, typeLabel: offAll ? 'Break' : typeLabel,
+      reason: (Pw.why.find(t => /^\*\*/.test(t)) || '').replace(/\*\*/g, ''),
+      targetTss: Math.round(Pw.target), plannedTss: Math.round(planned), plannedHours: +hours.toFixed(1),
+      vsRecent: recentTss ? +(planned / recentTss).toFixed(2) : null,
+      keySessions, longRide: L ? { date: L.date, weekday: _fmtDay(L.date, 'wd'), minutes: L.sess.dur } : null,
+      races, race: rw || null, recovery: Pw.type === 'recovery',
+      ctl: +end.ctl.toFixed(1), tsb: +(end.ctl - end.atl).toFixed(1), acwr: acwr != null ? +acwr.toFixed(2) : null,
+      dCtl: +(end.ctl - prev.ctl).toFixed(1),
+      notes: notes.map(t => _clip(t, 160)),
+      userAdjusted: { easy: !!U.easy, reentry: !!U.reentry, blockedDays: U.blocked, hours: FB.hoursWeek(mon), hoursCut: !!U.hours,
+                      longDay: U.longDay != null, moved: U.moves.filter(m => m.ok).length, moveRejected: U.moves.filter(m => !m.ok).length,
+                      skipped: Pw.plan.filter(p => FB.skips.has(p.date) && !FB.blocked(p.date)).length,
+                      any: !!(U.easy || U.reentry || U.blocked || U.hours || U.moves.length || Pw.plan.some(p => FB.skips.has(p.date))) },
+    });
+  }
+  // months: a week belongs to the month of its Thursday
+  const months = [];
+  for (const wk of out) {
+    const th = _addDays(wk.monday, 3), key = th.slice(0, 7);
+    let m = months.find(x => x.month === key);
+    if (!m) { const d = new Date(th + 'T12:00:00'); m = { month: key, label: `${_MNL[d.getMonth()]} ${d.getFullYear()}`, weeks: [], plannedTss: 0, plannedHours: 0, targetTss: 0,
+                                                       phases: [], races: [], recoveryWeeks: 0, keySessions: 0, blockedDays: 0 }; months.push(m); }
+    m.weeks.push(wk.monday); m.plannedTss += wk.plannedTss; m.plannedHours += wk.plannedHours; m.targetTss += wk.targetTss;
+    if (wk.phase && !m.phases.includes(wk.phase)) m.phases.push(wk.phase);
+    wk.races.forEach(r => m.races.push({ name: r.name, priority: r.priority, date: r.date }));
+    m.recoveryWeeks += wk.recovery ? 1 : 0; m.keySessions += wk.keySessions.length; m.blockedDays += wk.userAdjusted.blockedDays;
+  }
+  months.forEach(m => { m.plannedHours = +m.plannedHours.toFixed(1); m.short = _clip(`${m.label} · ${_durTxt(m.plannedHours * 60)}${m.races.length ? ` · ${m.races.length} race${m.races.length > 1 ? 's' : ''}` : ''}`, 40); });
+  const notes = ['This week is the Coach tab. The weeks after it are a projection: they assume you ride the plan and update after every ride.',
+                 'Readiness, illness, the weather and FTP tests only change a week when it comes.'];
+  if (wellBy) notes.push(`Assumes you're well again by ${_fmtDay(wellBy)}. Tell the app when you are, and the weeks ahead update.`);
+  if (beyond) notes.push(`Races more than ${SEASON_MAX} weeks out are not shown yet.`);
+  if (!lastR) notes.push(`No A or B race planned: the next ${SEASON_MIN} weeks follow the usual build and recovery rhythm.`);
+  return {
+    season: {
+      from: mon0, to: _addDays(mon0, 7 * n - 1), horizonWeeks: n, basis: lastR ? 'race' : 'default',
+      race: lastR ? _evOut({ e: lastR, m: _evMode(lastR, EV, (S.byDate[_addDays(mon0, -1)] || S.s[0]).ctl) }) : null,
+      recent: { weekTss: recentTss != null ? Math.round(recentTss) : null, weekHours: recentH != null ? +recentH.toFixed(1) : null, weeks: recent.length },
+      weeks: out, months, notes,
+      inputs: { longDay: FB.longDay, hoursDefault: FB.hoursDefault,
+                hoursWeeks: Object.keys(FB.hoursByWeek).filter(m => m >= mon0).sort().map(m => ({ monday: m, hours: FB.hoursByWeek[m] })),
+                blocks: FB.blocks.filter(b => b.to >= mon0).map(b => ({ ...b })), easyWeeks: [...FB.easyWeeks].filter(m => m >= mon0).sort(),
+                moves: FB.moves.filter(m => m.from >= today), skips: [...FB.skips].filter(d => d >= today).sort() },
+    },
+    days,
+  };
+}
+
+function _seasonWeek(c, monday, todayIso) {
+  if (!_isoOk(monday)) return null;
+  const mon = _mondayOf(monday);
+  const M = _model(c, todayIso);
+  const wk = M.season && M.season.weeks.find(w => w.monday === mon);
+  const days = c._seasonDays && c._seasonDays[mon];
+  return wk && days ? _plainFor(c, { monday: mon, week: wk, days }) : null;
+}
+function model(c, todayIso) {
+  const M = _model(c, todayIso);
+  return c._terms === 'plain' ? _plainModel(M) : M;
+}
+function _model(c, todayIso) {
+  const todayD = todayIso || _iso(new Date());
+  const COMP = _compRun(c, todayD);              // before anything else: it runs the plan for earlier days (copies of c)
+  if (!c._noComp) c._compHist = COMP.sessions;
+  const S = _coachSeries(c, todayD);
+  const PR = _prefs(c);
+  c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms;
+  c._hr = _mode(c) === 'hr';
+  c._ftpInfo = _ftpInfo(c, S.today);
+  // Races (B08): season phase from the next A race; a run as the A race switches the plan to heart rate.
+  const EV = _events(c), ctlMon = (S.byDate[_addDays(_mondayOf(S.today), -1)] || S.s[0]).ctl;
+  const PH = EV.length ? _phase(EV, S.today, ctlMon) : null;
+  c._events = EV; c._phase = PH; _evOut.today = S.today; _evOut.ctl = ctlMon;
+  c._runFocus = !!(PH && PH.ev.sport === 'run' && PH.key !== 'recovery');
+  const runHr = c._runFocus && !c._hr;
+  if (c._runFocus) c._hr = true;
+  let modeNote = PR.pref === 'power' && !c.ftp
+      ? 'You prefer power, but there is no FTP yet (no rides with a power meter): heart-rate targets until there is.'
+    : PR.pref === 'power' && c.power_rides_60d === 0
+      ? `You prefer power, but there were no rides with power in the last 60 days: FTP ${Math.round(c.ftp)} W may be out of date.`
+    : PR.pref === 'hr' ? 'Heart-rate mode chosen in your settings.' : null;
+  if (runHr) modeNote = 'Your A race is a run: heart-rate targets until it is done.';
+  // core / strength sessions don't count as riding (no zones, no load verdicts)
+  const acts = c.activities.map(a => STRENGTH.includes(a.sport_type) && a.kind !== 'commute' ? { ...a, kind: 'strength' } : a);
+  c._coreTarget = _feedback(c).coreTarget;
+  const mon = _mondayOf(S.today);
+  const mons = [];
+  for (let m = _mondayOf(c.window_start); m <= mon; m = _addDays(m, 7)) mons.push(m);
+  const weeks = mons.map(m => _weekStats(m, acts, S, c));
+  const done6 = weeks.filter(w => w.mon < mon);
+  const b6 = [0, 0, 0]; done6.forEach(w => w.bands.forEach((v, i) => b6[i] += v));
+  const bt6 = b6[0] + b6[1] + b6[2];
+  let hiMixed = 0;
+  done6.forEach(w => w.tr.forEach(a => { if (/mixed/i.test(_classify(a, c).type)) hiMixed += _bands(a, c)[2]; }));
+  const d6 = bt6 ? { low: b6[0] / bt6, mid: b6[1] / bt6, high: b6[2] / bt6, unstructured: b6[2] ? hiMixed / b6[2] : 0 }
+                 : { low: null, mid: null, high: null, unstructured: 0 };
+  const P = _coachPlan(c, S, acts, weeks, d6);
+  const TRM = _trends(c, S.today);
+  const SEA = c._noComp ? null : _season(c, S, P, acts, weeks, d6);        // B59; not in the compliance re-runs
+  if (SEA) c._seasonDays = SEA.days;
+
+  // status KPIs
+  const now = S.byDate[S.today], wkAgo = S.byDate[_addDays(S.today, -7)] || now;
+  const tsb = now.ctl - now.atl;
+  const cur = weeks[weeks.length - 1];
+  const kpis = [
+    { key: 'ctl', label: 'Fitness', short: 'CTL', value: now.ctl.toFixed(0), sub: `${_sgn(now.ctl - wkAgo.ctl)} in 7 days`,
+      level: now.ctl - wkAgo.ctl > 7 ? 'r' : now.ctl - wkAgo.ctl >= 0 ? 'g' : 'n' },
+    { key: 'atl', label: 'Fatigue', short: 'ATL', value: now.atl.toFixed(0), sub: '7-day load', level: 'n' },
+    { key: 'tsb', label: 'Form', short: 'TSB', value: _sgn(tsb, 0),
+      sub: tsb > 5 ? 'fresh' : tsb > -10 ? 'neutral' : tsb > -30 ? 'productive fatigue' : 'overreaching',
+      level: tsb > 5 ? 'g' : tsb > -10 ? 'n' : tsb > -30 ? 'g' : 'r' },
+    { key: 'acwr', label: 'Load ratio', short: 'ACWR', value: cur.acwr != null ? cur.acwr.toFixed(2) : '—',
+      sub: cur.acwr == null ? '7 d vs 28 d' : cur.acwr > 1.5 ? 'spike' : cur.acwr > 1.3 ? 'rising fast' : cur.acwr >= 0.8 ? 'safe band' : 'below usual',
+      level: cur.acwr == null ? 'n' : cur.acwr > 1.5 ? 'r' : cur.acwr > 1.3 || cur.acwr < 0.8 ? 'a' : 'g' },
+    { key: 'mix', label: '6-week mix', short: 'MIX', value: d6.low != null ? `${_pct(d6.low)} · ${_pct(d6.mid)} · ${_pct(d6.high)}` : '—',
+      sub: 'easy · Z3 · Z4+ (target 80 · 10 · 10)', level: d6.low == null ? 'n' : d6.low >= 0.75 ? 'g' : d6.low >= 0.65 ? 'a' : 'r',
+      bands: d6.low != null ? [d6.low, d6.mid, d6.high] : null },
+  ];
+
+  // plan
+  const TL = { build: ['g', 'Build week'], maintain: ['n', 'Maintain week'], recovery: ['a', 'Recovery week'],
+               peak: ['g', 'Peak week'], taper: ['n', P.raceWeek ? 'Race week' : 'Taper week'] }[P.type];
+  const expected = P.doneTss + P.plannedTss + Math.max(0, P.commuteWk - (P.doneTss - P.doneTrainTss));
+  const planDays = P.plan.map(p => {
+    const trained = p.done.filter(a => a.kind === 'training'), com = p.done.filter(a => a.kind === 'commute');
+    const s = p.sess;
+    return {
+      date: p.date, label: _fmtDay(p.date), weekday: _fmtDay(p.date, 'wd'), dayNum: +p.date.slice(8, 10),
+      status: p.status, isToday: p.status === 'today' || p.status === 'today-done', isPast: p.status === 'past',
+      rest: (p.status === 'past' || p.status === 'today-done') && !trained.length,
+      done: trained.map(a => ({ id: a.id, name: a.name, sport: a.sport_type, type: _classify(a, c).type,
+                                dur: _fmtH(a.mt), tss: Math.round(a.tss), if: a.if, compliance: _compOut(COMP.byId[a.id]) })),
+      compliance: _compOut(COMP.byPlanned[p.date]),
+      commutes: com.length ? { n: com.length, tss: Math.round(com.reduce((x, a) => x + a.tss, 0)) } : null,
+      strength: p.done.filter(a => a.kind === 'strength').map(a => ({ id: a.id, name: a.name, dur: _fmtH(a.mt) })),
+      extra: p.extra ? { code: p.extra.code, name: p.extra.name, zone: p.extra.zone, dur: _fmtH(p.extra.dur * 60),
+                         minutes: p.extra.dur, desc: p.extra.desc, exercises: p.extra.exercises, rounds: p.extra.rounds,
+                         step: p.extra.step, deload: p.extra.deload, maintenance: p.extra.maintenance } : null,
+      coreDone: p.coreDone, cap: p.cap, ill: p.ill,
+      sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: s.key,
+                  dur: s.dur ? _fmtH(s.dur * 60) : null, minutes: s.dur, tss: s.tss, desc: s.desc,
+                  pw: s.pw || null, hr: s.hr || null,
+                  alt: P.ranRecently && s.base === 'END' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
+                  adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
+                  workouts: s.workouts && s.workouts.length ? s.workouts : null,
+                  fuel: s.fuel || null } : null,
+      adj: !s ? p.adj : null,
+      event: p.evs ? _evOut(p.evs[p.evs.length - 1]) : undefined,
+      eventRole: p.role || undefined,
+      weather: p.weather || undefined,                    // forecast, B16 (absent without a home location)
+    };
+  });
+  const plan = {
+    type: P.type, typeLabel: TL[1], typeLevel: TL[0], why: P.why, notes: P.notes,
+    target: Math.round(P.target), trainTarget: Math.round(P.trainTarget), commuteWk: Math.round(P.commuteWk),
+    doneTss: Math.round(P.doneTss), plannedTss: Math.round(P.plannedTss), expected: Math.round(expected),
+    pctDone: Math.min(1, P.doneTss / P.target), days: planDays,
+    changes: P.changes, feedback: P.feedback,
+  };
+
+  // week-row chips (UX 2): the findings that need attention, minus what the week before already showed
+  const chipsRaw = weeks.map(_weekChipsRaw), chipsByMon = {};
+  weeks.forEach((w, i) => {
+    const prev = i ? chipsRaw[i - 1] : [];
+    chipsByMon[w.mon] = chipsRaw[i].filter(k => !prev.some(q => q.key === k.key && q.level === k.level))
+      .sort((x, y) => (x.level === 'r' ? 0 : 1) - (y.level === 'r' ? 0 : 1)).slice(0, 4).map(k => _clip(k.text, 40));
+  });
+
+  // weekly review (newest first) + chart (oldest first)
+  const weekRows = [...weeks].reverse().map(w => {
+    const v = _weekVerdict(w);
+    const g = v.grade;
+    return {
+      mon: w.mon, label: _fmtDay(w.mon, 'dm'), labelLong: _fmtDay(w.mon, 'dML'), partial: w.partial,
+      hTrain: _fmtH(w.hTrain * 3600), hCommute: _fmtH(w.hCommute * 3600), sessions: w.sessions, commutes: w.cm.length,
+      tss: Math.round(w.tss), tssTrain: Math.round(w.tssTrain), tssCommute: Math.round(w.tssCommute),
+      ctl: +w.ctl.toFixed(1), dCtl: w.dCtl != null ? +w.dCtl.toFixed(1) : null, tsb: +w.tsb.toFixed(1),
+      acwr: w.acwr != null ? +w.acwr.toFixed(2) : null, core: w.core,
+      low: w.low, mid: w.mid, high: w.high, bands: w.bands,
+      keys: w.keys, longest: w.longest ? _fmtH(w.longest) : null, restDays: w.restDays,
+      monotony: w.monotony != null ? +w.monotony.toFixed(1) : null, ef: w.ef != null ? +w.ef.toFixed(2) : null,
+      hrv: w.hrvAvg != null ? Math.round(w.hrvAvg) : null, rhr: w.rhrAvg != null ? Math.round(w.rhrAvg) : null,
+      sleep: w.sleepAvg != null ? +w.sleepAvg.toFixed(1) : null,
+      grade: g, gradeLevel: g === 'A' ? 'g' : g === 'B' ? 'n' : g === 'C' ? 'a' : g === 'D' ? 'r' : 'n',
+      flags: v.flags.map(([level, badge, text]) => ({ level, badge, text })), text: v.text, chips: chipsByMon[w.mon],
+    };
+  });
+  const chart = weeks.map(w => ({ mon: w.mon, label: _fmtDay(w.mon, 'dm') + (w.partial ? ' (now)' : ''), train: Math.round(w.tssTrain),
+                                  commute: Math.round(w.tssCommute), ctl: +w.ctl.toFixed(1), tsb: +w.tsb.toFixed(1) }));
+
+  // activity assessment
+  const ef = { in: [], out: [] };
+  acts.forEach(a => { if (a.ef && a.kind === 'training' && STEADY_TYPES.includes(_classify(a, c).type)) ef[a.trainer ? 'in' : 'out'].push(a.ef); });
+  const efNorm = { in: ef.in.length >= 3 ? _median(ef.in) : null, out: ef.out.length >= 3 ? _median(ef.out) : null };
+  const actWeeks = [...weeks].reverse().map(w => ({
+    mon: w.mon, label: `Week of ${_fmtDay(w.mon, 'dML')}${w.partial ? ' (current)' : ''}`,
+    summary: `${w.sessions} session${w.sessions === 1 ? '' : 's'} · ${_fmtH(w.hTrain * 3600)} · TSS ${Math.round(w.tssTrain)}`,
+    commuteSummary: w.cm.length ? `${w.cm.length} commutes · ${_fmtH(w.hCommute * 3600)} · TSS ${Math.round(w.tssCommute)}` : null,
+    acts: [...w.wa].sort((x, y) => y.start.localeCompare(x.start)).map(a => {
+      const k = _classify(a, c);
+      const run = /Run/.test(a.sport_type);
+      const pace = run && a.dist ? (() => { const p = a.mt / a.dist; return `${Math.floor(p / 60)}:${String(Math.round(p % 60)).padStart(2, '0')} /km`; })() : null;
+      return {
+        id: a.id, name: a.name, sport: a.sport_type, date: a.date, dayLabel: _fmtDay(a.date), time: a.start.slice(11, 16),
+        kind: a.kind, type: k.type, key: k.key,
+        verdict: _actVerdict(a, k, c, S, efNorm).map(([level, text]) => ({ level, text })),
+        line1: [_fmtH(a.mt), a.dist ? `${a.dist.toFixed(1)} km` : null, a.elev ? `${a.elev} m` : null,
+                pace || (a.dist ? `${(a.dist / (a.mt / 3600)).toFixed(1)} km/h` : null)].filter(Boolean).join(' · '),
+        line2: [a.np ? `NP ${a.np} W` : null, a.avgw ? `avg ${a.avgw} W` : null, a.if ? `IF ${a.if.toFixed(2)}` : null,
+                a.vi ? `VI ${a.vi.toFixed(2)}` : null, `TSS ${Math.round(a.tss)}${a.method !== 'power' ? (a.method === 'hr' ? ' (HR)' : ' (est.)') : ''}`,
+                a.kj ? `${a.kj} kJ` : null].filter(Boolean).join(' · '),
+        line3: [a.hr ? `HR ${Math.round(a.hr)} (${c._hr ? `${Math.round(a.hr / _lthr(c) * 100)}% LTHR` : `${Math.round(a.hr / c.max_hr * 100)}%`})` : null, a.ef ? `EF ${a.ef.toFixed(2)}` : null,
+                a.cad ? `${a.cad} ${run ? 'spm' : 'rpm'}` : null, a.re ? `RE ${a.re}` : null].filter(Boolean).join(' · '),
+        tss: Math.round(a.tss), dur: _fmtH(a.mt), compliance: _compOut(COMP.byId[a.id]),
+        zones: a.z ? a.z : (a.hr ? _bands(a, c) : null), zoneKind: a.z ? 'power' : (a.hr ? 'hr' : null),
+      };
+    }),
+  }));
+
+  // Glance block (UX PR 1): the numbers behind the three hero rings, plus the readiness score
+  const RS = _readinessScore(c, S.today, P.readiness);
+  const glance = _glance(c, S, P, COMP, expected, tsb, now.ctl - wkAgo.ctl, now.ctl);
+  // first screen (UX 2, model.todayCard): headline, reason and chips for today, the next session, and what needs attention
+  const todayDay = planDays.find(d => d.isToday);
+  let todayCard;
+  if (todayDay) {
+    const tp = P.short.today;
+    todayCard = { headline: tp.headline, reason: tp.reason, chips: tp.chips, next: null };
+    if (todayDay.status === 'today-done') {
+      const pd = P.plan.find(p => p.status === 'today-done'), tr = pd ? pd.done.filter(a => a.kind === 'training') : [];
+      const mins = tr.reduce((x, a) => x + a.mt / 60, 0), cmp = todayDay.done.map(d => d.compliance).find(Boolean);
+      todayCard.headline = 'Done for today';
+      todayCard.reason = _clip(cmp && cmp.short ? cmp.short : tr.length ? `${_durTxt(mins)} ridden. Eat well and rest up.` : 'Training done. Eat well and rest up.', 90);
+      todayCard.chips = [tr.length ? _durTxt(mins) : null, cmp ? cmp.label : null].filter(Boolean);
+    }
+    const nd = planDays.find(d => d.date > todayDay.date && d.sess && d.sess.code !== 'REST');
+    if (nd) {
+      const ns = nd.sess;
+      todayCard.next = { weekday: nd.weekday, title: _clip(ns.name, 40),
+                     sub: _clip([ns.minutes ? _durTxt(ns.minutes) : null, P.short.cond.has(nd.i) ? 'only if you wake up fresh' : ns.race ? 'race' : ns.key ? 'key session' : null]
+                                .filter(Boolean).join(' · '), 60) };
+    }
+  }
+  const mixK = kpis.find(k => k.key === 'mix');
+  const testDay = planDays.find(d => d.sess && d.sess.test);
+  const insights = _insights({ c, d6, mixLevel: mixK.level, R: P.readiness, TRM, FI: c._ftpInfo, COMP,
+    ftpDay: testDay ? _DNL[new Date(testDay.date + 'T12:00:00').getDay()] : null, planDays });
+
+  const RD = c._noComp ? null : _raceDayNext(c, S.today);
+  if (RD && RD.daysTo <= 7) {                                  // after the red ones, like every amber insight
+    const at = insights.filter(x => x.level === 'r').length;
+    insights.splice(at, 0, { key: 'raceday', level: 'a', route: `race:${RD.id}`,
+      title: RD.daysTo === 0 ? 'Race day today' : RD.daysTo === 1 ? 'Race tomorrow' : `Race in ${RD.daysTo} days`,
+      text: _clip(`${RD.name}: pacing, fuel plan and checklist are ready.`, 90) });
+  }
+  if (insights.length > 3) insights.length = 3;
+  const f = c.ftp, R = x => Math.round(f * x);
+  const L = _lthr(c), LH = x => Math.round(L * x);
+  return {
+    version: 1, today: S.today, generated: c.generated,
+    sub: c._hr ? `Heart-rate mode · threshold HR ${L} bpm (${_LTHR_SRC[c._Lm] || 'from your data'}) · max HR ${c.max_hr} · data until ${_fmtDay(c.generated)}`
+               : `FTP ${Math.round(c.ftp)} W${c._ftpInfo && c._ftpInfo.label ? ` (${c._ftpInfo.source === 'manual' ? c._ftpInfo.label : `confidence ${c._ftpInfo.label}`})` : ''} · threshold HR ${L} bpm · max HR ${c.max_hr} · data until ${_fmtDay(c.generated)}`,
+    ftp: c._hr && !c.ftp ? 0 : Math.round(c.ftp), maxHr: c.max_hr,
+    ftpInfo: c._ftpInfo ? { ...c._ftpInfo, testSuggested: !!P.ftpTest, testReason: P.ftpTest ? c._ftpInfo.note : null } : undefined,
+    mode: c._hr ? 'hr' : 'power', lthr: L, lthrMethod: c._Lm || null,
+    lthrAuto: PR.autoL, lthrAutoMethod: PR.autoM,
+    lthrSource: _LTHR_SRC[c._Lm] || null, modePref: PR.pref, modeNote,
+    todayCard, insights, raceDay: RD, kpis, plan, season: SEA ? SEA.season : undefined, weeks: weekRows, chart, activityWeeks: actWeeks,
+    compliance: COMP.sessions.length ? { days: COMP.days, sessions: COMP.sessions.map(_compOut),
+                                         keyTotal: COMP.sessions.filter(r => r.key).length,
+                                         keyCompleted: COMP.sessions.filter(r => r.key && r.status === 'completed').length } : undefined,
+    events: EV.length ? EV.filter(e => e.date >= _addDays(S.today, -14)).map(e => _evOut({ e, m: _evMode(e, EV, ctlMon) })) : undefined,
+    phase: PH ? { key: PH.key, label: PH.label, weeksToRace: PH.weeksToRace, daysToRace: PH.daysToRace, ramp: PH.ramp,
+                  event: _evOut({ e: PH.ev, m: { mode: 'normal' } }),
+                  next: PH.next ? _evOut({ e: PH.next, m: { mode: 'normal' } }) : null,
+                  short: PH.key === 'recovery' ? 'Post-race recovery' : PH.daysToRace === 0 ? 'Race day'
+                       : `${PH.label} · ${PH.daysToRace < 14 ? `${PH.daysToRace} day${PH.daysToRace === 1 ? '' : 's'}` : `${PH.weeksToRace} weeks`} · ${_fmtDay(PH.ev.date)}`,
+                  text: PH.key === 'recovery' ? `after ${PH.ev.name} (${_fmtDay(PH.ev.date)})`
+                      : PH.daysToRace === 0 ? PH.ev.name
+                      : `${PH.daysToRace < 14 ? `${PH.daysToRace} day${PH.daysToRace === 1 ? '' : 's'}` : `${PH.weeksToRace} weeks`} to ${PH.ev.name} (${_fmtDay(PH.ev.date)})` } : undefined,
+    readiness: { hasData: P.readiness.hasData, level: P.readiness.level, label: P.readiness.label,
+                 summary: P.readiness.summary, items: P.readiness.items,
+                 confidence: P.readiness.confidence, confidenceNote: P.readiness.confidenceNote,
+                 strain: P.readiness.strain, hrvMethod: P.readiness.hrvMethod,
+                 score: RS.score, raw: RS.raw, band: RS.band, bandLabel: RS.bandLabel, approx: RS.approx,
+                 contributors: RS.contributors,
+                 history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
+    scores: _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today)),
+    glance,
+    commuteCount: acts.filter(a => a.kind === 'commute').length,
+    trends: TRM,
+    power: _powerSummary(c, S.today),   // B77: only when c.power (power.json) is attached
+    zones: c._hr ? {
+      power: f ? [['Z1', `< ${R(.55)}`], ['Z2', `${R(.55)}–${R(.75)}`], ['Z3', `${R(.75)}–${R(.90)}`], ['Z4', `${R(.90)}–${R(1.05)}`],
+                  ['Z5', `${R(1.05)}–${R(1.20)}`], ['Z6', `${R(1.20)}–${R(1.50)}`], ['Z7', `> ${R(1.5)}`]] : [],
+      hr: [['Z1', `< ${LH(.81)}`], ['Z2', `${LH(.81)}–${LH(.89)}`], ['Z3', `${LH(.89)}–${LH(.95)}`], ['Z4', `${LH(.95)}–${L}`], ['Z5', `> ${L}`]],
+    } : {
+      power: [['Z1', `< ${R(.55)}`], ['Z2', `${R(.55)}–${R(.75)}`], ['Z3', `${R(.75)}–${R(.90)}`], ['Z4', `${R(.90)}–${R(1.05)}`],
+              ['Z5', `${R(1.05)}–${R(1.20)}`], ['Z6', `${R(1.20)}–${R(1.50)}`], ['Z7', `> ${R(1.5)}`]],
+      hr: [['Z1', `< ${LH(.81)}`], ['Z2', `${LH(.81)}–${LH(.89)}`], ['Z3', `${LH(.89)}–${LH(.95)}`], ['Z4', `${LH(.95)}–${L}`], ['Z5', `> ${L}`]],
+    },
+  };
+}
+
+// ── Health trends (B45) ───────────────────────────────────────────────────────
+// Slow changes the daily readiness cannot see: for HRV, resting HR, sleep, weight and VO2max compare the
+// 7-day mean with the 28-day mean and the 28-day mean with the 90-day mean (windows end today and are nested),
+// plus the same 28 days one year ago when there is data. HRV is handled on ln scale like the readiness.
+// Significance (ignores single-day noise): a change counts only when it is at least the largest of
+//   - the smallest worthwhile change, 0.5 x the personal day-to-day SD,
+//   - 2.5 x the standard error of the difference of the two means (more days = smaller error),
+//   - a small absolute floor per metric (3% HRV, 1 bpm, 0.25 h, 0.3 kg, 0.5 ml/kg/min).
+// Day-to-day SD = max(SD of consecutive-day differences / sqrt 2, 0.75 x SD of the 90 days) and every daily
+// value is clipped to mean ± 3 SD first, so one odd day cannot move a 7-day mean over the line.
+// Early warning: two or more of HRV, resting HR and sleep drifting the wrong way together. The plan only
+// reacts conservatively (a build week becomes a maintain week, with a visible note) and never stronger.
+const _TR = [
+  { key: 'hrv',    field: 'hrv',    label: 'HRV',        unit: 'ms',        dec: 0, log: true, bad: 'down', floor: 0.03, min: [4, 14, 40], fresh: 10, chart: 'hrv' },
+  { key: 'rhr',    field: 'rhr',    label: 'Resting HR', unit: 'bpm',       dec: 0, bad: 'up',   floor: 1,    min: [4, 14, 40], fresh: 10, chart: 'rhr' },
+  { key: 'sleep',  field: 'sleep',  label: 'Sleep',      unit: 'h',         dec: 1, bad: 'down', floor: 0.25, min: [4, 14, 40], fresh: 10, chart: 'sleep' },
+  { key: 'weight', field: 'weight', label: 'Weight',     unit: 'kg',        dec: 1, bad: null,   floor: 0.3,  min: [2, 6, 15],  fresh: 30, chart: null },
+  { key: 'vo2',    field: 'vo2',    label: 'VO2max',     unit: 'ml/kg/min', dec: 1, bad: 'down', floor: 0.5,  min: [1, 3, 8],   fresh: 60, chart: 'vo2' },
+];
+const _TR_MARKERS = ['hrv', 'rhr', 'sleep'];
+function _trWin(v, from, to) {                         // v[i] = value i days ago (or null); days from … to inclusive
+  let n = 0, s = 0;
+  for (let i = from; i <= to; i++) if (v[i] != null) { n++; s += v[i]; }
+  return { n, mean: n ? s / n : null };
+}
+function _trSd(v, from, to) {
+  const x = []; for (let i = from; i <= to; i++) if (v[i] != null) x.push(v[i]);
+  return x.length > 1 ? _sd(x) : 0;
+}
+function _trCmp(a, b, sd, floor, nested) {             // a, b: {n, mean}; a is inside b when nested
+  if (!a.n || !b.n) return null;
+  const d = a.mean - b.mean;
+  const se = sd * Math.sqrt(nested ? Math.max(1 / a.n - 1 / b.n, 1e-6) : 1 / a.n + 1 / b.n);
+  const thr = Math.max(floor, 0.5 * sd, 2.5 * se);
+  return { d, thr, dir: Math.abs(d) >= thr ? (d > 0 ? 'up' : 'down') : 'flat' };
+}
+const _TR_MEAN = {
+  hrv:    { down: 'A lower HRV that lasts for weeks often goes with accumulated fatigue, stress or illness.',
+            up: 'A rising HRV often goes with good recovery and adaptation to training.' },
+  rhr:    { up: 'A resting heart rate that stays higher often goes with accumulated fatigue, stress, heat or illness.',
+            down: 'A falling resting heart rate often goes with better fitness or good recovery.' },
+  sleep:  { down: 'Shorter sleep makes hard sessions harder to absorb: protect sleep before adding load.',
+            up: 'More sleep supports recovery and adaptation.' },
+  weight: { up: 'Weight also moves your power-to-weight and the cycling VO2max estimate.',
+            down: 'Weight also moves your power-to-weight and the cycling VO2max estimate.' },
+  vo2:    { down: 'VO2max estimates move slowly and depend on the workouts they are based on: watch the trend over months, not single values.',
+            up: 'A rising VO2max estimate fits with your fitness building.' },
+};
+function _trOne(c, day, M) {
+  const H = _healthIndex(c);
+  const raw = [];
+  for (let i = 0; i < 392; i++) {
+    const h = H[_addDays(day, -i)], x = h ? h[M.field] : null;
+    raw.push(x != null && x > 0 && isFinite(x) ? (M.log ? Math.log(x) : +x) : null);
+  }
+  if (!raw.some(x => x != null)) return null;            // never measured: no card at all
+  const out = { key: M.key, label: M.label, unit: M.unit, dec: M.dec, chart: M.chart, status: 'insufficient', dir: null, level: 'n',
+                value: null, valueText: null, changeText: null, short: null, long: null, band: null, lastYear: null,
+                spark: [], text: '', yearText: null, drift: false };
+  const D = x => M.log ? Math.exp(x) : x;
+  const R = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+  const lastSeen = raw.findIndex(x => x != null);
+  const w28 = _trWin(raw, 0, 27), w90 = _trWin(raw, 0, 89);
+  if (lastSeen > M.fresh) {
+    out.status = 'stale';
+    out.text = `No recent ${M.label} readings (the last one is from ${_fmtDay(_addDays(day, -lastSeen))}).`;
+    return out;
+  }
+  if (w28.n < M.min[1] || w90.n < M.min[2]) {
+    out.text = `Not enough data yet: ${M.label} needs about ${M.min[2] >= 30 ? 'three weeks' : 'a few weeks'} of readings before a trend can be told from daily noise.`;
+    return out;
+  }
+  // clip single odd days (mean ± 3 SD of the 90 days), then take every window on the clipped values
+  const sdT = _trSd(raw, 0, 89);
+  const v = sdT > 0 ? raw.map(x => x == null ? null : Math.max(w90.mean - 3 * sdT, Math.min(w90.mean + 3 * sdT, x))) : raw;
+  const a7 = _trWin(v, 0, 6), a28 = _trWin(v, 0, 27), a90 = _trWin(v, 0, 89);
+  const dd = []; for (let i = 0; i < 89; i++) if (v[i] != null && v[i + 1] != null) dd.push(v[i] - v[i + 1]);
+  const sd = Math.max(dd.length >= 10 ? _sd(dd) / Math.SQRT2 : 0, 0.75 * _trSd(v, 0, 89));
+  const sh = a7.n >= M.min[0] ? _trCmp(a7, a28, sd, M.floor, true) : null;
+  const lg = _trCmp(a28, a90, sd, M.floor, true);
+  const pct = (cmp, b) => R(M.log ? (Math.exp(cmp.d) - 1) * 100 : (D(b.mean) ? cmp.d / D(b.mean) * 100 : 0), 1);
+  const pack = (cmp, a, b) => cmp && { a: R(D(a.mean), M.dec + 1), b: R(D(b.mean), M.dec + 1), dir: cmp.dir,
+                                       delta: R(D(a.mean) - D(b.mean), M.dec + 1), pct: pct(cmp, b) };
+  out.short = pack(sh, a7, a28); out.long = pack(lg, a28, a90);
+  // personal baseline band: the 3 months before this week, mean ± 0.5 SD (the readiness' normal range)
+  const bw = _trWin(v, 7, 89);
+  if (bw.n >= M.min[1]) {
+    const bs = _trSd(v, 7, 89) * 0.5;
+    out.band = { lo: R(D(bw.mean - bs), M.dec + 1), hi: R(D(bw.mean + bs), M.dec + 1), mid: R(D(bw.mean), M.dec + 1) };
+  }
+  // the same 28 days one year ago
+  const ly = _trWin(v, 364, 391);
+  if (ly.n >= M.min[1]) {
+    const cmp = _trCmp(a28, ly, sd, M.floor, false);
+    out.lastYear = { value: R(D(ly.mean), M.dec + 1), delta: R(D(a28.mean) - D(ly.mean), M.dec + 1), pct: pct(cmp, ly), dir: cmp.dir };
+  }
+  // 7-day rolling mean for the sparkline (last 90 days, oldest first)
+  for (let i = 89; i >= 0; i--) { const w = _trWin(v, i, i + 6); out.spark.push(w.n >= 2 ? R(D(w.mean), M.dec + 1) : null); }
+  out.status = 'ok';
+  out.value = R(D(a7.n >= M.min[0] ? a7.mean : a28.mean), M.dec + 1);
+  out.valueText = `${out.value.toFixed(M.dec)} ${M.unit}`;
+  // direction: this week vs 4 weeks first, otherwise 4 weeks vs 3 months
+  const prim = out.short && out.short.dir !== 'flat' ? 'short' : out.long && out.long.dir !== 'flat' ? 'long' : null;
+  const P = prim && out[prim];
+  const good = M.bad === 'up' ? 'down' : M.bad === 'down' ? 'up' : null;
+  out.dir = P ? P.dir : 'flat';
+  out.level = !P || !M.bad ? 'n' : P.dir === good ? 'g' : 'a';
+  // wrong-way drift: a significant move the bad way in either window and none the good way in the other
+  const both = [out.short, out.long].filter(Boolean);
+  out.drift = !!M.bad && both.some(x => x.dir === M.bad) && !both.some(x => x.dir === good);
+  const amount = P && (M.log ? `${Math.abs(P.pct).toFixed(0)}%` : `${Math.abs(P.delta).toFixed(M.dec)} ${M.unit}`);
+  out.changeText = P ? (M.log ? `${_sgn(P.pct, 0)}%` : `${_sgn(P.delta, M.dec)} ${M.unit}`) : 'steady';
+  out._amount = amount; out._prim = prim;
+  if (P) {
+    const vs = prim === 'long' ? 'over the last 4 weeks compared with the 3 months before' : 'this week compared with the last 4 weeks';
+    out.text = `${M.label} is ${P.dir} ${amount} ${vs} (now ${out.valueText}). ${_TR_MEAN[M.key][P.dir]}`
+             + (prim === 'short' && out.long && out.long.dir !== 'flat' && out.long.dir !== P.dir ? ' This reverses the longer trend.' : '');
+  } else if (out.band) {
+    const inside = out.value >= out.band.lo && out.value <= out.band.hi;
+    out.text = `${M.label} is steady at ${out.valueText}` + (inside ? `, inside your usual range of ${out.band.lo.toFixed(M.dec)}–${out.band.hi.toFixed(M.dec)} ${M.unit}.`
+      : `, a little ${out.value > out.band.hi ? 'above' : 'below'} your usual range of ${out.band.lo.toFixed(M.dec)}–${out.band.hi.toFixed(M.dec)} ${M.unit}, but not a clear change yet.`);
+  } else out.text = `${M.label} is steady at ${out.valueText}.`;
+  if (out.lastYear) {
+    const y = out.lastYear, ya = M.log ? `${Math.abs(y.pct).toFixed(0)}%` : `${Math.abs(y.delta).toFixed(M.dec)} ${M.unit}`;
+    out.yearText = y.dir === 'flat' ? `About the same as a year ago (${y.value.toFixed(M.dec)} ${M.unit}).`
+      : `${ya} ${y.dir === 'up' ? 'higher' : 'lower'} than the same weeks a year ago (${y.value.toFixed(M.dec)} ${M.unit}).`;
+  }
+  return out;
+}
+function _trends(c, day) {
+  const metrics = _TR.map(M => _trOne(c, day, M)).filter(Boolean);
+  const ok = metrics.filter(m => m.status === 'ok');
+  const drifters = ok.filter(m => _TR_MARKERS.includes(m.key) && m.drift);
+  let warning = null;
+  if (drifters.length >= 2) {
+    const M = k => _TR.find(x => x.key === k);
+    const part = (m, i) => {
+      const crept = m._prim === 'long', up = M(m.key).bad === 'up';
+      const name = i === 0 || m.key === 'hrv' ? m.label : m.key === 'rhr' ? 'resting HR' : m.label.toLowerCase();
+      return `${name} ${crept ? (up ? 'has crept up' : 'has crept down') : (up ? 'is up' : 'is down')} ${m._amount}`;
+    };
+    const parts = drifters.map(part);
+    const head = parts.length === 2 ? `${parts[0]} while ${parts[1]}` : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+    warning = { level: 'a', keys: drifters.map(m => m.key),
+      text: `${head}: together that often goes with accumulated fatigue, stress or an oncoming illness. The coach will not push a build week while it lasts.` };
+  }
+  metrics.forEach(m => { delete m._amount; delete m._prim; });
+  const single = ok.find(m => _TR_MARKERS.includes(m.key) && m.drift);
+  const summary = !ok.length ? 'Trends need about three weeks of Apple Health data.'
+    : warning ? `${drifters.map(m => m.label).join(', ').replace(/, ([^,]*)$/, ' and $1')} are drifting the wrong way together.`
+    : single ? `${single.label} is drifting the wrong way, but the other markers are steady, so there is nothing to act on yet.`
+    : 'No recovery marker is moving significantly: your trends are steady.';
+  return { asOf: day, hasData: ok.length > 0, level: warning ? 'a' : ok.length ? 'g' : 'n', summary, warning, metrics };
+}
+
+// ── Workout export (B06): the planned session as structured workout files ────────
+// One implementation for web and iOS (the app runs this file in JavaScriptCore). _wkPlan maps the engine's
+// session (code, minutes, struct with reps / durations / target range) to steps; _wkFit, _wkZwo and _wkMrc
+// write them as a FIT workout (Garmin, Wahoo, Hammerhead, ...), a Zwift .zwo and a .mrc (ERG, % of FTP).
+// opts: { ftp, mode: 'power' | 'hr', lthr, date: 'YYYY-MM-DD', reduced }. Power targets are fractions of FTP in the
+// plan and absolute watts in the FIT file; heart-rate targets are fractions of threshold HR (bpm in the FIT file).
+// A step is { name, sec, int, pw: [lo, hi] | null, hr: [lo, hi] (fractions of LTHR) | null, p?, open?, note?, ramp? };
+// a block is { repeat: n, steps: [step, …] }.
+const _WK_INT = { active: 0, rest: 1, warmup: 2, cooldown: 3, recovery: 4, interval: 5 };
+function _wkUseHr(o) { return o.mode === 'hr' || !(o.ftp > 0); }
+function _wkPlan(s, o) {
+  o = o || {};
+  const minutes = Math.round((s && s.minutes) || 0);
+  if (!s || minutes <= 0 || s.code === 'REST') return null;
+  const L = o.lthr > 0 ? Math.round(o.lthr) : 0;
+  const red = !!(o.reduced || s.reduced);
+  const step = (name, sec, int, pw, hr, x) => ({ name, sec: Math.round(sec), int, pw, hr, ...(x || {}) });
+  const WU = [[0.50, 0.75], [0.55, 0.89]], CD = [[0.45, 0.70], [0.50, 0.81]], Z2 = [[0.62, 0.75], [0.81, 0.89]];
+  const warm = m => step('Warm-up', m * 60, 'warmup', WU[0], WU[1], { ramp: true });
+  const cool = m => step('Cool-down', m * 60, 'cooldown', CD[0], CD[1], { ramp: true });
+  const easy = (m, p) => step('Easy', m * 60, 'recovery', [p - 0.05, p + 0.05], [0.50, 0.81], { p });
+  const reps = n => red ? Math.max(1, Math.round(n * 2 / 3)) : n;
+  const items = [];
+  const k = s.struct, code = s.code;
+  if (k && ['VO2', 'THR', 'SST'].includes(code)) {
+    const test = !!s.test;
+    const lo = k.lo != null ? k.lo : +(k.p * 0.97).toFixed(3), hi = k.hi != null ? k.hi : +(k.p * 1.03).toFixed(3);
+    const hrf = { THR: [0.95, 1.00], SST: [0.90, 0.95], VO2: null }[code];
+    const note = test ? 'Start near target, pace evenly, empty the tank in the last 5 min'
+               : code === 'VO2' ? (L ? `RPE 8-9; HR above ${L} bpm by the end of each rep` : 'Hard (RPE 8-9)') : '';
+    const work = step(test ? 'FTP test' : 'Work', k.on * 60, 'active', test ? [k.p, k.p] : [lo, hi], test ? null : hrf,
+                      { p: k.p, open: test, note });
+    const rec = easy(k.off, code === 'VO2' ? 0.50 : 0.55);
+    items.push(warm(k.wu));
+    if (k.off > 0) { const n = reps(k.reps); if (n > 1) items.push({ repeat: n, steps: [work, rec] }); else items.push(work, rec); }
+    else items.push(work);
+    items.push(cool(k.cd));
+  } else if (code === 'REC') {
+    items.push(step('Recovery spin', minutes * 60, 'recovery', [0.40, 0.55], [0.50, 0.81], { p: 0.50 }));
+  } else if (code === 'END' || code === 'LONG') {
+    items.push(warm(5), step(code === 'LONG' ? 'Long endurance' : 'Endurance', Math.max(10, minutes - 10) * 60, 'active', Z2[0], Z2[1], { p: 0.68 }), cool(5));
+  } else if (code === 'OPEN' || code === 'PRE') {
+    const z2 = m => step('Endurance', Math.round(m * 60), 'active', Z2[0], Z2[1], { p: 0.68 });
+    let rest = minutes;
+    const push = (sec) => { rest -= sec / 60; };
+    items.push(warm(10)); push(600);
+    if (code === 'OPEN') {
+      items.push(z2(15)); push(900);
+      items.push({ repeat: 3, steps: [step('Opener', 60, 'interval', [1.10, 1.20], null, { p: 1.15, open: true, note: 'Hard (RPE 8), go by feel' }), easy(3, 0.55)] }); push(720);
+    } else {
+      items.push({ repeat: 4, steps: [step('Build', 60, 'interval', [1.00, 1.15], null, { p: 1.08, open: true, note: 'Build to race effort (RPE 7-8)' }), easy(2, 0.55)] }); push(720);
+      items.push({ repeat: 2, steps: [step('Sprint', 10, 'interval', [1.50, 2.00], null, { p: 1.50, open: true, note: 'Sprint, 10 s' }), easy(2, 0.55)] }); push(260);
+    }
+    push(300);
+    if (rest >= 1) items.push(z2(rest));
+    items.push(cool(5));
+  } else return null;
+  const nm = [s.name, o.date].filter(Boolean).join(' ');
+  const sec = items.reduce((a, it) => a + (it.repeat ? it.repeat * it.steps.reduce((x, t) => x + t.sec, 0) : it.sec), 0);
+  return { name: nm, desc: (s.desc || '') + (red ? ' (main set reduced for readiness)' : ''), items, seconds: sec, test: !!s.test };
+}
+function _wkFlat(plan) { return plan.items.flatMap(it => it.repeat ? Array.from({ length: it.repeat }, () => it.steps).flat() : [it]); }
+
+// FIT workout file. file_id (type 5), workout, workout_step; profile numbers from the FIT SDK.
+const _WK_CRC = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+function _wkCrc(a, from, to, crc) {
+  crc = crc || 0;
+  for (let i = from; i < to; i++) {
+    const b = a[i];
+    let t = _WK_CRC[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ _WK_CRC[b & 0xF];
+    t = _WK_CRC[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ _WK_CRC[(b >> 4) & 0xF];
+  }
+  return crc;
+}
+function _wkUtf8(str, max) {              // UTF-8 bytes, cut on a character boundary to at most `max` bytes
+  const out = [];
+  for (const ch of String(str)) {
+    const c = ch.codePointAt(0), b = c < 0x80 ? [c] : c < 0x800 ? [0xC0 | c >> 6, 0x80 | c & 63]
+      : c < 0x10000 ? [0xE0 | c >> 12, 0x80 | c >> 6 & 63, 0x80 | c & 63]
+      : [0xF0 | c >> 18, 0x80 | c >> 12 & 63, 0x80 | c >> 6 & 63, 0x80 | c & 63];
+    if (out.length + b.length > max) break;
+    out.push(...b);
+  }
+  return out;
+}
+function _wkFit(plan, o) {
+  o = o || {};
+  const useHr = _wkUseHr(o), L = o.lthr > 0 ? Math.round(o.lthr) : 0;
+  const data = [];
+  const u16 = v => [v & 255, (v >> 8) & 255];
+  const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  const str = (t, n) => { const b = _wkUtf8(t || '', n - 1); while (b.length < n) b.push(0); return b; };
+  // definition: local type, global message number, fields [number, size, base type]
+  const def = (local, gnum, fields) => data.push(0x40 | local, 0, 0, ...u16(gnum), fields.length, ...fields.flatMap(f => f));
+  const U8 = 0x02, ENUM = 0x00, U16 = 0x84, U32 = 0x86, U32Z = 0x8C, STR = 0x07;
+  const y = +String(o.date || '').slice(0, 4), mo = +String(o.date || '').slice(5, 7), d = +String(o.date || '').slice(8, 10);
+  const created = y ? Math.floor(Date.UTC(y, mo - 1, d, 6) / 1000) - 631065600 : 1000000000 - 631065600;
+  const flat = [], nodes = [];
+  const target = (t) => {                       // → [type, value, low, high]
+    if (!useHr && t.pw && !t.open) {
+      const lo = Math.round(o.ftp * t.pw[0]), hi = Math.max(lo + 1, Math.round(o.ftp * t.pw[1]));
+      return [4, 0, lo + 1000, hi + 1000];      // power, custom range: watts + 1000
+    }
+    if (useHr && t.hr && L && !t.open) return [1, 0, Math.round(L * t.hr[0]) + 100, Math.round(L * t.hr[1]) + 100];   // bpm + 100
+    return [2, 0, 0xFFFFFFFF, 0xFFFFFFFF];     // open
+  };
+  for (const it of plan.items) {
+    if (it.repeat) {
+      const from = nodes.length;
+      it.steps.forEach(t => nodes.push({ t }));
+      nodes.push({ rep: from, n: it.repeat });
+    } else nodes.push({ t: it });
+  }
+  def(0, 0, [[0, 1, ENUM], [1, 2, U16], [2, 2, U16], [3, 4, U32Z], [4, 4, U32], [8, 20, STR]]);
+  data.push(0, 5, ...u16(255), ...u16(1), ...u32(1), ...u32(created), ...str('Health Coach', 20));
+  def(1, 26, [[4, 1, ENUM], [6, 2, U16], [8, 40, STR]]);
+  data.push(1, 2, ...u16(nodes.length), ...str(plan.name, 40));
+  def(2, 27, [[254, 2, U16], [0, 32, STR], [1, 1, ENUM], [2, 4, U32], [3, 1, ENUM], [4, 4, U32], [5, 4, U32], [6, 4, U32], [7, 1, ENUM], [8, 64, STR]]);
+  nodes.forEach((nd, i) => {
+    if (nd.rep !== undefined) {
+      data.push(2, ...u16(i), ...str('', 32), 6, ...u32(nd.rep), 2, ...u32(nd.n), ...u32(0xFFFFFFFF), ...u32(0xFFFFFFFF), 0xFF, ...str('', 64));
+    } else {
+      const t = nd.t, [tt, tv, lo, hi] = target(t);
+      data.push(2, ...u16(i), ...str(t.name, 32), 0, ...u32(t.sec * 1000), tt, ...u32(tv), ...u32(lo), ...u32(hi),
+                _WK_INT[t.int], ...str(t.note || '', 64));
+    }
+  });
+  const head = [14, 0x20, ...u16(2132), ...u32(data.length), 0x2E, 0x46, 0x49, 0x54];
+  head.push(...u16(_wkCrc(head, 0, 12)));
+  const out = new Uint8Array(14 + data.length + 2);
+  out.set(head, 0); out.set(data, 14);
+  out.set(u16(_wkCrc(out, 0, 14 + data.length)), 14 + data.length);
+  return out;
+}
+
+const _wkXml = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const _wk2 = x => (Math.round(x * 100) / 100).toFixed(2);
+const _wkMid = t => t.p != null ? t.p : (t.pw[0] + t.pw[1]) / 2;
+// Zwift: power relative to the FTP set in Zwift, so no FTP is needed here (heart-rate targets do not exist in .zwo)
+function _wkZwo(plan) {
+  const one = t => t.int === 'warmup' ? `<Warmup Duration="${t.sec}" PowerLow="${_wk2(t.pw[0])}" PowerHigh="${_wk2(t.pw[1])}"/>`
+    : t.int === 'cooldown' ? `<Cooldown Duration="${t.sec}" PowerLow="${_wk2(t.pw[1])}" PowerHigh="${_wk2(t.pw[0])}"/>`
+    : t.name === 'FTP test' ? `<FreeRide Duration="${t.sec}" FlatRoad="1"/>`
+    : `<SteadyState Duration="${t.sec}" Power="${_wk2(_wkMid(t))}"/>`;
+  const lines = plan.items.flatMap(it => {
+    if (!it.repeat) return [one(it)];
+    if (it.steps.length === 2)
+      return [`<IntervalsT Repeat="${it.repeat}" OnDuration="${it.steps[0].sec}" OffDuration="${it.steps[1].sec}" OnPower="${_wk2(_wkMid(it.steps[0]))}" OffPower="${_wk2(_wkMid(it.steps[1]))}"/>`];
+    return Array.from({ length: it.repeat }, () => it.steps.map(one)).flat();
+  });
+  return `<workout_file>\n    <author>Health Coach</author>\n    <name>${_wkXml(plan.name)}</name>\n    <description>${_wkXml(plan.desc)}</description>\n` +
+    `    <sportType>bike</sportType>\n    <tags><tag name="HealthCoach"/></tags>\n    <workout>\n        ${lines.join('\n        ')}\n    </workout>\n</workout_file>\n`;
+}
+// .mrc: minutes and percent of FTP, one point per change (ramps for warm-up / cool-down)
+function _wkMrc(plan) {
+  const pts = []; let t = 0;
+  const pt = (m, p) => pts.push(`${m.toFixed(2)}\t${Math.round(p * 100)}`);
+  for (const s of _wkFlat(plan)) {
+    const a = s.int === 'warmup' ? s.pw[0] : s.int === 'cooldown' ? s.pw[1] : _wkMid(s);
+    const b = s.int === 'warmup' ? s.pw[1] : s.int === 'cooldown' ? s.pw[0] : a;
+    pt(t / 60, a); t += s.sec; pt(t / 60, b);
+  }
+  return `[COURSE HEADER]\nVERSION = 2\nUNITS = ENGLISH\nDESCRIPTION = ${plan.name}\nFILE NAME = ${plan.name}\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n${pts.join('\n')}\n[END COURSE DATA]\n`;
+}
+const _B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function _wkB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 3) {
+    const n = (u8[i] << 16) | ((u8[i + 1] || 0) << 8) | (u8[i + 2] || 0);
+    s += _B64[n >> 18 & 63] + _B64[n >> 12 & 63] + (i + 1 < u8.length ? _B64[n >> 6 & 63] : '=') + (i + 2 < u8.length ? _B64[n & 63] : '=');
+  }
+  return s;
+}
+// nil / null for a rest day or a session without structure
+function _wkExport(s, o) {
+  const plan = _wkPlan(s, o);
+  if (!plan) return null;
+  const hr = _wkUseHr(o || {});
+  return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds,
+           targets: hr ? 'hr' : 'power', zwo: _wkZwo(plan), mrc: _wkMrc(plan), fitBase64: _wkB64(_wkFit(plan, o)) };
+}
+
+// ── Race day (B73) ────────────────────────────────────────────────────────────
+// model.raceDay (next A or B race within 21 days, else null) and CoachEngine.raceDay(c, raceId, today) for any planned
+// race: countdown and taper status, pacing guide, race fuel plan, checklists and the forecast (within 7 days).
+// Strings: headlines ≤ 90 characters, `lines` ≤ 160. Plain language, generic, no medical claims; everything is a guide.
+// Pacing: the race's expected IF (_evIF) is the anchor. Flat = IF − 0.05 … IF − 0.01, climbs = IF … IF + 0.06 (cap 1.00,
+//   1.05 up to an hour), last hour = IF − 0.03 … IF + 0.03; overall band IF − 0.04 … IF + 0.01. Watts = FTP × IF.
+//   Heart rate (% of LTHR) by duration: ≤1 h 95–102, ≤2 h 90–97, ≤3 h 87–94, ≤5 h 83–90, longer 80–88; flat = lower half,
+//   climbs and the end = upper half. Without an FTP (or on a run) heart rate and feel only.
+// Fuel: the race band of _carbBand (A race: top, B race: middle), one 500 ml bottle (30 g) an hour plus 25 g gels.
+//   Fluid 500–750 ml/h, sodium 300–600 mg/h; with a forecast of 25 °C+ 750–1000 ml and 500–700 mg, 30 °C+ 750–1250 ml and 600–1000 mg.
+//   Carb loading: 1.5 h and longer 6–8 g/kg the day before; 3 h and longer also two days before.
+function _rdPhase(e, d) {
+  if (d === 0) return { key: 'race', label: 'Race day' };
+  if (e.prio === 'A') {
+    const T = _taperDays(e);
+    const key = d <= 6 ? 'raceweek' : d <= T ? 'taper' : d <= T + 14 ? 'peak' : d <= T + 70 ? 'build' : 'base';
+    return { key, label: { raceweek: 'Race week', taper: 'Taper', peak: 'Peak', build: 'Build', base: 'Base' }[key] };
+  }
+  return d <= _miniTaper(e) ? { key: 'minitaper', label: 'Mini-taper' } : { key: 'build', label: 'Training week' };
+}
+function _rdWeek(e, d, ph) {
+  if (d === 0) return 'Race day: openers are done. Warm up, start easy, eat on schedule.';
+  if (d === 1) return 'Short opener ride, then feet up: eat well, prepare, sleep.';
+  if (ph.key === 'raceweek' || ph.key === 'minitaper') return 'Volume about half, short and sharp, one rest day, opener the day before.';
+  if (ph.key === 'taper') return 'Volume comes down, intensity stays. You should feel fresher every day.';
+  if (ph.key === 'peak') return 'Last hard weeks: key sessions and a long ride, then the taper begins.';
+  return 'Normal training week: the race adds a mini-taper in its last days.';
+}
+function _raceDay(c, e, today) {
+  const d = _span(today, e.date);
+  if (d < 0) return null;
+  const S = t => _clip(t, 90), D = t => _clip(t, 160);
+  const hours = e.hours, min = Math.round(hours * 60), run = e.sport === 'run', aRace = e.prio === 'A';
+  const f = c.ftp, L = _lthr(c), usePw = !!f && !c._hr && !run;
+  const ph = _rdPhase(e, d), T = aRace ? _taperDays(e) : _miniTaper(e);
+  const wx = d <= 6 ? _wxDay(c, e.date, { dur: min }) : null;
+  const heat = wx && wx.tmax != null ? (wx.tmax >= WX.hot ? 2 : wx.tmax >= WX.heat ? 1 : 0) : null;
+  // 1. countdown
+  const daysText = d === 0 ? 'Race day' : d === 1 ? 'Tomorrow' : `${d} days to go`;
+  const taperTxt = d === 0 ? 'Taper done' : d <= T ? `In the ${aRace ? 'taper' : 'mini-taper'}: day ${T - d + 1} of ${T}`
+                 : `${aRace ? 'Taper' : 'Mini-taper'} starts in ${d - T} day${d - T === 1 ? '' : 's'}`;
+  const countdown = { days: d, text: S(`${daysText} · ${e.name}`), phase: ph.key, phaseLabel: ph.label, taperDays: T, taper: S(taperTxt), week: S(_rdWeek(e, d, ph)),
+    lines: [D(`${e.prio} race, ${EV_LABEL[e.sport]}, ${_fmtDay(e.date)}, about ${_fmtH(hours * 3600)}${e.elev ? `, ${Math.round(e.elev)} m climbing` : ''}${e.est ? ' (estimated)' : ''}.`),
+            D(`Expected intensity: IF about ${e.ifv.toFixed(2)} over the whole race.`)] };
+  // 2. pacing
+  const b = e.ifv, cap = hours <= 1 ? 1.05 : 1.0, q = x => +Math.min(cap, Math.max(0.4, x)).toFixed(2);
+  const IFB = { all: [q(b - 0.04), q(b + 0.01)], flat: [q(b - 0.05), q(b - 0.01)], climb: [q(b), q(b + 0.06)], last: [q(b - 0.03), q(b + 0.03)] };
+  const hp = hours <= 1 ? [95, 102] : hours <= 2 ? [90, 97] : hours <= 3 ? [87, 94] : hours <= 5 ? [83, 90] : [80, 88], hm = Math.round((hp[0] + hp[1]) / 2);
+  const HR = { all: hp, flat: [hp[0], hm], climb: [hm, hp[1]], last: [hm, hp[1]] };
+  const seg = (key, label, note) => ({ key, label, if: `${IFB[key][0].toFixed(2)}–${IFB[key][1].toFixed(2)}`,
+    watts: usePw ? `${Math.round(f * IFB[key][0])}–${Math.round(f * IFB[key][1])} W` : null,
+    hr: `${Math.round(L * HR[key][0] / 100)}–${Math.round(L * HR[key][1] / 100)} bpm`, note: S(note) });
+  const lastLbl = hours >= 2 ? 'Last hour' : 'Last 10 min';
+  const hilly = e.elev && hours > 0 ? e.elev / hours >= 600 : false;
+  const segments = [
+    seg('flat', 'Flat and rolling', 'Smooth and steady; sit in the wind shadow, stay at the low end.'),
+    seg('climb', 'Climbs', hilly ? 'A hilly course: steady up the climbs, never a sprint at the bottom.' : 'Short steps up are fine, then settle back to the flat band.'),
+    seg('last', lastLbl, hours >= 2 ? 'Hold the band; only with 20 min to go and good legs, go to the top.' : 'Keep the band, then give what is left in the last 10 min.')];
+  const pacing = {
+    mode: usePw ? 'power' : 'hr', ifBand: IFB.all, ifText: `IF ${IFB.all[0].toFixed(2)}–${IFB.all[1].toFixed(2)}`,
+    summary: S(usePw ? `Overall ${Math.round(f * IFB.all[0])}–${Math.round(f * IFB.all[1])} W (IF ${IFB.all[0].toFixed(2)}–${IFB.all[1].toFixed(2)}), heart rate as a check`
+                     : `Overall ${Math.round(L * HR.all[0] / 100)}–${Math.round(L * HR.all[1] / 100)} bpm, by heart rate and feel`),
+    segments,
+    lines: [D(`The first ${hours >= 2 ? '20 min' : '5 min'} should feel too easy. That is on purpose.`),
+            D(usePw ? `Watts are ${Math.round(f)} W FTP × the intensity band; heart rate lags, so power comes first.`
+                    : `Heart rate bands are % of your ${L} bpm threshold; use effort (RPE) too, HR lags on short climbs.`),
+            D(hours >= 2 ? 'Heart rate drifts up over the hours and in the heat; hold the power or effort, not the number.' : 'Do not go over the top band early: it costs more at the end than it gains.')],
+  };
+  // 3. fuel
+  const band = _carbBand(min, b, run, true);
+  const carbs = band ? Math.round((aRace ? band.hi : (band.lo + band.hi) / 2) / 5) * 5 : 0;
+  const gels = carbs ? Math.max(0, Math.round((carbs - FUEL_DRINK_G) / FUEL_GEL_G)) : 0, perH = carbs ? FUEL_DRINK_G + gels * FUEL_GEL_G : 0;
+  const fluid = min < 30 ? null : heat === 2 ? '750–1250 ml/h' : heat === 1 ? '750–1000 ml/h' : '500–750 ml/h';
+  const sodium = min < 60 ? null : heat === 2 ? '600–1000 mg/h' : heat === 1 ? '500–700 mg/h' : '300–600 mg/h';
+  const nH = Math.max(1, Math.ceil(hours)), perHour = [];
+  if (carbs) {
+    const g = n => `${n} gel${n === 1 ? '' : 's'}`;
+    if (hours >= 3 && gels) { perHour.push({ hour: 'Hour 1', text: S('1 bottle (30 g), gels start in hour 2') });
+      if (nH >= 2) perHour.push({ hour: nH > 2 ? `Hours 2–${nH}` : 'Hour 2', text: S(`1 bottle + ${g(gels)} (about ${perH} g)`) }); }
+    else perHour.push({ hour: nH > 1 ? `Hours 1–${nH}` : 'Hour 1', text: S(`1 bottle${gels ? ` + ${g(gels)}` : ''} (about ${perH} g), first sips within 20 min`) });
+  }
+  const totG = perH ? Math.round(perH * hours / 5) * 5 : 0, nGels = gels ? Math.round(gels * (hours >= 3 ? hours - 1 : hours)) : 0;
+  const loadDay = hours >= 1.5 ? '6–8 g carbs per kg body weight, low in fibre' : null;
+  const fuel = {
+    carbs: carbs ? S(`${band.lo}–${band.hi} g/h (aim ${carbs})`) : 'Sips only', carbsLo: band ? band.lo : null, carbsHi: band ? band.hi : null, carbsTarget: carbs || null,
+    fluid, sodium, perHour,
+    total: carbs ? S(`About ${totG} g in total: ${Math.ceil(hours)} bottle${Math.ceil(hours) === 1 ? '' : 's'}${nGels ? `, ${nGels} gels, plus 2 spare` : ''}`) : null,
+    heat: heat ? { level: heat, tmax: Math.round(wx.tmax), line: S(heat === 2 ? `Hot, ${Math.round(wx.tmax)} °C: more drink and salt, cold bottles, start easy` : `Warm, ${Math.round(wx.tmax)} °C: more drink and salt than usual`) }
+               : heat === 0 ? { level: 0, tmax: Math.round(wx.tmax), line: S(`${Math.round(wx.tmax)} °C forecast: the usual amounts`) } : null,
+    load: loadDay ? { twoDays: hours >= 3 ? S(`2 days before: ${loadDay}`) : null, dayBefore: S(`Day before: ${loadDay}`), note: S('Familiar food only; carbs mostly from rice, pasta, bread, potatoes, fruit.') }
+                  : { twoDays: null, dayBefore: S('Normal, carb-rich meals; no loading needed.'), note: null },
+    breakfast: S(hours < 1 ? 'Normal carb-rich meal 2–3 h before' : 'Breakfast 2–3 h before: 1–2 g carbs per kg, low in fibre'),
+    lines: [D(heat === null ? 'No forecast yet (7 days ahead): in hot or humid weather add about 250 ml an hour.' : 'Amounts use the forecast for race day; check again the day before.'),
+            D(aRace ? 'Use only what you have practised on long training rides.' : 'Use food and drink you know from training.'),
+            D('Eat and drink by the clock (every 15–20 min), not when you feel hungry.')],
+  };
+  // 4. checklists
+  const gravel = e.sport === 'gravel' || e.sport === 'mtb';
+  const kit = heat ? 'light kit, sunscreen, spare bottle' : wx && wx.tmax != null && wx.tmax < 10 ? 'warm layers, gloves, arm warmers' : wx && wx.rain >= 1 ? 'rain jacket, spare gloves' : 'kit for the forecast, helmet, shoes, number';
+  const dayBefore = [
+    S(run ? 'Shoes, kit and number laid out; nothing new on race day' : `Bike check: tyres and pressure, chain, brakes${gravel ? ', sealant, spare tube' : ''}`),
+    S(`Kit ready: ${kit}`),
+    S(`Fuel prep: mix ${Math.ceil(hours)} bottle${hours > 1 ? 's' : ''}${gels ? `, count ${nGels + 2} gels` : ''}, pack spares`),
+    S(loadDay ? `Eat: ${loadDay}, familiar food` : 'Eat normal, familiar, carb-rich meals'),
+    S('Sleep: usual bedtime, alarm set, start time and route checked')];
+  const wu = hours >= 3 ? `10–15 min easy, then 2 × 1 min building${usePw ? ` to ${Math.round(f * 1.05)}–${Math.round(f * 1.15)} W` : ' to race effort'}, 2–3 min easy between`
+    : hours <= 1 ? `20 min easy, then 3 × 1 min building${usePw ? ` to ${Math.round(f * 1.05)}–${Math.round(f * 1.15)} W` : ' to race effort'}, 2 × 10 s sprints`
+    : `30 min easy, then 4 × 1 min building${usePw ? ` to ${Math.round(f * 1.05)}–${Math.round(f * 1.15)} W` : ' to race effort'}, 2 × 10 s sprints`;
+  const morning = [
+    S('Get up 3 h before the start; a drink of water straight away'),
+    S(hours < 1 ? 'Breakfast 2–3 h before: normal, carb-rich' : 'Breakfast 2–3 h before: 1–2 g carbs per kg, low fibre'),
+    S(`Warm-up: ${wu}`),
+    S(`Bottles filled${gels ? ', gels in the pockets' : ''}, number on, a last toilet stop`),
+    S(hours >= 1 ? 'Small carb snack or sips 30–60 min before the start' : 'A few sips of sports drink before the start')];
+  // 5. weather
+  const weather = wx ? { line: S(wx.line), icon: wx.icon, tmax: wx.tmax, tmin: wx.tmin, rain: wx.rain, wind: wx.wind, gust: wx.gust, from: wx.from, to: wx.to, heat: wx.heat } : null;
+  return { id: e.id, name: e.name, date: e.date, label: _fmtDay(e.date), priority: e.prio, sport: e.sport, sportLabel: EV_LABEL[e.sport], dur: _fmtH(hours * 3600),
+           daysTo: d, headline: countdown.text, countdown, pacing, fuel, checklist: { dayBefore, morning }, weather,
+           notes: [D('A guide, not a rule: how you feel on the day beats any number.')] };
+}
+function _raceDayNext(c, today) {
+  const e = (c._events || []).find(x => (x.prio === 'A' || x.prio === 'B') && _span(today, x.date) >= 0 && _span(today, x.date) <= 21);
+  return e ? _raceDay(c, e, today) : null;
+}
+
+// ── Power profile (B77) ───────────────────────────────────────────────────────
+// CoachEngine.power(src, opts): the Power tab. src = power.json ({durations, activities[{id, date, name, sport, indoor, kj,
+// mt, p[], k[][]}], weight{series, fallback}}) or a coach object carrying it as c.power. Pure function of src + opts:
+//   opts = { today, window: all|42d|90d|season|year|lastyear|custom, from, to, year, compare: all|prev|lastyear|none|<window>,
+//            sport: all|road|gravel|mtb|indoor, sex: m|f, ftp (the plan's FTP, shown next to the modelled one), terms }
+// Models: 2-parameter critical power (Monod work-time line over 2-20 min), and the omni-domain power-duration model
+// (OmPD, Puccio et al. 2023) over 1 s-5 h, fitted to the upper envelope of the curve. Methodology: "Power profile".
+const PW_WIN = { all: 'All time', '42d': 'Last 42 days', '90d': 'Last 90 days', season: 'This season', year: 'This year',
+  lastyear: 'Last year', custom: 'Custom range', prev: 'Previous period', none: 'None' };
+const PW_SPORT = { all: 'All bike', road: 'Road', gravel: 'Gravel', mtb: 'MTB', indoor: 'Indoor' };
+const PW_KEYS = [5, 60, 300, 'ftp'];
+// W/kg, [top, bottom] of a Coggan-style power profile table (Allen & Coggan); 8 equal bands between them (approximate)
+const PW_TABLE = {
+  m: { 5: [24.04, 10.17], 60: [11.50, 5.64], 300: [7.60, 2.33], ftp: [6.40, 1.86] },
+  f: { 5: [19.42, 8.87], 60: [9.29, 4.79], 300: [6.61, 2.21], ftp: [5.69, 1.50] },
+};
+const PW_BANDS = ['Untrained', 'Fair', 'Moderate', 'Good', 'Very good', 'Excellent', 'Exceptional', 'World class'];
+const PW_NAME = { 5: 'Sprint (5 s)', 60: 'Anaerobic (1 min)', 300: 'VO2max (5 min)', ftp: 'Threshold (FTP)' };
+const PW_PLAIN = { 5: 'sprint (5 s)', 60: 'one-minute efforts such as short climbs and attacks', 300: 'hard five-minute efforts (VO2max)',
+  ftp: 'threshold, the power you can hold for about an hour' };
+const PW_PHENO = {
+  sprinter: ['Sprinter', 'Your short, explosive power stands out against your endurance power.'],
+  pursuiter: ['Pursuiter', 'You are strongest in hard efforts of one to five minutes.'],
+  tt: ['Time trialist', 'Your sustained power is your strongest point; short sprints are relatively weaker.'],
+  allrounder: ['All-rounder', 'Your profile is balanced: no duration stands out.'],
+};
+const PW_RECORD_DURS = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 10800, 14400, 18000];
+const PW_TREND_DURS = [60, 300, 1200, 3600];
+const PW_TCP = 1800;                    // OmPD: duration up to which CP is held without decline (Puccio et al.)
+
+function _pwLabel(d) {
+  if (d < 60) return `${d} s`;
+  if (d < 3600) { const m = Math.floor(d / 60), s = d % 60; return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`; }
+  const h = Math.floor(d / 3600), m = Math.round((d % 3600) / 60);
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+function _pwSportOk(a, s) {
+  if (s === 'indoor') return !!a.indoor;
+  if (s === 'road') return !a.indoor && a.sport === 'Ride';
+  if (s === 'gravel') return !a.indoor && a.sport === 'GravelRide';
+  if (s === 'mtb') return !a.indoor && a.sport === 'MountainBikeRide';
+  return true;
+}
+function _pwWindow(key, today, o) {
+  const y = +today.slice(0, 4), mo = +today.slice(5, 7);
+  let from = null, to = today;
+  if (key === '42d') from = _addDays(today, -41);
+  else if (key === '90d') from = _addDays(today, -89);
+  else if (key === 'season') from = `${mo >= 11 ? y : y - 1}-11-01`;          // season starts 1 November (off-season)
+  else if (key === 'year') { const yy = o && o.year ? +o.year : y; from = `${yy}-01-01`; to = yy < y ? `${yy}-12-31` : today; }
+  else if (key === 'lastyear') { from = `${y - 1}-01-01`; to = `${y - 1}-12-31`; }
+  else if (key === 'custom' && o && _isoOk(o.from)) { from = o.from; to = _isoOk(o.to) && o.to < today ? o.to : today; }
+  else key = key === 'custom' ? 'all' : (PW_WIN[key] && key !== 'prev' && key !== 'none' ? key : 'all');
+  const label = key === 'year' && from ? from.slice(0, 4) : key === 'lastyear' ? String(y - 1)
+    : key === 'custom' ? `${_fmtDay(from, 'dm')} ${from.slice(0, 4)} – ${_fmtDay(to, 'dm')} ${to.slice(0, 4)}` : PW_WIN[key];
+  return { key, from, to, label };
+}
+function _pwCompare(key, W, today, o) {
+  if (!key) key = W.key === 'all' ? 'none' : 'all';
+  if (key === 'none') return null;
+  if (key === 'prev') {
+    if (!W.from) return null;
+    const n = _span(W.from, W.to) + 1;
+    return { key: 'prev', from: _addDays(W.from, -n), to: _addDays(W.from, -1), label: PW_WIN.prev };
+  }
+  if (key === 'sameago') {
+    if (!W.from) return null;
+    const sh = x => `${+x.slice(0, 4) - 1}${x.slice(4)}`.replace(/-02-29$/, '-02-28');
+    return { key, from: sh(W.from), to: sh(W.to), label: 'A year earlier' };
+  }
+  return _pwWindow(key, today, o);
+}
+// Weight on a day: the latest weight on or before it (the first one for older days), else the profile / settings weight.
+function _pwWeightFn(P) {
+  const S = (P.weight && P.weight.series) || [], fb = P.weight && P.weight.fallback ? +P.weight.fallback : null;
+  return (iso) => {
+    if (!S.length) return fb;
+    let lo = 0, hi = S.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (S[m][0] <= iso) lo = m + 1; else hi = m; }
+    return lo ? S[lo - 1][1] : S[0][1];
+  };
+}
+const _pwIn = (a, W) => (!W.from || a.date >= W.from) && a.date <= W.to;
+const _r1 = x => Math.round(x * 10) / 10, _r2 = x => Math.round(x * 100) / 100;
+// Best per duration over a set of rides: [{d, w, wkg, id, date, name} | null] aligned with P.durations
+function _pwCurve(P, acts, wt) {
+  const D = P.durations, best = D.map(() => null);
+  for (const a of acts) {
+    const p = a.p || [];
+    for (let i = 0; i < p.length && i < D.length; i++) {
+      if (p[i] != null && (!best[i] || p[i] > best[i].w)) best[i] = { d: D[i], w: p[i], id: a.id, date: a.date, name: a.name };
+    }
+  }
+  for (const b of best) if (b) { const kg = wt(b.date); b.wkg = kg ? _r2(b.w / kg) : null; }
+  return best;
+}
+// OmPD (Puccio et al. 2023): P(t) = W'/t·(1 − e^(−t·(Pmax−CP)/W')) + CP, minus A·ln(t/1800) beyond 1800 s
+function _pwOmpd(t, cp, wp, pmax, A) {
+  const p = wp / t * (1 - Math.exp(-t * (pmax - cp) / wp)) + cp;
+  return t > PW_TCP ? p - A * Math.log(t / PW_TCP) : p;
+}
+// Nelder-Mead minimiser (small, deterministic): f(x) over R^n from x0 with initial steps `step`
+function _pwNM(f, x0, step, iters = 600) {
+  const n = x0.length;
+  let S = [x0.slice()];
+  for (let i = 0; i < n; i++) { const x = x0.slice(); x[i] += step[i]; S.push(x); }
+  let F = S.map(f);
+  for (let it = 0; it < iters; it++) {
+    const idx = F.map((v, i) => i).sort((a, b) => F[a] - F[b]);
+    S = idx.map(i => S[i]); F = idx.map(i => F[i]);
+    if (Math.abs(F[n] - F[0]) < 1e-12) break;
+    const c = Array(n).fill(0);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += S[i][j] / n;
+    const at = (k) => c.map((v, j) => v + k * (S[n][j] - v));
+    const xr = at(-1), fr = f(xr);
+    if (fr < F[0]) { const xe = at(-2), fe = f(xe); if (fe < fr) { S[n] = xe; F[n] = fe; } else { S[n] = xr; F[n] = fr; } }
+    else if (fr < F[n - 1]) { S[n] = xr; F[n] = fr; }
+    else {
+      const xc = fr < F[n] ? at(-0.5) : at(0.5), fc = f(xc);
+      if (fc < Math.min(fr, F[n])) { S[n] = xc; F[n] = fc; }
+      else { for (let i = 1; i <= n; i++) { S[i] = S[i].map((v, j) => S[0][j] + 0.5 * (v - S[0][j])); F[i] = f(S[i]); } }
+    }
+  }
+  let b = 0; for (let i = 1; i <= n; i++) if (F[i] < F[b]) b = i;
+  return S[b];
+}
+// 2-parameter critical power: work = CP·t + W′ over the 2-20 min points (least squares)
+function _pwCp2(pts) {
+  const q = pts.filter(x => x.d >= 120 && x.d <= 1200);
+  if (q.length < 3 || q[q.length - 1].d / q[0].d < 3) return null;
+  const n = q.length, sx = q.reduce((s, x) => s + x.d, 0), sy = q.reduce((s, x) => s + x.w * x.d, 0);
+  const sxx = q.reduce((s, x) => s + x.d * x.d, 0), sxy = q.reduce((s, x) => s + x.d * x.w * x.d, 0);
+  const cp = (n * sxy - sx * sy) / (n * sxx - sx * sx), wp = (sy - cp * sx) / n;
+  if (!(cp > 0) || !(wp > 500) || wp > 100000) return null;
+  const mean = q.reduce((s, x) => s + x.w, 0) / n;
+  let ssr = 0, sst = 0;
+  for (const x of q) { ssr += (x.w - (cp + wp / x.d)) ** 2; sst += (x.w - mean) ** 2; }
+  return { cp: Math.round(cp), wPrime: Math.round(wp), r2: sst > 0 ? _r2(Math.max(0, 1 - ssr / sst)) : null, n };
+}
+// OmPD fit to the upper envelope: relative least squares, then points well below the model (sub-maximal) are down-weighted
+function _pwFit(pts, cp2) {
+  const q = pts.filter(x => x.w > 0);
+  if (q.length < 6 || q[0].d > 15 || q[q.length - 1].d < 600) return null;
+  const long = q.some(x => x.d > PW_TCP + 600);
+  const pAt = d => { const x = q.find(y => y.d >= d); return x ? x.w : q[q.length - 1].w; };
+  const x0 = [Math.log(cp2 ? cp2.cp : 0.9 * pAt(1200)), Math.log(cp2 ? cp2.wPrime : 18000), Math.log(Math.max(pAt(1), 1.05 * pAt(5))), long ? 20 : 0];
+  let wts = q.map(() => 1), x = x0;
+  const unpack = v => [Math.exp(v[0]), Math.exp(v[1]), Math.exp(v[2]), long ? Math.max(0, v[3]) : 0];
+  for (let round = 0; round < 4; round++) {
+    const f = v => {
+      const [cp, wp, pm, A] = unpack(v);
+      if (pm <= cp * 1.2 || wp < 1000 || wp > 100000) return 1e9;
+      let s = 0;
+      for (let i = 0; i < q.length; i++) { const r = (_pwOmpd(q[i].d, cp, wp, pm, A) - q[i].w) / q[i].w; s += wts[i] * r * r; }
+      return s + (long && v[3] < 0 ? v[3] * v[3] : 0);
+    };
+    x = _pwNM(f, x, [0.1, 0.3, 0.1, long ? 5 : 0]);
+    const [cp, wp, pm, A] = unpack(x);
+    wts = q.map(p => (p.d > 15 && (p.w - _pwOmpd(p.d, cp, wp, pm, A)) / p.w < -0.04 ? 0.05 : 1));   // sprints are always all-out
+  }
+  const [cp, wp, pm, A] = unpack(x);
+  const env = q.filter((p, i) => wts[i] === 1);
+  const res = env.map(p => (p.w - _pwOmpd(p.d, cp, wp, pm, A)) / p.w);
+  const rmse = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / Math.max(1, res.length));
+  const lw = env.map(p => Math.log(p.w)), lm = lw.reduce((s, v) => s + v, 0) / Math.max(1, lw.length);
+  let ssr = 0, sst = 0;
+  env.forEach((p, i) => { ssr += (Math.log(_pwOmpd(p.d, cp, wp, pm, A)) - lw[i]) ** 2; sst += (lw[i] - lm) ** 2; });
+  return { cp, wp, pm, A, long, rmse, r2: sst > 0 ? Math.max(0, 1 - ssr / sst) : null, nEnv: env.length, n: q.length, maxD: q[q.length - 1].d,
+           near: q.filter((p, i) => wts[i] === 1 && Math.abs(res[env.indexOf(p)]) <= 0.05).map(p => p.d) };
+}
+function _pwRate(wkg, key, sex) {
+  const [top, bot] = PW_TABLE[sex][key];
+  const s = Math.max(0, Math.min(1, (wkg - bot) / (top - bot)));
+  const band = Math.min(PW_BANDS.length - 1, Math.floor(s * PW_BANDS.length));
+  return { score: _r2(s), pct: Math.round(s * 100), band, label: PW_BANDS[band] };
+}
+
+function _power(src, opts) {
+  const o = opts || {}, P = src && src.activities ? src : (src && src.power) || null;
+  const today = _isoOk(o.today) ? o.today : (P && _isoOk(P.generated) ? P.generated : _iso(new Date()));
+  const sport = PW_SPORT[o.sport] ? o.sport : 'all', sex = o.sex === 'f' ? 'f' : 'm';
+  const W = _pwWindow(o.window || '90d', today, o), C = _pwCompare(o.compare, W, today, o);
+  const D = (P && P.durations) || [];
+  const base = { version: 1, asOf: today, sport, sportLabel: PW_SPORT[sport], sex, window: W, compare: C,
+    durations: D, labels: D.map(_pwLabel), windows: Object.keys(PW_WIN).filter(k => k !== 'prev' && k !== 'none').map(k => ({ key: k, label: PW_WIN[k] })),
+    sports: Object.keys(PW_SPORT).map(k => ({ key: k, label: PW_SPORT[k] })) };
+  if (!P || !D.length) return { ...base, hasData: false, text: 'No rides with a power meter yet.' };
+  const wt = _pwWeightFn(P), all = (P.activities || []).filter(a => _pwSportOk(a, sport));
+  const inW = all.filter(a => _pwIn(a, W));
+  const curve = _pwCurve(P, inW, wt), cmp = C ? _pwCurve(P, all.filter(a => _pwIn(a, C)), wt) : null;
+  const kgNow = wt(today);
+  const out = { ...base, hasData: inW.length > 0, rides: inW.length, weight: kgNow ? _r1(kgNow) : null, curve, compareCurve: cmp };
+  if (!inW.length) return { ...out, text: `No ${sport === 'all' ? '' : PW_SPORT[sport].toLowerCase() + ' '}rides with power in ${W.label.toLowerCase()}.` };
+
+  // ── models
+  const pts = curve.filter(Boolean).map(b => ({ d: b.d, w: b.w }));
+  const cp2 = _pwCp2(pts), F = _pwFit(pts, cp2);
+  const cur = o.ftp ? Math.round(o.ftp) : null;
+  let model = null, ftp = null;
+  if (F) {
+    const has = (lo, hi) => F.near.some(d => d >= lo && d <= hi);
+    const dom = [['sprint', 1, 15], ['anaerobic', 30, 120], ['VO2max', 180, 480], ['threshold', 600, 2400]];
+    const missing = dom.filter(([, lo, hi]) => !has(lo, hi)).map(x => x[0]);
+    const conf = !missing.length && F.rmse <= 0.04 && inW.length >= 6 ? 'high' : missing.length <= 1 && F.rmse <= 0.07 ? 'medium' : 'low';
+    const mftp = F.maxD >= 2400 ? _pwOmpd(3600, F.cp, F.wp, F.pm, F.A) : 0.96 * F.cp;
+    model = { cp: Math.round(F.cp), wPrime: Math.round(F.wp), pmax: Math.round(F.pm), decay: F.long ? _r1(F.A) : null,
+      ftp: Math.round(mftp), ftpFrom: F.maxD >= 2400 ? 'model at 60 min' : '96% of CP (no effort over 40 min)', 
+      r2: F.r2 != null ? _r2(F.r2) : null, rmsePct: _r1(F.rmse * 100), points: F.nEnv, confidence: conf, missing,
+      note: conf === 'high' ? 'Good fit: hard efforts at every duration.'
+        : missing.length ? `Less certain: no all-out ${missing.join(', ')} effort in this window.` : 'Less certain: your efforts scatter around the model.',
+      curve: D.map(d => (d <= Math.max(F.maxD, 3600) ? Math.round(_pwOmpd(d, F.cp, F.wp, F.pm, F.A)) : null)),
+      cp2 };
+    const diff = cur ? Math.round((model.ftp - cur) / cur * 100) : null;
+    ftp = { modelled: model.ftp, current: cur, diffPct: diff,
+      text: cur == null ? `Modelled FTP ${model.ftp} W.`
+        : Math.abs(diff) <= 3 ? `Modelled FTP ${model.ftp} W matches the plan's ${cur} W.`
+        : `Modelled FTP ${model.ftp} W is ${Math.abs(diff)}% ${diff > 0 ? 'above' : 'below'} the plan's ${cur} W. The plan keeps its own estimate.` };
+  } else if (cp2) {
+    model = { cp: cp2.cp, wPrime: cp2.wPrime, pmax: null, decay: null, ftp: null, ftpFrom: null, r2: cp2.r2, rmsePct: null,
+      points: cp2.n, confidence: 'low', missing: [], note: 'Only the 2-20 min model: too few short or long efforts.', curve: null, cp2 };
+  }
+
+  // ── profile (W/kg at the date of each effort)
+  const at = d => curve[D.indexOf(d)] || null;
+  const items = PW_KEYS.map(k => {
+    const b = k === 'ftp' ? null : at(k);
+    const w = k === 'ftp' ? (model && model.ftp) || cur : b && b.w;
+    const kg = k === 'ftp' ? kgNow : b && wt(b.date);
+    const wkg = w && kg ? _r2(w / kg) : null;
+    return { key: String(k), label: PW_NAME[k], d: k === 'ftp' ? null : k, w: w || null, wkg, id: b ? b.id : null, date: b ? b.date : null,
+      rating: wkg != null ? _pwRate(wkg, k, sex) : null };
+  });
+  let profile = null;
+  if (items.every(x => x.rating)) {
+    const s = Object.fromEntries(items.map(x => [x.key, x.rating.score]));
+    const shape = { sprinter: (s[5] + s[60]) / 2 - (s[300] + s.ftp) / 2, pursuiter: (s[60] + s[300]) / 2 - (s[5] + s.ftp) / 2,
+      tt: s.ftp - (s[5] + s[60]) / 2 };
+    let ph = Object.keys(shape).reduce((a, b) => (shape[b] > shape[a] ? b : a));
+    if (shape[ph] < 0.08) ph = 'allrounder';
+    const mean = items.reduce((t, x) => t + x.rating.score, 0) / 4, by = [...items].sort((a, b) => b.rating.score - a.rating.score);
+    const strengths = by.filter(x => x.rating.score - mean >= 0.05).slice(0, 2)
+      .map(x => `Strength: ${PW_PLAIN[x.key]}, rated ${x.rating.label.toLowerCase()} at ${x.wkg} W/kg.`);
+    const limiters = by.reverse().filter(x => mean - x.rating.score >= 0.05).slice(0, 2)
+      .map(x => `Limiter: ${PW_PLAIN[x.key]}, rated ${x.rating.label.toLowerCase()} at ${x.wkg} W/kg.`);
+    profile = { items, phenotype: { key: ph, label: PW_PHENO[ph][0], text: PW_PHENO[ph][1] }, strengths, limiters,
+      ftpSource: model && model.ftp ? 'modelled' : 'plan' };
+  } else profile = { items, phenotype: null, strengths: [], limiters: [], ftpSource: null,
+    note: kgNow ? 'Needs a 5 s, 1 min and 5 min effort and an FTP in this window.' : 'Add your weight (Apple Health or settings) to see W/kg.' };
+
+  // ── durability: best 1/5/20 min after 1000/2000/3000 kJ of work vs the fresh best in the same window
+  const KL = P.kj_levels || [], KD = P.kj_durations || [];
+  const fresh = KD.map(d => (at(d) ? at(d).w : null));
+  const rows = KL.map((kj, L) => {
+    const best = KD.map(() => null); let n = 0;
+    for (const a of inW) {
+      const r = a.k && a.k[L]; if (!r) continue; n++;
+      r.forEach((w, j) => { if (w != null && (!best[j] || w > best[j].w)) best[j] = { w, id: a.id, date: a.date, name: a.name }; });
+    }
+    return { kj, n, best, pct: best.map((b, j) => (b && fresh[j] ? Math.round(b.w / fresh[j] * 100) : null)) };
+  });
+  const ref = rows.slice().reverse().find(r => r.kj <= 2000 && r.pct[KD.length - 1] != null) || rows.find(r => r.pct.some(x => x != null));
+  let dText = 'No ride in this window went past 1000 kJ with power.';
+  let dj = -1;
+  if (ref) {
+    dj = ref.pct[KD.length - 1] != null ? KD.length - 1 : ref.pct.findIndex(x => x != null);
+    dText = `After ${ref.kj} kJ you still hold ${ref.pct[dj]}% of your best ${_pwLabel(KD[dj])} power.`;
+  }
+  const durab = { levels: KL, durations: KD, labels: KD.map(_pwLabel), fresh, rows, text: dText,
+    level: ref ? (ref.pct[dj] >= 95 ? 'g' : ref.pct[dj] >= 88 ? 'a' : 'r') : 'n' };
+  if (profile.phenotype && ref) {
+    if (ref.pct[dj] < 88) profile.limiters.push(`Limiter: fatigue resistance. After ${ref.kj} kJ your ${_pwLabel(KD[dj])} power drops to ${ref.pct[dj]}%. Long rides with efforts late build it.`);
+    else if (ref.pct[dj] >= 95) profile.strengths.push(`Strength: fatigue resistance. After ${ref.kj} kJ you keep ${ref.pct[dj]}% of your ${_pwLabel(KD[dj])} power.`);
+  }
+
+  // ── records: new all-time bests per duration in the last 90 days (sport filter, any window)
+  const r90 = _addDays(today, -89), r28 = _addDays(today, -27), records = [];
+  for (const d of PW_RECORD_DURS) {
+    const i = D.indexOf(d); if (i < 0) continue;
+    let nw = null, old = null;
+    for (const a of all) {
+      const w = a.p && a.p[i]; if (w == null || a.date > today) continue;
+      if (a.date >= r90) { if (!nw || w > nw.w) nw = { w, a }; } else if (!old || w > old.w) old = { w, a };
+    }
+    if (nw && old && nw.w > old.w) {
+      const kg = wt(nw.a.date);
+      records.push({ d, label: _pwLabel(d), w: nw.w, wkg: kg ? _r2(nw.w / kg) : null, id: nw.a.id, date: nw.a.date, name: nw.a.name,
+        prev: old.w, prevDate: old.a.date, gainPct: _r1((nw.w - old.w) / old.w * 100), within: nw.a.date >= r28 ? 28 : 90 });
+    }
+  }
+
+  // ── seasonal trend: best 1/5/20/60 min per month, last 12 months (sport filter)
+  const months = []; { let y = +today.slice(0, 4), m = +today.slice(5, 7); for (let i = 0; i < 12; i++) { months.unshift(`${y}-${String(m).padStart(2, '0')}`); if (--m === 0) { m = 12; y--; } } }
+  const trend = { months, labels: months.map(m => `${_MN[+m.slice(5) - 1]} ${m.slice(2, 4)}`), series: PW_TREND_DURS.filter(d => D.includes(d)).map(d => {
+    const i = D.indexOf(d), w = months.map(() => null), wkg = months.map(() => null), ids = months.map(() => null);
+    for (const a of all) {
+      const j = months.indexOf(a.date.slice(0, 7)), v = a.p && a.p[i];
+      if (j < 0 || v == null || (w[j] != null && v <= w[j])) continue;
+      w[j] = v; ids[j] = a.id; const kg = wt(a.date); wkg[j] = kg ? _r2(v / kg) : null;
+    }
+    return { d, label: _pwLabel(d), w, wkg, ids };
+  }) };
+
+  const ph = profile.phenotype;
+  const res = { ...out, model, ftp, profile, durability: durab, records, trend,
+    text: model && model.ftp ? `Modelled FTP ${model.ftp} W${kgNow ? ` (${_r2(model.ftp / kgNow)} W/kg)` : ''}${ph ? `, ${ph.label.toLowerCase()}` : ''}. ${records.length ? `${records.length} new best${records.length === 1 ? '' : 's'} in 90 days.` : ''}`.trim()
+      : `${inW.length} ride${inW.length === 1 ? '' : 's'} with power in ${W.label.toLowerCase()}.` };
+  if (o.terms === 'plain') {
+    const pl = s => (typeof s === 'string' ? s.replace(/\bW′/g, 'anaerobic reserve').replace(/\bCP\b/g, 'critical power') : s);
+    res.text = pl(res.text); if (model) model.note = pl(model.note);
+    if (ftp) ftp.text = ftp.text.replace(/\bFTP\b/g, 'threshold power');
+  }
+  return res;
+}
+// model.power: the short summary for the first screens (only when the coach object carries power.json as c.power)
+function _powerSummary(c, today) {
+  if (!c.power || !c.power.activities) return undefined;
+  const R = _power(c.power, { today, window: '90d', ftp: c.ftp, sex: c.power_sex, terms: c._terms });
+  if (!R.hasData) return { hasData: false, text: R.text };
+  const m = R.model || {};
+  return { hasData: true, window: '90d', ftp: m.ftp || null, ftpCurrent: R.ftp ? R.ftp.current : null, ftpDiffPct: R.ftp ? R.ftp.diffPct : null,
+    cp: m.cp || null, wPrime: m.wPrime || null, pmax: m.pmax || null, confidence: m.confidence || null,
+    wkg: m.ftp && R.weight ? _r2(m.ftp / R.weight) : null, phenotype: R.profile.phenotype ? R.profile.phenotype.label : null,
+    records28: R.records.filter(r => r.within === 28).length, records90: R.records.length, durability: R.durability.text, text: R.text };
+}
+
+// Versioning (see docs/DEVELOPMENT.md, "Coach engine versioning"):
+//   ENGINE_VERSION  bump on EVERY behaviour change of this file (rules, wording, numbers).
+//   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
+//                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
+//                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
+const ENGINE_VERSION = 17;   // 16 is taken by #60 (focus); B77 power tab
+const API_COMPAT = 1;
+
+return {
+  engineVersion: ENGINE_VERSION,
+  apiCompat: API_COMPAT,
+  model,
+  plain: _plainStr,                // B65: the term map for strings the apps word themselves (plain mode)
+  trends: (c, todayIso) => _trends(c, todayIso || _iso(new Date())),
+  // Power tab (B77): curve, CP / OmPD model, profile, durability, records, trend for a window. src = power.json or c with c.power
+  power: (src, opts) => _power(src, opts || {}),
+  powerJSON: (json, optsJson) => JSON.stringify(_power(JSON.parse(json), JSON.parse(optsJson || '{}'))),
+  fuel: (c, sess, wx) => _sessFuel(c || {}, sess, wx),   // B15: fuelling for one session object (tests, previews); wx = {tmax} of the ride window (B16)
+  weather: { day: _wxDay, window: _wxWindow, indoor: _wxIndoor },   // B16 (tests)
+  // B18: one core / strength / mobility session from its template (kind CORE | STR | MAINT | MOB, step 0–2)
+  strengthSession: (kind, step, opts) => _strSess(kind, step || 0, opts || {}),
+  // UX PR 1: readiness level + 0-100 score for one day, without the plan (tests, previews)
+  // B58: daily scores without the plan (tests, previews). opts = { now (ISO time), plan: { tss, rest, level } }
+  scores: (c, todayIso, opts) => { const d = todayIso || _iso(new Date()), o = opts || {}, R = _readiness(c, d);
+    return _scores(c, d, R, _readinessScore(c, d, R), o.plan || null, o.now ? new Date(o.now) : _scNow(c, d)); },
+  readiness: (c, todayIso) => { const d = todayIso || _iso(new Date()), R = _readiness(c, d);
+    return { level: R.level, label: R.label, confidence: R.confidence, hasData: R.hasData, ..._readinessScore(c, d, R) }; },
+  modelJSON: (json, todayIso) => JSON.stringify(model(JSON.parse(json), todayIso)),
+  // Season plan (B59): the days of one week of model.season ("tap a week"), the same planner as the Coach tab.
+  // monday: any day of the week; null when the week is outside the season. Runs the model (same input, same day).
+  seasonWeek: (c, monday, todayIso) => _seasonWeek(c, monday, todayIso),
+  // Race day (B73): countdown, pacing, fuel, checklists and weather for a planned race (null when past or unknown)
+  raceDay: (c, raceId, todayIso) => { const t = todayIso || _iso(new Date()); model(c, t);
+    const e = (c._events || []).find(x => x.id === String(raceId)); return e ? _plainFor(c, _raceDay(c, e, t)) : null; },
+  raceDayJSON: (json, raceId, todayIso) => JSON.stringify(CoachEngine.raceDay(JSON.parse(json), raceId, todayIso)),
+  seasonWeekJSON: (json, monday, todayIso) => JSON.stringify(_seasonWeek(JSON.parse(json), monday, todayIso)),
+  // Workout files (B06): plan = the steps, fit() = Uint8Array, exportJSON = every format for the iOS share sheet
+  workout: { plan: _wkPlan, fit: (s, o) => { const p = _wkPlan(s, o); return p ? _wkFit(p, o) : null; },
+             zwo: (s, o) => { const p = _wkPlan(s, o); return p ? _wkZwo(p) : null; },
+             mrc: (s, o) => { const p = _wkPlan(s, o); return p ? _wkMrc(p) : null; }, export: _wkExport },
+  workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
+};
+})();
+if (typeof globalThis !== 'undefined') globalThis.CoachEngine = CoachEngine;

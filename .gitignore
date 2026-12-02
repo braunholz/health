@@ -1,0 +1,78 @@
+# Credentials & tokens
+tokens.json
+
+# Local database
+*.db
+*.db.before-*
+
+# Generated static dashboard
+health_export.html
+
+# Downloaded activity files
+downloads/
+
+# Activities cache
+activities_cache.json
+
+# Local geocoding cache (export_static.py rebuilds it when missing)
+data/track_countries.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+!.env.example
+
+# macOS
+.DS_Store
+app_export/
+health_inbox_archive/
+HealthDashboard/HealthDashboard/Secrets.swift
+logs/
+.venv/
+.sync_watch.lock
+cache/
+
+# local secrets
+.env.*
+!.env.example
+
+# FIT import (fit_import.py): inbox, archive, test samples
+inbox/
+tests/fit_samples/
+tests/track_samples/
+
+# Local working folders (backups, review drafts, assistant scratch, Xcode user state)
+_to_delete/
+_review/
+Claude outputs/
+.claude/
+xcuserdata/
+*.xcuserstate
+
+# Xcode dev configuration secrets (staging only)
+HealthDashboard/Config/Local.xcconfig
+
+# design tokens are source, not the old Strava token file
+!design/tokens.json
+
+# Public-repo hardening (2026-12-02): never commit real data or credentials
+*.sqlite
+*.sqlite3
+*.db-journal
+*tokens*.json
+!design/tokens.json
+*.fit
+*.FIT
+fit_inbox/
+fit_archive/
+fit_failed/
+exports/
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+.dev.vars
+cloud/.wrangler/

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>healthcoach.healthsync</string>
+		<string>healthcoach.morningbrief</string>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(APP_DISPLAY_NAME)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>HCAppGroup</key>
+	<string>group.com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)</string>
+	<key>HCDataBaseURL</key>
+	<string>$(DATA_BASE_URL)</string>
+	<key>HCEnvironment</key>
+	<string>$(HC_ENVIRONMENT)</string>
+	<key>HCUploadTokenOverride</key>
+	<string>$(DEV_UPLOAD_TOKEN)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Health Coach reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Centres the map on your area (the position is not stored). If you choose "Use my current location for weather", only a position rounded to about 1 km is saved and sent to your own server for the forecast.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Used only while you dictate a message to your coach. Nothing is recorded or sent.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turns your voice into text on this device when you dictate a message to your coach. No audio is stored or sent.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Only used if you point the app at a data address on your home network.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,115 @@
+<?php
+// Coach feedback from the Health Coach iOS app (availability, how you feel, illness,
+// session ratings, core sessions per week). Stored in inbox/ for the Mac's sync,
+// which imports it into strava.db (health_inbox.py) and publishes it with the plan.
+// Deployed by deploy_health_receiver.py, which fills in the token hash.
+header('Content-Type: application/json');
+const TOKEN_SHA256 = '__TOKEN_SHA256__';
+const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
+               'block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip',   // season plan inputs (B59)
+               'note'];                                                  // coach chat note (B75)
+const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
+const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
+
+function iso_day($v) {
+    if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return false;
+    return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+}
+// Same rules as planFields in cloud/src/athlete_do.js and load_model.clean_plan; null = drop the entry.
+function plan_fields($e, $row) {
+    unset($row['date']);
+    if (array_key_exists('value', $e) && $e['value'] === null) { $row['value'] = null; return $row; }
+    switch ($e['type']) {
+        case 'block':
+            if (!iso_day($e['from'] ?? null) || !iso_day($e['to'] ?? null) || $e['to'] < $e['from']) return null;
+            if ((strtotime($e['to']) - strtotime($e['from'])) / 86400 > 59.5) return null;
+            $row += ['from' => $e['from'], 'to' => $e['to'], 'date' => $e['to'],
+                     'reason' => in_array($e['reason'] ?? '', BLOCK_REASONS, true) ? $e['reason'] : 'other'];
+            break;
+        case 'week_easy':
+            if (!iso_day($e['monday'] ?? null)) return null;
+            $row += ['monday' => $e['monday'], 'date' => $e['monday']];
+            break;
+        case 'long_day':
+            $w = $e['weekday'] ?? null;
+            if ($w === null) $row['weekday'] = null;
+            elseif (is_numeric($w) && (int)$w == $w && $w >= 1 && $w <= 7) $row['weekday'] = (int)$w;
+            else return null;
+            break;
+        case 'hours_week':
+            $h = $e['hours'] ?? null;
+            if ($h === null) $row['hours'] = null;
+            elseif (is_numeric($h) && $h >= 0 && $h <= 40) $row['hours'] = round($h * 4) / 4;
+            else return null;
+            if (isset($e['monday'])) { if (!iso_day($e['monday'])) return null; $row += ['monday' => $e['monday'], 'date' => $e['monday']]; }
+            break;
+        case 'move':
+            if (!iso_day($e['from'] ?? null) || !iso_day($e['to'] ?? null) || $e['from'] === $e['to']) return null;
+            $row += ['from' => $e['from'], 'to' => $e['to'], 'date' => max($e['from'], $e['to'])];
+            break;
+        case 'skip':
+            if (!iso_day($e['date'] ?? null)) return null;
+            $row['date'] = $e['date'];
+            break;
+    }
+    return $row;
+}
+const TAGS = ['legs', 'stress', 'sleep', 'sore'];
+
+function fail($code, $msg) { http_response_code($code); echo json_encode(['ok' => false, 'error' => $msg]); exit; }
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail(405, 'POST only');
+$token = $_SERVER['HTTP_X_UPLOAD_TOKEN'] ?? '';
+if (!hash_equals(TOKEN_SHA256, hash('sha256', $token))) fail(403, 'forbidden');
+
+$data = json_decode(file_get_contents('php://input', false, null, 0, 200000), true);
+if (!is_array($data) || !isset($data['entries']) || !is_array($data['entries'])) fail(400, 'expected {"entries": [...]}');
+
+$out = [];
+foreach ($data['entries'] as $e) {
+    if (!is_array($e) || !in_array($e['type'] ?? '', TYPES, true)) continue;
+    $id = preg_replace('/[^\w-]/', '', (string)($e['id'] ?? ''));
+    if ($id === '' || strlen($id) > 60) continue;
+    $row = ['id' => $id, 'type' => $e['type']];
+    if (isset($e['created']) && preg_match('/^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/', $e['created'])) $row['created'] = $e['created'];
+    if (isset($e['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $e['date'])) $row['date'] = $e['date'];
+    if ($e['type'] === 'note') {   // same rules as noteFields in cloud/src/athlete_do.js
+        if (array_key_exists('value', $e) && $e['value'] === null) { unset($row['date']); $row['value'] = null; $out[] = $row; continue; }
+        $text = is_string($e['text'] ?? null) ? trim(preg_replace('/[\x00-\x1f\x7f]/', ' ', $e['text'])) : '';
+        $text = mb_substr($text, 0, 280);
+        if (!isset($row['date']) || $text === '') continue;
+        $row['text'] = $text;
+        $out[] = $row;
+        continue;
+    }
+    if (in_array($e['type'], PLAN_TYPES, true)) {
+        $row = plan_fields($e, $row);
+        if ($row !== null) $out[] = $row;
+        continue;
+    }
+    if (array_key_exists('minutes', $e)) $row['minutes'] = is_numeric($e['minutes']) ? max(0, min(600, (int)$e['minutes'])) : null;
+    if (array_key_exists('value', $e)) {
+        $v = $e['value'];
+        $row['value'] = is_numeric($v) ? $v + 0 : (in_array($v, ['neck', 'body'], true) ? $v : null);
+    }
+    if (isset($e['activity']) && is_numeric($e['activity'])) $row['activity'] = (int)$e['activity'];
+    if (isset($e['tags']) && is_array($e['tags'])) $row['tags'] = array_values(array_intersect($e['tags'], TAGS));
+    if (isset($e['days']) && is_array($e['days'])) {
+        $days = [];
+        foreach ($e['days'] as $k => $m) if (preg_match('/^[1-7]$/', (string)$k)) $days[(string)$k] = is_numeric($m) ? max(0, min(600, (int)$m)) : null;
+        $row['days'] = (object)$days;
+    }
+    $out[] = $row;
+}
+if (!$out) fail(400, 'no valid entries');
+
+$dir = __DIR__ . '/inbox';
+if (!is_dir($dir) && !mkdir($dir, 0750, true)) fail(500, 'cannot create inbox');
+if (!file_exists("$dir/.htaccess")) {
+    file_put_contents("$dir/.htaccess",
+        "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
+}
+$t = microtime(true);
+$name = sprintf('feedback_%s%06dZ_%s.json', gmdate('Ymd\THis', (int)$t), (int)(($t - floor($t)) * 1e6), bin2hex(random_bytes(3)));
+if (file_put_contents("$dir/$name", json_encode(['received_at' => gmdate('c'), 'entries' => $out])) === false) fail(500, 'cannot write');
+echo json_encode(['ok' => true, 'entries' => count($out)]);

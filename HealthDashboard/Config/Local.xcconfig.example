@@ -1,0 +1,8 @@
+// Copy to Config/Local.xcconfig (git-ignored) and fill in.
+// STAGING_READ_KEY / DEV_UPLOAD_TOKEN: Debug (dev) configuration only. STAGING secrets (synthetic data only), never the production ones.
+STAGING_READ_KEY = <staging READ_KEY>
+DEV_UPLOAD_TOKEN = <staging upload token (the plain token, not its sha256)>
+
+// Release (production) configuration only: the production READ_KEY (cloud/.secrets/read_key). Without it the Release app has no
+// default data address and asks for one in Settings -> Advanced. Never commit it.
+PROD_READ_KEY = <production READ_KEY>

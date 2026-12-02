@@ -1,0 +1,668 @@
+import Foundation
+
+// View model produced by coach_engine.js → CoachEngine.model(coach, today).
+// The same engine renders the Coach tab on the web, so both always agree.
+
+struct CoachModel: Decodable {
+    let version: Int
+    let today: String
+    let generated: String
+    let sub: String
+    let ftp: Int
+    let maxHr: Int
+    let kpis: [CoachKPI]
+    let plan: CoachPlan
+    let weeks: [CoachWeek]
+    let chart: [CoachChartWeek]
+    let activityWeeks: [CoachActivityWeek]
+    let commuteCount: Int
+    let zones: CoachZones
+    let readiness: CoachReadiness?
+    // Power / heart-rate mode and threshold HR (B01, B32); optional so older engines still decode
+    let mode: String?             // "power" | "hr"
+    let lthr: Int?                // threshold HR in use (bpm)
+    let lthrMethod: String?       // override | power-calibrated | hr-estimate | default
+    let lthrSource: String?       // human-readable method, e.g. "calibrated from your power data"
+    let lthrAuto: Int?            // calibrated value without a manual override ("Automatic")
+    let lthrAutoMethod: String?
+    let modePref: String?         // "auto" | "hr" | "power" (app setting / config)
+    let modeNote: String?         // why the mode differs from the preference, if it does
+    // Threshold estimate with confidence (B09); absent from older engines and from rides without power data
+    let ftpInfo: CoachFtpInfo?
+    // Races and events (B08); absent when no events are entered (and from older engines)
+    let events: [CoachEvent]?     // upcoming and the last 14 days, soonest first
+    let phase: CoachPhase?        // season phase relative to the next A race
+    // Health trends (B45); absent from older engines
+    let trends: CoachTrends?
+    // Planned vs done (B07): rides of the last days scored against the plan; absent without recent rides / from older engines
+    var compliance: CoachComplianceSummary? = nil
+    // Coach tab redesign (engine v8, additive): every field is optional so an older engine still decodes and the screen falls back.
+    var todayCard: CoachTodayCard? = nil      // headline, reason, chips and the next session (NOT `today`, which is the ISO date)
+    var insights: [CoachInsight]? = nil       // at most 3, red before amber
+    var glance: CoachGlance? = nil            // week ring and form gauge numbers
+    var season: SeasonModel? = nil            // season plan (B59, engine v11); absent from older engines
+    var raceDay: RaceDayGuide? = nil          // B73 (engine v13): next A/B race within 21 days
+    var scores: CoachScores? = nil            // B58: sleep, strain, stress, energy of today; absent from older engines
+
+    var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
+}
+
+/// How far to trust the FTP in use (coach_engine.js _ftpInfo). A manual FTP is "manual" and never questioned.
+struct CoachFtpInfo: Decodable {
+    let ftp: Int
+    let source: String            // auto | manual
+    let confidence: String?       // high | medium | low | manual
+    let label: String?            // "high", "medium", "low", "set manually"
+    let note: String?             // plain-language reason
+    let breakthrough: String?     // new best effort lifted the estimate (last 3 weeks)
+    let testSuggested: Bool       // an FTP test is planned this week
+    var short: String? = nil      // "FTP 211 W · medium confidence" (<= 40 characters)
+    var shortNote: String? = nil  // "1 hard effort in 12 weeks"
+}
+
+struct CoachKPI: Decodable, Identifiable {
+    var id: String { key }
+    let key: String
+    let label: String
+    let short: String
+    let value: String
+    let sub: String
+    let level: String
+    let bands: [Double]?
+}
+
+struct CoachPlan: Decodable {
+    let type: String          // build | maintain | recovery
+    let typeLabel: String
+    let typeLevel: String
+    let why: [String]         // may contain **bold** markdown
+    let notes: [String]
+    let target: Double
+    let trainTarget: Double
+    let commuteWk: Double
+    let doneTss: Double
+    let plannedTss: Double
+    let expected: Double
+    let pctDone: Double
+    let days: [CoachPlanDay]
+    var changes: [String]? = nil          // what your feedback changed this week
+    var feedback: CoachFeedbackState? = nil
+}
+
+/// What the coach knows from your feedback (see coach_engine.js _feedback).
+struct CoachFeedbackState: Decodable {
+    struct Feel: Decodable { let value: Int; let label: String?; let tags: [String]?; let text: String?; let chip: String? }
+    struct Sick: Decodable { let since: String; let sinceLabel: String; let severity: String }
+    let feel: Feel?
+    let sick: Sick?
+    let illToday: String?
+    let coreTarget: Int
+    let coreDone: Int
+    let corePlanned: Int
+}
+
+/// A race / event as the engine sees it (coach_engine.js _evOut).
+struct CoachEvent: Decodable, Identifiable, Hashable {
+    let id: String
+    let date: String
+    let label: String
+    let name: String
+    let priority: String          // A | B | C
+    let sport: String             // road | gravel | mtb | granfondo | tt | run | other
+    let sportLabel: String
+    let hours: Double
+    let dur: String
+    var estimated: Bool? = nil    // duration estimated from distance / type
+    var distanceKm: Double? = nil
+    var elevationM: Double? = nil
+    var notes: String? = nil
+    let tss: Double
+    let daysTo: Int
+    var weeksTo: Int? = nil
+    let past: Bool
+    var taperDays: Int? = nil
+    var recoveryDays: Int? = nil
+    var mode: String? = nil       // normal | taper (inside an A taper) | easy (too close to an A race)
+    var conflictWith: String? = nil
+    var fuel: String? = nil
+}
+
+struct CoachPhase: Decodable {
+    let key: String               // base | build | peak | taper | raceweek | race | recovery
+    let label: String
+    let text: String
+    var weeksToRace: Int? = nil
+    var daysToRace: Int? = nil
+    var ramp: Double? = nil       // CTL points per build week
+    var event: CoachEvent? = nil
+    var next: CoachEvent? = nil
+    var short: String? = nil      // "Base · 15 weeks · Sun 28 Feb" (<= 40 characters)
+}
+
+struct CoachExtra: Decodable {
+    let code: String                      // CORE | STR | MOB (B18)
+    let name: String
+    let dur: String?
+    let minutes: Double?
+    let desc: String
+    var exercises: [CoachExercise]? = nil  // the checklist (older engines: none)
+    var rounds: Int? = nil                 // core: rounds of the circuit
+    var step: Int? = nil                   // progression step 0–2
+    var deload: Bool? = nil                // recovery week: mobility as the deload
+    var maintenance: Bool? = nil           // build-week strength, two sets
+}
+
+/// One line of the core, strength or mobility checklist (coach_engine.js _strSess).
+struct CoachExercise: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let focus: String
+    let equip: String
+    let cue: String
+    let sets: Int
+    let reps: String
+    let dose: String                      // "3 × 8 per side", "2 × 30 s"
+    var warm: Bool? = nil                 // warm-up drill
+}
+
+struct CoachStrengthDone: Decodable, Identifiable {
+    let id: Int
+    let name: String
+    let dur: String
+}
+
+struct CoachPlanDay: Decodable, Identifiable {
+    var id: String { date }
+    let date: String
+    let label: String
+    let weekday: String
+    let dayNum: Int
+    let status: String        // past | today | today-done | future
+    let isToday: Bool
+    let isPast: Bool
+    let rest: Bool
+    let done: [CoachDoneSession]
+    let commutes: CoachCommutes?
+    let sess: CoachSession?
+    var strength: [CoachStrengthDone]? = nil
+    var extra: CoachExtra? = nil          // planned core session
+    var coreDone: Bool? = nil
+    var cap: Int? = nil                   // minutes available (nil = no limit)
+    var ill: String? = nil                // neck | body | return
+    var adj: String? = nil                // note for a day without a planned session
+    var event: CoachEvent? = nil          // race on this day (B08)
+    var eventRole: String? = nil          // race | opener | rest | tkey | easy | recovery
+    var compliance: CoachCompliance? = nil   // a key session planned for this day that nobody rode (B07)
+    var weather: CoachWeather? = nil      // forecast for the riding window (B16; absent without a home location)
+
+    var hasTraining: Bool { !done.isEmpty }
+}
+
+/// Forecast of one remaining day, as the best riding window of the planned session (coach_engine.js _wxDay).
+struct CoachWeather: Decodable {
+    let line: String                      // e.g. "6–9 °C · rain 3.6 mm (90 %) · wind 15 km/h · 8.7 h daylight"
+    let icon: String                      // sun | cloud | rain | wind | ice | heat
+    var alert: [String]? = nil            // why the outdoor ride is unfit: rain | ice | gust | dark (nil = fine)
+    var alt: CoachWeatherAlt? = nil       // the indoor version of the ride (only with an alert)
+    var heat: Bool? = nil                 // 25 °C or more in the window (fuelling notes are adjusted)
+    var from: String? = nil               // riding window, "09:00"
+    var to: String? = nil
+}
+
+struct CoachWeatherAlt: Decodable {
+    let text: String                      // "2 h 15 indoors, steady Z2 (about 120 TSS)"
+    var minutes: Int? = nil
+    var tss: Int? = nil
+}
+
+struct CoachDoneSession: Decodable, Identifiable {
+    let id: Int
+    let name: String
+    let sport: String?
+    let type: String
+    let dur: String
+    let tss: Double
+    let intensity: Double?
+    var compliance: CoachCompliance? = nil   // planned vs done (B07)
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, sport, type, dur, tss, compliance
+        case intensity = "if"
+    }
+}
+
+struct CoachCommutes: Decodable {
+    let n: Int
+    let tss: Double
+}
+
+struct CoachSession: Decodable {
+    let code: String          // REST | REC | END | LONG | OPEN | VO2 | THR | SST
+    let name: String
+    let zone: String
+    let zi: Int               // zone colour index, -1 = rest
+    let key: Bool
+    let dur: String?
+    let minutes: Double?
+    let tss: Double
+    let desc: String
+    let pw: String?
+    let hr: String?
+    let alt: String?
+    let adj: String?          // readiness / feedback adjustment for this day
+    var why: String? = nil    // one sentence, cause then action (<= 90 characters); older engines have none
+    var `struct`: CoachStruct? = nil      // key sessions: exact structure (used for the .zwo export)
+    var short: Bool? = nil
+    var test: Bool? = nil                 // 20-min FTP test instead of the threshold session (B09)
+    var reduced: Bool? = nil              // main set cut by a third today (reduced readiness)
+    var workouts: [CoachWorkoutMatch]? = nil   // matching Zwift / MyWhoosh workouts
+    var fuel: CoachFuel? = nil            // carbs, fluid and a bottle/gel plan (B15; older engines have none)
+}
+
+/// Fuelling for a planned session or race (coach_engine.js _sessFuel).
+struct CoachFuel: Decodable {
+    let carbs: String                     // e.g. "45–60 g carbs per hour", or "No food needed"
+    let fluid: String?                    // e.g. "500–750 ml per hour"; nil for short easy rides
+    let plan: String                      // bottle and gel plan per hour
+    let timing: String?
+    let pre: String?                      // before the ride
+    var notes: [String]? = nil
+    var totalG: Int? = nil                // carbs over the whole session, from the plan
+}
+
+struct CoachWorkoutMatch: Decodable, Identifiable {
+    var id: String { platform + name }
+    let name: String
+    let platform: String
+    let mins: Double?
+    let src: String                       // history (you rode it) | library
+    let meta: String
+    let activity: Int?
+    var url: String? = nil                // whatsonzwift.com page (Zwift workouts)
+}
+
+struct CoachStruct: Decodable {
+    let wu: Int, reps: Int, on: Int, off: Int, cd: Int
+    let p: Double                         // interval power as a fraction of FTP
+    var lo: Double? = nil                 // target range as fractions of FTP (B07; older engines have none)
+    var hi: Double? = nil
+}
+
+// MARK: - Planned vs done (B07)
+
+/// How a ride went against the session the coach planned for it (coach_engine.js _compRun).
+struct CoachCompliance: Decodable, Hashable {
+    var id: Int? = nil                    // the ride; nil for a key session nobody rode
+    let status: String                    // completed | partly | missed | tooeasy | toohard
+    let label: String                     // Completed | Partly done | Missed | Too easy | Too hard
+    let level: String                     // g | a | r (colour of the badge)
+    let score: Int                        // 0 to 100
+    let line: String                      // one plain-language line, e.g. "5 of 5 intervals, 4 at 99% of target; the last faded to 91%."
+    let method: String                    // power | summary | hr | time | none
+    let code: String                      // planned session: VO2 | THR | SST | END | LONG | REC
+    let name: String
+    let key: Bool
+    var date: String? = nil               // day of the ride
+    let plannedDate: String               // day the session was planned for (differs when moved)
+    var dayLabel: String? = nil
+    var moved: Bool? = nil
+    var intervals: CoachComplianceIntervals? = nil
+    var short: String? = nil              // one line of 60 characters or fewer; older engines have none
+
+    /// The short line when the engine has one, otherwise the long one.
+    var shortLine: String { short ?? line }
+
+    /// "Completed · 92"; a session nobody rode has no score.
+    var badgeText: String { method == "none" ? label : "\(label) · \(score)" }
+}
+
+struct CoachComplianceIntervals: Decodable, Hashable {
+    let planned: Int
+    let done: Int
+    let pct: [Int]                        // average % of target per interval found
+    let inRangeMin: Int
+    let plannedMin: Int
+}
+
+struct CoachComplianceSummary: Decodable {
+    let days: Int
+    let sessions: [CoachCompliance]
+    let keyTotal: Int
+    let keyCompleted: Int
+
+    /// "3 of 4 key sessions completed as planned in the last 10 days"
+    var text: String {
+        "\(keyCompleted) of \(keyTotal) key session\(keyTotal == 1 ? "" : "s") completed as planned in the last \(days) days"
+    }
+}
+
+struct CoachFlag: Decodable, Hashable {
+    let level: String
+    let badge: String
+    let text: String?
+}
+
+struct CoachWeek: Decodable, Identifiable {
+    var id: String { mon }
+    let mon: String
+    let label: String
+    let labelLong: String
+    let partial: Bool
+    let hTrain: String
+    let hCommute: String
+    let sessions: Int
+    let commutes: Int
+    let tss: Double
+    let tssTrain: Double
+    let tssCommute: Double
+    let ctl: Double
+    let dCtl: Double?
+    let tsb: Double
+    let acwr: Double?
+    let low: Double?
+    let mid: Double?
+    let high: Double?
+    let bands: [Double]
+    let keys: Int
+    let longest: String?
+    let restDays: Int
+    let monotony: Double?
+    let ef: Double?
+    let hrv: Double?
+    let rhr: Double?
+    let sleep: Double?
+    let grade: String
+    let gradeLevel: String
+    let flags: [CoachFlag]
+    let text: String
+    var chips: [String]? = nil            // findings that need attention (what changed since the week before)
+}
+
+struct CoachChartWeek: Decodable, Identifiable {
+    var id: String { label }
+    let label: String
+    let mon: String?
+    let train: Double
+    let commute: Double
+    let ctl: Double
+    let tsb: Double
+}
+
+struct CoachActivityWeek: Decodable, Identifiable {
+    var id: String { mon }
+    let mon: String
+    let label: String
+    let summary: String
+    let commuteSummary: String?
+    let acts: [CoachActivity]
+}
+
+struct CoachVerdict: Decodable, Hashable {
+    let level: String
+    let text: String
+}
+
+struct CoachActivity: Decodable, Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let sport: String?
+    let date: String
+    let dayLabel: String
+    let time: String
+    let kind: String          // training | commute
+    let type: String
+    let key: Bool
+    let verdict: [CoachVerdict]
+    let line1: String
+    let line2: String
+    let line3: String
+    let tss: Double
+    let dur: String
+    let zones: [Double]?
+    let zoneKind: String?     // power | hr | nil
+    var compliance: CoachCompliance? = nil   // planned vs done (B07)
+
+    var isCommute: Bool { kind == "commute" }
+    var shareText: String {
+        ([name, "\(dayLabel) · \(type)", line1, line2] + verdict.map { "• " + $0.text }).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+    var stravaURL: URL? { id > 0 ? URL(string: "https://www.strava.com/activities/\(id)") : nil }
+    /// Most important verdict line: red, then amber, then green.
+    var headline: CoachVerdict? {
+        verdict.first { $0.level == "r" } ?? verdict.first { $0.level == "a" } ?? verdict.first { $0.level == "g" } ?? verdict.first
+    }
+}
+
+struct CoachReadiness: Decodable {
+    let hasData: Bool
+    let level: String         // g | a | r | n
+    let label: String
+    let summary: String
+    let items: [CoachReadinessItem]
+    // B10: how much the data supports today's reading. Absent from engines older than v5.
+    var confidence: String? = nil      // high | medium | low | none
+    var confidenceNote: String? = nil  // why it is not high, empty when high
+    var strain: Bool? = nil            // breathing rate / wrist temperature / sleep quality point to strain
+    var hrvMethod: String? = nil       // overnight | spot
+    // Engine v8: a 0 to 100 score for the ring; every field is absent from older engines (the ring then shows the band word only)
+    var score: Int? = nil              // nil without data
+    var raw: Int? = nil                // before the clamp into the band of `level`
+    var band: String? = nil            // g | a | r | n
+    var bandLabel: String? = nil       // Ready | Ease off | Recover
+    var approx: Bool? = nil            // low confidence: show "~69" and a dashed ring
+    var contributors: [CoachReadinessContributor]? = nil
+    var history: [CoachReadinessDay]? = nil   // 14 days, oldest first
+
+    /// "Confidence: high · overnight HRV", nil when the engine gives none or there is no reading.
+    var confidenceText: String? {
+        guard hasData, let c = confidence, ["high", "medium", "low"].contains(c) else { return nil }
+        let how = hrvMethod == "overnight" ? " · overnight HRV" : hrvMethod == "spot" ? " · daytime HRV samples" : ""
+        return "Confidence: \(c)\(how)"
+    }
+}
+
+/// One signal behind the score (HRV, resting heart rate, sleep, optional strain signals).
+struct CoachReadinessContributor: Decodable, Identifiable {
+    var id: String { key }
+    let key: String
+    let label: String
+    let value: String
+    let detail: String                // one sentence
+    var normal: String? = nil         // "56–64 ms": the athlete's own normal range
+    let level: String                 // g | a | r
+    var score: Int? = nil             // 0 to 100
+    var weight: Double? = nil
+    var penalty: Double? = nil        // points taken off the total (strain signals)
+}
+
+struct CoachReadinessDay: Decodable, Identifiable {
+    var id: String { date }
+    let date: String
+    var score: Int? = nil             // nil for a day without a reading
+    let band: String
+    var approx: Bool? = nil
+}
+
+struct CoachReadinessItem: Decodable, Identifiable {
+    var id: String { key }
+    let key: String
+    let label: String
+    let value: String
+    let detail: String
+    let level: String
+}
+
+// MARK: - Health trends (B45): HRV, resting HR, sleep, weight and VO2max, computed by coach_engine.js
+
+struct CoachTrends: Decodable {
+    let asOf: String
+    let hasData: Bool
+    let level: String                 // g | a | n
+    let summary: String
+    let warning: CoachTrendWarning?   // two or more recovery markers drifting the wrong way together
+    let metrics: [CoachTrendMetric]
+}
+
+struct CoachTrendWarning: Decodable {
+    let level: String
+    let keys: [String]
+    let text: String
+}
+
+struct CoachTrendChange: Decodable {
+    let a: Double                     // newer window mean
+    let b: Double                     // older window mean
+    let dir: String                   // up | down | flat
+    let delta: Double
+    let pct: Double
+}
+
+struct CoachTrendBand: Decodable {
+    let lo: Double
+    let hi: Double
+    let mid: Double
+}
+
+struct CoachTrendYear: Decodable {
+    let value: Double
+    let delta: Double
+    let pct: Double
+    let dir: String
+}
+
+struct CoachTrendMetric: Decodable, Identifiable {
+    var id: String { key }
+    let key: String                   // hrv | rhr | sleep | weight | vo2
+    let label: String
+    let unit: String
+    let dec: Int
+    let chart: String?                // Health-tab chart this metric belongs to (hrv | rhr | sleep | vo2)
+    let status: String                // ok | insufficient | stale
+    let dir: String?                  // up | down | flat
+    let level: String                 // g | a | n (a = moving the wrong way)
+    let value: Double?
+    let valueText: String?
+    let changeText: String?
+    let short: CoachTrendChange?      // 7-day vs 28-day
+    let long: CoachTrendChange?       // 28-day vs 90-day
+    let band: CoachTrendBand?
+    let lastYear: CoachTrendYear?
+    let spark: [Double?]              // 7-day rolling mean of the last 90 days, oldest first
+    let text: String
+    let yearText: String?
+    let drift: Bool?
+}
+
+struct CoachZones: Decodable {
+    let power: [[String]]
+    let hr: [[String]]
+}
+
+// MARK: - Coach tab first screen (engine v8)
+
+/// Headline and one-line reasons for today (coach_engine.js `todayCard`).
+struct CoachTodayCard: Decodable {
+    struct Next: Decodable {
+        let weekday: String           // "Sat"
+        let title: String
+        var sub: String? = nil
+    }
+    var headline: String? = nil       // <= 40 characters, a decision
+    var reason: String? = nil         // <= 90 characters, cause then action
+    var chips: [String]? = nil        // targets and cautions, <= 40 characters each, at most 4
+    var next: Next? = nil
+}
+
+/// A finding worth a card on the main screen; `route` names the sheet behind it.
+struct CoachInsight: Decodable, Identifiable {
+    var id: String { key }
+    let key: String                   // mix | strain | trends | ftp | missed
+    let level: String                 // r | a
+    let title: String                 // <= 28 characters
+    let text: String                  // <= 90 characters
+    var route: String? = nil          // readiness | form | week | fuel | workouts | trends | ftp | day:<date>
+}
+
+/// Numbers for the week ring and the form gauge (coach_engine.js `glance`).
+struct CoachGlance: Decodable {
+    struct Week: Decodable {
+        var pct: Double? = nil        // done as % of the week target (nil without a target)
+        var plannedPct: Double? = nil // done plus the planned rest, as % of the target
+        let done: Double
+        let target: Double
+        let expected: Double
+        var keyDone: Int? = nil
+        var keyPlanned: Int? = nil
+    }
+    struct Form: Decodable {
+        let tsb: Double
+        let zone: String              // overreaching | productive | neutral | fresh | detraining
+        let label: String
+        let ctl: Double
+        var ctlDelta7: Double? = nil
+    }
+    var week: Week? = nil
+    var form: Form? = nil
+
+    /// Zone limits of the form gauge (same as the engine's _FORM_ZONE): upper limit, key, label.
+    static let formZones: [(hi: Double, key: String, label: String)] = [
+        (-30, "overreaching", "Overreaching"), (-10, "productive", "Productive"), (5, "neutral", "Neutral"),
+        (25, "fresh", "Fresh"), (.infinity, "detraining", "Very fresh")]
+
+    static func zone(for tsb: Double) -> (key: String, label: String) {
+        let z = formZones.first { tsb <= $0.hi } ?? formZones[formZones.count - 1]
+        return (z.key, z.label)
+    }
+
+    /// Built from the older fields when the engine has no `glance`.
+    static func fallback(plan: CoachPlan, kpis: [CoachKPI]) -> CoachGlance {
+        let target = plan.target
+        let week = Week(pct: target > 0 ? (plan.doneTss / target * 100).rounded() : nil,
+                        plannedPct: target > 0 ? (plan.expected / target * 100).rounded() : nil,
+                        done: plan.doneTss.rounded(), target: target.rounded(), expected: plan.expected.rounded(),
+                        keyDone: nil, keyPlanned: nil)
+        func number(_ key: String) -> Double? {
+            guard let v = kpis.first(where: { $0.key == key })?.value else { return nil }
+            return Double(v.replacingOccurrences(of: "+", with: "").replacingOccurrences(of: "\u{2212}", with: "-"))
+        }
+        var form: Form?
+        if let tsb = number("tsb") {
+            let z = zone(for: tsb)
+            form = Form(tsb: tsb, zone: z.key, label: z.label, ctl: number("ctl") ?? 0, ctlDelta7: nil)
+        }
+        return CoachGlance(week: week, form: form)
+    }
+}
+
+// MARK: - Daily scores (B58, coach_engine.js `_scores`)
+
+struct CoachScores: Decodable {
+    var sleep: CoachScore? = nil
+    var strain: CoachScore? = nil
+    var stress: CoachScore? = nil
+    var energy: CoachScore? = nil
+}
+
+/// One score. `score` is nil when the data is not enough; `text` then says what is missing.
+struct CoachScore: Decodable {
+    var score: Int? = nil
+    var label: String? = nil
+    var confidence: String? = nil     // high | medium | low | none
+    var drivers: [CoachScoreDriver]? = nil
+    var text: String? = nil
+    var target: CoachStrainTarget? = nil   // strain only
+}
+
+struct CoachStrainTarget: Decodable {
+    let low: Int
+    let high: Int
+    var why: String? = nil
+}
+
+struct CoachScoreDriver: Decodable, Identifiable {
+    var id: String { name }
+    let name: String
+    var value: String? = nil
+    var effect: String? = nil         // positive | negative | neutral
+    var text: String? = nil
+}

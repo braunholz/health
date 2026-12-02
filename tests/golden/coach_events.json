@@ -1,0 +1,321 @@
+{
+ "A race this Sunday (gravel, 5 h)": {
+  "type": "Race week",
+  "target": 505,
+  "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
+  "days": [
+   "Mon REST +core",
+   "Tue SST 53 short",
+   "Wed END 60 +core [easy]",
+   "Thu THR 55 short [tkey]",
+   "Fri REST [rest]",
+   "Sat PRE 40 [opener]",
+   "Sun RACE 300 [race]"
+  ],
+  "notes": [
+   "Wed: Wednesday is short and easy because of Sunday's race.",
+   "Thu: Short and sharp: the intensity stays while the volume drops for Sunday's race.",
+   "Fri: Friday is a rest day: Sunday's race comes first.",
+   "Sat: Saturday is short with a few openers because of Sunday's race: sharp legs, no fatigue."
+  ],
+  "why": [
+   "**Race week**: Gravel Epic on Sunday. Volume down by about half while the intensity stays: one short, sharp session, a rest day two days before and an opener the day before.",
+   "Season: **Race week**, 1 week to Gravel Epic (A race, Sun 29 Nov)."
+  ]
+ },
+ "A race in 3 weeks (road, 3 h)": {
+  "type": "Peak week",
+  "target": 445,
+  "phase": "Peak: 3 weeks to Road Classic (Sun 13 Dec)",
+  "days": [
+   "Mon REST +core",
+   "Tue VO2 65",
+   "Wed END 90",
+   "Thu THR 75",
+   "Fri REC 40 +core",
+   "Sat LONG 180",
+   "Sun END 75"
+  ],
+  "notes": [],
+  "why": [
+   "**Peak week**: race-like quality for Road Classic (threshold and VO2max) at a steady load (about +1 fitness point).",
+   "Season: **Peak**, 3 weeks to Road Classic (A race, Sun 13 Dec)."
+  ]
+ },
+ "A race in 3 weeks (gravel, 5 h): race simulation": {
+  "type": "Peak week",
+  "target": 445,
+  "phase": "Peak: 3 weeks to Gravel Epic (Sun 13 Dec)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 75",
+   "Wed END 45",
+   "Thu SST 70",
+   "Fri REC 40 +core",
+   "Sat LONG 240",
+   "Sun END 45"
+  ],
+  "notes": [
+   "Sat: Race simulation for Gravel Epic: in the last hour, 2 × 15 min at sweet spot (186–198 W) to train durability on tired legs; eat and drink as planned for race day (80–90 g carbs per hour)."
+  ],
+  "why": [
+   "**Peak week**: race-like quality for Gravel Epic (long rides and sweet spot / threshold durability) at a steady load (about +1 fitness point).",
+   "Season: **Peak**, 3 weeks to Gravel Epic (A race, Sun 13 Dec)."
+  ]
+ },
+ "A race in 8 weeks (gravel, 6 h)": {
+  "type": "Build week",
+  "target": 571,
+  "phase": "Build: 8 weeks to Winter Gravel (Sun 17 Jan)",
+  "days": [
+   "Mon REST +core",
+   "Tue SST 70",
+   "Wed END 105",
+   "Thu THR 75",
+   "Fri REC 40 +core",
+   "Sat LONG 210",
+   "Sun END 120"
+  ],
+  "notes": [
+   "Sat: Race focus for Winter Gravel: in the last hour, 2 × 15 min at sweet spot (186–198 W) to train durability on tired legs; eat and drink as planned for race day (80–90 g carbs per hour)."
+  ],
+  "why": [
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +4 fitness points. Focus for Winter Gravel: long rides and sweet spot / threshold durability.",
+   "Season: **Build**, 8 weeks to Winter Gravel (A race, Sun 17 Jan)."
+  ]
+ },
+ "A race in 16 weeks (granfondo)": {
+  "type": "Build week",
+  "target": 529,
+  "phase": "Base: 16 weeks to Spring Fondo (Sun 14 Mar)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 75",
+   "Wed END 105",
+   "Thu VO2 65",
+   "Fri REC 40 +core",
+   "Sat LONG 180",
+   "Sun END 120"
+  ],
+  "notes": [],
+  "why": [
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+   "Season: **Base**, 16 weeks to Spring Fondo (A race, Sun 14 Mar). Aerobic base first: steady endurance volume and long rides; race-specific work starts about 10 weeks out."
+  ]
+ },
+ "B race Saturday (road, 2.5 h)": {
+  "type": "Build week",
+  "target": 529,
+  "phase": null,
+  "days": [
+   "Mon REST +core",
+   "Tue THR 75",
+   "Wed END 105 +core",
+   "Thu END 45 [easy]",
+   "Fri PRE 40 [opener]",
+   "Sat RACE 150 [race]",
+   "Sun REST [rest]"
+  ],
+  "notes": [
+   "Thu: Thursday is short and easy because of Saturday's race.",
+   "Fri: Friday is short with a few openers because of Saturday's race: sharp legs, no fatigue.",
+   "Sun: Rest day after Saturday's race."
+  ],
+  "why": [
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+   "Club Race (B race, Saturday): 2 lighter days with an opener before it, 2 easy days after."
+  ]
+ },
+ "C race Thursday (TT, 40 min)": {
+  "type": "Build week",
+  "target": 529,
+  "phase": null,
+  "days": [
+   "Mon REST +core",
+   "Tue VO2 65",
+   "Wed END 105 +core",
+   "Thu RACE 40 [race]",
+   "Fri REC 40 [recovery]",
+   "Sat LONG 180",
+   "Sun END 120"
+  ],
+  "notes": [
+   "Thu: Club TT (C race) is this week's hard day: race it as training, no taper.",
+   "Fri: Recovery after Thursday's race (easy day 1 of 1): no intervals."
+  ],
+  "why": [
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+   "Club TT (C race, Thursday) counts as a hard training day: no taper, no intervals the day before or after."
+  ]
+ },
+ "B race 8 days before an A race": {
+  "type": "Taper week",
+  "target": 437,
+  "phase": "Peak: 13 days to Gravel Epic (Sun 6 Dec)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 55 short",
+   "Wed END 75 +core",
+   "Thu END 75",
+   "Fri REC 40",
+   "Sat RACE 120 [race]",
+   "Sun REC 40 [recovery]"
+  ],
+  "notes": [
+   "Sat: Tune-up Race is the last hard effort of your taper for Gravel Epic.",
+   "Sun: Recovery after Saturday's race (easy day 1 of 1): no intervals."
+  ],
+  "why": [
+   "**Taper week**: Gravel Epic on Sun 6 Dec. Volume about 30% lower while the intensity stays (short versions of the key sessions), no long ride.",
+   "Season: **Peak**, 2 weeks to Gravel Epic (A race, Sun 6 Dec).",
+   "Tune-up Race (B race, Saturday) falls into the taper for Gravel Epic: it is the last hard effort, with one easy day after."
+  ]
+ },
+ "C race the day before an A race": {
+  "type": "Race week",
+  "target": 408,
+  "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 55 short",
+   "Wed END 60 +core [easy]",
+   "Thu VO2 43 short [tkey]",
+   "Fri REST [rest]",
+   "Sat PRE 40 [opener]",
+   "Sun RACE 180 [race]"
+  ],
+  "notes": [
+   "Wed: Wednesday is short and easy because of Sunday's race.",
+   "Thu: Short and sharp: the intensity stays while the volume drops for Sunday's race.",
+   "Fri: Friday is a rest day: Sunday's race comes first.",
+   "Sat: Saturday is short with a few openers because of Sunday's race: sharp legs, no fatigue. Crit is too close to your A race (Big Race): ride it easy or skip it."
+  ],
+  "why": [
+   "**Race week**: Big Race on Sunday. Volume down by about half while the intensity stays: one short, sharp session, a rest day two days before and an opener the day before.",
+   "Season: **Race week**, 1 week to Big Race (A race, Sun 29 Nov).",
+   "Crit (C race, Saturday) is 1 day before your A race Big Race: ride it easy or skip it, the A race comes first."
+  ]
+ },
+ "Cold (neck) in race week": {
+  "type": "Recovery week",
+  "target": 235,
+  "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
+  "days": [
+   "Mon REST",
+   "Tue REST",
+   "Wed REC 40 [easy]",
+   "Thu REC 40 [tkey]",
+   "Fri REST [rest]",
+   "Sat REC 40 [opener]",
+   "Sun RACE 300 [race]"
+  ],
+  "notes": [
+   "Mon: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Tue: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Wed: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Thu: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Fri: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Sat: Cold symptoms: an easy spin at most. Stop if you feel worse.",
+   "Sun: Cold symptoms: only start if they stay above the neck and you feel fine on race morning; otherwise ride easy or skip it."
+  ],
+  "why": [
+   "**Recovery week**: you reported cold symptoms above the neck. Easy riding at most until you feel well again; no intervals, no core.",
+   "Season: **Race week**, 1 week to Gravel Epic (A race, Sun 29 Nov)."
+  ]
+ },
+ "Fever (body) in race week": {
+  "type": "Recovery week",
+  "target": 235,
+  "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
+  "days": [
+   "Mon REST",
+   "Tue REST",
+   "Wed REST [easy]",
+   "Thu REST [tkey]",
+   "Fri REST [rest]",
+   "Sat REST [opener]",
+   "Sun REST [race]"
+  ],
+  "notes": [
+   "Mon: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Tue: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Wed: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Thu: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Fri: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Sat: Unwell: rest. With fever or chest symptoms, no training at all.",
+   "Sun: No racing with fever or chest symptoms: skip Gravel Epic. Unwell: rest. With fever or chest symptoms, no training at all."
+  ],
+  "why": [
+   "**Recovery week**: you reported fever or symptoms below the neck. Rest completely until you feel well again, then ease back in.",
+   "Season: **Race week**, 1 week to Gravel Epic (A race, Sun 29 Nov)."
+  ]
+ },
+ "No time Thu + Sat in race week": {
+  "type": "Race week",
+  "target": 408,
+  "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 55 short",
+   "Wed END 60 +core [easy]",
+   "Thu REST [tkey]",
+   "Fri PRE 40 [rest]",
+   "Sat REST [opener]",
+   "Sun RACE 180 [race]"
+  ],
+  "notes": [
+   "Wed: Wednesday is short and easy because of Sunday's race.",
+   "Thu: You have no time today: rest day.",
+   "Fri: Opener moved here: no time on Saturday. Still fine two days before the race.",
+   "Sat: You have no time today: rest day."
+  ],
+  "why": [
+   "**Race week**: Big Race on Sunday. Volume down by about half while the intensity stays: one short, sharp session, a rest day two days before and an opener the day before.",
+   "Season: **Race week**, 1 week to Big Race (A race, Sun 29 Nov)."
+  ]
+ },
+ "A race last Sunday (gravel, 5 h)": {
+  "type": "Recovery week",
+  "target": 235,
+  "phase": "Post-race recovery: after Gravel Epic (Sun 22 Nov)",
+  "days": [
+   "Mon REST [rest]",
+   "Tue REC 40 +core [recovery]",
+   "Wed END 60 [recovery]",
+   "Thu END 60 +core [recovery]",
+   "Fri END 60 [recovery]",
+   "Sat END 75",
+   "Sun END 45"
+  ],
+  "notes": [
+   "Mon: Rest day after last Sunday's race.",
+   "Tue: Recovery after last Sunday's race (easy day 2 of 5): no intervals.",
+   "Wed: Recovery after last Sunday's race (easy day 3 of 5): no intervals.",
+   "Thu: Recovery after last Sunday's race (easy day 4 of 5): no intervals.",
+   "Fri: Recovery after last Sunday's race (easy day 5 of 5): no intervals."
+  ],
+  "why": [
+   "**Recovery week** after Gravel Epic (last Sunday): 5 easy days first (expected race load ≈ 304 TSS against fitness 58), no intervals until your legs have recovered."
+  ]
+ },
+ "A half marathon in 8 weeks (run)": {
+  "type": "Build week",
+  "target": 571,
+  "phase": "Build: 8 weeks to Half Marathon (Sun 17 Jan)",
+  "days": [
+   "Mon REST +core",
+   "Tue THR 75",
+   "Wed END 105",
+   "Thu VO2 65",
+   "Fri REC 40 +core",
+   "Sat LONG 180",
+   "Sun END 120"
+  ],
+  "notes": [],
+  "why": [
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +4 fitness points. Focus for Half Marathon: threshold and VO2max, by heart rate.",
+   "Season: **Build**, 8 weeks to Half Marathon (A race, Sun 17 Jan).",
+   "Your A race is a run: targets by heart rate. Run at least two of the endurance days (same heart-rate zones; your running threshold HR is usually 5–10 bpm higher than on the bike)."
+  ]
+ }
+}

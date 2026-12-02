@@ -1,0 +1,58 @@
+# Pacivo (repo: braunholz/health) — start here
+
+Knowledge base for anyone working on this repo, human or agent. Read this file first; open the deep docs only for the section you need (grep the heading, read that range). Keep this file short: it is an index plus the rules that bite.
+
+## What it is
+Training coach for endurance athletes (cycling first). Data from Strava (API + webhook), Apple Health (iOS app upload), FIT/GPX/TCX imports. One shared coach engine produces the plan and every number; the iOS app and the web dashboard only render it.
+
+## Map
+| Area | Where | Notes |
+|---|---|---|
+| Coach engine (shared JS) | `coach_engine.js` | Runs in the Worker build, on the web (inlined) and in the iOS app (JavaScriptCore). Sections start with `// ── <name>` — grep those instead of reading the file. `model(c, today)` is the public view model. |
+| Engine copy for the Worker | `cloud/assets/coach_engine.js.txt` | Generated: `python3 cloud/scripts/sync_assets.py .` |
+| Backend (Cloudflare Worker) | `cloud/src/` (`index.js` routes, `athlete_do.js` Durable Object per athlete, `model/` export + load model, `strava*.js`, `polar.js` (B40), `weather.js`, `private_dashboard.js`) | Prod: `health-coach-api` (workers.dev + `braunholz.com/health/cb*`), staging: `health-coach-api-staging`. Architecture: `cloud/README.md` §Architecture. |
+| Coach chat (B75) | `cloud/src/coach_chat.js` (+ routes in `index.js`, `athlete_do.js`), tests `cloud/tests/coach_chat.test.mjs` | Contract and limits: `cloud/README.md` §Coach chat. Engine runs in the Worker via generated `cloud/assets/coach_engine.mjs`. |
+| Data export (B50) | `cloud/src/data_export.js`, `cloud/tests/data_export.test.mjs`, iOS `DataExportView.swift` | Contract: `cloud/README.md` §Data export; what is stored: `docs/PRIVACY.md`. Anything new that stores user data goes into the export and PRIVACY. |
+| Marketing site (B55) | `site/` (source: `index.html`, `site/de/index.html`, `privacy.html`, `imprint.html`, `terms.html`, `site.css`, `img/`) → `cloud/assets/site_bundle.txt` (synced), served by `cloud/src/site.js`; beta sign-up in `DirectoryDO` | Only on braunholz.com exact paths; legal texts are drafts with `[[placeholders]]`. `cloud/README.md` §Website. |
+| Power tab (B77) | `cloud/src/model/power_mmp.js` ↔ `power_mmp.py` (table `power_mmp`, app file power.json), engine `// ── Power profile (B77)` (`CoachEngine.power`), web `renderPower` in `dashboard.html`, tests `tests/test_coach_power.mjs`, `cloud/tests/power_mmp.test.mjs`, `tests/test_power_mmp.py` | Method: `docs/METHODOLOGY.md` §Power profile. |
+| Web dashboard | `dashboard.html` (source) → `cloud/assets/dashboard.html` (synced) | One self-contained file; no external CSS/JS links except Plotly CDN. |
+| iOS app | `HealthDashboard/HealthDashboard/*.swift`, widget in `HealthDashboardWidget/` | Coach tab: `CoachHero.swift`, `CoachToday.swift`, `CoachMore.swift`, `CoachSheets.swift`; models `CoachModels.swift` (all new fields optional). New files must be registered in `project.pbxproj`. Coach chat (B75): `CoachChatView.swift` (composer bar, sheet, on-device dictation, quick feel prompt, settings section), `CoachChatClient.swift` (`app/coach_chat*` calls). |
+| Legacy Mac/Python path | `export_static.py`, `load_model.py`, `health_inbox.py`, `health_receiver/*.php` | Kept in parity with the Worker (`scripts/ci_smoke.sh`). |
+| Design tokens | `design/tokens.json` → `Tokens.swift`, `design/tokens.css` | `python3 scripts/gen_tokens.py [--check]`, `python3 scripts/check_contrast.py`. Direction: "Golden Hour v2" (see DECISIONS). |
+| Methodology text | `docs/METHODOLOGY.md` → web "How it works" + `HowItWorks.swift` | `python3 scripts/sync_methodology.py [--check]`. |
+| Dev process, envs, secrets, iOS configs, engine versioning | `docs/DEVELOPMENT.md` (numbered sections) | |
+| Product decisions | `docs/DECISIONS.md` | One line per decision, newest first. |
+| Knowledge-base check | `scripts/check_kb.py` | Run by `ci_smoke.sh`: fails if a path named here or in DECISIONS no longer exists. |
+
+## Commands (run what you touched; the full set once before handing back)
+```
+TZ=Europe/Berlin node tests/test_coach_<area>.mjs          # engine suites; --update only for intended golden changes
+cd cloud && node --no-warnings --test tests/*.test.mjs      # Worker
+python3 tests/test_ftp_estimate.py; python3 tests/test_watts30.py
+bash scripts/ci_smoke.sh                                    # Python export + Worker parity, tokens, contrast, methodology
+python3 cloud/scripts/sync_assets.py . && git status        # must be clean after commit
+python3 -c "import yaml,glob;[yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]"
+```
+iOS cannot be built outside macOS: CI (`ci.yml`, iOS Debug + Release, only when `HealthDashboard/` changes) is the first compile.
+
+## Rules that bite (learned the hard way)
+1. **ENGINE_VERSION**: bump on every engine output change; API_COMPAT only on breaking changes (new fields are additive/optional). Parallel branches collide on the number — the later one renumbers and re-runs `--update`.
+2. **CI step names containing `": "` must be quoted**, or `ci.yml` is invalid and no checks run at all.
+3. After editing `coach_engine.js` or `dashboard.html`: run `sync_assets.py`; after `docs/METHODOLOGY.md`: `sync_methodology.py`; after `design/tokens.json`: `gen_tokens.py`.
+4. **Parity**: anything the Worker exports must also come from `export_static.py`, or be listed in `cloud/scripts/parity.py` (`WORKER_ONLY`, `WORKER_ONLY_ANY`) with a reason.
+5. **`.gitignore` ignores `tokens.json` everywhere** (old Strava tokens); `design/tokens.json` is re-included explicitly. Check `git check-ignore -v` when a new file "doesn't get committed".
+6. **project.pbxproj**: new Swift files need PBXBuildFile + PBXFileReference + group + Sources entries with unique 24-hex IDs; verify every ID is defined once.
+7. **Feedback types** live in four places: engine, Worker ingest (`athlete_do.js`), Python (`load_model.py`/`health_inbox.py`), PHP (`feedback.php`). Add to all or none.
+8. Never in the repo, PRs, logs or chat: secrets (`.env`, `cloud/.secrets/`, tokens), real health data, real GPS tracks. Tests use synthetic data only (`scripts/synth_data.py`, fixtures).
+9. Durations are written "40 min" / "1 h 05" (no `′`). Copy rules: `docs/METHODOLOGY.md` is factual; UI copy is short, plain, sentence case, no medical claims.
+10. Push pace: few PRs at a time, no bursts (the GitHub account was flagged once after ~30 automated commits/day).
+11. **Merging**: PRs whose body contains `<!-- automerge -->` are merged by `merge-bot.yml` when CI is green for their head commit; only the orchestrating session adds the marker (sub-agents never merge). A merge deploys staging and then production automatically (no approval step on GitHub Free) — so CI must stay meaningful.
+
+## Working with agents (token budget)
+- Brief with exact files/sections; agents read this file instead of exploring.
+- One agent per file area at a time (`coach_engine.js` conflicts are the main cost).
+- Haiku for mechanical sweeps, Sonnet by default, Opus for design decisions and tricky engine logic.
+- Reports ≤ 15 lines. Screenshots ≤ 4, after the final change.
+
+## Keeping this current
+Whoever merges a PR that changes a rule, a command, a file location or a product decision updates this file or `docs/DECISIONS.md` in the same PR. Deep details go to `docs/DEVELOPMENT.md`, `docs/METHODOLOGY.md` or `cloud/README.md` — not here.

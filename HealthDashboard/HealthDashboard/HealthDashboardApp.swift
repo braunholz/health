@@ -1,0 +1,39 @@
+import SwiftUI
+
+@main
+struct HealthDashboardApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var store = DataStore()
+    @StateObject private var health = HealthSync.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("appearance") private var appearance: AppearanceMode = .system
+
+    init() {
+        NotificationRouter.shared.install()       // taps on the morning notification open the Coach tab (B14)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(store)
+                .environmentObject(health)
+                .preferredColorScheme(appearance.colorScheme)
+        }
+        // Best-effort background sync of Apple Health data (iOS decides when it runs).
+        .backgroundTask(.appRefresh(HealthSync.refreshTaskID)) {
+            await HealthSync.backgroundSync()
+            HealthSync.scheduleBackgroundRefresh()
+        }
+        // Best-effort background reload of the coach data: refreshes the widget and re-plans the morning notifications (B14).
+        .backgroundTask(.appRefresh(BriefConfig.taskID)) {
+            await MorningBrief.backgroundRefresh()
+            MorningBrief.scheduleBackgroundRefresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                HealthSync.scheduleBackgroundRefresh()
+                MorningBrief.scheduleBackgroundRefresh()
+            }
+        }
+    }
+}

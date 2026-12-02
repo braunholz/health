@@ -1,0 +1,470 @@
+import SwiftUI
+
+// MARK: - The three hero gauges on top of the Coach tab: readiness, week, form
+//
+// Everything is drawn with trimmed circles (no images). Diameters use @ScaledMetric, the row reflows to one gauge per row
+// at accessibility sizes, and each gauge is a single VoiceOver element with a spoken value. The word under each gauge
+// (and the number inside) carries the meaning, colour only adds to it.
+
+// MARK: Arc primitives
+
+/// A stroked part of a circle. `from` / `to` are fractions of the visible sweep: sweep 1 is a full ring that starts at
+/// 12 o'clock, sweep 0.75 is a 270° gauge with its gap at the bottom.
+struct GaugeArc: View {
+    var from: Double = 0
+    var to: Double
+    var sweep: Double = 1
+    var lineWidth: CGFloat
+    var color: Color
+    var cap: CGLineCap = .round
+    var dash: [CGFloat] = []
+
+    var body: some View {
+        let a = min(max(from, 0), 1), b = min(max(to, 0), 1)
+        Circle()
+            .inset(by: lineWidth / 2)
+            .trim(from: a * sweep, to: max(a, b) * sweep)
+            .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: dash.isEmpty ? cap : .butt, dash: dash))
+            .rotationEffect(.degrees(sweep >= 1 ? -90 : 90 + (1 - sweep) * 180))
+            .opacity(b - a > 0.0005 ? 1 : 0)
+    }
+}
+
+/// Hands its content a value that goes from 0 to 1 once, when it appears, so arcs grow into place.
+/// With Reduce Motion on, the value is 1 at once.
+struct Reveal<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var progress: Double = 0
+    @ViewBuilder var content: (_ progress: Double) -> Content
+
+    var body: some View {
+        content(progress)
+            .onAppear {
+                if reduceMotion { progress = 1 } else { withAnimation(.easeOut(duration: 0.8)) { progress = 1 } }
+            }
+    }
+}
+
+enum FormZoneStyle {
+    /// Colour of a form zone (engine keys). Not the only cue: the zone word is always written out.
+    static func color(_ zone: String) -> Color {
+        switch zone {
+        case "overreaching": return Palette.level("r")
+        case "productive": return Palette.level("g")
+        case "neutral": return Palette.neutralZone
+        case "fresh": return Palette.level("g")
+        case "detraining": return Palette.level("a")
+        default: return Palette.neutralZone
+        }
+    }
+
+    static func textColor(_ zone: String) -> Color {
+        switch zone {
+        case "overreaching": return Palette.levelText("r")
+        case "productive": return Palette.levelText("g")
+        case "detraining": return Palette.levelText("a")
+        case "fresh": return Palette.levelText("g")
+        default: return Color(.secondaryLabel)
+        }
+    }
+
+    /// Sentence for the form sheet.
+    static func explanation(_ zone: String) -> String {
+        switch zone {
+        case "overreaching": return "Very tired. Ease off until form climbs back above −30."
+        case "productive": return "Tired in a useful way: the load is building fitness. Keep easy days easy."
+        case "neutral": return "Balanced: little fatigue, little freshness."
+        case "fresh": return "Fresh. A good time for a hard session or a race."
+        case "detraining": return "Very fresh. Fitness can slip if it stays like this, so add some training."
+        default: return ""
+        }
+    }
+
+    /// Ranges for the legend of the form sheet, in the order of the gauge.
+    struct ZoneInfo: Identifiable {
+        let zone: String
+        let label: String
+        let range: String
+        var id: String { zone }
+    }
+    static let legend: [ZoneInfo] = [
+        ZoneInfo(zone: "overreaching", label: "Overreaching", range: "below −30"),
+        ZoneInfo(zone: "productive", label: "Productive", range: "−30 to −10"),
+        ZoneInfo(zone: "neutral", label: "Neutral", range: "−10 to +5"),
+        ZoneInfo(zone: "fresh", label: "Fresh", range: "+5 to +25"),
+        ZoneInfo(zone: "detraining", label: "Very fresh", range: "above +25"),
+    ]
+}
+
+/// "Ready" / "Ease off" / "Recover" when the engine sends no band label.
+func readinessBandWord(_ band: String) -> String {
+    switch band {
+    case "g": return "Ready"
+    case "a": return "Ease off"
+    case "r": return "Recover"
+    default: return "No data"
+    }
+}
+
+private func readinessSymbol(_ band: String) -> String {
+    switch band {
+    case "g": return "battery.100"
+    case "a": return "battery.50"
+    case "r": return "battery.25"
+    default: return "heart.slash"
+    }
+}
+
+// MARK: Readiness ring (0 to 100)
+
+struct ReadinessRing: View {
+    let score: Int?              // nil: the engine has no score (older engine) or no data
+    let band: String             // g | a | r | n
+    var approx = false           // low confidence: dashed ring, "~69"
+    var hasData = true
+    var diameter: CGFloat = 92
+    var lineWidth: CGFloat = 8
+
+    private var color: Color { hasData ? Palette.level(band) : Color(.tertiaryLabel) }
+
+    var body: some View {
+        Reveal { p in
+            ZStack {
+                GaugeArc(to: 1, lineWidth: lineWidth, color: Palette.track)
+                if let score, hasData {
+                    GaugeArc(to: Double(min(max(score, 0), 100)) / 100 * p, lineWidth: lineWidth, color: color,
+                             dash: approx ? [diameter * 0.065, diameter * 0.05] : [])
+                } else if hasData {
+                    GaugeArc(to: 1, lineWidth: lineWidth * 0.5, color: color.opacity(0.6))
+                }
+                center
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var center: some View {
+        if let score, hasData {
+            Text((approx ? "~" : "") + "\(score)")
+                .font(.system(size: diameter * 0.30, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, lineWidth + 4)
+        } else if hasData {
+            Image(systemName: readinessSymbol(band))
+                .font(.system(size: diameter * 0.30, weight: .semibold))
+                .foregroundStyle(color)
+        } else {
+            Text("—")
+                .font(.system(size: diameter * 0.30, weight: .bold, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: Week ring (done vs target, the planned rest as a lighter arc)
+
+struct WeekRing: View {
+    let pct: Double?             // done as % of the target
+    let plannedPct: Double?      // done plus planned, as % of the target
+    let done: Double
+    let target: Double
+    var showsTotals = true
+    var diameter: CGFloat = 92
+    var lineWidth: CGFloat = 8
+
+    private var doneFrac: Double { min(max((pct ?? 0) / 100, 0), 1) }
+    private var plannedFrac: Double { min(max((plannedPct ?? 0) / 100, 0), 1) }
+
+    var body: some View {
+        Reveal { p in
+            ZStack {
+                GaugeArc(to: 1, lineWidth: lineWidth, color: Palette.track)
+                GaugeArc(to: plannedFrac * p, lineWidth: lineWidth, color: Palette.accent.opacity(0.32))
+                GaugeArc(to: doneFrac * p, lineWidth: lineWidth, color: Palette.accent)
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(pct.map { "\(Int($0.rounded()))" } ?? "—")
+                            .font(.system(size: diameter * 0.28, weight: .bold, design: .rounded))
+                        if pct != nil {
+                            Text("%").font(.system(size: diameter * 0.15, weight: .bold, design: .rounded))
+                        }
+                    }
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    if showsTotals, target > 0 {
+                        Text("\(Int(done))/\(Int(target))")
+                            .font(.system(size: diameter * 0.13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .padding(.horizontal, lineWidth + 2)
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Form gauge (270°, −30 to +30, zones and a marker)
+
+struct FormGauge: View {
+    let tsb: Double
+    let zone: String
+    var diameter: CGFloat = 92
+    var lineWidth: CGFloat = 8
+
+    private static let lo = -30.0, hi = 30.0
+    private static let sweep = 0.75
+
+    private func frac(_ v: Double) -> Double { (min(max(v, Self.lo), Self.hi) - Self.lo) / (Self.hi - Self.lo) }
+
+    private struct Segment { let from: Double; let to: Double; let zone: String }
+    private static let segments = [
+        Segment(from: -30, to: -10, zone: "productive"),
+        Segment(from: -10, to: 5, zone: "neutral"),
+        Segment(from: 5, to: 25, zone: "fresh"),
+        Segment(from: 25, to: 30, zone: "detraining"),
+    ]
+
+    /// Zone of the segments: the one the reading is in is drawn stronger.
+    private var activeZone: String { zone == "overreaching" ? "productive" : zone }
+
+    var body: some View {
+        Reveal { p in
+            ZStack {
+                GaugeArc(to: 1, sweep: Self.sweep, lineWidth: lineWidth, color: Palette.track)
+                ForEach(0..<Self.segments.count, id: \.self) { i in
+                    let s = Self.segments[i]
+                    GaugeArc(from: frac(s.from) + 0.006, to: frac(s.to) - 0.006, sweep: Self.sweep, lineWidth: lineWidth,
+                             color: FormZoneStyle.color(s.zone).opacity(s.zone == activeZone ? 0.95 : 0.4), cap: .butt)
+                }
+                marker(progress: p)
+                Text(Fmt.signed(tsb, decimals: 0))
+                    .font(.system(size: diameter * 0.28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, lineWidth + 6)
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .accessibilityHidden(true)
+    }
+
+    private func marker(progress: Double) -> some View {
+        let angle = Angle.degrees(135 + frac(tsb) * progress * 270).radians
+        let r = (diameter - lineWidth) / 2
+        let size = lineWidth * 1.7
+        return Circle()
+            .fill(Palette.cardBackground)
+            .overlay(Circle().strokeBorder(Color.primary, lineWidth: max(2, lineWidth * 0.3)))
+            .frame(width: size, height: size)
+            .offset(x: r * CGFloat(cos(angle)), y: r * CGFloat(sin(angle)))
+    }
+}
+
+// MARK: The row
+
+struct HeroGaugeRow: View {
+    let readiness: CoachReadiness?
+    let glance: CoachGlance
+    var onReadiness: () -> Void = {}
+    var onWeek: () -> Void = {}
+    var onForm: () -> Void = {}
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title) private var scaled: CGFloat = 92
+
+    private var wide: Bool { typeSize.isAccessibilitySize }
+    /// Three gauges side by side need about 110 pt each on a 390 pt screen: the ring grows with the text, up to that.
+    private var diameter: CGFloat { wide ? 84 : min(scaled, 100) }
+    private var line: CGFloat { max(7, diameter * 0.087) }
+
+    // MARK: Values
+
+    private var band: String { readiness?.band ?? readiness?.level ?? "n" }
+    private var hasReadiness: Bool { readiness?.hasData == true }
+    private var readinessWord: String {
+        guard hasReadiness else { return "No data" }
+        return readiness?.bandLabel ?? readinessBandWord(band)
+    }
+    private var readinessSub: String? {
+        guard hasReadiness else { return "Needs about 3 weeks" }
+        return readiness?.approx == true ? "approximate" : nil
+    }
+    private var readinessSpoken: String {
+        guard let r = readiness, r.hasData else { return "Readiness, no data yet" }
+        var parts: [String] = []
+        if let s = r.score { parts.append(r.approx == true ? "Readiness about \(s) of 100" : "Readiness \(s) of 100") }
+        else { parts.append("Readiness") }
+        parts.append(readinessWord.lowercased())
+        if let c = r.confidence, ["high", "medium", "low"].contains(c) { parts.append("\(c) confidence") }
+        return parts.joined(separator: ", ")
+    }
+
+    private var week: CoachGlance.Week? { glance.week }
+    private var weekSub: String {
+        guard let w = week, w.target > 0, let planned = w.plannedPct else { return "No target yet" }
+        return "Plan: \(Int(planned.rounded())) %"
+    }
+    private var weekSpoken: String {
+        guard let w = week, w.target > 0 else { return "Week, no target yet" }
+        var s = "Week, \(Int((w.pct ?? 0).rounded())) percent done, \(Int(w.done)) of \(Int(w.target)) \(Terms.plain ? "load points" : "TSS")"
+        if let p = w.plannedPct { s += ". Planned sessions bring it to \(Int(p.rounded())) percent" }
+        return s
+    }
+
+    private var formSub: String? { glance.form.map { "fitness \(Int($0.ctl.rounded()))" } }
+    private var formSpoken: String {
+        guard let f = glance.form else { return "Form, no data yet" }
+        let n = Int(f.tsb.rounded())
+        var s = "Form \(n >= 0 ? "plus" : "minus") \(abs(n)), \(f.label.lowercased()). Fitness \(Int(f.ctl.rounded()))"
+        if let d = f.ctlDelta7 {
+            s += d > 0 ? ", up \(Fmt.number(d, decimals: 1)) in 7 days"
+               : d < 0 ? ", down \(Fmt.number(-d, decimals: 1)) in 7 days" : ", unchanged in 7 days"
+        }
+        return s
+    }
+
+    // MARK: Body
+
+    var body: some View {
+        Card {
+            if wide {
+                VStack(alignment: .leading, spacing: 12) {
+                    tile(title: "Readiness", word: readinessWord, wordColor: Palette.levelText(hasReadiness ? band : "n"),
+                         sub: readinessSub, spoken: readinessSpoken, action: onReadiness) { readinessRing }
+                    Divider()
+                    tile(title: "Week", word: weekSub, wordColor: .secondary, sub: nil, spoken: weekSpoken, action: onWeek) { weekRing }
+                    Divider()
+                    tile(title: Terms.t("Form"), word: glance.form?.label ?? "No data",
+                         wordColor: FormZoneStyle.textColor(glance.form?.zone ?? ""), sub: formSub,
+                         spoken: formSpoken, action: onForm) { formGauge }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 4) {
+                    tile(title: "Readiness", word: readinessWord, wordColor: Palette.levelText(hasReadiness ? band : "n"),
+                         sub: readinessSub, spoken: readinessSpoken, action: onReadiness) { readinessRing }
+                    tile(title: "Week", word: weekSub, wordColor: .secondary, sub: nil, spoken: weekSpoken, action: onWeek) { weekRing }
+                    tile(title: Terms.t("Form"), word: glance.form?.label ?? "No data",
+                         wordColor: FormZoneStyle.textColor(glance.form?.zone ?? ""), sub: formSub,
+                         spoken: formSpoken, action: onForm) { formGauge }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var readinessRing: some View {
+        ReadinessRing(score: readiness?.score, band: band, approx: readiness?.approx == true, hasData: hasReadiness,
+                      diameter: diameter, lineWidth: line)
+    }
+
+    private var weekRing: some View {
+        WeekRing(pct: week?.pct, plannedPct: week?.plannedPct, done: week?.done ?? 0, target: week?.target ?? 0,
+                 diameter: diameter, lineWidth: line)
+    }
+
+    @ViewBuilder
+    private var formGauge: some View {
+        if let f = glance.form {
+            FormGauge(tsb: f.tsb, zone: f.zone, diameter: diameter, lineWidth: line)
+        } else {
+            ReadinessRing(score: nil, band: "n", hasData: false, diameter: diameter, lineWidth: line)
+        }
+    }
+
+    /// One gauge with its title, word and optional second line. A single button and a single VoiceOver element.
+    private func tile<R: View>(title: String, word: String, wordColor: Color, sub: String?, spoken: String,
+                               action: @escaping () -> Void, @ViewBuilder ring: () -> R) -> some View {
+        Button(action: action) {
+            Group {
+                if wide {
+                    HStack(spacing: 16) {
+                        ring()
+                        labels(title: title, word: word, wordColor: wordColor, sub: sub, alignment: .leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                } else {
+                    VStack(spacing: 6) {
+                        ring()
+                        labels(title: title, word: word, wordColor: wordColor, sub: sub, alignment: .center)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityHint("Shows details")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func labels(title: String, word: String, wordColor: Color, sub: String?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 1) {
+            Text(title).font(.footnote.weight(.semibold))
+            Text(word).font(.footnote.weight(.semibold)).foregroundStyle(wordColor)
+            if let sub {
+                Text(sub).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .multilineTextAlignment(alignment == .leading ? .leading : .center)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+#Preview("Hero · light") {
+    VStack(spacing: 16) {
+        HeroGaugeRow(readiness: CoachPreviewData.model().readiness, glance: CoachPreviewData.model().glance ?? CoachGlance(week: nil, form: nil))
+        HeroGaugeRow(readiness: nil, glance: CoachGlance(week: nil, form: nil))
+    }
+    .padding()
+    .background(Palette.background)
+}
+
+#Preview("Hero · dark") {
+    HeroGaugeRow(readiness: CoachPreviewData.model().readiness, glance: CoachPreviewData.model().glance ?? CoachGlance(week: nil, form: nil))
+        .padding()
+        .background(Palette.background)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Hero · accessibility XXXL") {
+    ScrollView {
+        HeroGaugeRow(readiness: CoachPreviewData.model().readiness, glance: CoachPreviewData.model().glance ?? CoachGlance(week: nil, form: nil))
+            .padding()
+    }
+    .background(Palette.background)
+    .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Hero · no score (older engine)") {
+    HeroGaugeRow(readiness: CoachPreviewData.model(removing: .readinessScore).readiness,
+                 glance: CoachGlance.fallback(plan: CoachPreviewData.model().plan, kpis: CoachPreviewData.model().kpis))
+        .padding()
+        .background(Palette.background)
+}
+
+#Preview("Gauges · zones") {
+    HStack(spacing: 12) {
+        ForEach([-35.0, -18, 0, 13, 28], id: \.self) { v in
+            FormGauge(tsb: v, zone: CoachGlance.zone(for: v).key, diameter: 60, lineWidth: 6)
+        }
+    }
+    .padding()
+}
+#endif

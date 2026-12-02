@@ -1,0 +1,62 @@
+name: Merge bot
+# Merges a PR from the Claude session once CI is green, then starts the deploy (staging, then production).
+# Replaces GitHub auto-merge, which needs rulesets (not available for private repos on GitHub Free).
+# A PR is merged only when ALL of these hold:
+#   - its body contains the marker  <!-- automerge -->  (the session adds it; Christopher's own PRs never carry it)
+#   - it comes from a branch of this repo, is open, not a draft, and its head is exactly the commit CI just tested
+#   - CI ended with "success" for that commit and GitHub reports the PR as cleanly mergeable
+# Merges made with GITHUB_TOKEN do not trigger push workflows, so the bot starts deploy.yml by hand afterwards.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: merge-bot
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Find the PR and check the conditions
+        id: pr
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$HEAD_BRANCH" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then echo "no open PR for $HEAD_BRANCH"; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # mergeable is computed lazily: ask until GitHub has an answer
+          for i in 1 2 3 4 5 6; do
+            j=$(gh api "repos/$REPO/pulls/$pr")
+            m=$(echo "$j" | jq -r .mergeable); [ "$m" != "null" ] && break; sleep 5
+          done
+          head=$(echo "$j" | jq -r .head.sha); draft=$(echo "$j" | jq -r .draft)
+          same=$(echo "$j" | jq -r '.head.repo.full_name == .base.repo.full_name')
+          base=$(echo "$j" | jq -r .base.ref); state=$(echo "$j" | jq -r .mergeable_state)
+          marker=$(echo "$j" | jq -r '(.body // "") | contains("<!-- automerge -->")')
+          echo "PR #$pr head=$head tested=$HEAD_SHA draft=$draft same_repo=$same base=$base mergeable=$m state=$state marker=$marker"
+          ok=true
+          [ "$marker" = "true" ] || { echo "no automerge marker: left for Christopher"; ok=false; }
+          [ "$head" = "$HEAD_SHA" ] || { echo "PR moved on since this CI run: wait for the next run"; ok=false; }
+          [ "$draft" = "false" ] && [ "$same" = "true" ] && [ "$base" = "main" ] || ok=false
+          [ "$m" = "true" ] || { echo "::warning::PR #$pr is not cleanly mergeable ($state)"; ok=false; }
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"; echo "number=$pr" >> "$GITHUB_OUTPUT"
+      - name: Merge
+        if: steps.pr.outputs.ok == 'true'
+        run: |
+          gh api -X PUT "repos/$REPO/pulls/${{ steps.pr.outputs.number }}/merge" \
+            -f merge_method=merge -f sha="$HEAD_SHA" --jq .message
+      - name: Start the deploy (staging, then production)
+        if: steps.pr.outputs.ok == 'true'
+        run: gh workflow run deploy.yml --repo "$REPO" --ref main

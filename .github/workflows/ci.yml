@@ -1,0 +1,189 @@
+name: CI
+# Runs on every pull request and every push. No secrets needed: tests use SYNTHETIC data only and never
+# touch FTP, Strava, Cloudflare or the real database. Also called by deploy.yml before any deploy.
+# The macOS iOS build only runs when files under HealthDashboard/ changed (job `changes`).
+on:
+  pull_request:
+  push:
+    branches: [main, consolidate-2026-11]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python tests + export smoke (synthetic DB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -r requirements.txt
+      - name: FIT import tests (public sample files)
+        run: |
+          bash tests/fetch_fit_samples.sh
+          python3 tests/test_fit_import.py
+      - name: "FTP estimate: decay, confidence, breakthrough (synthetic histories; the Worker runs the same scenarios)"
+        run: python3 tests/test_ftp_estimate.py
+      - name: 30 s power series for the coach (watts30, shared vectors with the Worker)
+        run: python3 tests/test_watts30.py
+      - name: Power tab MMP per ride (power_mmp.py, shared vectors with the Worker)
+        run: python3 tests/test_power_mmp.py
+      - name: export_static.py --local on a synthetic athlete + Worker model parity
+        run: scripts/ci_smoke.sh
+
+  engine:
+    name: Coach engine regression (golden)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Engine output equals tests/golden/coach_model.json
+        run: TZ=Europe/Berlin node tests/test_coach_engine.mjs
+      - name: Race / event scenarios (tests/golden/coach_events.json)
+        run: TZ=Europe/Berlin node tests/test_coach_events.mjs
+      - name: FTP confidence, test prompt, race-week rules (B09)
+        run: TZ=Europe/Berlin node tests/test_coach_ftp.mjs
+      - name: Readiness confidence, overnight HRV, strain signals (B10, synthetic nights)
+        run: TZ=Europe/Berlin node tests/test_coach_readiness.mjs
+      - name: "Readiness score 0-100 and glance block: bands, clamp, weakest link, monotonic (UX PR 1)"
+        run: TZ=Europe/Berlin node tests/test_coach_readiness_score.mjs
+      - name: "Daily scores: sleep, strain, stress, energy (B58, synthetic data)"
+        run: TZ=Europe/Berlin node tests/test_coach_scores.mjs
+      - name: "Planned vs done: compliance scoring on synthetic 30 s power series (B07)"
+        run: TZ=Europe/Berlin node tests/test_coach_compliance.mjs
+      - name: "Workout files: FIT / zwo / mrc encoder round-trips through the Worker's FIT decoder (B06)"
+        run: TZ=Europe/Berlin node tests/test_workout_export.mjs
+      - name: Health trends on synthetic series (tests/test_health_trends.mjs)
+        run: TZ=Europe/Berlin node tests/test_health_trends.mjs
+      - name: Session fuelling (B15) on synthetic sessions, races and the fixture week
+        run: TZ=Europe/Berlin node tests/test_coach_fuel.mjs
+      - name: "Core, strength and mobility sessions: templates, progression, deload, rating nudge (B18)"
+        run: TZ=Europe/Berlin node tests/test_coach_strength.mjs
+      - name: "Weather: indoor / outdoor suggestion on mocked forecasts (B16)"
+        run: TZ=Europe/Berlin node tests/test_coach_weather.mjs
+      - name: "Season plan: weeks ahead, phases, recovery rhythm, blocks, hours, moves and skips (B59)"
+        run: TZ=Europe/Berlin node tests/test_coach_season.mjs
+      - name: "Race day: countdown, pacing, fuel plan, checklists, forecast (B73)"
+        run: TZ=Europe/Berlin node tests/test_coach_raceday.mjs
+      - name: "Short copy: length limits of every short field, copy rules and copy bugs on ~120 synthetic scenarios (UX 2)"
+        run: TZ=Europe/Berlin node tests/test_coach_copy.mjs
+      - name: "Plain-language terms: no TSS / CTL / ATL / TSB / ACWR / IF in any user-facing string in plain mode (B65)"
+        run: TZ=Europe/Berlin node tests/test_coach_terms.mjs
+      - name: "Power tab (B77): CP / OmPD fit, windows, profile, durability, records, trend"
+        run: TZ=Europe/Berlin node tests/test_coach_power.mjs
+      - name: "Design tokens: Tokens.swift and tokens.css match design/tokens.json, WCAG contrast (text 4.5:1, graphics 3:1)"
+        run: |
+          python3 scripts/gen_tokens.py --check
+          python3 scripts/check_contrast.py
+      - name: The Worker's copy of the engine is in sync (cloud/scripts/sync_assets.py)
+        run: |
+          python3 cloud/scripts/sync_assets.py .
+          git diff --exit-code -- cloud/assets || { echo "::error::cloud/assets is out of date: run python3 cloud/scripts/sync_assets.py . and commit"; exit 1; }
+
+  worker:
+    name: Worker tests + config check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: cloud } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: cloud/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - name: Worker tests on node:sqlite (schema migrations, GPX/TCX import with committed fixtures and public samples)
+        run: |
+          bash ../tests/fetch_track_samples.sh
+          node --no-warnings --test tests/*.test.mjs
+      - name: wrangler config valid for both environments (dry run, bundles the Worker, uploads nothing)
+        run: |
+          npx wrangler deploy --env staging --dry-run --outdir /tmp/dry-staging
+          npx wrangler deploy --env production --dry-run --outdir /tmp/dry-production
+
+  secrets:
+    name: Secret scan (detect-secrets, new findings only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet detect-secrets==1.5.0
+      - name: No secrets beyond the reviewed baseline
+        run: git ls-files -z | xargs -0 detect-secrets-hook --baseline .secrets.baseline --exclude-files '(^|/)(package-lock\.json|.*\.png)$'
+
+  changes:
+    name: Detect HealthDashboard changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) base="" ;;
+          esac
+          # No usable base (new branch, all-zero SHA, manual or called run): build iOS to be safe.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            ios=true
+          elif git diff --quiet "$base" HEAD -- HealthDashboard/; then
+            ios=false
+          else
+            ios=true
+          fi
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "HealthDashboard/ changed: $ios"
+
+  ios:
+    name: iOS build (simulator, no signing)
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stub Secrets.swift (git-ignored, needed by the project)
+        run: python3 scripts/make_ios_secrets.py --placeholder
+      - name: xcodebuild
+        run: |
+          xcodebuild -project HealthDashboard/HealthDashboard.xcodeproj -scheme HealthDashboard \
+            -configuration ${{ matrix.configuration }} -destination 'generic/platform=iOS Simulator' \
+            build CODE_SIGNING_ALLOWED=NO
+
+  # One required status check for the branch ruleset on main (auto-merge waits for it). Skipped jobs (iOS when
+  # HealthDashboard/ didn't change) count as fine; a failed or cancelled job fails the gate.
+  gate:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [python, engine, worker, secrets, changes, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs succeeded or were skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::a CI job ended with '$r'"; exit 1;; esac
+          done

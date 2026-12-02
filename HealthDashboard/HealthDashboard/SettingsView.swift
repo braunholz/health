@@ -1,0 +1,203 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject var store: DataStore
+    @EnvironmentObject var health: HealthSync
+    @Environment(\.dismiss) private var dismiss
+    @State private var urlText = ""
+    @State private var showAdvanced = false
+    @ObservedObject private var server = ServerSync.shared
+    @AppStorage("appearance") private var appearance: AppearanceMode = .system
+
+    private enum Connection: Equatable { case idle, loading, ok(String), failed(String) }
+    @State private var connection: Connection = .idle
+    private var busy: Bool { store.isLoading || connection == .loading }
+
+    /// Saves the data address, reloads and reports the outcome (B53).
+    private func connect(to address: String) async {
+        connection = .loading
+        store.baseURL = address
+        guard !address.isEmpty else {
+            connection = .failed(DataStore.noURLMessage)
+            await store.refresh()
+            return
+        }
+        let before = store.lastLoaded
+        await store.refresh()
+        if let err = store.error {
+            connection = .failed(err)
+        } else if let after = store.lastLoaded, before == nil || after > before! {
+            connection = .ok("\u{2713} Connected (data until \(store.summary?.health_until ?? Fmt.relative(store.summary?.exportedDate)))")
+        } else {
+            connection = .failed("Loading was interrupted. Hint: tap the button again.")
+        }
+    }
+
+    private var version: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "–"
+        return "\(v) (\(b))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                EventsSettingsSection()
+                TrainingSettingsSection()
+                CoachChatSettingsSection()
+                WeatherSettingsSection()
+                MorningBriefSettingsSection()
+                HeartRateSettingsSection()
+
+                DataExportSettingsSection()
+
+                Section("Data") {
+                    LabeledContent("Strava", value: store.stravaSyncText)
+                    LabeledContent("Apple Health", value: store.appleHealthSyncText)
+                    LabeledContent("Dashboard exported", value: Fmt.relative(store.summary?.exportedDate))
+                    LabeledContent("Activities", value: store.summary?.activity_count.map { Fmt.number(Double($0)) } ?? "—")
+                    LabeledContent("Health data until", value: store.summary?.health_until ?? "—")
+                    Button {
+                        Task { await store.refresh() }
+                    } label: {
+                        HStack {
+                            Label("Refresh now", systemImage: "arrow.clockwise")
+                            Spacer()
+                            if store.isLoading { ProgressView() }
+                        }
+                    }
+                    .disabled(store.isLoading)
+                    Button {
+                        Task { await server.requestNow(store: store) }
+                    } label: {
+                        HStack {
+                            Label("Sync Strava now", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if server.isWaiting { ProgressView() }
+                        }
+                    }
+                    .disabled(server.isWaiting || store.baseURL.isEmpty)
+                    if let status = server.statusText {
+                        Text(status).font(.footnote).foregroundColor(.secondary)
+                    }
+                    if let err = store.error {
+                        Text(err).font(.footnote).foregroundColor(Palette.level("r"))
+                    }
+                }
+
+                Section {
+                    if health.connected {
+                        LabeledContent("Apple Health", value: health.lastSync.map { "synced \(Fmt.relative($0))" } ?? "connected")
+                        Button {
+                            Task {
+                                await health.sync(force: true, serverHealthUntil: store.summary?.health_until)
+                                await store.rebuildCoach()
+                            }
+                        } label: {
+                            HStack {
+                                Label("Sync Apple Health now", systemImage: "heart.text.square")
+                                Spacer()
+                                if health.isSyncing { ProgressView() }
+                            }
+                        }
+                        .disabled(health.isSyncing)
+                    } else {
+                        Button {
+                            Task {
+                                await health.connect(serverHealthUntil: store.summary?.health_until)
+                                await store.rebuildCoach()
+                            }
+                        } label: {
+                            Label("Connect Apple Health", systemImage: "heart.text.square")
+                        }
+                    }
+                    if let err = health.lastError {
+                        Text(err).font(.footnote).foregroundColor(Palette.level("r"))
+                    }
+                } header: {
+                    Text("Apple Health")
+                } footer: {
+                    Text("Tip: in the Shortcuts app add an automation \u{201C}When my wake-up alarm is stopped \u{2192} Sync Apple Health data\u{201D} so the sync runs every morning.")
+                }
+
+                if let dashboard = store.dashboardURL {
+                    Section {
+                        Link(destination: dashboard) {
+                            Label("Open web dashboard", systemImage: "safari")
+                        }
+                    } footer: {
+                        Text("The app shows the same data as the web dashboard. Strava is synced in the cloud every hour and right away when you tap \u{201C}Sync Strava now\u{201D}.")
+                    }
+                }
+
+                Section {
+                    DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
+                        TextField(DataStore.defaultURL.isEmpty ? "https://\u{2026}/app/" : DataStore.defaultURL, text: $urlText)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                            .font(.footnote.monospaced())
+                        Button("Use this data address") {
+                            let v = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task { await connect(to: v.isEmpty ? DataStore.defaultURL : v) }
+                        }
+                        .disabled(busy)
+                        Button("Reset to default") {
+                            urlText = DataStore.defaultURL
+                            Task { await connect(to: DataStore.defaultURL) }
+                        }
+                        .disabled(busy)
+                        switch connection {
+                        case .idle:
+                            EmptyView()
+                        case .loading:
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Saved \u{2013} loading\u{2026}").font(.footnote)
+                            }
+                        case .ok(let text):
+                            Text(text).font(.footnote).foregroundColor(Palette.level("g"))
+                        case .failed(let text):
+                            Text(text).font(.footnote).foregroundColor(Palette.level("r"))
+                        }
+                        Button("Clear saved data", role: .destructive) {
+                            store.clearCache()
+                            connection = .idle
+                            Task { await store.refresh() }
+                        }
+                        .disabled(busy)
+                    }
+                }
+
+                Section {
+                    NavigationLink {
+                        HowItWorksView()
+                    } label: {
+                        Label("How it works", systemImage: "questionmark.circle")
+                    }
+                } footer: {
+                    Text("How each number is calculated: the method, the constants used, the limits and how it was checked.")
+                }
+
+                Section("About") {
+                    LabeledContent("Version", value: version)
+                    if AppConfig.isDev { LabeledContent("Build", value: "Dev (staging data, no Health upload)") }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onAppear { urlText = store.baseURL }
+        }
+    }
+}

@@ -1,0 +1,81 @@
+import Foundation
+import CoreTransferable
+import JavaScriptCore
+
+/// Planned session as workout files (B06): FIT (Garmin, Wahoo, Hammerhead, ...), Zwift .zwo and .mrc (ERG, % of FTP).
+/// All of it is written by coach_engine.js (CoachEngine.workoutExportJSON), the same code the web dashboard runs, so
+/// there is one plan-to-steps mapping and one FIT encoder. Nothing is computed in Swift except JSON in and files out.
+struct WorkoutFile: Transferable {
+    let fileName: String
+    let data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .data) { file in
+            // the share sheet takes the file name (and so the extension) from the URL
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(file.fileName)
+            try file.data.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
+        }
+    }
+}
+
+struct WorkoutFiles {
+    let name: String
+    let targets: String          // "power" | "hr": what the FIT file's targets are
+    let fit: WorkoutFile
+    let zwo: WorkoutFile
+    let mrc: WorkoutFile
+}
+
+/// Athlete values the engine needs to turn fractions of FTP / threshold HR into watts / bpm.
+struct WorkoutContext {
+    let ftp: Int
+    let mode: String?
+    let lthr: Int?
+}
+
+enum WorkoutExporter {
+    /// The engine is evaluated once and shared with the coach model and season week (CoachEngineHost);
+    /// every call runs on the engine's serial queue (JSContext is not thread-safe).
+    ///
+    /// nil for rest days. `reduced` cuts the main set by a third (amber readiness). `sources`: engine sources to try in
+    /// order (the downloaded engine, then the bundled one: an older download may not have the workout code yet).
+    static func make(for session: CoachSession, date: String, reduced: Bool,
+                     context: WorkoutContext, sources: [String]) -> WorkoutFiles? {
+        guard session.code != "REST", (session.minutes ?? 0) > 0 else { return nil }
+        var sess: [String: Any] = [
+            "code": session.code, "name": session.name, "desc": session.desc,
+            "minutes": session.minutes ?? 0, "reduced": reduced, "test": session.test ?? false,
+        ]
+        if let st = session.struct {
+            var s: [String: Any] = ["wu": st.wu, "reps": st.reps, "on": st.on, "off": st.off, "cd": st.cd, "p": st.p]
+            if let lo = st.lo { s["lo"] = lo }
+            if let hi = st.hi { s["hi"] = hi }
+            sess["struct"] = s
+        }
+        var opts: [String: Any] = ["ftp": context.ftp, "mode": context.mode ?? "power", "date": date, "reduced": reduced]
+        if let l = context.lthr { opts["lthr"] = l }
+        guard let sj = json(sess), let oj = json(opts) else { return nil }
+        for source in sources {
+            guard let text = CoachEngineHost.shared.sync({ host in
+                      host.callText(source: source, function: "workoutExportJSON", arguments: [sj, oj])
+                  }),
+                  let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let base = obj["fileBase"] as? String, let name = obj["name"] as? String,
+                  let b64 = obj["fitBase64"] as? String, let fit = Data(base64Encoded: b64),
+                  let zwo = obj["zwo"] as? String, let mrc = obj["mrc"] as? String else { continue }
+            return WorkoutFiles(name: name, targets: obj["targets"] as? String ?? "power",
+                                fit: WorkoutFile(fileName: base + ".fit", data: fit),
+                                zwo: WorkoutFile(fileName: base + ".zwo", data: Data(zwo.utf8)),
+                                mrc: WorkoutFile(fileName: base + ".mrc", data: Data(mrc.utf8)))
+        }
+        return nil
+    }
+
+    private static func json(_ obj: [String: Any]) -> String? {
+        guard let d = try? JSONSerialization.data(withJSONObject: obj) else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+}

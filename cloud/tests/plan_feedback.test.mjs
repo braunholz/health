@@ -1,0 +1,78 @@
+// Season plan inputs (B59): block, week_easy, long_day, hours_week, move, skip. The Worker stores them cleaned,
+// with the same rules as the Mac inbox (load_model.clean_plan); the coach export keeps the persistent ones.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+register('./helpers/worker_loader.mjs', import.meta.url);
+const { AthleteDO } = await import('../src/athlete_do.js');
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+function makeDO() {
+  const sqlite = new DatabaseSync(':memory:');
+  let alarm = null;
+  const sql = { databaseSize: 0, exec(q, ...p) { const rows = sqlite.prepare(q).all(...p); return { toArray: () => rows, [Symbol.iterator]: () => rows[Symbol.iterator](), rowsRead: 0, rowsWritten: 0 }; } };
+  const ctx = { storage: { sql, transactionSync: (f) => f(), getAlarm: async () => alarm, setAlarm: async (t) => { alarm = t; }, deleteAlarm: async () => { alarm = null; }, deleteAll: async () => {} },
+    blockConcurrencyWhile: (f) => f() };
+  return new AthleteDO(ctx, { ENVIRONMENT: 'production', DEFAULT_ATHLETE: 'default', TIMEZONE: 'Europe/Berlin' });
+}
+const C = '2026-11-30T08:00:00Z';
+const CASES = [
+  { id: 'b1', type: 'block', created: C, from: '2026-12-12', to: '2026-12-27', reason: 'holiday', date: '2020-01-01' },
+  { id: 'b2', type: 'block', created: C, from: '2026-12-12', to: '2026-12-12', reason: 'beach' },     // unknown reason → other
+  { id: 'b3', type: 'block', created: C, from: '2026-12-12', to: '2027-03-01' },                      // > 60 days: dropped
+  { id: 'b4', type: 'block', created: C, from: '2026-12-12', to: '2026-12-01' },                      // reversed: dropped
+  { id: 'e1', type: 'week_easy', created: C, monday: '2026-12-07' },
+  { id: 'e2', type: 'week_easy', created: C, monday: '2026-02-30' },                                  // not a date: dropped
+  { id: 'l1', type: 'long_day', created: C, weekday: 7 },
+  { id: 'l2', type: 'long_day', created: C, weekday: null },
+  { id: 'l3', type: 'long_day', created: C, weekday: 8 },                                             // dropped
+  { id: 'h1', type: 'hours_week', created: C, hours: '6.3' },                                          // default, quarter hours
+  { id: 'h2', type: 'hours_week', created: C, monday: '2026-12-14', hours: 5 },
+  { id: 'h3', type: 'hours_week', created: C, hours: 41 },                                            // dropped
+  { id: 'm1', type: 'move', created: C, from: '2026-12-15', to: '2026-12-13' },
+  { id: 'm2', type: 'move', created: C, from: '2026-12-15', to: '2026-12-15' },                       // dropped
+  { id: 's1', type: 'skip', created: C, date: '2026-12-10' },
+  { id: 's2', type: 'skip', created: C },                                                            // dropped
+  { id: 'x1', type: 'block', created: C, value: null },                                               // delete marker
+];
+
+test('plan feedback: cleaned and stored, junk dropped', async () => {
+  const d = makeDO();
+  const r = await d.ingestFeedback({ entries: CASES });
+  const b = await r.json();
+  assert.equal(r.status, 200);
+  const rows = Object.fromEntries(d.db.all('SELECT id, type, date, json FROM coach_feedback').map(x => [x.id, { ...x, j: JSON.parse(x.json) }]));
+  assert.deepEqual(Object.keys(rows).sort(), ['b1', 'b2', 'e1', 'h1', 'h2', 'l1', 'l2', 'm1', 's1', 'x1']);
+  assert.equal(b.entries, 10);
+  assert.deepEqual(rows.b1.j, { id: 'b1', type: 'block', created: C, from: '2026-12-12', to: '2026-12-27', date: '2026-12-27', reason: 'holiday' });
+  assert.equal(rows.b1.date, '2026-12-27', 'a block is kept while it matters (date = last day)');
+  assert.equal(rows.b2.j.reason, 'other');
+  assert.equal(rows.h1.j.hours, 6.25); assert.equal(rows.h1.date, null);
+  assert.equal(rows.h2.date, '2026-12-14');
+  assert.equal(rows.l2.j.weekday, null);
+  assert.equal(rows.m1.date, '2026-12-15', 'a move is kept until the later of its two days');
+  assert.equal(rows.s1.date, '2026-12-10');
+  assert.deepEqual(rows.x1.j, { id: 'x1', type: 'block', created: C, value: null });
+});
+
+test('plan feedback: the Mac inbox (load_model.clean_plan) cleans exactly like the Worker', async () => {
+  const d = makeDO();
+  await d.ingestFeedback({ entries: CASES });
+  const js = Object.fromEntries(d.db.all('SELECT id, json FROM coach_feedback').map(x => [x.id, JSON.parse(x.json)]));
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(ROOT)})
+from load_model import clean_plan
+out = {}
+for e in json.loads(sys.stdin.read()):
+    r = clean_plan(e)
+    if r is not None:
+        out[e["id"]] = r
+print(json.dumps(out))`], { input: JSON.stringify(CASES), cwd: ROOT }).toString());
+  assert.deepEqual(Object.keys(py).sort(), Object.keys(js).sort());
+  for (const k of Object.keys(js)) assert.deepEqual(py[k], js[k], k);
+});

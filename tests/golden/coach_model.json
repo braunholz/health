@@ -1,0 +1,3511 @@
+{
+ "version": 1,
+ "today": "2026-11-20",
+ "generated": "2026-11-27",
+ "sub": "FTP 211 W · threshold HR 168 bpm · max HR 194 · data until Fri 27 Nov",
+ "ftp": 211,
+ "maxHr": 194,
+ "mode": "power",
+ "lthr": 168,
+ "lthrMethod": "power-calibrated",
+ "lthrAuto": 168,
+ "lthrAutoMethod": "power-calibrated",
+ "lthrSource": "calibrated from your power data",
+ "modePref": "auto",
+ "modeNote": null,
+ "todayCard": {
+  "headline": "Easy day: keep it light.",
+  "reason": "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
+  "chips": [
+   "Power < 116 W",
+   "HR < 136 bpm",
+   "Last ride too hard · stay under 116 W"
+  ],
+  "next": {
+   "weekday": "Sat",
+   "title": "Threshold intervals",
+   "sub": "1 h 15 · key session"
+  }
+ },
+ "insights": [
+  {
+   "key": "mix",
+   "level": "r",
+   "title": "Too much grey zone",
+   "text": "31% of 6 weeks in Z3 (aim for 10%). Keep easy days under 158 W.",
+   "route": "form"
+  },
+  {
+   "key": "missed",
+   "level": "a",
+   "title": "Key session too easy",
+   "route": "day:2026-11-17",
+   "text": "The ride on Tue 17 Nov was too easy for threshold. Don't chase it."
+  }
+ ],
+ "raceDay": null,
+ "kpis": [
+  {
+   "key": "ctl",
+   "label": "Fitness",
+   "short": "CTL",
+   "value": "60",
+   "sub": "−0.9 in 7 days",
+   "level": "n"
+  },
+  {
+   "key": "atl",
+   "label": "Fatigue",
+   "short": "ATL",
+   "value": "47",
+   "sub": "7-day load",
+   "level": "n"
+  },
+  {
+   "key": "tsb",
+   "label": "Form",
+   "short": "TSB",
+   "value": "+13",
+   "sub": "fresh",
+   "level": "g"
+  },
+  {
+   "key": "acwr",
+   "label": "Load ratio",
+   "short": "ACWR",
+   "value": "1.01",
+   "sub": "safe band",
+   "level": "g"
+  },
+  {
+   "key": "mix",
+   "label": "6-week mix",
+   "short": "MIX",
+   "value": "25% · 31% · 44%",
+   "sub": "easy · Z3 · Z4+ (target 80 · 10 · 10)",
+   "level": "r",
+   "bands": [
+    0.252838916169765,
+    0.30523281304805333,
+    0.44192827078218166
+   ]
+  }
+ ],
+ "plan": {
+  "type": "build",
+  "typeLabel": "Build week",
+  "typeLevel": "g",
+  "why": [
+   "Start of week: fitness (CTL) 64, form (TSB) +1, ACWR 0.75.",
+   "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+   "Your last 6 weeks: 25% easy, 31% Z3, 44% Z4+ (target about 80 / 10 / 10). That is a lot of grey-zone riding. Keep endurance days strictly below 158 W / 150 bpm and put the intensity into the key sessions."
+  ],
+  "notes": [
+   "The week target is out of reach without cramming in the missed sessions. That's fine: consistency beats catching up.",
+   "One core session doesn't fit this week with 48 h between them. That's fine; aim for 2 next week."
+  ],
+  "target": 574,
+  "trainTarget": 574,
+  "commuteWk": 0,
+  "doneTss": 153,
+  "plannedTss": 248,
+  "expected": 401,
+  "pctDone": 0.2656592737021691,
+  "days": [
+   {
+    "date": "2026-11-16",
+    "label": "Mon 16 Nov",
+    "weekday": "Mon",
+    "dayNum": 16,
+    "status": "past",
+    "isToday": false,
+    "isPast": true,
+    "rest": true,
+    "done": [],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": null,
+    "adj": null
+   },
+   {
+    "date": "2026-11-17",
+    "label": "Tue 17 Nov",
+    "weekday": "Tue",
+    "dayNum": 17,
+    "status": "past",
+    "isToday": false,
+    "isPast": true,
+    "rest": false,
+    "done": [
+     {
+      "id": 9000000213,
+      "name": "Zwift session 213",
+      "sport": "VirtualRide",
+      "type": "Tempo",
+      "dur": "45 min",
+      "tss": 49,
+      "if": 0.803,
+      "compliance": {
+       "id": 9000000213,
+       "status": "tooeasy",
+       "label": "Too easy",
+       "level": "a",
+       "score": 36,
+       "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
+       "short": "45 of 75 min · too easy for threshold",
+       "method": "summary",
+       "code": "THR",
+       "name": "Threshold intervals",
+       "key": true,
+       "date": "2026-11-17",
+       "plannedDate": "2026-11-17",
+       "dayLabel": "Tue 17 Nov"
+      }
+     }
+    ],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": null,
+    "adj": null
+   },
+   {
+    "date": "2026-11-18",
+    "label": "Wed 18 Nov",
+    "weekday": "Wed",
+    "dayNum": 18,
+    "status": "past",
+    "isToday": false,
+    "isPast": true,
+    "rest": true,
+    "done": [],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": null,
+    "adj": null
+   },
+   {
+    "date": "2026-11-19",
+    "label": "Thu 19 Nov",
+    "weekday": "Thu",
+    "dayNum": 19,
+    "status": "past",
+    "isToday": false,
+    "isPast": true,
+    "rest": false,
+    "done": [
+     {
+      "id": 9000000214,
+      "name": "Zwift session 214",
+      "sport": "VirtualRide",
+      "type": "VO2max / intervals",
+      "dur": "1 h 08",
+      "tss": 104,
+      "if": 0.955,
+      "compliance": {
+       "id": 9000000214,
+       "status": "completed",
+       "label": "Completed",
+       "level": "g",
+       "score": 95,
+       "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+       "short": "68 of 75 min, hard · no power for interval check",
+       "method": "summary",
+       "code": "THR",
+       "name": "Threshold intervals",
+       "key": true,
+       "date": "2026-11-19",
+       "plannedDate": "2026-11-19",
+       "dayLabel": "Thu 19 Nov"
+      }
+     }
+    ],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": null,
+    "adj": null
+   },
+   {
+    "date": "2026-11-20",
+    "label": "Fri 20 Nov",
+    "weekday": "Fri",
+    "dayNum": 20,
+    "status": "today",
+    "isToday": true,
+    "isPast": false,
+    "rest": false,
+    "done": [],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": {
+     "code": "REC",
+     "name": "Recovery spin",
+     "zone": "Z1",
+     "zi": 0,
+     "key": false,
+     "dur": "40 min",
+     "minutes": 40,
+     "tss": 17,
+     "desc": "Very easy, 90+ rpm. Optional: skip it if legs are heavy.",
+     "pw": "< 116 W",
+     "hr": "< 136 bpm",
+     "alt": null,
+     "adj": "Readiness is reduced: keep it very easy (Z1) and cut it short if your legs feel heavy. Your last easy ride (Sun 15 Nov) was too hard: the intensity factor was 1.06 while easy rides stay below 0.80. Keep this one below the cap, also on climbs.",
+     "why": "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
+     "struct": null,
+     "short": false,
+     "reduced": false,
+     "workouts": [
+      {
+       "name": "FTP Builder: Active Recovery",
+       "platform": "Zwift",
+       "mins": 44,
+       "src": "library",
+       "meta": "Zwift · 44 min · Z1 with short 73% cadence spins · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/ftp-builder/week-2-day-5-active-recovery"
+      },
+      {
+       "name": "Active Recovery",
+       "platform": "Zwift",
+       "mins": 45,
+       "src": "library",
+       "meta": "Zwift · 45 min · 45 min at 50% FTP, nothing harder · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/active-offseason/week-10-day-5-active-recovery"
+      }
+     ],
+     "fuel": {
+      "carbs": "No food needed",
+      "fluid": null,
+      "plan": "Water is enough; drink to thirst.",
+      "timing": null,
+      "pre": null,
+      "notes": [],
+      "totalG": null
+     }
+    },
+    "adj": null
+   },
+   {
+    "date": "2026-11-21",
+    "label": "Sat 21 Nov",
+    "weekday": "Sat",
+    "dayNum": 21,
+    "status": "future",
+    "isToday": false,
+    "isPast": false,
+    "rest": false,
+    "done": [],
+    "commutes": null,
+    "strength": [],
+    "extra": {
+     "code": "STR",
+     "name": "Strength",
+     "zone": "Strength",
+     "dur": "33 min",
+     "minutes": 33,
+     "desc": "After the ride. Progressive: step 1 of 3. Heavier with each step: add load when the last reps are still clean.",
+     "exercises": [
+      {
+       "id": "clamshell",
+       "name": "Clamshell",
+       "focus": "Hips and glutes",
+       "equip": "Mat, band optional",
+       "cue": "Feet together, knees open without rolling the pelvis back.",
+       "sets": 1,
+       "reps": "10 per side",
+       "dose": "1 × 10 per side",
+       "warm": true
+      },
+      {
+       "id": "single_leg_bridge",
+       "name": "Single-leg bridge",
+       "focus": "Hips and glutes",
+       "equip": "Bodyweight",
+       "cue": "One foot on the floor, hips level; the lifted leg stays straight.",
+       "sets": 1,
+       "reps": "8 per side",
+       "dose": "1 × 8 per side",
+       "warm": true
+      },
+      {
+       "id": "goblet_squat",
+       "name": "Goblet squat",
+       "focus": "Legs",
+       "equip": "Dumbbell or kettlebell, or bodyweight",
+       "cue": "Weight at the chest, sit down between the heels, knees track over the toes.",
+       "sets": 3,
+       "reps": "6",
+       "dose": "3 × 6",
+       "warm": false
+      },
+      {
+       "id": "rdl_single",
+       "name": "Single-leg RDL",
+       "focus": "Hamstrings and glutes",
+       "equip": "Dumbbell or kettlebell, or bodyweight",
+       "cue": "Hinge at the hip, back flat, reach toward the floor; balance on the standing leg.",
+       "sets": 3,
+       "reps": "6 per side",
+       "dose": "3 × 6 per side",
+       "warm": false
+      },
+      {
+       "id": "bulgarian_split_squat",
+       "name": "Bulgarian split squat",
+       "focus": "Legs",
+       "equip": "Chair or bench, dumbbells optional",
+       "cue": "Back foot on the bench, front shin upright, lower under control.",
+       "sets": 3,
+       "reps": "6 per side",
+       "dose": "3 × 6 per side",
+       "warm": false
+      },
+      {
+       "id": "push_up",
+       "name": "Push-up",
+       "focus": "Upper body",
+       "equip": "Bodyweight, or hands on a bench",
+       "cue": "Body in one line, lower with the elbows at about 45 degrees.",
+       "sets": 3,
+       "reps": "8",
+       "dose": "3 × 8",
+       "warm": false
+      },
+      {
+       "id": "row",
+       "name": "One-arm row",
+       "focus": "Upper body",
+       "equip": "Dumbbell, band or a full bag",
+       "cue": "Pull the elbow to the hip, keep the torso still, squeeze the shoulder blade.",
+       "sets": 3,
+       "reps": "8 per side",
+       "dose": "3 × 8 per side",
+       "warm": false
+      },
+      {
+       "id": "calf_raise",
+       "name": "Single-leg calf raise",
+       "focus": "Calves",
+       "equip": "Step",
+       "cue": "Full range: heel below the step, rise onto the ball of the foot, slow down.",
+       "sets": 3,
+       "reps": "12 per side",
+       "dose": "3 × 12 per side",
+       "warm": false
+      },
+      {
+       "id": "plank",
+       "name": "Plank",
+       "focus": "Core",
+       "equip": "Bodyweight",
+       "cue": "Elbows under the shoulders, body in one straight line; breathe out slowly.",
+       "sets": 2,
+       "reps": "40 s",
+       "dose": "2 × 40 s",
+       "warm": false
+      }
+     ],
+     "rounds": null,
+     "step": 0,
+     "deload": false,
+     "maintenance": false
+    },
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": {
+     "code": "THR",
+     "name": "Threshold intervals",
+     "zone": "Z4",
+     "zi": 3,
+     "key": true,
+     "dur": "1 h 15",
+     "minutes": 75,
+     "tss": 92,
+     "desc": "15 min warm-up, 2 × 20 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm.",
+     "pw": "200–215 W",
+     "hr": "160–168 bpm",
+     "alt": null,
+     "adj": "Only if you feel fine and your HRV is back in its normal range that morning. The plan re-checks when you open the app.",
+     "why": "Only if you wake up fresh. We re-check that morning.",
+     "struct": {
+      "wu": 15,
+      "reps": 2,
+      "on": 20,
+      "off": 5,
+      "cd": 10,
+      "p": 0.98,
+      "lo": 0.95,
+      "hi": 1.02
+     },
+     "short": false,
+     "reduced": false,
+     "workouts": [
+      {
+       "name": "2×20 FTP Intervals",
+       "platform": "Zwift",
+       "mins": 80,
+       "src": "library",
+       "meta": "Zwift · 80 min · 2 × 20 min at FTP · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals"
+      },
+      {
+       "name": "Threshold 20",
+       "platform": "MyWhoosh",
+       "mins": 61,
+       "src": "library",
+       "meta": "MyWhoosh · 61 min · 2 × 20 min at 95% FTP · from the library",
+       "activity": null,
+       "url": null
+      },
+      {
+       "name": "2×15 FTP Intervals",
+       "platform": "Zwift",
+       "mins": null,
+       "src": "library",
+       "meta": "Zwift · 2 × 15 min at FTP, 10 min Z2 between · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals"
+      }
+     ],
+     "fuel": {
+      "carbs": "45–60 g carbs per hour",
+      "fluid": "500–750 ml per hour",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour + 1 gel (about 25 g each), plus water to about 750 ml.",
+      "timing": "Start within the first 20–30 min, then small amounts every 15–20 min.",
+      "pre": "A small carb snack 30–60 min before.",
+      "notes": [
+       "Hot or humid day: add about 250 ml an hour."
+      ],
+      "totalG": 70
+     }
+    },
+    "adj": null
+   },
+   {
+    "date": "2026-11-22",
+    "label": "Sun 22 Nov",
+    "weekday": "Sun",
+    "dayNum": 22,
+    "status": "future",
+    "isToday": false,
+    "isPast": false,
+    "rest": false,
+    "done": [],
+    "commutes": null,
+    "strength": [],
+    "extra": null,
+    "coreDone": false,
+    "cap": null,
+    "ill": null,
+    "sess": {
+     "code": "LONG",
+     "name": "Long endurance ride",
+     "zone": "Z2",
+     "zi": 1,
+     "key": false,
+     "dur": "3 h 00",
+     "minutes": 180,
+     "tss": 139,
+     "desc": "Outdoors if possible. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start.",
+     "pw": "131–158 W",
+     "hr": "136–150 bpm",
+     "alt": null,
+     "adj": "Long ride moved here to make room for the threshold intervals on Sat 21 Nov.",
+     "why": "Long ride moved here to make room for the threshold intervals on Sat 21 Nov.",
+     "struct": null,
+     "short": false,
+     "reduced": false,
+     "workouts": null,
+     "fuel": {
+      "carbs": "60–75 g carbs per hour",
+      "fluid": "500–750 ml per hour",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour + 2 gels (about 25 g each).",
+      "timing": "Start drinking early; the first hour on the drink alone, gels from the second hour on.",
+      "pre": "A carb-rich meal 2–3 h before (about 1–2 g carbs per kg body weight), low in fibre; a small snack 30–60 min before.",
+      "notes": [
+       "Hot or humid day: add about 250 ml an hour."
+      ],
+      "totalG": 240
+     }
+    },
+    "adj": null
+   }
+  ],
+  "changes": [
+   "Long ride moved to Sun 22 Nov to make room for the threshold intervals."
+  ],
+  "feedback": {
+   "feel": null,
+   "sick": null,
+   "illToday": null,
+   "coreTarget": 2,
+   "coreDone": 0,
+   "corePlanned": 1,
+   "pattern": null
+  }
+ },
+ "season": {
+  "from": "2026-11-16",
+  "to": "2027-02-07",
+  "horizonWeeks": 12,
+  "basis": "default",
+  "race": null,
+  "recent": {
+   "weekTss": 423,
+   "weekHours": 5.2,
+   "weeks": 4
+  },
+  "weeks": [
+   {
+    "monday": "2026-11-16",
+    "sunday": "2026-11-22",
+    "label": "16 Nov",
+    "short": "Build · 6 h 49 · 2 key",
+    "index": 0,
+    "projected": false,
+    "current": true,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 574,
+    "plannedTss": 401,
+    "plannedHours": 6.8,
+    "vsRecent": 0.95,
+    "keySessions": [
+     {
+      "date": "2026-11-19",
+      "weekday": "Thu",
+      "code": null,
+      "name": "VO2max / intervals",
+      "minutes": 68,
+      "done": true
+     },
+     {
+      "date": "2026-11-21",
+      "weekday": "Sat",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2026-11-22",
+     "weekday": "Sun",
+     "minutes": 180
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 63.3,
+    "tsb": -2.9,
+    "acwr": 1.01,
+    "dCtl": -0.8,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-11-23",
+    "sunday": "2026-11-29",
+    "label": "23 Nov",
+    "short": "Build · 9 h 45 · 2 key",
+    "index": 1,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 498,
+    "plannedTss": 497,
+    "plannedHours": 9.8,
+    "vsRecent": 1.17,
+    "keySessions": [
+     {
+      "date": "2026-11-24",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2026-11-26",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2026-11-28",
+     "weekday": "Sat",
+     "minutes": 180
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 64.6,
+    "tsb": -8.4,
+    "acwr": 1.25,
+    "dCtl": 1.3,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-11-30",
+    "sunday": "2026-12-06",
+    "label": "30 Nov",
+    "short": "Build · 9 h 45 · 2 key",
+    "index": 2,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 552,
+    "plannedTss": 497,
+    "plannedHours": 9.8,
+    "vsRecent": 1.17,
+    "keySessions": [
+     {
+      "date": "2026-12-01",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2026-12-03",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2026-12-05",
+     "weekday": "Sat",
+     "minutes": 180
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 65.8,
+    "tsb": -9.8,
+    "acwr": 1.16,
+    "dCtl": 1.1,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-12-07",
+    "sunday": "2026-12-13",
+    "label": "7 Dec",
+    "short": "Recovery · 6 h 30 · 0 key",
+    "index": 3,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "recovery",
+    "typeLabel": "Recovery week",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "targetTss": 292,
+    "plannedTss": 283,
+    "plannedHours": 6.5,
+    "vsRecent": 0.67,
+    "keySessions": [],
+    "longRide": null,
+    "races": [],
+    "race": null,
+    "recovery": true,
+    "ctl": 62,
+    "tsb": 5.2,
+    "acwr": 0.67,
+    "dCtl": -3.7,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-12-14",
+    "sunday": "2026-12-20",
+    "label": "14 Dec",
+    "short": "Build · 10 h · 2 key",
+    "index": 4,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 560,
+    "plannedTss": 508,
+    "plannedHours": 10,
+    "vsRecent": 1.2,
+    "keySessions": [
+     {
+      "date": "2026-12-15",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2026-12-17",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2026-12-19",
+     "weekday": "Sat",
+     "minutes": 180
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 63.8,
+    "tsb": -6.6,
+    "acwr": 1.14,
+    "dCtl": 1.8,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-12-21",
+    "sunday": "2026-12-27",
+    "label": "21 Dec",
+    "short": "Build · 10 h 30 · 2 key",
+    "index": 5,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 572,
+    "plannedTss": 531,
+    "plannedHours": 10.5,
+    "vsRecent": 1.25,
+    "keySessions": [
+     {
+      "date": "2026-12-22",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2026-12-24",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2026-12-26",
+     "weekday": "Sat",
+     "minutes": 210
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 65.8,
+    "tsb": -12.2,
+    "acwr": 1.17,
+    "dCtl": 2,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2026-12-28",
+    "sunday": "2027-01-03",
+    "label": "28 Dec",
+    "short": "Build · 10 h 30 · 2 key",
+    "index": 6,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 587,
+    "plannedTss": 531,
+    "plannedHours": 10.5,
+    "vsRecent": 1.25,
+    "keySessions": [
+     {
+      "date": "2026-12-29",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2026-12-31",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2027-01-02",
+     "weekday": "Sat",
+     "minutes": 210
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 67.5,
+    "tsb": -13.3,
+    "acwr": 1.15,
+    "dCtl": 1.7,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2027-01-04",
+    "sunday": "2027-01-10",
+    "label": "4 Jan",
+    "short": "Recovery · 6 h 30 · 0 key",
+    "index": 7,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "recovery",
+    "typeLabel": "Recovery week",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "targetTss": 305,
+    "plannedTss": 283,
+    "plannedHours": 6.5,
+    "vsRecent": 0.67,
+    "keySessions": [],
+    "longRide": null,
+    "races": [],
+    "race": null,
+    "recovery": true,
+    "ctl": 63.5,
+    "tsb": 4.7,
+    "acwr": 0.61,
+    "dCtl": -4,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2027-01-11",
+    "sunday": "2027-01-17",
+    "label": "11 Jan",
+    "short": "Build · 10 h 30 · 2 key",
+    "index": 8,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 571,
+    "plannedTss": 531,
+    "plannedHours": 10.5,
+    "vsRecent": 1.25,
+    "keySessions": [
+     {
+      "date": "2027-01-12",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2027-01-14",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2027-01-16",
+     "weekday": "Sat",
+     "minutes": 210
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 65.6,
+    "tsb": -8.2,
+    "acwr": 1.13,
+    "dCtl": 2.1,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2027-01-18",
+    "sunday": "2027-01-24",
+    "label": "18 Jan",
+    "short": "Build · 10 h 30 · 2 key",
+    "index": 9,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 585,
+    "plannedTss": 531,
+    "plannedHours": 10.5,
+    "vsRecent": 1.25,
+    "keySessions": [
+     {
+      "date": "2027-01-19",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2027-01-21",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2027-01-23",
+     "weekday": "Sat",
+     "minutes": 210
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 67.3,
+    "tsb": -11.9,
+    "acwr": 1.13,
+    "dCtl": 1.8,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2027-01-25",
+    "sunday": "2027-01-31",
+    "label": "25 Jan",
+    "short": "Build · 11 h · 2 key",
+    "index": 10,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "build",
+    "typeLabel": "Build week",
+    "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
+    "targetTss": 597,
+    "plannedTss": 554,
+    "plannedHours": 11,
+    "vsRecent": 1.31,
+    "keySessions": [
+     {
+      "date": "2027-01-26",
+      "weekday": "Tue",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "minutes": 75,
+      "done": false
+     },
+     {
+      "date": "2027-01-28",
+      "weekday": "Thu",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "minutes": 65,
+      "done": false
+     }
+    ],
+    "longRide": {
+     "date": "2027-01-30",
+     "weekday": "Sat",
+     "minutes": 240
+    },
+    "races": [],
+    "race": null,
+    "recovery": false,
+    "ctl": 69.4,
+    "tsb": -14.6,
+    "acwr": 1.17,
+    "dCtl": 2,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   },
+   {
+    "monday": "2027-02-01",
+    "sunday": "2027-02-07",
+    "label": "1 Feb",
+    "short": "Recovery · 6 h 30 · 0 key",
+    "index": 11,
+    "projected": true,
+    "current": false,
+    "phase": null,
+    "phaseLabel": null,
+    "weekType": "recovery",
+    "typeLabel": "Recovery week",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "targetTss": 317,
+    "plannedTss": 283,
+    "plannedHours": 6.5,
+    "vsRecent": 0.67,
+    "keySessions": [],
+    "longRide": null,
+    "races": [],
+    "race": null,
+    "recovery": true,
+    "ctl": 65.1,
+    "tsb": 5.1,
+    "acwr": 0.6,
+    "dCtl": -4.3,
+    "notes": [],
+    "userAdjusted": {
+     "easy": false,
+     "reentry": false,
+     "blockedDays": 0,
+     "hours": null,
+     "hoursCut": false,
+     "longDay": false,
+     "moved": 0,
+     "moveRejected": 0,
+     "skipped": 0,
+     "any": false
+    }
+   }
+  ],
+  "months": [
+   {
+    "month": "2026-11",
+    "label": "November 2026",
+    "weeks": [
+     "2026-11-16",
+     "2026-11-23"
+    ],
+    "plannedTss": 898,
+    "plannedHours": 16.6,
+    "targetTss": 1072,
+    "phases": [],
+    "races": [],
+    "recoveryWeeks": 0,
+    "keySessions": 4,
+    "blockedDays": 0,
+    "short": "November 2026 · 16 h 36"
+   },
+   {
+    "month": "2026-12",
+    "label": "December 2026",
+    "weeks": [
+     "2026-11-30",
+     "2026-12-07",
+     "2026-12-14",
+     "2026-12-21",
+     "2026-12-28"
+    ],
+    "plannedTss": 2350,
+    "plannedHours": 47.3,
+    "targetTss": 2563,
+    "phases": [],
+    "races": [],
+    "recoveryWeeks": 1,
+    "keySessions": 8,
+    "blockedDays": 0,
+    "short": "December 2026 · 47 h 18"
+   },
+   {
+    "month": "2027-01",
+    "label": "January 2027",
+    "weeks": [
+     "2027-01-04",
+     "2027-01-11",
+     "2027-01-18",
+     "2027-01-25"
+    ],
+    "plannedTss": 1899,
+    "plannedHours": 38.5,
+    "targetTss": 2058,
+    "phases": [],
+    "races": [],
+    "recoveryWeeks": 1,
+    "keySessions": 6,
+    "blockedDays": 0,
+    "short": "January 2027 · 38 h 30"
+   },
+   {
+    "month": "2027-02",
+    "label": "February 2027",
+    "weeks": [
+     "2027-02-01"
+    ],
+    "plannedTss": 283,
+    "plannedHours": 6.5,
+    "targetTss": 317,
+    "phases": [],
+    "races": [],
+    "recoveryWeeks": 1,
+    "keySessions": 0,
+    "blockedDays": 0,
+    "short": "February 2027 · 6 h 30"
+   }
+  ],
+  "notes": [
+   "This week is the Coach tab. The weeks after it are a projection: they assume you ride the plan and update after every ride.",
+   "Readiness, illness, the weather and FTP tests only change a week when it comes.",
+   "No A or B race planned: the next 12 weeks follow the usual build and recovery rhythm."
+  ],
+  "inputs": {
+   "longDay": null,
+   "hoursDefault": null,
+   "hoursWeeks": [],
+   "blocks": [],
+   "easyWeeks": [],
+   "moves": [],
+   "skips": []
+  }
+ },
+ "weeks": [
+  {
+   "mon": "2026-11-16",
+   "label": "16 Nov",
+   "labelLong": "16 November",
+   "partial": true,
+   "hTrain": "1 h 54",
+   "hCommute": "0 min",
+   "sessions": 2,
+   "commutes": 0,
+   "tss": 153,
+   "tssTrain": 153,
+   "tssCommute": 0,
+   "ctl": 60.3,
+   "dCtl": -3.7,
+   "tsb": 13.3,
+   "acwr": 1.01,
+   "core": 0,
+   "low": 0.24739697902918317,
+   "mid": 0.30898958791611675,
+   "high": 0.4436134330547001,
+   "bands": [
+    1687,
+    2107,
+    3025
+   ],
+   "keys": 1,
+   "longest": "1 h 08",
+   "restDays": 3,
+   "monotony": 0.7,
+   "ef": null,
+   "hrv": 62,
+   "rhr": 51,
+   "sleep": 6.8,
+   "grade": "in progress",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "a",
+     "badge": "Fitness −3.7",
+     "text": "fitness dropping (fine if it was a planned recovery week)"
+    },
+    {
+     "level": "g",
+     "badge": "ACWR 1.01",
+     "text": null
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (31% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 6.8 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 62 ms",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (31% in Z3); fitness dropping (fine if it was a planned recovery week).",
+   "chips": []
+  },
+  {
+   "mon": "2026-11-09",
+   "label": "9 Nov",
+   "labelLong": "9 November",
+   "partial": false,
+   "hTrain": "3 h 29",
+   "hCommute": "0 min",
+   "sessions": 3,
+   "commutes": 0,
+   "tss": 316,
+   "tssTrain": 316,
+   "tssCommute": 0,
+   "ctl": 64.1,
+   "dCtl": -3.1,
+   "tsb": 1,
+   "acwr": 0.75,
+   "core": 0,
+   "low": 0.17897002551020408,
+   "mid": 0.2674585459183674,
+   "high": 0.5535714285714286,
+   "bands": [
+    2245,
+    3355,
+    6944
+   ],
+   "keys": 3,
+   "longest": "1 h 22",
+   "restDays": 4,
+   "monotony": 0.8,
+   "ef": 1.24,
+   "hrv": 66,
+   "rhr": 52,
+   "sleep": 7,
+   "grade": "B",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "a",
+     "badge": "Fitness −3.1",
+     "text": "fitness dropping (fine if it was a planned recovery week)"
+    },
+    {
+     "level": "a",
+     "badge": "ACWR 0.75",
+     "text": "load well below your recent level"
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (27% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 7.0 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 66 ms",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "3 key",
+     "text": null
+    },
+    {
+     "level": "a",
+     "badge": "Long 1 h 22",
+     "text": "no long ride of 2 h or more"
+    },
+    {
+     "level": "a",
+     "badge": "No core",
+     "text": "no core or strength session"
+    },
+    {
+     "level": "g",
+     "badge": "4 rest",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Monotony 0.8",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (27% in Z3); fitness dropping (fine if it was a planned recovery week); load well below your recent level.",
+   "chips": [
+    "Fitness −3",
+    "Light week",
+    "No 2 h ride"
+   ]
+  },
+  {
+   "mon": "2026-11-02",
+   "label": "2 Nov",
+   "labelLong": "2 November",
+   "partial": false,
+   "hTrain": "4 h 40",
+   "hCommute": "0 min",
+   "sessions": 3,
+   "commutes": 0,
+   "tss": 378,
+   "tssTrain": 378,
+   "tssCommute": 0,
+   "ctl": 67.2,
+   "dCtl": -1.9,
+   "tsb": -7.5,
+   "acwr": 0.86,
+   "core": 0,
+   "low": 0.23631603998096146,
+   "mid": 0.3012851023322228,
+   "high": 0.4623988576868158,
+   "bands": [
+    3972,
+    5064,
+    7772
+   ],
+   "keys": 2,
+   "longest": "2 h 31",
+   "restDays": 4,
+   "monotony": 0.8,
+   "ef": 1.14,
+   "hrv": 65,
+   "rhr": 49,
+   "sleep": 7.3,
+   "grade": "B",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "n",
+     "badge": "Fitness −1.9",
+     "text": "load held steady"
+    },
+    {
+     "level": "g",
+     "badge": "ACWR 0.86",
+     "text": null
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (30% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 7.3 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 65 ms",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "2 key",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Long 2 h 31",
+     "text": null
+    },
+    {
+     "level": "a",
+     "badge": "No core",
+     "text": "no core or strength session"
+    },
+    {
+     "level": "g",
+     "badge": "4 rest",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Monotony 0.8",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (30% in Z3); no core or strength session.",
+   "chips": []
+  },
+  {
+   "mon": "2026-10-26",
+   "label": "26 Oct",
+   "labelLong": "26 October",
+   "partial": false,
+   "hTrain": "6 h 19",
+   "hCommute": "0 min",
+   "sessions": 4,
+   "commutes": 0,
+   "tss": 499,
+   "tssTrain": 499,
+   "tssCommute": 0,
+   "ctl": 69,
+   "dCtl": 0.8,
+   "tsb": -10.9,
+   "acwr": 1.16,
+   "core": 0,
+   "low": 0.2702690819556806,
+   "mid": 0.3200844178684488,
+   "high": 0.40964650017587056,
+   "bands": [
+    6147,
+    7280,
+    9317
+   ],
+   "keys": 3,
+   "longest": "2 h 40",
+   "restDays": 3,
+   "monotony": 1,
+   "ef": 1.11,
+   "hrv": 59,
+   "rhr": 52,
+   "sleep": 7.2,
+   "grade": "B",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "n",
+     "badge": "Fitness +0.8",
+     "text": "load held steady"
+    },
+    {
+     "level": "g",
+     "badge": "ACWR 1.16",
+     "text": null
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (32% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 7.2 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 59 ms",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "3 key",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Long 2 h 40",
+     "text": null
+    },
+    {
+     "level": "a",
+     "badge": "No core",
+     "text": "no core or strength session"
+    },
+    {
+     "level": "g",
+     "badge": "3 rest",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Monotony 1.0",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (32% in Z3); no core or strength session.",
+   "chips": []
+  },
+  {
+   "mon": "2026-10-19",
+   "label": "19 Oct",
+   "labelLong": "19 October",
+   "partial": false,
+   "hTrain": "6 h 14",
+   "hCommute": "0 min",
+   "sessions": 5,
+   "commutes": 0,
+   "tss": 500,
+   "tssTrain": 500,
+   "tssCommute": 0,
+   "ctl": 68.2,
+   "dCtl": 0.8,
+   "tsb": -2.8,
+   "acwr": 1.23,
+   "core": 0,
+   "low": 0.26466654778887305,
+   "mid": 0.3155313837375178,
+   "high": 0.4198020684736091,
+   "bands": [
+    5937,
+    7078,
+    9417
+   ],
+   "keys": 3,
+   "longest": "2 h 24",
+   "restDays": 2,
+   "monotony": 1.2,
+   "ef": 1.13,
+   "hrv": 64,
+   "rhr": 50,
+   "sleep": 6.9,
+   "grade": "B",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "n",
+     "badge": "Fitness +0.8",
+     "text": "load held steady"
+    },
+    {
+     "level": "g",
+     "badge": "ACWR 1.23",
+     "text": null
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (32% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 6.9 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 64 ms",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "3 key",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Long 2 h 24",
+     "text": null
+    },
+    {
+     "level": "a",
+     "badge": "No core",
+     "text": "no core or strength session"
+    },
+    {
+     "level": "g",
+     "badge": "2 rest",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Monotony 1.2",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (32% in Z3); no core or strength session.",
+   "chips": []
+  },
+  {
+   "mon": "2026-10-12",
+   "label": "12 Oct",
+   "labelLong": "12 October",
+   "partial": false,
+   "hTrain": "4 h 38",
+   "hCommute": "0 min",
+   "sessions": 4,
+   "commutes": 0,
+   "tss": 372,
+   "tssTrain": 372,
+   "tssCommute": 0,
+   "ctl": 67.5,
+   "dCtl": -2.4,
+   "tsb": 6.6,
+   "acwr": 0.91,
+   "core": 0,
+   "low": 0.28532088122605365,
+   "mid": 0.30352011494252873,
+   "high": 0.4111590038314176,
+   "bands": [
+    4766,
+    5070,
+    6868
+   ],
+   "keys": 3,
+   "longest": "1 h 42",
+   "restDays": 3,
+   "monotony": 1.1,
+   "ef": 1.16,
+   "hrv": 59,
+   "rhr": 51,
+   "sleep": 7.1,
+   "grade": "B",
+   "gradeLevel": "n",
+   "flags": [
+    {
+     "level": "a",
+     "badge": "Fitness −2.4",
+     "text": "fitness dropping (fine if it was a planned recovery week)"
+    },
+    {
+     "level": "g",
+     "badge": "ACWR 0.91",
+     "text": null
+    },
+    {
+     "level": "r",
+     "badge": "Grey zone",
+     "text": "too much grey-zone riding (30% in Z3)"
+    },
+    {
+     "level": "g",
+     "badge": "Sleep 7.1 h",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "HRV 59 ms",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "3 key",
+     "text": null
+    },
+    {
+     "level": "a",
+     "badge": "Long 1 h 42",
+     "text": "no long ride of 2 h or more"
+    },
+    {
+     "level": "a",
+     "badge": "No core",
+     "text": "no core or strength session"
+    },
+    {
+     "level": "g",
+     "badge": "3 rest",
+     "text": null
+    },
+    {
+     "level": "g",
+     "badge": "Monotony 1.1",
+     "text": null
+    }
+   ],
+   "text": "Too much grey-zone riding (30% in Z3); fitness dropping (fine if it was a planned recovery week); no long ride of 2 h or more.",
+   "chips": [
+    "Grey zone 30%",
+    "Fitness −2",
+    "No 2 h ride",
+    "No core"
+   ]
+  }
+ ],
+ "chart": [
+  {
+   "mon": "2026-10-12",
+   "label": "12 Oct",
+   "train": 372,
+   "commute": 0,
+   "ctl": 67.5,
+   "tsb": 6.6
+  },
+  {
+   "mon": "2026-10-19",
+   "label": "19 Oct",
+   "train": 500,
+   "commute": 0,
+   "ctl": 68.2,
+   "tsb": -2.8
+  },
+  {
+   "mon": "2026-10-26",
+   "label": "26 Oct",
+   "train": 499,
+   "commute": 0,
+   "ctl": 69,
+   "tsb": -10.9
+  },
+  {
+   "mon": "2026-11-02",
+   "label": "2 Nov",
+   "train": 378,
+   "commute": 0,
+   "ctl": 67.2,
+   "tsb": -7.5
+  },
+  {
+   "mon": "2026-11-09",
+   "label": "9 Nov",
+   "train": 316,
+   "commute": 0,
+   "ctl": 64.1,
+   "tsb": 1
+  },
+  {
+   "mon": "2026-11-16",
+   "label": "16 Nov (now)",
+   "train": 153,
+   "commute": 0,
+   "ctl": 60.3,
+   "tsb": 13.3
+  }
+ ],
+ "activityWeeks": [
+  {
+   "mon": "2026-11-16",
+   "label": "Week of 16 November (current)",
+   "summary": "2 sessions · 1 h 54 · TSS 153",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000214,
+     "name": "Zwift session 214",
+     "sport": "VirtualRide",
+     "date": "2026-11-19",
+     "dayLabel": "Thu 19 Nov",
+     "time": "09:09",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "17 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 08 · 38.9 km · 34.1 km/h",
+     "line2": "NP 201 W · avg 184 W · IF 0.95 · VI 1.09 · TSS 104",
+     "line3": "HR 163 (84%) · EF 1.24 · 82 rpm · RE 126.3",
+     "tss": 104,
+     "dur": "1 h 08",
+     "compliance": {
+      "id": 9000000214,
+      "status": "completed",
+      "label": "Completed",
+      "level": "g",
+      "score": 95,
+      "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+      "short": "68 of 75 min, hard · no power for interval check",
+      "method": "summary",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "key": true,
+      "date": "2026-11-19",
+      "plannedDate": "2026-11-19",
+      "dayLabel": "Thu 19 Nov"
+     },
+     "zones": [
+      11,
+      635,
+      944,
+      1509,
+      952,
+      53,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000213,
+     "name": "Zwift session 213",
+     "sport": "VirtualRide",
+     "date": "2026-11-17",
+     "dayLabel": "Tue 17 Nov",
+     "time": "10:36",
+     "kind": "training",
+     "type": "Tempo",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Tempo ride (IF 0.80): this is the grey zone. Make it either truly easy or a structured interval session."
+      }
+     ],
+     "line1": "45 min · 24.5 km · 32.5 km/h",
+     "line2": "NP 169 W · avg 154 W · IF 0.80 · VI 1.10 · TSS 49",
+     "line3": "HR 157 (81%) · EF 1.08 · 90 rpm · RE 88",
+     "tss": 49,
+     "dur": "45 min",
+     "compliance": {
+      "id": 9000000213,
+      "status": "tooeasy",
+      "label": "Too easy",
+      "level": "a",
+      "score": 36,
+      "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
+      "short": "45 of 75 min · too easy for threshold",
+      "method": "summary",
+      "code": "THR",
+      "name": "Threshold intervals",
+      "key": true,
+      "date": "2026-11-17",
+      "plannedDate": "2026-11-17",
+      "dayLabel": "Tue 17 Nov"
+     },
+     "zones": [
+      104,
+      937,
+      1163,
+      508,
+      3,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  },
+  {
+   "mon": "2026-11-09",
+   "label": "Week of 9 November",
+   "summary": "3 sessions · 3 h 29 · TSS 316",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000212,
+     "name": "Zwift session 212",
+     "sport": "VirtualRide",
+     "date": "2026-11-15",
+     "dayLabel": "Sun 15 Nov",
+     "time": "15:30",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "40 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 19 · 46.3 km · 35.2 km/h",
+     "line2": "NP 223 W · avg 203 W · IF 1.06 · VI 1.10 · TSS 147",
+     "line3": "HR 169 (87%) · EF 1.32 · 83 rpm · RE 150.3",
+     "tss": 147,
+     "dur": "1 h 19",
+     "compliance": {
+      "id": 9000000212,
+      "status": "toohard",
+      "label": "Too hard",
+      "level": "r",
+      "score": 33,
+      "line": "Planned endurance (120 min, easy), but the intensity factor was 1.06 while easy rides stay below 0.80. Keep it truly easy.",
+      "short": "IF 1.06 · easy rides stay under 0.80",
+      "method": "summary",
+      "code": "END",
+      "name": "Endurance",
+      "key": false,
+      "date": "2026-11-15",
+      "plannedDate": "2026-11-15",
+      "dayLabel": "Sun 15 Nov"
+     },
+     "zones": [
+      1,
+      298,
+      876,
+      1180,
+      1634,
+      755,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000211,
+     "name": "Zwift session 211",
+     "sport": "VirtualRide",
+     "date": "2026-11-14",
+     "dayLabel": "Sat 14 Nov",
+     "time": "13:21",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "56 min in Z3–Z4 (27 min at threshold) at IF 0.85: solid quality session."
+      }
+     ],
+     "line1": "1 h 22 · 44.8 km · 33.0 km/h",
+     "line2": "NP 179 W · avg 164 W · IF 0.85 · VI 1.09 · TSS 98",
+     "line3": "HR 154 (79%) · EF 1.16 · 84 rpm · RE 131.5",
+     "tss": 98,
+     "dur": "1 h 22",
+     "compliance": {
+      "id": 9000000211,
+      "status": "completed",
+      "label": "Completed",
+      "level": "g",
+      "score": 100,
+      "line": "82 min (planned 65), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
+      "short": "82 min (planned 65), hard · no power for interval check",
+      "method": "summary",
+      "code": "VO2",
+      "name": "VO2max intervals",
+      "key": true,
+      "date": "2026-11-14",
+      "plannedDate": "2026-11-14",
+      "dayLabel": "Sat 14 Nov"
+     },
+     "zones": [
+      106,
+      1351,
+      1707,
+      1639,
+      92,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000210,
+     "name": "Synthetic ride 210",
+     "sport": "Ride",
+     "date": "2026-11-10",
+     "dayLabel": "Tue 10 Nov",
+     "time": "09:16",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "31 min in Z3–Z4 (18 min at threshold) at IF 0.94: solid quality session."
+      }
+     ],
+     "line1": "48 min · 23.2 km · 286 m · 28.8 km/h",
+     "line2": "NP 198 W · avg 181 W · IF 0.94 · VI 1.09 · TSS 71",
+     "line3": "HR 159 (82%) · EF 1.24 · 91 rpm · RE 100.1",
+     "tss": 71,
+     "dur": "48 min",
+     "zones": [
+      8,
+      481,
+      772,
+      1068,
+      558,
+      18,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  },
+  {
+   "mon": "2026-11-02",
+   "label": "Week of 2 November",
+   "summary": "3 sessions · 4 h 40 · TSS 378",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000209,
+     "name": "Synthetic ride 209",
+     "sport": "Ride",
+     "date": "2026-11-08",
+     "dayLabel": "Sun 8 Nov",
+     "time": "15:16",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "105 min in Z3–Z4 (58 min at threshold) at IF 0.88: solid quality session."
+      },
+      {
+       "level": "n",
+       "text": "Big day: TSS 193 is 3.0× your daily fitness load. Plan an easy day after."
+      }
+     ],
+     "line1": "2 h 31 · 74.4 km · 1314 m · 29.5 km/h",
+     "line2": "NP 185 W · avg 169 W · IF 0.88 · VI 1.09 · TSS 193",
+     "line3": "HR 160 (82%) · EF 1.16 · 85 rpm · RE 214.9",
+     "tss": 193,
+     "dur": "2 h 31",
+     "zones": [
+      116,
+      2237,
+      2810,
+      3483,
+      421,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000208,
+     "name": "Zwift session 208",
+     "sport": "VirtualRide",
+     "date": "2026-11-07",
+     "dayLabel": "Sat 7 Nov",
+     "time": "11:45",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "27 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 15 · 43.1 km · 34.5 km/h",
+     "line2": "NP 210 W · avg 191 W · IF 0.99 · VI 1.10 · TSS 124",
+     "line3": "HR 161 (83%) · EF 1.30 · 90 rpm · RE 138.3",
+     "tss": 124,
+     "dur": "1 h 15",
+     "zones": [
+      8,
+      496,
+      986,
+      1399,
+      1431,
+      179,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000207,
+     "name": "Synthetic ride 207",
+     "sport": "Ride",
+     "date": "2026-11-05",
+     "dayLabel": "Thu 5 Nov",
+     "time": "10:41",
+     "kind": "training",
+     "type": "Tempo",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Tempo ride (IF 0.82): this is the grey zone. Make it either truly easy or a structured interval session."
+      },
+      {
+       "level": "g",
+       "text": "Efficiency factor 1.13, +7% vs your 6-week outdoor steady-ride norm: aerobic fitness showing."
+      }
+     ],
+     "line1": "54 min · 26.9 km · 333 m · 29.8 km/h",
+     "line2": "NP 174 W · avg 159 W · IF 0.82 · VI 1.09 · TSS 61",
+     "line3": "HR 154 (79%) · EF 1.13 · 91 rpm · RE 98.9",
+     "tss": 61,
+     "dur": "54 min",
+     "zones": [
+      106,
+      1009,
+      1268,
+      839,
+      20,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  },
+  {
+   "mon": "2026-10-26",
+   "label": "Week of 26 October",
+   "summary": "4 sessions · 6 h 19 · TSS 499",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000206,
+     "name": "Synthetic ride 206",
+     "sport": "Ride",
+     "date": "2026-11-01",
+     "dayLabel": "Sun 1 Nov",
+     "time": "07:24",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "112 min in Z3–Z4 (62 min at threshold) at IF 0.88: solid quality session."
+      },
+      {
+       "level": "n",
+       "text": "Big day: TSS 209 is 3.2× your daily fitness load. Plan an easy day after."
+      }
+     ],
+     "line1": "2 h 40 · 84.6 km · 1357 m · 31.6 km/h",
+     "line2": "NP 186 W · avg 170 W · IF 0.88 · VI 1.09 · TSS 209",
+     "line3": "HR 160 (82%) · EF 1.16 · 85 rpm · RE 227.5",
+     "tss": 209,
+     "dur": "2 h 40",
+     "zones": [
+      111,
+      2224,
+      2975,
+      3732,
+      583,
+      3,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000205,
+     "name": "Synthetic ride 205",
+     "sport": "Ride",
+     "date": "2026-10-31",
+     "dayLabel": "Sat 31 Oct",
+     "time": "11:40",
+     "kind": "training",
+     "type": "Tempo",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Tempo ride (IF 0.77): this is the grey zone. Make it either truly easy or a structured interval session."
+      }
+     ],
+     "line1": "1 h 46 · 55.3 km · 524 m · 31.4 km/h",
+     "line2": "NP 162 W · avg 148 W · IF 0.77 · VI 1.09 · TSS 104",
+     "line3": "HR 154 (79%) · EF 1.05 · 84 rpm · RE 147.4",
+     "tss": 104,
+     "dur": "1 h 46",
+     "zones": [
+      415,
+      2565,
+      2818,
+      545,
+      0,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000204,
+     "name": "Zwift session 204",
+     "sport": "VirtualRide",
+     "date": "2026-10-29",
+     "dayLabel": "Thu 29 Oct",
+     "time": "15:41",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "13 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 02 · 34.8 km · 34.0 km/h",
+     "line2": "NP 199 W · avg 181 W · IF 0.94 · VI 1.10 · TSS 91",
+     "line3": "HR 159 (82%) · EF 1.25 · 86 rpm · RE 116.5",
+     "tss": 91,
+     "dur": "1 h 02",
+     "zones": [
+      13,
+      613,
+      930,
+      1384,
+      725,
+      26,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000203,
+     "name": "Zwift session 203",
+     "sport": "VirtualRide",
+     "date": "2026-10-27",
+     "dayLabel": "Tue 27 Oct",
+     "time": "08:00",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "26 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "51 min · 30.1 km · 35.1 km/h",
+     "line2": "NP 223 W · avg 203 W · IF 1.06 · VI 1.10 · TSS 96",
+     "line3": "HR 164 (84%) · EF 1.36 · 88 rpm · RE 111.5",
+     "tss": 96,
+     "dur": "51 min",
+     "zones": [
+      0,
+      206,
+      557,
+      773,
+      1061,
+      485,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  },
+  {
+   "mon": "2026-10-19",
+   "label": "Week of 19 October",
+   "summary": "5 sessions · 6 h 14 · TSS 500",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000202,
+     "name": "Zwift session 202",
+     "sport": "VirtualRide",
+     "date": "2026-10-25",
+     "dayLabel": "Sun 25 Oct",
+     "time": "07:34",
+     "kind": "training",
+     "type": "Tempo",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Tempo ride (IF 0.80): this is the grey zone. Make it either truly easy or a structured interval session."
+      }
+     ],
+     "line1": "52 min · 27.9 km · 32.4 km/h",
+     "line2": "NP 168 W · avg 153 W · IF 0.80 · VI 1.10 · TSS 55",
+     "line3": "HR 153 (79%) · EF 1.10 · 83 rpm · RE 94.2",
+     "tss": 55,
+     "dur": "52 min",
+     "zones": [
+      148,
+      1098,
+      1325,
+      522,
+      3,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000201,
+     "name": "Synthetic ride 201",
+     "sport": "Ride",
+     "date": "2026-10-24",
+     "dayLabel": "Sat 24 Oct",
+     "time": "16:59",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "96 min in Z3–Z4 (46 min at threshold) at IF 0.84: solid quality session."
+      },
+      {
+       "level": "n",
+       "text": "Big day: TSS 171 is 2.6× your daily fitness load. Plan an easy day after."
+      }
+     ],
+     "line1": "2 h 24 · 79.8 km · 640 m · 33.4 km/h",
+     "line2": "NP 178 W · avg 163 W · IF 0.84 · VI 1.09 · TSS 171",
+     "line3": "HR 158 (82%) · EF 1.13 · 92 rpm · RE 200.3",
+     "tss": 171,
+     "dur": "2 h 24",
+     "zones": [
+      199,
+      2504,
+      2986,
+      2773,
+      149,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000200,
+     "name": "Zwift session 200",
+     "sport": "VirtualRide",
+     "date": "2026-10-22",
+     "dayLabel": "Thu 22 Oct",
+     "time": "07:41",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "40 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 17 · 45.6 km · 35.3 km/h",
+     "line2": "NP 226 W · avg 206 W · IF 1.07 · VI 1.10 · TSS 148",
+     "line3": "HR 167 (86%) · EF 1.35 · 91 rpm · RE 149.4",
+     "tss": 148,
+     "dur": "1 h 17",
+     "zones": [
+      0,
+      274,
+      785,
+      1163,
+      1487,
+      938,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000199,
+     "name": "Zwift session 199",
+     "sport": "VirtualRide",
+     "date": "2026-10-21",
+     "dayLabel": "Wed 21 Oct",
+     "time": "09:55",
+     "kind": "training",
+     "type": "Tempo",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Tempo ride (IF 0.83): this is the grey zone. Make it either truly easy or a structured interval session."
+      }
+     ],
+     "line1": "51 min · 27.8 km · 32.7 km/h",
+     "line2": "NP 174 W · avg 158 W · IF 0.83 · VI 1.10 · TSS 58",
+     "line3": "HR 154 (79%) · EF 1.13 · 91 rpm · RE 95.3",
+     "tss": 58,
+     "dur": "51 min",
+     "zones": [
+      85,
+      947,
+      1187,
+      817,
+      22,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000198,
+     "name": "Zwift session 198",
+     "sport": "VirtualRide",
+     "date": "2026-10-20",
+     "dayLabel": "Tue 20 Oct",
+     "time": "14:10",
+     "kind": "training",
+     "type": "Threshold / sweet spot",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "34 min in Z3–Z4 (21 min at threshold) at IF 0.90: solid quality session."
+      }
+     ],
+     "line1": "50 min · 28.1 km · 33.5 km/h",
+     "line2": "NP 190 W · avg 173 W · IF 0.90 · VI 1.10 · TSS 69",
+     "line3": "HR 156 (81%) · EF 1.22 · 91 rpm · RE 99.8",
+     "tss": 69,
+     "dur": "50 min",
+     "zones": [
+      34,
+      648,
+      795,
+      1263,
+      276,
+      4,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  },
+  {
+   "mon": "2026-10-12",
+   "label": "Week of 12 October",
+   "summary": "4 sessions · 4 h 38 · TSS 372",
+   "commuteSummary": null,
+   "acts": [
+    {
+     "id": 9000000197,
+     "name": "Zwift session 197",
+     "sport": "VirtualRide",
+     "date": "2026-10-18",
+     "dayLabel": "Sun 18 Oct",
+     "time": "15:14",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "12 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "57 min · 32.4 km · 34.0 km/h",
+     "line2": "NP 199 W · avg 182 W · IF 0.95 · VI 1.10 · TSS 85",
+     "line3": "HR 160 (83%) · EF 1.24 · 92 rpm · RE 111.2",
+     "tss": 85,
+     "dur": "57 min",
+     "zones": [
+      10,
+      571,
+      859,
+      1257,
+      700,
+      31,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000196,
+     "name": "Synthetic ride 196",
+     "sport": "Ride",
+     "date": "2026-10-17",
+     "dayLabel": "Sat 17 Oct",
+     "time": "07:01",
+     "kind": "training",
+     "type": "Endurance",
+     "key": false,
+     "verdict": [
+      {
+       "level": "a",
+       "text": "Drifted into the grey zone: 47% in Z3–Z4. Keep endurance rides under 158 W."
+      }
+     ],
+     "line1": "1 h 42 · 50.4 km · 633 m · 29.7 km/h",
+     "line2": "NP 157 W · avg 144 W · IF 0.75 · VI 1.09 · TSS 95",
+     "line3": "HR 149 (77%) · EF 1.06 · 90 rpm · RE 140.4",
+     "tss": 95,
+     "dur": "1 h 42",
+     "zones": [
+      539,
+      2698,
+      2626,
+      249,
+      0,
+      0,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000195,
+     "name": "Zwift session 195",
+     "sport": "VirtualRide",
+     "date": "2026-10-15",
+     "dayLabel": "Thu 15 Oct",
+     "time": "13:26",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "15 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "51 min · 29.1 km · 34.2 km/h",
+     "line2": "NP 205 W · avg 187 W · IF 0.97 · VI 1.10 · TSS 81",
+     "line3": "HR 161 (83%) · EF 1.27 · 89 rpm · RE 105.3",
+     "tss": 81,
+     "dur": "51 min",
+     "zones": [
+      5,
+      422,
+      698,
+      1052,
+      819,
+      62,
+      0
+     ],
+     "zoneKind": "power"
+    },
+    {
+     "id": 9000000194,
+     "name": "Synthetic ride 194",
+     "sport": "Ride",
+     "date": "2026-10-14",
+     "dayLabel": "Wed 14 Oct",
+     "time": "12:46",
+     "kind": "training",
+     "type": "VO2max / intervals",
+     "key": true,
+     "verdict": [
+      {
+       "level": "g",
+       "text": "23 min in Z5+: a real VO2max stimulus."
+      }
+     ],
+     "line1": "1 h 08 · 34.1 km · 458 m · 29.9 km/h",
+     "line2": "NP 208 W · avg 189 W · IF 0.99 · VI 1.10 · TSS 111",
+     "line3": "HR 164 (85%) · EF 1.27 · 84 rpm · RE 128.9",
+     "tss": 111,
+     "dur": "1 h 08",
+     "zones": [
+      6,
+      515,
+      887,
+      1342,
+      1223,
+      133,
+      0
+     ],
+     "zoneKind": "power"
+    }
+   ]
+  }
+ ],
+ "compliance": {
+  "days": 10,
+  "sessions": [
+   {
+    "id": 9000000214,
+    "status": "completed",
+    "label": "Completed",
+    "level": "g",
+    "score": 95,
+    "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+    "short": "68 of 75 min, hard · no power for interval check",
+    "method": "summary",
+    "code": "THR",
+    "name": "Threshold intervals",
+    "key": true,
+    "date": "2026-11-19",
+    "plannedDate": "2026-11-19",
+    "dayLabel": "Thu 19 Nov"
+   },
+   {
+    "id": 9000000213,
+    "status": "tooeasy",
+    "label": "Too easy",
+    "level": "a",
+    "score": 36,
+    "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
+    "short": "45 of 75 min · too easy for threshold",
+    "method": "summary",
+    "code": "THR",
+    "name": "Threshold intervals",
+    "key": true,
+    "date": "2026-11-17",
+    "plannedDate": "2026-11-17",
+    "dayLabel": "Tue 17 Nov"
+   },
+   {
+    "id": 9000000212,
+    "status": "toohard",
+    "label": "Too hard",
+    "level": "r",
+    "score": 33,
+    "line": "Planned endurance (120 min, easy), but the intensity factor was 1.06 while easy rides stay below 0.80. Keep it truly easy.",
+    "short": "IF 1.06 · easy rides stay under 0.80",
+    "method": "summary",
+    "code": "END",
+    "name": "Endurance",
+    "key": false,
+    "date": "2026-11-15",
+    "plannedDate": "2026-11-15",
+    "dayLabel": "Sun 15 Nov"
+   },
+   {
+    "id": 9000000211,
+    "status": "completed",
+    "label": "Completed",
+    "level": "g",
+    "score": 100,
+    "line": "82 min (planned 65), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
+    "short": "82 min (planned 65), hard · no power for interval check",
+    "method": "summary",
+    "code": "VO2",
+    "name": "VO2max intervals",
+    "key": true,
+    "date": "2026-11-14",
+    "plannedDate": "2026-11-14",
+    "dayLabel": "Sat 14 Nov"
+   }
+  ],
+  "keyTotal": 3,
+  "keyCompleted": 2
+ },
+ "readiness": {
+  "hasData": true,
+  "level": "a",
+  "label": "Take it a bit easier",
+  "summary": "Sleep last night 6.4 h (7-day average 6.8 h).",
+  "items": [
+   {
+    "key": "hrv7",
+    "label": "HRV, 7-day average",
+    "value": "66 ms",
+    "level": "g",
+    "detail": "your normal range is 56–64 ms"
+   },
+   {
+    "key": "hrv",
+    "label": "HRV today",
+    "value": "66 ms",
+    "level": "g",
+    "detail": "normal"
+   },
+   {
+    "key": "rhr",
+    "label": "Resting heart rate",
+    "value": "54 bpm",
+    "level": "g",
+    "detail": "+2 vs your 51 bpm baseline"
+   },
+   {
+    "key": "sleep",
+    "label": "Sleep last night",
+    "value": "6.4 h",
+    "level": "a",
+    "detail": "7-day average 6.8 h"
+   }
+  ],
+  "confidence": "medium",
+  "confidenceNote": "daytime HRV spot samples only, which are noisy",
+  "strain": false,
+  "hrvMethod": "spot",
+  "score": 69,
+  "raw": 79,
+  "band": "a",
+  "bandLabel": "Ease off",
+  "approx": false,
+  "contributors": [
+   {
+    "key": "hrv7",
+    "label": "HRV, 7-day average",
+    "value": "66 ms",
+    "detail": "Above your normal 56–64 ms this week.",
+    "normal": "56–64 ms",
+    "level": "g",
+    "score": 100,
+    "weight": 0.35
+   },
+   {
+    "key": "hrv",
+    "label": "HRV today",
+    "value": "66 ms",
+    "detail": "Normal for a single reading (53–69 ms).",
+    "normal": "53–69 ms",
+    "level": "g",
+    "score": 96,
+    "weight": 0.2
+   },
+   {
+    "key": "rhr",
+    "label": "Resting heart rate",
+    "value": "54 bpm",
+    "detail": "+2 bpm vs your usual 51 bpm.",
+    "normal": "up to 53 bpm",
+    "level": "g",
+    "score": 73,
+    "weight": 0.2
+   },
+   {
+    "key": "sleep",
+    "label": "Sleep last night",
+    "value": "6.4 h",
+    "detail": "Short night. 7-day average 6.8 h.",
+    "normal": "6.9–7.6 h",
+    "level": "a",
+    "score": 68,
+    "weight": 0.25
+   }
+  ],
+  "history": [
+   {
+    "date": "2026-11-07",
+    "score": 81,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-08",
+    "score": 88,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-09",
+    "score": 85,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-10",
+    "score": 76,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-11",
+    "score": 77,
+    "band": "g",
+    "approx": true
+   },
+   {
+    "date": "2026-11-12",
+    "score": 82,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-13",
+    "score": 84,
+    "band": "g",
+    "approx": true
+   },
+   {
+    "date": "2026-11-14",
+    "score": 85,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-15",
+    "score": 83,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-16",
+    "score": 79,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-17",
+    "score": 87,
+    "band": "g",
+    "approx": true
+   },
+   {
+    "date": "2026-11-18",
+    "score": 82,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-19",
+    "score": 93,
+    "band": "g"
+   },
+   {
+    "date": "2026-11-20",
+    "score": 69,
+    "band": "a"
+   }
+  ]
+ },
+ "scores": {
+  "sleep": {
+   "score": 77,
+   "label": "Good",
+   "confidence": "medium",
+   "confidenceNote": "no sleep stages",
+   "drivers": [
+    {
+     "name": "Duration",
+     "value": "6.4 h",
+     "effect": "neutral",
+     "text": "6.4 h of your 7.3 h need (more after yesterday's training).",
+     "score": 70
+    },
+    {
+     "name": "Sleep debt",
+     "value": "1.3 h",
+     "effect": "positive",
+     "text": "1.3 h short of your need over the last 7 nights.",
+     "score": 90
+    }
+   ],
+   "text": "Good: 6.4 h of your 7.3 h need (more after yesterday's training).",
+   "need": 7.3,
+   "hours": 6.4
+  },
+  "strain": {
+   "score": 0,
+   "label": "Light",
+   "confidence": "high",
+   "drivers": [
+    {
+     "name": "Training",
+     "value": "0 TSS",
+     "effect": "neutral",
+     "text": "No training recorded today.",
+     "score": 0
+    },
+    {
+     "name": "Untracked activity",
+     "value": "11,243 steps",
+     "effect": "neutral",
+     "text": "Steps close to your usual 9,283 a day.",
+     "score": 0
+    }
+   ],
+   "text": "Target for today: 13–20.",
+   "target": {
+    "low": 13,
+    "high": 20,
+    "why": "planned session"
+   },
+   "load": 0
+  },
+  "stress": {
+   "score": 23,
+   "label": "Low",
+   "confidence": "medium",
+   "drivers": [
+    {
+     "name": "Daytime HRV",
+     "value": "66 ms",
+     "effect": "positive",
+     "score": 23,
+     "text": "Close to your usual 61 ms."
+    }
+   ],
+   "text": "Your body looks calm today."
+  },
+  "energy": {
+   "score": 38,
+   "label": "Low",
+   "confidence": "medium",
+   "drivers": [
+    {
+     "name": "Recovery",
+     "value": "73",
+     "effect": "neutral",
+     "score": 73,
+     "text": "Started the day at 73 from readiness and sleep."
+    },
+    {
+     "name": "Day so far",
+     "value": "−35",
+     "effect": "neutral",
+     "score": 35,
+     "text": "14.0 h awake since 07:00."
+    }
+   ],
+   "text": "Running low: keep the rest of the day easy.",
+   "at": "21:00"
+  }
+ },
+ "glance": {
+  "week": {
+   "pct": 27,
+   "plannedPct": 70,
+   "done": 153,
+   "target": 574,
+   "expected": 401,
+   "keyDone": 1,
+   "keyPlanned": 3
+  },
+  "form": {
+   "tsb": 13,
+   "zone": "fresh",
+   "label": "Fresh",
+   "ctl": 60,
+   "ctlDelta7": -0.9
+  }
+ },
+ "commuteCount": 0,
+ "trends": {
+  "asOf": "2026-11-20",
+  "hasData": true,
+  "level": "g",
+  "summary": "No recovery marker is moving significantly: your trends are steady.",
+  "warning": null,
+  "metrics": [
+   {
+    "key": "hrv",
+    "label": "HRV",
+    "unit": "ms",
+    "dec": 0,
+    "chart": "hrv",
+    "status": "ok",
+    "dir": "flat",
+    "level": "n",
+    "value": 65.8,
+    "valueText": "66 ms",
+    "changeText": "steady",
+    "short": {
+     "a": 65.8,
+     "b": 62.3,
+     "dir": "flat",
+     "delta": 3.5,
+     "pct": 5.6
+    },
+    "long": {
+     "a": 62.3,
+     "b": 60.7,
+     "dir": "flat",
+     "delta": 1.6,
+     "pct": 2.7
+    },
+    "band": {
+     "lo": 56.4,
+     "hi": 64.5,
+     "mid": 60.3
+    },
+    "lastYear": null,
+    "spark": [
+     61.2,
+     61.1,
+     61.6,
+     61.3,
+     58.9,
+     60.9,
+     59.8,
+     63.8,
+     63.2,
+     61.8,
+     58.5,
+     58.9,
+     58.9,
+     57.7,
+     56.6,
+     56.8,
+     57.4,
+     61.7,
+     60.9,
+     59.8,
+     61.1,
+     63.6,
+     61.4,
+     60.7,
+     58.1,
+     57.2,
+     56.9,
+     57.6,
+     56,
+     57.4,
+     59,
+     61.6,
+     64,
+     65.5,
+     64.4,
+     63.6,
+     65.3,
+     59.5,
+     59.1,
+     59.8,
+     58.8,
+     58.5,
+     57.3,
+     55.9,
+     60.1,
+     59.6,
+     58.8,
+     60.7,
+     58.9,
+     62.2,
+     59.6,
+     57.3,
+     57.9,
+     57.8,
+     56.6,
+     58.1,
+     58.7,
+     60.9,
+     63,
+     64.6,
+     66.6,
+     66,
+     65.9,
+     64.1,
+     63.2,
+     63.8,
+     63.2,
+     61.1,
+     59.4,
+     59.3,
+     58.8,
+     60.9,
+     61.9,
+     61,
+     60.6,
+     63.9,
+     64.5,
+     64.2,
+     62.7,
+     59.5,
+     58.4,
+     60.8,
+     60.8,
+     61,
+     65.3,
+     64.2,
+     66.9,
+     66,
+     65.7,
+     65.8
+    ],
+    "text": "HRV is steady at 66 ms, a little above your usual range of 56–65 ms, but not a clear change yet.",
+    "yearText": null,
+    "drift": false
+   },
+   {
+    "key": "rhr",
+    "label": "Resting HR",
+    "unit": "bpm",
+    "dec": 0,
+    "chart": "rhr",
+    "status": "ok",
+    "dir": "flat",
+    "level": "n",
+    "value": 51.2,
+    "valueText": "51 bpm",
+    "changeText": "steady",
+    "short": {
+     "a": 51.2,
+     "b": 50.9,
+     "dir": "flat",
+     "delta": 0.3,
+     "pct": 0.6
+    },
+    "long": {
+     "a": 50.9,
+     "b": 51.2,
+     "dir": "flat",
+     "delta": -0.3,
+     "pct": -0.6
+    },
+    "band": {
+     "lo": 49.9,
+     "hi": 52.5,
+     "mid": 51.2
+    },
+    "lastYear": null,
+    "spark": [
+     53.5,
+     53.8,
+     54,
+     53.4,
+     52.7,
+     52.3,
+     52,
+     51.4,
+     50.8,
+     50.9,
+     50.5,
+     50.5,
+     50.1,
+     50.5,
+     49.8,
+     50.7,
+     50.3,
+     50.9,
+     50.9,
+     51.6,
+     51.4,
+     52.9,
+     53.1,
+     52.9,
+     52.8,
+     53.3,
+     53,
+     53.3,
+     52.7,
+     52.1,
+     52.6,
+     52.1,
+     51.9,
+     52.3,
+     51.5,
+     51.7,
+     51.2,
+     50.9,
+     51.7,
+     51.2,
+     50.6,
+     50.9,
+     50.7,
+     51.1,
+     50.7,
+     50.2,
+     50.5,
+     50.4,
+     50.3,
+     49.9,
+     49.7,
+     50.8,
+     50.7,
+     50.7,
+     50.4,
+     50.7,
+     51,
+     51.7,
+     51.5,
+     52.1,
+     51.3,
+     51.5,
+     51.4,
+     50.2,
+     50.2,
+     50.4,
+     50.1,
+     50.5,
+     51.1,
+     50.8,
+     52.3,
+     51.7,
+     51.6,
+     50.4,
+     50.4,
+     49.8,
+     50.3,
+     49.2,
+     49.5,
+     49.8,
+     50.8,
+     51.3,
+     51.3,
+     50.5,
+     51.7,
+     51.7,
+     51.4,
+     51.7,
+     50.7,
+     51.2
+    ],
+    "text": "Resting HR is steady at 51 bpm, inside your usual range of 50–53 bpm.",
+    "yearText": null,
+    "drift": false
+   },
+   {
+    "key": "sleep",
+    "label": "Sleep",
+    "unit": "h",
+    "dec": 1,
+    "chart": "sleep",
+    "status": "ok",
+    "dir": "flat",
+    "level": "n",
+    "value": 6.83,
+    "valueText": "6.8 h",
+    "changeText": "steady",
+    "short": {
+     "a": 6.83,
+     "b": 7.08,
+     "dir": "flat",
+     "delta": -0.24,
+     "pct": -3.5
+    },
+    "long": {
+     "a": 7.08,
+     "b": 7.23,
+     "dir": "flat",
+     "delta": -0.15,
+     "pct": -2.1
+    },
+    "band": {
+     "lo": 6.92,
+     "hi": 7.6,
+     "mid": 7.26
+    },
+    "lastYear": null,
+    "spark": [
+     7.16,
+     7.21,
+     7.17,
+     7.36,
+     7.42,
+     7.36,
+     7.4,
+     7.37,
+     7.32,
+     7.38,
+     7.39,
+     7.41,
+     7.25,
+     7.04,
+     7.15,
+     7.04,
+     7.03,
+     7.09,
+     7.17,
+     7.32,
+     7.33,
+     7.28,
+     7.49,
+     7.5,
+     7.34,
+     7.28,
+     7.31,
+     7.49,
+     7.39,
+     7.26,
+     7.18,
+     7.38,
+     7.36,
+     7.38,
+     7.35,
+     7.61,
+     7.78,
+     8.03,
+     7.95,
+     7.77,
+     7.91,
+     7.87,
+     7.67,
+     7.64,
+     7.4,
+     7.07,
+     7.14,
+     6.89,
+     6.81,
+     6.82,
+     6.82,
+     6.9,
+     7.02,
+     7.11,
+     7.06,
+     7.18,
+     7.11,
+     7.18,
+     7.19,
+     7.38,
+     7.01,
+     7,
+     6.74,
+     6.93,
+     6.75,
+     6.84,
+     6.79,
+     7.12,
+     7.11,
+     7.3,
+     7.17,
+     7.26,
+     7.47,
+     7.53,
+     7.26,
+     7.34,
+     7.2,
+     7.28,
+     7.37,
+     7.07,
+     6.88,
+     7.07,
+     7.07,
+     7.18,
+     6.98,
+     6.84,
+     6.82,
+     6.81,
+     6.92,
+     6.83
+    ],
+    "text": "Sleep is steady at 6.8 h, a little below your usual range of 6.9–7.6 h, but not a clear change yet.",
+    "yearText": null,
+    "drift": false
+   }
+  ]
+ },
+ "zones": {
+  "power": [
+   [
+    "Z1",
+    "< 116"
+   ],
+   [
+    "Z2",
+    "116–158"
+   ],
+   [
+    "Z3",
+    "158–190"
+   ],
+   [
+    "Z4",
+    "190–221"
+   ],
+   [
+    "Z5",
+    "221–253"
+   ],
+   [
+    "Z6",
+    "253–316"
+   ],
+   [
+    "Z7",
+    "> 316"
+   ]
+  ],
+  "hr": [
+   [
+    "Z1",
+    "< 136"
+   ],
+   [
+    "Z2",
+    "136–150"
+   ],
+   [
+    "Z3",
+    "150–160"
+   ],
+   [
+    "Z4",
+    "160–168"
+   ],
+   [
+    "Z5",
+    "> 168"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+// Release = PRODUCTION build (App Store / TestFlight / the phone's real app): unchanged bundle id and name,
+// data from the production Cloudflare Worker. The read key is a secret and is NOT in the repo: PROD_READ_KEY comes from
+// the git-ignored Config/Local.xcconfig (copy Local.xcconfig.example). If it is empty (e.g. CI), the app builds fine but has
+// no default data address and asks for one under Settings -> Advanced (see AppConfig.dataBaseURL).
+// NOTE: in xcconfig files "//" starts a comment, so URLs are written as https:/$()/host.
+
+APP_BUNDLE_SUFFIX =
+APP_DISPLAY_NAME = Health Coach
+HC_ENVIRONMENT = prod
+PRODUCT_BUNDLE_IDENTIFIER = com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)
+
+PROD_READ_KEY =
+DATA_BASE_URL = https:/$()/health-coach-api.post-071.workers.dev/k/$(PROD_READ_KEY)/app/
+
+#include? "Local.xcconfig"
+
+// After the include on purpose: Local.xcconfig holds the dev upload token for Debug, which must never reach a Release build.
+DEV_UPLOAD_TOKEN =

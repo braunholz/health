@@ -1,0 +1,663 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA000040000000000000000A /* HealthDashboardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000023000000000000000A /* HealthDashboardApp.swift */; };
+		AA000041000000000000000A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000024000000000000000A /* ContentView.swift */; };
+		AA000042000000000000000A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000025000000000000000A /* Models.swift */; };
+		AA000043000000000000000A /* DataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000026000000000000000A /* DataStore.swift */; };
+		AA000044000000000000000A /* ActivitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000027000000000000000A /* ActivitiesView.swift */; };
+		AA000045000000000000000A /* ActivityRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000028000000000000000A /* ActivityRowView.swift */; };
+		AA000095000000000000000A /* SleepAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000094000000000000000A /* SleepAnalysis.swift */; };
+		AA000097000000000000000A /* SleepViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000096000000000000000A /* SleepViews.swift */; };
+		AA000046000000000000000A /* HealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000029000000000000000A /* HealthView.swift */; };
+		AA000047000000000000000A /* TrackMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000030000000000000000A /* TrackMapView.swift */; };
+		AA000048000000000000000A /* GearView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000031000000000000000A /* GearView.swift */; };
+		AA000049000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000032000000000000000A /* SettingsView.swift */; };
+		AA0000E1000000000000000A /* HowItWorks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000E2000000000000000A /* HowItWorks.swift */; };
+		AA000050000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA000022000000000000000A /* Assets.xcassets */; };
+		AA000051000000000000000A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000033000000000000000A /* Theme.swift */; };
+		AA0007E1000000000000000A /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0007E2000000000000000A /* Tokens.swift */; };
+		AA000052000000000000000A /* CoachModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000034000000000000000A /* CoachModels.swift */; };
+		AA000053000000000000000A /* CoachEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000035000000000000000A /* CoachEngine.swift */; };
+		AA000054000000000000000A /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000036000000000000000A /* CoachView.swift */; };
+		AA000055000000000000000A /* CoachDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000037000000000000000A /* CoachDetailViews.swift */; };
+		AA000056000000000000000A /* coach_engine.js in Resources */ = {isa = PBXBuildFile; fileRef = AA000038000000000000000A /* coach_engine.js */; };
+		AA000073000000000000000A /* HealthSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000070000000000000000A /* HealthSync.swift */; };
+		AA000074000000000000000A /* HealthIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000071000000000000000A /* HealthIntents.swift */; };
+		AA000075000000000000000A /* Secrets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000072000000000000000A /* Secrets.swift */; };
+		AA000079000000000000000A /* ChartKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000077000000000000000A /* ChartKit.swift */; };
+		AA000080000000000000000A /* Workouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000078000000000000000A /* Workouts.swift */; };
+		AA0009A1000000000000000A /* Terms.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0009A2000000000000000A /* Terms.swift */; };
+		AA000082000000000000000A /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000081000000000000000A /* Feedback.swift */; };
+		AA000103000000000000000A /* SharedBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000101000000000000000A /* SharedBrief.swift */; };
+		AA000104000000000000000A /* BriefScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000102000000000000000A /* BriefScheduler.swift */; };
+		AA000115000000000000000A /* HealthCoachWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000110000000000000000A /* HealthCoachWidget.swift */; };
+		AA000116000000000000000A /* SharedBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000101000000000000000A /* SharedBrief.swift */; };
+		AA000117000000000000000A /* HealthDashboardWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000113000000000000000A /* HealthDashboardWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000302000000000000000A /* CoachHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000301000000000000000A /* CoachHero.swift */; };
+		AA000304000000000000000A /* CoachToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000303000000000000000A /* CoachToday.swift */; };
+		AA000306000000000000000A /* CoachMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000305000000000000000A /* CoachMore.swift */; };
+		BB73000100000000000000A1 /* RaceDaySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB73000200000000000000A2 /* RaceDaySheet.swift */; };
+		AA000308000000000000000A /* CoachSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000307000000000000000A /* CoachSheets.swift */; };
+		AA00030A000000000000000A /* CoachPreviewData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000309000000000000000A /* CoachPreviewData.swift */; };
+		AB590001000000000000000B /* SeasonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590001000000000000000A /* SeasonModels.swift */; };
+		AB590002000000000000000B /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590002000000000000000A /* PlanView.swift */; };
+		AB590003000000000000000B /* PlanWeekSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590003000000000000000A /* PlanWeekSheet.swift */; };
+		AB750001000000000000000B /* CoachChatClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB750001000000000000000A /* CoachChatClient.swift */; };
+		AB500001000000000000000B /* DataExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB500001000000000000000A /* DataExportView.swift */; };
+		AB750002000000000000000B /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB750002000000000000000A /* CoachChatView.swift */; };
+		AB580001000000000000000B /* CoachScoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB580001000000000000000A /* CoachScoresView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA000127000000000000000A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA000001000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA000122000000000000000A;
+			remoteInfo = HealthDashboardWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA000121000000000000000A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA000117000000000000000A /* HealthDashboardWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		AA000090000000000000000A /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		AA000091000000000000000A /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		AA000092000000000000000A /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
+		AA000003000000000000000A /* HealthDashboard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HealthDashboard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA000021000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA000022000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA000023000000000000000A /* HealthDashboardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthDashboardApp.swift; sourceTree = "<group>"; };
+		AA000024000000000000000A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AA000025000000000000000A /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		AA000026000000000000000A /* DataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStore.swift; sourceTree = "<group>"; };
+		AA000027000000000000000A /* ActivitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitiesView.swift; sourceTree = "<group>"; };
+		AA000028000000000000000A /* ActivityRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityRowView.swift; sourceTree = "<group>"; };
+		AA000094000000000000000A /* SleepAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepAnalysis.swift; sourceTree = "<group>"; };
+		AA000096000000000000000A /* SleepViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepViews.swift; sourceTree = "<group>"; };
+		AA000029000000000000000A /* HealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthView.swift; sourceTree = "<group>"; };
+		AA000030000000000000000A /* TrackMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMapView.swift; sourceTree = "<group>"; };
+		AA000031000000000000000A /* GearView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GearView.swift; sourceTree = "<group>"; };
+		AA000032000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AA0000E2000000000000000A /* HowItWorks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HowItWorks.swift; sourceTree = "<group>"; };
+		AA000033000000000000000A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		AA0007E2000000000000000A /* Tokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tokens.swift; sourceTree = "<group>"; };
+		AA000034000000000000000A /* CoachModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachModels.swift; sourceTree = "<group>"; };
+		AA000035000000000000000A /* CoachEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachEngine.swift; sourceTree = "<group>"; };
+		AA000036000000000000000A /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
+		AA000037000000000000000A /* CoachDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachDetailViews.swift; sourceTree = "<group>"; };
+		AA000038000000000000000A /* coach_engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = coach_engine.js; path = ../../coach_engine.js; sourceTree = "<group>"; };
+		AA000070000000000000000A /* HealthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
+		AA000071000000000000000A /* HealthIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthIntents.swift; sourceTree = "<group>"; };
+		AA000072000000000000000A /* Secrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Secrets.swift; sourceTree = "<group>"; };
+		AA000076000000000000000A /* HealthDashboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboard.entitlements; sourceTree = "<group>"; };
+		AA000077000000000000000A /* ChartKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartKit.swift; sourceTree = "<group>"; };
+		AA000078000000000000000A /* Workouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workouts.swift; sourceTree = "<group>"; };
+		AA0002B3000000000000000A /* CheckInParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002B2000000000000000A /* CheckInParser.swift */; };
+		AA0002B5000000000000000A /* CheckInInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002B4000000000000000A /* CheckInInterpreter.swift */; };
+		AA0002B2000000000000000A /* CheckInParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInParser.swift; sourceTree = "<group>"; };
+		AA0002B4000000000000000A /* CheckInInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInInterpreter.swift; sourceTree = "<group>"; };
+		AA0009A2000000000000000A /* Terms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Terms.swift; sourceTree = "<group>"; };
+		AA000081000000000000000A /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
+		AA000101000000000000000A /* SharedBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedBrief.swift; sourceTree = "<group>"; };
+		AA000102000000000000000A /* BriefScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefScheduler.swift; sourceTree = "<group>"; };
+		AA000110000000000000000A /* HealthCoachWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthCoachWidget.swift; sourceTree = "<group>"; };
+		AA000111000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA000112000000000000000A /* HealthDashboardWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboardWidget.entitlements; sourceTree = "<group>"; };
+		AA000113000000000000000A /* HealthDashboardWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HealthDashboardWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA000301000000000000000A /* CoachHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachHero.swift; sourceTree = "<group>"; };
+		AA000303000000000000000A /* CoachToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachToday.swift; sourceTree = "<group>"; };
+		AA000305000000000000000A /* CoachMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachMore.swift; sourceTree = "<group>"; };
+		BB73000200000000000000A2 /* RaceDaySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceDaySheet.swift; sourceTree = "<group>"; };
+		AA000307000000000000000A /* CoachSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSheets.swift; sourceTree = "<group>"; };
+		AA000309000000000000000A /* CoachPreviewData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachPreviewData.swift; sourceTree = "<group>"; };
+		AB590001000000000000000A /* SeasonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonModels.swift; sourceTree = "<group>"; };
+		AB590002000000000000000A /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
+		AB590003000000000000000A /* PlanWeekSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWeekSheet.swift; sourceTree = "<group>"; };
+		AB750001000000000000000A /* CoachChatClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatClient.swift; sourceTree = "<group>"; };
+		AB500001000000000000000A /* DataExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportView.swift; sourceTree = "<group>"; };
+		AB750002000000000000000A /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
+		AB580001000000000000000A /* CoachScoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachScoresView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA000008000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000119000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA000004000000000000000A = {
+			isa = PBXGroup;
+			children = (
+				AA000060000000000000000A /* HealthDashboard */,
+				AA000114000000000000000A /* HealthDashboardWidget */,
+				AA000093000000000000000A /* Config */,
+				AA000005000000000000000A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA000093000000000000000A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				AA000090000000000000000A /* Debug.xcconfig */,
+				AA000091000000000000000A /* Release.xcconfig */,
+				AA000092000000000000000A /* Local.xcconfig.example */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		AA000005000000000000000A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA000003000000000000000A /* HealthDashboard.app */,
+				AA000113000000000000000A /* HealthDashboardWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA000060000000000000000A /* HealthDashboard */ = {
+			isa = PBXGroup;
+			children = (
+				AA000023000000000000000A /* HealthDashboardApp.swift */,
+				AA000024000000000000000A /* ContentView.swift */,
+				AA000025000000000000000A /* Models.swift */,
+				AA000026000000000000000A /* DataStore.swift */,
+				AA000027000000000000000A /* ActivitiesView.swift */,
+				AA000028000000000000000A /* ActivityRowView.swift */,
+				AA000029000000000000000A /* HealthView.swift */,
+				AA000096000000000000000A /* SleepViews.swift */,
+				AA000094000000000000000A /* SleepAnalysis.swift */,
+				AA000030000000000000000A /* TrackMapView.swift */,
+				AA000031000000000000000A /* GearView.swift */,
+				AA000032000000000000000A /* SettingsView.swift */,
+				AA0000E2000000000000000A /* HowItWorks.swift */,
+				AA000033000000000000000A /* Theme.swift */,
+				AA0007E2000000000000000A /* Tokens.swift */,
+				AA000034000000000000000A /* CoachModels.swift */,
+				AA000035000000000000000A /* CoachEngine.swift */,
+				AA000036000000000000000A /* CoachView.swift */,
+				AA000037000000000000000A /* CoachDetailViews.swift */,
+				AA000301000000000000000A /* CoachHero.swift */,
+				AA000303000000000000000A /* CoachToday.swift */,
+				AA000305000000000000000A /* CoachMore.swift */,
+				AB590003000000000000000A /* PlanWeekSheet.swift */,
+				AB750002000000000000000A /* CoachChatView.swift */,
+				AB580001000000000000000A /* CoachScoresView.swift */,
+				AB750001000000000000000A /* CoachChatClient.swift */,
+				AB500001000000000000000A /* DataExportView.swift */,
+				AB590002000000000000000A /* PlanView.swift */,
+				AB590001000000000000000A /* SeasonModels.swift */,
+				AA000307000000000000000A /* CoachSheets.swift */,
+				BB73000200000000000000A2 /* RaceDaySheet.swift */,
+				AA000309000000000000000A /* CoachPreviewData.swift */,
+				AA000038000000000000000A /* coach_engine.js */,
+				AA000070000000000000000A /* HealthSync.swift */,
+				AA000071000000000000000A /* HealthIntents.swift */,
+				AA000072000000000000000A /* Secrets.swift */,
+				AA000076000000000000000A /* HealthDashboard.entitlements */,
+				AA000077000000000000000A /* ChartKit.swift */,
+				AA000078000000000000000A /* Workouts.swift */,
+				AA0009A2000000000000000A /* Terms.swift */,
+				AA000081000000000000000A /* Feedback.swift */,
+				AA0002B2000000000000000A /* CheckInParser.swift */,
+				AA0002B4000000000000000A /* CheckInInterpreter.swift */,
+				AA000101000000000000000A /* SharedBrief.swift */,
+				AA000102000000000000000A /* BriefScheduler.swift */,
+				AA000022000000000000000A /* Assets.xcassets */,
+				AA000021000000000000000A /* Info.plist */,
+			);
+			path = HealthDashboard;
+			sourceTree = "<group>";
+		};
+		AA000114000000000000000A /* HealthDashboardWidget */ = {
+			isa = PBXGroup;
+			children = (
+				AA000110000000000000000A /* HealthCoachWidget.swift */,
+				AA000112000000000000000A /* HealthDashboardWidget.entitlements */,
+				AA000111000000000000000A /* Info.plist */,
+			);
+			path = HealthDashboardWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA000002000000000000000A /* HealthDashboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA000014000000000000000A /* Build configuration list for PBXNativeTarget "HealthDashboard" */;
+			buildPhases = (
+				AA000006000000000000000A /* Sources */,
+				AA000007000000000000000A /* Resources */,
+				AA000008000000000000000A /* Frameworks */,
+				AA000121000000000000000A /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA000126000000000000000A /* PBXTargetDependency */,
+			);
+			name = HealthDashboard;
+			productName = HealthDashboard;
+			productReference = AA000003000000000000000A /* HealthDashboard.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AA000122000000000000000A /* HealthDashboardWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA000123000000000000000A /* Build configuration list for PBXNativeTarget "HealthDashboardWidget" */;
+			buildPhases = (
+				AA000118000000000000000A /* Sources */,
+				AA000119000000000000000A /* Frameworks */,
+				AA000120000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HealthDashboardWidget;
+			productName = HealthDashboardWidget;
+			productReference = AA000113000000000000000A /* HealthDashboardWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA000001000000000000000A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					AA000002000000000000000A = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					AA000122000000000000000A = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = AA000013000000000000000A /* Build configuration list for PBXProject "HealthDashboard" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AA000004000000000000000A;
+			productRefGroup = AA000005000000000000000A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA000002000000000000000A /* HealthDashboard */,
+				AA000122000000000000000A /* HealthDashboardWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA000007000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA000050000000000000000A /* Assets.xcassets in Resources */,
+				AA000056000000000000000A /* coach_engine.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000120000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA000006000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA000040000000000000000A /* HealthDashboardApp.swift in Sources */,
+				AA000041000000000000000A /* ContentView.swift in Sources */,
+				AA000042000000000000000A /* Models.swift in Sources */,
+				AA000043000000000000000A /* DataStore.swift in Sources */,
+				AA000044000000000000000A /* ActivitiesView.swift in Sources */,
+				AA000045000000000000000A /* ActivityRowView.swift in Sources */,
+				AA000046000000000000000A /* HealthView.swift in Sources */,
+				AA000097000000000000000A /* SleepViews.swift in Sources */,
+				AA000095000000000000000A /* SleepAnalysis.swift in Sources */,
+				AA000047000000000000000A /* TrackMapView.swift in Sources */,
+				AA000048000000000000000A /* GearView.swift in Sources */,
+				AA000049000000000000000A /* SettingsView.swift in Sources */,
+				AA0000E1000000000000000A /* HowItWorks.swift in Sources */,
+				AA000079000000000000000A /* ChartKit.swift in Sources */,
+				AA000080000000000000000A /* Workouts.swift in Sources */,
+				AA0009A1000000000000000A /* Terms.swift in Sources */,
+				AA000082000000000000000A /* Feedback.swift in Sources */,
+				AA0002B3000000000000000A /* CheckInParser.swift in Sources */,
+				AA0002B5000000000000000A /* CheckInInterpreter.swift in Sources */,
+				AA000103000000000000000A /* SharedBrief.swift in Sources */,
+				AA000104000000000000000A /* BriefScheduler.swift in Sources */,
+				AA000073000000000000000A /* HealthSync.swift in Sources */,
+				AA000074000000000000000A /* HealthIntents.swift in Sources */,
+				AA000075000000000000000A /* Secrets.swift in Sources */,
+				AA000051000000000000000A /* Theme.swift in Sources */,
+				AA0007E1000000000000000A /* Tokens.swift in Sources */,
+				AA000052000000000000000A /* CoachModels.swift in Sources */,
+				AA000053000000000000000A /* CoachEngine.swift in Sources */,
+				AA000054000000000000000A /* CoachView.swift in Sources */,
+				AA000055000000000000000A /* CoachDetailViews.swift in Sources */,
+				AA000302000000000000000A /* CoachHero.swift in Sources */,
+				AA000304000000000000000A /* CoachToday.swift in Sources */,
+				AA000306000000000000000A /* CoachMore.swift in Sources */,
+				AB590003000000000000000B /* PlanWeekSheet.swift in Sources */,
+				AB750002000000000000000B /* CoachChatView.swift in Sources */,
+				AB580001000000000000000B /* CoachScoresView.swift in Sources */,
+				AB750001000000000000000B /* CoachChatClient.swift in Sources */,
+				AB500001000000000000000B /* DataExportView.swift in Sources */,
+				AB590002000000000000000B /* PlanView.swift in Sources */,
+				AB590001000000000000000B /* SeasonModels.swift in Sources */,
+				AA000308000000000000000A /* CoachSheets.swift in Sources */,
+				BB73000100000000000000A1 /* RaceDaySheet.swift in Sources */,
+				AA00030A000000000000000A /* CoachPreviewData.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000118000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA000115000000000000000A /* HealthCoachWidget.swift in Sources */,
+				AA000116000000000000000A /* SharedBrief.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA000126000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA000122000000000000000A /* HealthDashboardWidget */;
+			targetProxy = AA000127000000000000000A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AA000009000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 832PHY5465;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AA000010000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 832PHY5465;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AA000011000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000090000000000000000A /* xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboard/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = HealthDashboard/HealthDashboard.entitlements;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA000012000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000091000000000000000A /* xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboard/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = HealthDashboard/HealthDashboard.entitlements;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA000124000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000090000000000000000A /* xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWidget/HealthDashboardWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA000125000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000091000000000000000A /* xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWidget/HealthDashboardWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA000013000000000000000A /* Build configuration list for PBXProject "HealthDashboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000009000000000000000A /* Debug */,
+				AA000010000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA000014000000000000000A /* Build configuration list for PBXNativeTarget "HealthDashboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000011000000000000000A /* Debug */,
+				AA000012000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA000123000000000000000A /* Build configuration list for PBXNativeTarget "HealthDashboardWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000124000000000000000A /* Debug */,
+				AA000125000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA000001000000000000000A /* Project object */;
+}

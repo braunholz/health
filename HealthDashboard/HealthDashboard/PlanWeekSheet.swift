@@ -1,0 +1,225 @@
+import SwiftUI
+
+// A week of the season plan: summary, the engine's notes, the seven days, and the inputs for this week
+// (easy week, hours, block days; move or skip a session). Every change re-runs the engine and shows its note.
+
+struct PlanWeekSheet: View {
+    let week: SeasonWeek
+    @EnvironmentObject var store: DataStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var detail: SeasonWeekDetail?
+    @State private var loaded = false
+    @State private var busy = false
+    @State private var saved = false
+    @State private var blockTarget: BlockTarget?
+    @State private var chat: CoachChatRequest?
+    @ObservedObject private var fb = FeedbackStore.shared
+
+    private var live: SeasonWeek { detail?.week ?? store.coach?.season?.weeks.first { $0.monday == week.monday } ?? week }
+    private var inputs: SeasonInputs { store.coach?.season?.inputs ?? SeasonInputs() }
+    private var isEasy: Bool { inputs.easyWeeks.contains(week.monday) }
+    private var weekHours: Double? { inputs.hoursWeeks.first { $0.monday == week.monday }?.hours }
+    private var canEase: Bool { !["taper", "race"].contains(live.weekType) && live.weekType != "break" }
+    private var today: String { Fmt.isoDay(Date()) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    summary
+                }
+                if !live.notes.isEmpty {
+                    PlanNoteList(title: saved ? "Plan updated" : "Notes", notes: live.notes)
+                } else if saved {
+                    PlanNoteList(title: "Plan updated", notes: ["Saved. The plan has no further changes for this week."])
+                }
+                Section("Days") {
+                    if let days = detail?.days, !days.isEmpty {
+                        ForEach(days) { day in dayRow(day, days: days) }
+                    } else if loaded {
+                        Text("The days of this week are not available with this coach engine.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        HStack { ProgressView(); Text("Loading…").font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }
+                Section {
+                    if canEase {
+                        Toggle("Easy week", isOn: Binding(get: { isEasy }, set: { on in
+                            apply { await FeedbackStore.shared.setWeekEasy(monday: week.monday, on: on, store: store) }
+                        }))
+                    }
+                    if let h = weekHours {
+                        Stepper(value: Binding(get: { h }, set: { v in
+                            apply { await FeedbackStore.shared.setHours(monday: week.monday, hours: v, store: store) }
+                        }), in: 0...40, step: 0.5) {
+                            HStack { Text("Hours"); Spacer(); Text(SeasonFmt.hoursField(h)).monospacedDigit().foregroundStyle(.secondary) }
+                        }
+                        .accessibilityValue(SeasonFmt.hoursField(h))
+                        Button("Use the automatic hours") {
+                            apply { await FeedbackStore.shared.setHours(monday: week.monday, hours: nil, store: store) }
+                        }
+                    } else {
+                        Button("Set hours for this week") {
+                            apply { await FeedbackStore.shared.setHours(monday: week.monday, hours: max(1, (live.plannedHours ?? 6).rounded()), store: store) }
+                        }
+                    }
+                    Button("Block days in this week") {
+                        blockTarget = BlockTarget(block: nil, from: max(week.mondayDate ?? Date(), Date()), to: Fmt.localDate(week.sunday))
+                    }
+                } header: { Text("Adjust this week") }
+            }
+            .listStyle(.insetGrouped)
+            .disabled(busy)
+            .navigationTitle("Week of \(week.label)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { await reload() }
+            .coachComposer(context: CoachChatContext(tab: "plan", week: week.monday), request: $chat)
+            .sheet(item: $blockTarget, onDismiss: { Task { await reload() } }) { t in
+                BlockEditor(target: t).environmentObject(store)
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: Summary
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(live.typeLabel ?? live.word).font(.headline)
+                if let p = live.phaseLabel { Text(p).font(.subheadline).foregroundStyle(.secondary) }
+                Spacer()
+                if week.current { PlanTag(text: "This week") }
+            }
+            Text(summaryLine).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            if let r = live.reason, !r.isEmpty {
+                Text(r).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let r = live.races.first {
+                Label("\(r.name)\(r.weekday.map { " · \($0)" } ?? "")", systemImage: "flag.checkered")
+                    .font(.footnote.weight(.medium)).foregroundStyle(Palette.tint)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summaryLine: String {
+        var p = [live.hoursText]
+        if let t = live.plannedTss { p.append(Terms.t("\(Int(t.rounded())) of \(live.targetTss.map { String(Int($0.rounded())) } ?? "–") TSS")) }
+        if !live.keySessions.isEmpty { p.append("\(live.keySessions.count) key") }
+        return p.joined(separator: " · ")
+    }
+
+    // MARK: A day
+
+    private func dayRow(_ day: SeasonDay, days: [SeasonDay]) -> some View {
+        let skipped = inputs.skips.contains(day.date)
+        let movedHere = inputs.moves.first { $0.to == day.date }
+        let editable = !day.isPast && day.done.isEmpty
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(day.weekday).font(.subheadline.weight(.semibold))
+                Text(Fmt.localDate(day.date).map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? day.date)
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .frame(minWidth: 48, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                if let s = day.sess {
+                    HStack(spacing: 6) {
+                        Text(s.name).font(.subheadline)
+                        if s.key { Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(Palette.tint).accessibilityLabel("Key session") }
+                    }
+                    Text([s.dur, s.tss.map { Terms.t("TSS \($0)") }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    if let t = s.targets { Text(t).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                } else if let off = day.off {
+                    Text(off).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Text(day.done.isEmpty ? "Rest" : "Done").font(.subheadline).foregroundStyle(.secondary)
+                }
+                if day.sess != nil, let off = day.off { Text(off).font(.footnote).foregroundStyle(.secondary) }
+                ForEach(Array(day.done.enumerated()), id: \.offset) { _, d in
+                    Text("Done: \(d.name)\(d.dur.map { " · \($0)" } ?? "")")
+                        .font(.footnote).foregroundStyle(Palette.levelText("g"))
+                }
+                if let e = day.extra, !e.name.isEmpty {
+                    Text("+ \(e.name)\(e.minutes.map { " · \($0) min" } ?? "")").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let a = day.adj, !a.isEmpty { Text(a).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if day.date == promptDate(days), let first = day.done.first {
+                    SessionFeelPrompt(sessionName: first.name, date: day.date, activity: activityID(on: day.date)) { text in
+                        chat = CoachChatRequest(context: CoachChatContext(tab: "plan", week: week.monday, date: day.date), prefill: text)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            Spacer(minLength: 0)
+            if editable { dayMenu(day, days: days, skipped: skipped, movedHere: movedHere) }
+        }
+        .overlay(alignment: .leading) {
+            if day.isToday { Rectangle().fill(Palette.tint).frame(width: 3).padding(.vertical, -6).offset(x: -16) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func dayMenu(_ day: SeasonDay, days: [SeasonDay], skipped: Bool, movedHere: SeasonMove?) -> some View {
+        let targets = days.filter { $0.date != day.date && !$0.isPast && $0.done.isEmpty }
+        if skipped || day.sess != nil || movedHere != nil {
+            Menu {
+                if skipped {
+                    Button("Restore session") { apply { await FeedbackStore.shared.setSkip(date: day.date, on: false, store: store) } }
+                } else if day.sess != nil {
+                    Menu("Move to") {
+                        ForEach(targets) { t in
+                            Button(t.label) { apply { await FeedbackStore.shared.moveSession(from: day.date, to: t.date, store: store) } }
+                        }
+                    }
+                    Button("Skip session", role: .destructive) { apply { await FeedbackStore.shared.setSkip(date: day.date, on: true, store: store) } }
+                }
+                if let m = movedHere {
+                    Button("Undo move") { apply { await FeedbackStore.shared.clearMove(id: m.id, store: store) } }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).foregroundStyle(Palette.tint)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Change \(day.label)")
+        }
+    }
+
+    /// The newest past day of the last 7 days with a finished session and no feedback yet (one prompt per week sheet).
+    private func promptDate(_ days: [SeasonDay]) -> String? {
+        let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date())
+        return days.last {
+            $0.isPast && !$0.done.isEmpty && $0.date >= cutoff
+                && SessionFeelPrompt.isDue(date: $0.date, activity: activityID(on: $0.date), fb: fb)
+        }?.date
+    }
+
+    /// The ride's id when the Coach model knows that day (current week), so the answer becomes its RPE.
+    private func activityID(on date: String) -> Int? {
+        store.coach?.plan.days.first { $0.date == date }?.done.first?.id
+    }
+
+    // MARK: Saving
+
+    private func reload() async {
+        detail = await store.seasonWeek(monday: week.monday)
+        loaded = true
+    }
+
+    /// Writes the entry (the store re-runs the engine), reloads the week and shows the engine's notes.
+    private func apply(_ work: @escaping () async -> Void) {
+        busy = true
+        Task {
+            await work()
+            await reload()
+            saved = true
+            busy = false
+        }
+    }
+}

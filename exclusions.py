@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Keep activities that are not Christopher's out of every statistic (backlog B30).
+
+His wife sometimes rides Zwift / MyWhoosh on his account. Decision (2026-11):
+virtual rides with an average power below 160 W are hers. Nothing is deleted;
+excluded ids are written to
+
+    activity_excluded(activity_id INTEGER PRIMARY KEY, reason TEXT, rule TEXT, excluded_at TEXT)
+
+and every reader skips them through activity_filters.not_hidden_sql() (same
+place as dedupe's duplicates).
+
+Rules: config key ``exclude_rules`` = JSON list of objects. An activity matches
+a rule when ALL given conditions hold:
+    sport          sport_type equals this (string) or is in this (list)
+    max_avg_watts  average_watts is known and < this value
+    min_avg_watts  average_watts is known and >= this value
+    device         device_name contains this text (case-insensitive)
+    name_contains  activity name contains this text (case-insensitive)
+    before / after start_date_local date < before / >= after (YYYY-MM-DD)
+Default (written on first run): [{"sport": "VirtualRide", "max_avg_watts": 160}]
+(MyWhoosh and Zwift rides are both stored as VirtualRide.)
+
+Manual overrides: ``activity_exclusion_overrides(activity_id PK, action, note, created_at)``,
+action 'exclude' (always hidden) or 'include' (never hidden by a rule). Overrides win.
+
+Order on sync: exclusions.apply() BEFORE dedupe.run() -- dedupe never pairs with
+an excluded ride, so a watch recording next to the wife's Zwift ride counts again.
+
+Usage:
+  python3 exclusions.py [strava.db] --list           # excluded rides + near-threshold ones
+  python3 exclusions.py [strava.db] --apply          # re-evaluate rules (+ re-run dedupe)
+  python3 exclusions.py [strava.db] --exclude ID [--note TEXT]
+  python3 exclusions.py [strava.db] --include ID [--note TEXT]
+  python3 exclusions.py [strava.db] --reset ID       # drop a manual override
+  python3 exclusions.py [strava.db] --rules '[{"sport":"VirtualRide","max_avg_watts":160}]'
+"""
+import json
+import sqlite3
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent / "strava.db"
+RULES_KEY = "exclude_rules"
+DEFAULT_RULES = [{"sport": "VirtualRide", "max_avg_watts": 160}]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS activity_excluded (
+    activity_id INTEGER PRIMARY KEY,
+    reason      TEXT,
+    rule        TEXT,
+    excluded_at TEXT
+);
+CREATE TABLE IF NOT EXISTS activity_exclusion_overrides (
+    activity_id INTEGER PRIMARY KEY,
+    action      TEXT NOT NULL CHECK (action IN ('exclude', 'include')),
+    note        TEXT,
+    created_at  TEXT
+);
+"""
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ensure_tables(conn):
+    conn.executescript(SCHEMA)
+    conn.execute("CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT)")
+
+
+def get_rules(conn):
+    """Rules from config; writes the default on first use."""
+    ensure_tables(conn)
+    row = conn.execute("SELECT value FROM config WHERE key = ?", (RULES_KEY,)).fetchone()
+    if row is None:
+        conn.execute("INSERT INTO config(key, value) VALUES (?, ?)", (RULES_KEY, json.dumps(DEFAULT_RULES)))
+        conn.commit()
+        return list(DEFAULT_RULES)
+    return json.loads(row[0] or "[]")
+
+
+def set_rules(conn, rules):
+    ensure_tables(conn)
+    if not isinstance(rules, list) or not all(isinstance(r, dict) for r in rules):
+        raise ValueError("rules must be a JSON list of objects")
+    conn.execute("INSERT OR REPLACE INTO config(key, value) VALUES (?, ?)", (RULES_KEY, json.dumps(rules)))
+    conn.commit()
+
+
+def matches(rule, act):
+    """act: dict with sport_type, average_watts, device, name, date."""
+    sport = rule.get("sport")
+    if sport is not None:
+        if act["sport_type"] not in (sport if isinstance(sport, list) else [sport]):
+            return False
+    w = act["average_watts"]
+    if "max_avg_watts" in rule and (w is None or w <= 0 or w >= rule["max_avg_watts"]):
+        return False
+    if "min_avg_watts" in rule and (w is None or w < rule["min_avg_watts"]):
+        return False
+    if "device" in rule and rule["device"].lower() not in (act["device"] or "").lower():
+        return False
+    if "name_contains" in rule and rule["name_contains"].lower() not in (act["name"] or "").lower():
+        return False
+    if "before" in rule and not (act["date"] or "") < rule["before"]:
+        return False
+    if "after" in rule and not (act["date"] or "") >= rule["after"]:
+        return False
+    return True
+
+
+def _describe(rule):
+    parts = []
+    if "sport" in rule:
+        parts.append(rule["sport"] if isinstance(rule["sport"], str) else "/".join(rule["sport"]))
+    if "max_avg_watts" in rule:
+        parts.append(f"avg < {rule['max_avg_watts']} W")
+    if "min_avg_watts" in rule:
+        parts.append(f"avg >= {rule['min_avg_watts']} W")
+    for k in ("device", "name_contains", "before", "after"):
+        if k in rule:
+            parts.append(f"{k} {rule[k]}")
+    return ", ".join(parts) or "all"
+
+
+def _activities(conn):
+    for r in conn.execute("""
+            SELECT id, sport_type, average_watts, name, substr(start_date_local, 1, 10),
+                   json_extract(raw_json, '$.device_name')
+            FROM activities"""):
+        yield {"id": r[0], "sport_type": r[1], "average_watts": r[2], "name": r[3],
+               "date": r[4], "device": r[5]}
+
+
+def evaluate(conn):
+    """{activity_id: (reason, rule_json)} that should be excluded now. No writes
+    except the default rules on first use."""
+    rules = get_rules(conn)
+    over = {r[0]: (r[1], r[2]) for r in conn.execute(
+        "SELECT activity_id, action, note FROM activity_exclusion_overrides")}
+    out = {}
+    for a in _activities(conn):
+        o = over.get(a["id"])
+        if o and o[0] == "include":
+            continue
+        if o and o[0] == "exclude":
+            out[a["id"]] = (f"manual{': ' + o[1] if o[1] else ''}", "manual")
+            continue
+        for rule in rules:
+            if matches(rule, a):
+                w = a["average_watts"]
+                out[a["id"]] = (f"rule: {_describe(rule)} (avg {w:.0f} W)" if w else f"rule: {_describe(rule)}",
+                                json.dumps(rule, sort_keys=True))
+                break
+    return out
+
+
+def apply(conn):
+    """Sync activity_excluded with rules + overrides. Idempotent.
+    Returns (n_excluded, n_added, n_removed). Call BEFORE dedupe.run()."""
+    ensure_tables(conn)
+    want = evaluate(conn)
+    have = {r[0]: (r[1], r[2]) for r in conn.execute(
+        "SELECT activity_id, reason, rule FROM activity_excluded")}
+    gone = [k for k in have if k not in want]
+    conn.executemany("DELETE FROM activity_excluded WHERE activity_id = ?", [(k,) for k in gone])
+    added = 0
+    for k, (reason, rule) in want.items():
+        if k in have:
+            if have[k] != (reason, rule):
+                conn.execute("UPDATE activity_excluded SET reason = ?, rule = ? WHERE activity_id = ?",
+                             (reason, rule, k))
+        else:
+            conn.execute("INSERT INTO activity_excluded VALUES (?,?,?,?)", (k, reason, rule, _now()))
+            added += 1
+    conn.commit()
+    return len(want), added, len(gone)
+
+
+def override(conn, activity_id, action, note=None):
+    ensure_tables(conn)
+    if action is None:
+        conn.execute("DELETE FROM activity_exclusion_overrides WHERE activity_id = ?", (activity_id,))
+    else:
+        conn.execute("INSERT OR REPLACE INTO activity_exclusion_overrides VALUES (?,?,?,?)",
+                     (activity_id, action, note, _now()))
+    conn.commit()
+
+
+def _rerun_dedupe(conn):
+    try:
+        from dedupe import run as dedupe_run
+        n, new, removed = dedupe_run(conn)
+        print(f"dedupe re-run: {n} duplicates ({new} new, {removed} removed)")
+    except Exception as exc:
+        print(f"dedupe re-run failed: {exc}", file=sys.stderr)
+
+
+def print_list(conn, near=(145, 175)):
+    print("Rules:", json.dumps(get_rules(conn)))
+    rows = conn.execute("""
+        SELECT e.activity_id, substr(a.start_date_local,1,16), a.sport_type, a.name,
+               a.average_watts, a.moving_time, e.reason
+        FROM activity_excluded e LEFT JOIN activities a ON a.id = e.activity_id
+        ORDER BY a.start_date_local""").fetchall()
+    print(f"{len(rows)} excluded:")
+    for r in rows:
+        print(f"  {r[1]} {r[0]:>12} {r[2]:<12} {round(r[4] or 0):>4} W {round((r[5] or 0) / 60):>4}′  {r[3]}  [{r[6]}]")
+    ex = {r[0] for r in rows}
+    sports = sorted({s for rule in get_rules(conn) if "sport" in rule
+                     for s in ([rule["sport"]] if isinstance(rule["sport"], str) else rule["sport"])})
+    if sports:
+        ph = ",".join("?" * len(sports))
+        near_rows = conn.execute(f"""
+            SELECT id, substr(start_date_local,1,16), sport_type, name, average_watts, moving_time,
+                   average_heartrate
+            FROM activities WHERE sport_type IN ({ph}) AND average_watts >= ? AND average_watts < ?
+            ORDER BY average_watts""", (*sports, near[0], near[1])).fetchall()
+        print(f"Near the threshold ({near[0]}-{near[1]} W) -- please double-check:")
+        for r in near_rows:
+            tag = "EXCLUDED" if r[0] in ex else "counted "
+            hr = f"HR {r[6]:.0f}" if r[6] else "no HR"
+            print(f"  {tag} {r[1]} {r[0]:>12} {round(r[4]):>4} W {round((r[5] or 0) / 60):>4}′ {hr:<7} {r[3]}")
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    opt = lambda k: argv[argv.index(k) + 1] if k in argv and argv.index(k) + 1 < len(argv) else None
+    db = args[0] if args and not args[0].isdigit() else str(DB_PATH)
+    conn = sqlite3.connect(db)
+    ensure_tables(conn)
+    changed = False
+    for flag, action in (("--exclude", "exclude"), ("--include", "include"), ("--reset", None)):
+        if flag in argv:
+            aid = int(opt(flag))
+            if not conn.execute("SELECT 1 FROM activities WHERE id = ?", (aid,)).fetchone():
+                sys.exit(f"activity {aid} not found")
+            override(conn, aid, action, opt("--note"))
+            print(f"{flag[2:]} {aid}")
+            changed = True
+    if "--rules" in argv:
+        set_rules(conn, json.loads(opt("--rules")))
+        changed = True
+    if changed or "--apply" in argv:
+        n, added, removed = apply(conn)
+        print(f"{n} excluded activities ({added} new, {removed} removed)")
+        _rerun_dedupe(conn)
+    if "--list" in argv or not (changed or "--apply" in argv):
+        print_list(conn)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

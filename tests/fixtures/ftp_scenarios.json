@@ -1,0 +1,173 @@
+{
+ "today": "2026-11-20",
+ "scenarios": {
+  "stable": {
+   "efforts": [
+    [
+     3,
+     1200,
+     240
+    ],
+    [
+     10,
+     1200,
+     238
+    ],
+    [
+     17,
+     1200,
+     236
+    ],
+    [
+     30,
+     1200,
+     240
+    ],
+    [
+     60,
+     1200,
+     230
+    ],
+    [
+     150,
+     1200,
+     225
+    ]
+   ],
+   "expect": {
+    "ftp": 228.0,
+    "confidence": "high",
+    "decay_pct": 0,
+    "breakthrough": null,
+    "source": "auto",
+    "last_hard_days": 3
+   }
+  },
+  "detraining": {
+   "efforts": [
+    [
+     100,
+     1200,
+     250
+    ],
+    [
+     110,
+     1200,
+     248
+    ],
+    [
+     140,
+     1200,
+     245
+    ]
+   ],
+   "expect": {
+    "ftp": 217.8,
+    "confidence": "low",
+    "decay_pct": 8.3,
+    "breakthrough": null,
+    "source": "auto",
+    "last_hard_days": 100
+   }
+  },
+  "detraining_floor": {
+   "efforts": [
+    [
+     300,
+     1200,
+     252
+    ]
+   ],
+   "expect": {
+    "ftp": 215.5,
+    "confidence": "low",
+    "decay_pct": 10,
+    "breakthrough": null,
+    "source": "auto",
+    "last_hard_days": 300
+   }
+  },
+  "breakthrough": {
+   "efforts": [
+    [
+     5,
+     1200,
+     270
+    ],
+    [
+     40,
+     1200,
+     238
+    ],
+    [
+     70,
+     1200,
+     236
+    ],
+    [
+     100,
+     1200,
+     230
+    ]
+   ],
+   "expect": {
+    "ftp": 256.5,
+    "confidence": "medium",
+    "decay_pct": 0,
+    "breakthrough": {
+     "date": "2026-11-15",
+     "ftp": 256.5,
+     "prior": 226.1
+    },
+    "source": "auto",
+    "last_hard_days": 5
+   }
+  },
+  "short_efforts": {
+   "efforts": [
+    [
+     4,
+     300,
+     330
+    ],
+    [
+     20,
+     600,
+     280
+    ]
+   ],
+   "expect": {
+    "ftp": 238.0,
+    "confidence": "high",
+    "decay_pct": 0,
+    "breakthrough": null,
+    "source": "auto",
+    "last_hard_days": 4
+   }
+  },
+  "no_power": {
+   "efforts": [],
+   "expect": {
+    "ftp": null,
+    "confidence": null,
+    "source": "none"
+   }
+  },
+  "manual": {
+   "efforts": [
+    [
+     400,
+     1200,
+     300
+    ]
+   ],
+   "ftp_override": 205,
+   "expect": {
+    "ftp": 205.0,
+    "confidence": "manual",
+    "source": "manual",
+    "breakthrough": null
+   }
+  }
+ }
+}

@@ -1,0 +1,568 @@
+import SwiftUI
+
+// MARK: - Today card: headline, the session, why, buttons, and a quick "Feeling?" row
+//
+// The first screen only uses the engine's short fields (todayCard.headline / reason / chips). The long texts, fuel, workouts
+// and weather are one tap away in sheets. Older engines have no `todayCard`: the card then falls back to the session's own
+// fields.
+
+private func weatherSymbol(_ icon: String) -> String {
+    ["sun": "sun.max", "cloud": "cloud", "rain": "cloud.rain", "wind": "wind", "ice": "snowflake",
+     "heat": "thermometer.sun"][icon] ?? "cloud.sun"
+}
+
+struct TodayCard: View {
+    let model: CoachModel
+    let day: CoachPlanDay?
+    var onSheet: (CoachSheet) -> Void = { _ in }
+    var onTellCoach: () -> Void = {}
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title3) private var iconSize: CGFloat = 44
+
+    private var card: CoachTodayCard? { model.todayCard }
+
+    private var headline: String {
+        if let h = card?.headline, !h.isEmpty { return h }
+        if let day { return BriefText.day(day, model: model).title }
+        return "Today"
+    }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(headline)
+                    .font(.title2.weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let day {
+                    flags(day)
+                    content(day)
+                }
+                Divider()
+                FeelRow(model: model, onTellCoach: onTellCoach)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Parts
+
+    @ViewBuilder
+    private func content(_ day: CoachPlanDay) -> some View {
+        if !day.done.isEmpty {
+            doneRows(day)
+        } else if let s = day.sess, s.code != "REST" {
+            sessionBlock(s, day)
+        } else if let r = card?.reason ?? day.adj {
+            reasonText(r)
+        }
+    }
+
+    /// Race and illness status of the day, one short line each.
+    @ViewBuilder
+    private func flags(_ day: CoachPlanDay) -> some View {
+        if let ev = day.event, !day.isPast {
+            Label("\(ev.priority) race: \(ev.name)", systemImage: "flag.checkered")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(EventRow.color(ev.priority))
+        }
+        if let ill = day.ill, !day.isPast {
+            Label(ill == "return" ? "Getting back after illness" : ill == "body" ? "Unwell: rest" : "Cold symptoms",
+                  systemImage: "facemask")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.levelText(ill == "body" ? "r" : "a"))
+        }
+    }
+
+    private func reasonText(_ text: String) -> some View {
+        Text(text)
+            .font(.body)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func sessionBlock(_ s: CoachSession, _ day: CoachPlanDay) -> some View {
+        let chips = chipList(s)
+        let reason = card?.reason ?? s.why ?? s.adj
+        let canSend = !day.isPast && (s.minutes ?? 0) > 0
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.zone(s.zi).opacity(0.2))
+                    Image(systemName: "bicycle").font(.title3).foregroundStyle(Palette.zone(s.zi))
+                }
+                .frame(width: iconSize, height: iconSize)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Pill(text: s.zone, color: Palette.zone(s.zi))
+                        if s.key {
+                            Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.accent)
+                                .accessibilityLabel("Key session")
+                        }
+                    }
+                    Text(s.name).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(meta(s)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: "Send workout") { if canSend { onSheet(.workouts(day.date)) } }
+            .accessibilityAction(named: "Fuel") { if s.fuel != nil { onSheet(.fuel(day.date)) } }
+
+            if !chips.isEmpty {
+                FlowLayout(spacing: 6) {
+                    ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in chipView(chip) }
+                }
+            }
+            if let reason, !reason.isEmpty { reasonText(reason) }
+            if let w = day.weather, w.alert != nil { weatherWarning(w) }
+            buttons(s, day, canSend: canSend)
+        }
+    }
+
+    private func meta(_ s: CoachSession) -> String {
+        var parts: [String] = []
+        if let d = s.dur { parts.append(Fmt.spokenDuration(d)) }
+        parts.append(Terms.t("~\(Int(s.tss.rounded())) TSS"))
+        return parts.joined(separator: " · ")
+    }
+
+    /// The engine's chips (targets first, then cautions); older engines: the session's own targets.
+    private func chipList(_ s: CoachSession) -> [String] {
+        if let c = card?.chips, !c.isEmpty { return c }
+        let power = s.pw.map { "Power \($0)" }, hr = s.hr.map { "HR \($0)" }
+        return (model.mode == "hr" ? [hr, power] : [power, hr]).compactMap { $0 }
+    }
+
+    private func chipView(_ text: String) -> some View {
+        let symbol: String? = text.hasPrefix("Power") ? "bolt.fill" : text.hasPrefix("HR") ? "heart.fill" : nil
+        return HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.caption2).foregroundStyle(.secondary) }
+            Text(text)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote.weight(.semibold))
+        .monospacedDigit()
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color(.tertiarySystemFill), in: Capsule())
+    }
+
+    /// Only when the outdoor ride is unfit; the normal forecast is in the day sheet.
+    private func weatherWarning(_ w: CoachWeather) -> some View {
+        var text = w.line
+        if let a = w.alt { text += " · indoors: \(a.text)" }
+        return Label(text, systemImage: weatherSymbol(w.icon))
+            .font(.footnote)
+            .foregroundStyle(Palette.levelText("a"))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func buttons(_ s: CoachSession, _ day: CoachPlanDay, canSend: Bool) -> some View {
+        let hasFuel = s.fuel.map { !$0.carbs.hasPrefix("No food") } ?? false
+        let workouts = s.workouts?.count ?? 0
+        if canSend || hasFuel || workouts > 0 {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                if canSend {
+                    Button { onSheet(.workouts(day.date)) } label: {
+                        Label("Send workout", systemImage: "square.and.arrow.up")
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(PrimaryActionStyle())
+                    .accessibilityHint("Opens the workout files for your bike computer and Zwift")
+                }
+                if workouts > 0 {
+                    Button { onSheet(.workouts(day.date)) } label: {
+                        Text("Workouts · \(workouts)").lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(SecondaryActionStyle())
+                    .accessibilityLabel("\(workouts) matching workouts")
+                }
+                if hasFuel {
+                    Button { onSheet(.fuel(day.date)) } label: {
+                        Label("Fuel", systemImage: "fork.knife").lineLimit(1)
+                    }
+                    .buttonStyle(SecondaryActionStyle())
+                    .accessibilityHint("Shows carbs, fluid and timing for this ride")
+                }
+            }
+        }
+    }
+
+    /// A ride was done today: the card turns into its result, one line, tap for the assessment.
+    private func doneRows(_ day: CoachPlanDay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(day.done) { s in
+                NavigationLink(value: CoachRoute.activity(s.id)) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: (s.compliance?.displayStatus ?? .ready).symbol)
+                            .font(.title2)
+                            .foregroundStyle((s.compliance?.displayStatus ?? .ready).color)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(s.type) · \(Fmt.spokenDuration(s.dur))").font(.headline)
+                            if let c = s.compliance {
+                                ComplianceBadge(compliance: c)
+                                Text(c.shortLine).font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(Terms.t("TSS \(Int(s.tss.rounded()))")).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows the full assessment")
+            }
+            if let r = card?.reason, day.sess == nil { reasonText(r) }
+        }
+    }
+}
+
+// MARK: - Week dots: seven days, one symbol each
+
+/// What a day looks like in the strip. Every state has its own shape, so colour is never the only cue.
+enum DayMark: Equatable {
+    case rest, done, partly, tooEasy, tooHard, missed, race
+    case planned(zone: Int, key: Bool, long: Bool)
+
+    init(day: CoachPlanDay) {
+        if !day.done.isEmpty {
+            let statuses = day.done.compactMap { $0.compliance?.status }
+            if statuses.contains("completed") || statuses.isEmpty { self = .done }
+            else if statuses.contains("tooeasy") { self = .tooEasy }
+            else if statuses.contains("toohard") { self = .tooHard }
+            else if statuses.contains("partly") { self = .partly }
+            else { self = .done }
+            return
+        }
+        if day.isPast {
+            self = day.compliance != nil ? .missed : .rest
+            return
+        }
+        if day.event != nil, day.eventRole == "race" { self = .race; return }
+        if let s = day.sess, s.code != "REST" {
+            self = .planned(zone: s.zi, key: s.key, long: s.code == "LONG")
+            return
+        }
+        self = .rest
+    }
+}
+
+/// The 22 pt symbol of one day.
+struct DayMarkView: View {
+    let mark: DayMark
+    var size: CGFloat = 22
+
+    var body: some View {
+        ZStack {
+            switch mark {
+            case .rest:
+                Circle().strokeBorder(Color(.tertiaryLabel), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            case .done:
+                Circle().fill(Palette.level("g"))
+                glyph("checkmark", Palette.onLevel)
+            case .partly:
+                Circle().strokeBorder(Palette.level("g"), lineWidth: 2)
+                glyph("circle.lefthalf.filled", Palette.level("g"))
+            case .tooEasy:
+                Circle().strokeBorder(Palette.level("a"), lineWidth: 2)
+                glyph("arrow.down", Palette.levelText("a"))
+            case .tooHard:
+                Circle().strokeBorder(Palette.level("r"), lineWidth: 2)
+                glyph("arrow.up", Palette.levelText("r"))
+            case .missed:
+                Circle().strokeBorder(Color(.tertiaryLabel), lineWidth: 1.5)
+                glyph("minus", Color(.secondaryLabel))
+            case .race:
+                Circle().fill(Palette.accent)
+                glyph("flag.checkered", Palette.onLevel)
+            case .planned(let zone, let key, _):
+                Circle().strokeBorder(Palette.zone(zone), lineWidth: 2.5)
+                if key { glyph("star.fill", Palette.accent) }
+            }
+        }
+        .frame(width: mark.isLong ? size * 1.18 : size, height: mark.isLong ? size * 1.18 : size)
+        .frame(width: size * 1.18, height: size * 1.18)
+        .accessibilityHidden(true)
+    }
+
+    private func glyph(_ name: String, _ color: Color) -> some View {
+        Image(systemName: name).font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(color)
+    }
+}
+
+private extension DayMark {
+    var isLong: Bool { if case .planned(_, _, let long) = self { return long }; return false }
+}
+
+struct WeekDots: View {
+    let plan: CoachPlan
+    let glance: CoachGlance?
+    let next: CoachTodayCard.Next?
+    var onDay: (String) -> Void = { _ in }
+    var onWeek: () -> Void = {}
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var markSize: CGFloat = 22
+
+    private var wide: Bool { typeSize.isAccessibilitySize }
+
+    private var keysText: String? {
+        guard let w = glance?.week, let planned = w.keyPlanned, planned > 0 else { return nil }
+        return "\(w.keyDone ?? 0) of \(planned) key session\(planned == 1 ? "" : "s") done"
+    }
+
+    private var nextDay: CoachPlanDay? {
+        let future = plan.days.filter { !$0.isPast && !$0.isToday && $0.sess != nil && $0.sess?.code != "REST" }
+        if let n = next, let d = future.first(where: { $0.weekday == n.weekday }) { return d }
+        return future.first
+    }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                if wide {
+                    VStack(spacing: 0) {
+                        ForEach(plan.days) { day in
+                            wideRow(day)
+                            if day.id != plan.days.last?.id { Divider() }
+                        }
+                    }
+                } else {
+                    HStack(spacing: 2) {
+                        ForEach(plan.days) { day in cell(day) }
+                    }
+                }
+                if let d = nextDay { nextRow(d) }
+            }
+        }
+    }
+
+    // MARK: Header and next
+
+    private var header: some View {
+        Button(action: onWeek) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(plan.typeLabel).font(.headline)
+                Spacer(minLength: 4)
+                if let k = keysText {
+                    Text(k).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([plan.typeLabel, keysText].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint("Shows the week in detail")
+        .accessibilityAddTraits([.isButton, .isHeader])
+    }
+
+    private func nextRow(_ d: CoachPlanDay) -> some View {
+        let s = d.sess
+        let title = next.map { $0.title } ?? s?.name ?? ""
+        let sub = next?.sub ?? [s?.dur.map(Fmt.spokenDuration), s?.pw].compactMap { $0 }.joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            Button { onDay(d.date) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Next").font(.caption.weight(.bold)).foregroundStyle(.secondary).textCase(.uppercase)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text("\(d.weekday) · \(title)").font(.subheadline.weight(.semibold))
+                            if s?.key == true {
+                                Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.accent)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        if !sub.isEmpty {
+                            Text(sub).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Next: \(d.weekday), \(title)\(s?.key == true ? ", key session" : ""). \(sub)")
+            .accessibilityHint("Shows the day")
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+
+    // MARK: Days
+
+    private func cell(_ day: CoachPlanDay) -> some View {
+        Button { onDay(day.date) } label: {
+            VStack(spacing: 5) {
+                Text(String(day.weekday.prefix(1)))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text("\(day.dayNum)")
+                    .font(.subheadline.weight(day.isToday ? .bold : .regular))
+                    .foregroundStyle(day.isToday ? Palette.tintText : Color.primary)
+                    .monospacedDigit()
+                DayMarkView(mark: DayMark(day: day), size: markSize)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(day.isToday ? Palette.accentWash : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(day))
+        .accessibilityHint("Shows the day")
+        .accessibilityAddTraits(day.isToday ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// At accessibility sizes seven columns would be unreadable: one row per day with its description.
+    private func wideRow(_ day: CoachPlanDay) -> some View {
+        Button { onDay(day.date) } label: {
+            HStack(spacing: 12) {
+                DayMarkView(mark: DayMark(day: day), size: markSize)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(day.isToday ? "\(day.label) · today" : day.label).font(.subheadline.weight(.semibold))
+                    Text(summary(day).capitalizedFirst).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(day))
+        .accessibilityHint("Shows the day")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: Words
+
+    private func spoken(_ day: CoachPlanDay) -> String {
+        var date = day.label
+        if let d = Fmt.localDate(day.date) { date = d.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+        return [date, day.isToday ? "today" : nil, summary(day)].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func summary(_ day: CoachPlanDay) -> String {
+        switch DayMark(day: day) {
+        case .done, .partly, .tooEasy, .tooHard:
+            return day.done.map { s in
+                s.compliance.map { "\(s.type), \($0.label.lowercased())" } ?? "\(s.type), done"
+            }.joined(separator: "; ")
+        case .missed:
+            return "\(day.compliance?.name ?? "key session") not ridden"
+        case .race:
+            return "race: \(day.event?.name ?? "race day")"
+        case .planned(_, let key, _):
+            let name = day.sess?.name ?? "session"
+            return key ? "\(name), key session" : "\(name) planned"
+        case .rest:
+            return day.isPast ? "no ride" : "rest day"
+        }
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+// MARK: - Insight card: one finding, one action
+
+struct InsightCard: View {
+    let insight: CoachInsight
+    var action: (() -> Void)? = nil
+
+    @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 32
+
+    private var spoken: String {
+        "\(insight.level == "r" ? "Needs attention" : "Heads-up"): \(insight.title). \(insight.text)"
+    }
+
+    var body: some View {
+        if let action {
+            Button(action: action) { card(chevron: true) }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+                .accessibilityHint("Shows details")
+                .accessibilityAddTraits(.isButton)
+        } else {
+            card(chevron: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken)
+        }
+    }
+
+    private func card(chevron: Bool) -> some View {
+        Card {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    StatusLabel(status: Status(level: insight.level), showsWord: true)
+                    Text(insight.title).font(.subheadline.weight(.semibold))
+                    Text(insight.text).font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if chevron {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                        .padding(.top, 4)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+private struct TodayPreviewHost: View {
+    var model = CoachPreviewData.model()
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                TodayCard(model: model, day: model.todayPlan)
+                WeekDots(plan: model.plan, glance: model.glance, next: model.todayCard?.next)
+                ForEach(model.insights ?? []) { InsightCard(insight: $0, action: {}) }
+            }
+            .padding()
+        }
+        .background(Palette.background)
+        .environmentObject(DataStore())
+    }
+}
+
+#Preview("Today · light") { TodayPreviewHost() }
+#Preview("Today · dark") { TodayPreviewHost().preferredColorScheme(.dark) }
+#Preview("Today · accessibility XXXL") { TodayPreviewHost().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Today · older engine (no short fields)") { TodayPreviewHost(model: CoachPreviewData.model(removing: .redesignFields)) }
+#Preview("Today · rest day, no data") { TodayPreviewHost(model: CoachPreviewData.model(removing: .redesignFields, restDay: true)) }
+
+#Preview("Day marks") {
+    HStack(spacing: 8) {
+        DayMarkView(mark: .rest); DayMarkView(mark: .done); DayMarkView(mark: .partly); DayMarkView(mark: .tooEasy)
+        DayMarkView(mark: .tooHard); DayMarkView(mark: .missed); DayMarkView(mark: .race)
+        DayMarkView(mark: .planned(zone: 1, key: false, long: false)); DayMarkView(mark: .planned(zone: 4, key: true, long: false))
+        DayMarkView(mark: .planned(zone: 1, key: false, long: true))
+    }
+    .padding()
+}
+#endif

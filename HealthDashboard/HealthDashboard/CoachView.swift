@@ -1,0 +1,986 @@
+import SwiftUI
+import Charts
+import UIKit
+
+enum CoachRoute: Hashable {
+    case week(String)       // monday "yyyy-MM-dd"
+    case activity(Int)
+    case metric(String)     // "hrv" | "rhr" | "sleep": Apple Health chart behind a readiness item
+    case recentRides        // pushed list behind the "Recent rides" row
+    case pastWeeks          // pushed list behind the "Past weeks" row
+}
+
+/// Main tab. The first screen answers three questions: how am I (readiness), what do I do today (headline and session),
+/// how is the week going (ring and strip). Everything else is one tap away in a sheet or a pushed list.
+///
+/// Order: banners, three gauges, today card, week strip, insights (max 3), "more" list, footer.
+struct CoachView: View {
+    @EnvironmentObject var store: DataStore
+    // No @EnvironmentObject HealthSync here: its sync progress (isSyncing, lastResult…) redrew the whole tab.
+    // The sheets still get it below (same instance as the app's environment object).
+    @State private var showGlossary = false
+    @State private var sheet: CoachSheet?
+    @State private var chat: CoachChatRequest?
+    @ObservedObject private var fb = FeedbackStore.shared
+
+    var body: some View {
+        Group {
+            if let model = store.coach {
+                content(model)
+            } else if store.isLoading || (store.coachError == nil && store.error == nil && !store.hasData) {
+                LoadingStateView(text: "Building your plan…")
+            } else {
+                MessageStateView(
+                    symbol: "figure.run.circle",
+                    title: "No coaching data yet",
+                    message: store.coachError ?? store.error ?? "Pull down to refresh after the next export.",
+                    actionTitle: "Try again",
+                    action: { Task { await store.refresh() } }
+                )
+            }
+        }
+        .background(Palette.background)
+        .navigationTitle("Coach")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button { showGlossary = true } label: { Image(systemName: "questionmark.circle") }
+                    .accessibilityLabel("Explain the metrics")
+            }
+        }
+        .sheet(isPresented: $showGlossary) {
+            GlossarySheet(zones: store.coach?.zones)
+        }
+        .sheet(item: $sheet) { s in
+            sheetContent(s)
+                .environmentObject(store)
+                .environmentObject(HealthSync.shared)
+                .onAppear { Perf.sheetAppeared() }
+        }
+        .onChange(of: sheet?.id) { _, id in
+            if let id { Perf.sheetRequested(id) }
+        }
+        .navigationDestination(for: CoachRoute.self) { route in
+            CoachRouteView(route: route)
+        }
+        .coachComposer(context: CoachChatContext(tab: "coach", date: Fmt.isoDay(Date())), request: $chat)
+    }
+
+    /// One inline question after today's finished session when it has no rating or feel yet.
+    @ViewBuilder
+    private func feelPrompt(_ model: CoachModel) -> some View {
+        if let day = model.todayPlan, let done = day.done.first,
+           SessionFeelPrompt.isDue(date: day.date, activity: done.id, fb: fb) {
+            SessionFeelPrompt(sessionName: done.name, date: day.date, activity: done.id) { text in
+                chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: day.date), prefill: text)
+            }
+        }
+    }
+
+    // MARK: - Content
+
+    private func content(_ model: CoachModel) -> some View {
+        let glance = model.glance ?? CoachGlance.fallback(plan: model.plan, kpis: model.kpis)
+        let insights = Array((model.insights ?? []).prefix(3))
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SyncStatusBanner()
+                SourceHealthBanner()
+                if store.syncIsStale {
+                    StaleBanner(text: "Strava data last synced \(Fmt.relative(store.summary?.lastSyncDate)). The plan may miss recent rides.")
+                }
+                if let err = store.error {
+                    StaleBanner(text: err, symbol: "wifi.exclamationmark")
+                }
+
+                HeroGaugeRow(readiness: model.readiness, glance: glance,
+                             onReadiness: { sheet = .readiness },
+                             onWeek: { sheet = .week },
+                             onForm: { sheet = .form })
+
+                if let scores = model.scores {
+                    ScoreChipRow(scores: scores) { sheet = .score($0) }
+                }
+
+                ReviewLine { chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: Fmt.isoDay(Date()))) }
+
+                TodayCard(model: model, day: model.todayPlan,
+                          onSheet: { sheet = $0 },
+                          onTellCoach: { sheet = .checkIn })
+
+                feelPrompt(model)
+
+                WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next,
+                         onDay: { sheet = .day($0) },
+                         onWeek: { sheet = .week })
+
+                ForEach(insights) { insight in
+                    InsightCard(insight: insight, action: insightAction(insight, model))
+                }
+
+                CoachMoreList(model: model, onSheet: { sheet = $0 })
+
+                Text(footer(model))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .refreshable { await store.refresh() }
+    }
+
+    /// Tapping an insight opens the sheet its `route` names; an unknown route leaves the card without an action.
+    private func insightAction(_ insight: CoachInsight, _ model: CoachModel) -> (() -> Void)? {
+        guard let route = insight.route,
+              let target = CoachSheet(route: route, today: model.todayPlan?.date ?? model.today) else { return nil }
+        return { sheet = target }
+    }
+
+    /// "Updated 5 minutes ago · data until Fri 20 Nov". The data date is never in the future.
+    private func footer(_ model: CoachModel) -> String {
+        let day = min(model.generated, Fmt.isoDay(Date()))
+        let until = Fmt.dayMonth(Fmt.localDate(day))
+        return "Data until \(until) · updated \(Fmt.relative(store.summary?.exportedDate))"
+    }
+
+    // MARK: - Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ s: CoachSheet) -> some View {
+        if let model = store.coach {
+            switch s {
+            case .readiness: ReadinessSheet(model: model)
+            case .form: FormSheet(model: model)
+            case .week: WeekSheet(model: model)
+            case .ftp: FTPSheet(model: model)
+            case .season: SeasonSheet(model: model)
+            case .race(let id): RaceDaySheet(model: model, raceID: id)
+            case .score(let k): ScoreSheet(kind: k, score: model.scores.flatMap { k.score(in: $0) })
+            case .checkIn: CheckInSheet(model: model)
+            case .trends:
+                if let t = model.trends { TrendsSheet(trends: t) }
+            case .fuel(let date):
+                if let d = model.plan.days.first(where: { $0.date == date }) { FuelSheet(day: d) }
+            case .workouts(let date):
+                if let d = model.plan.days.first(where: { $0.date == date }) { WorkoutsSheet(day: d, model: model) }
+            case .day(let date):
+                if let d = model.plan.days.first(where: { $0.date == date }) { DaySheet(day: d, model: model) }
+            }
+        }
+    }
+}
+
+func markdown(_ s: String) -> AttributedString {
+    (try? AttributedString(markdown: s)) ?? AttributedString(s)
+}
+
+// MARK: - Day card
+
+struct DayPlanCard: View {
+    @EnvironmentObject var store: DataStore
+    let day: CoachPlanDay
+    let zones: CoachZones
+    let workout: WorkoutContext
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    if let c = day.commutes {
+                        Label("\(c.n) commute\(c.n == 1 ? "" : "s")", systemImage: "bicycle")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    if !day.isPast { DayTimeMenu(day: day) }
+                }
+                if let ev = day.event, !day.isPast {
+                    Label("\(ev.priority) race: \(ev.name)", systemImage: "flag.checkered")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(EventRow.color(ev.priority))
+                }
+                if let ill = day.ill, !day.isPast {
+                    Label(ill == "return" ? "Getting back after illness" : ill == "body" ? "Unwell: rest" : "Cold symptoms",
+                          systemImage: "facemask")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.level(ill == "body" ? "r" : "a"))
+                }
+
+                ForEach(day.done) { s in
+                    NavigationLink(value: CoachRoute.activity(s.id)) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.title2)
+                                .foregroundColor(Palette.level("g"))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s.type).font(.subheadline.weight(.semibold))
+                                Text(s.name).font(.footnote).foregroundColor(.secondary).lineLimit(1)
+                                Text(doneLine(s)).font(.caption).foregroundColor(.secondary).monospacedDigit()
+                                if let c = s.compliance { ComplianceRow(compliance: c).padding(.top, 2) }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary).accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let c = day.compliance { ComplianceRow(compliance: c) }   // planned key session nobody rode
+
+                ForEach(day.strength ?? []) { s in
+                    NavigationLink(value: CoachRoute.activity(s.id)) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundColor(Palette.form).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Core / strength").font(.subheadline.weight(.semibold))
+                                Text("\(s.name) · \(s.dur)").font(.footnote).foregroundColor(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary).accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let w = day.weather, !day.isPast { weatherLine(w) }
+
+                if day.rest {
+                    Label("Rest day", systemImage: "moon.zzz")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+
+                if let s = day.sess {
+                    if !day.done.isEmpty { Divider() }
+                    sessionView(s)
+                } else if let adj = day.adj {
+                    note(adj)
+                }
+
+                if let x = day.extra {
+                    Divider()
+                    ExtraSessionView(extra: x)           // B18: core, strength or mobility checklist
+                }
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Label(text, systemImage: "heart.text.square")
+            .font(.footnote)
+            .foregroundColor(Palette.level("a"))
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.levelFill("a"))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var title: String {
+        if day.isToday { return "Today · \(day.label)" }
+        let today = Fmt.isoDay(Date())
+        if let d = Fmt.localDate(today), let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: d),
+           Fmt.isoDay(tomorrow) == day.date { return "Tomorrow · \(day.label)" }
+        return day.label
+    }
+
+    private func doneLine(_ s: CoachDoneSession) -> String {
+        var parts = [Fmt.spokenDuration(s.dur), Terms.t("TSS \(Int(s.tss))")]
+        if let i = s.intensity { parts.append(Terms.t(String(format: "IF %.2f", i))) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Forecast of the day (B16): one line; orange with the indoor version when the outdoor ride is unfit.
+    private func weatherLine(_ w: CoachWeather) -> some View {
+        let symbol = ["sun": "sun.max", "cloud": "cloud", "rain": "cloud.rain", "wind": "wind", "ice": "snowflake",
+                      "heat": "thermometer.sun"][w.icon] ?? "cloud.sun"
+        var text = w.line
+        if w.alert != nil, let a = w.alt { text += " · indoors: \(a.text)" }
+        let tint: Color = w.alert == nil ? Color.secondary : Palette.level("a")
+        return Label(text, systemImage: symbol)
+            .font(.footnote)
+            .foregroundColor(tint)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func sessionView(_ s: CoachSession) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Pill(text: s.zone, color: Palette.zone(s.zi))
+                Text(s.name).font(.title3.weight(.semibold))
+                if s.key {
+                    Image(systemName: "star.fill").font(.caption).foregroundColor(Palette.accent)
+                        .accessibilityLabel("Key session")
+                }
+            }
+            if let dur = s.dur {
+                HStack(spacing: 16) {
+                    Label(Fmt.spokenDuration(dur), systemImage: "clock")
+                    Label(Terms.t("~\(Int(s.tss)) TSS"), systemImage: "flame")
+                }
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            }
+            Text(s.desc)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            if s.pw != nil || s.hr != nil {
+                HStack(spacing: 10) {
+                    if let pw = s.pw { TargetBox(symbol: "bolt.fill", title: "Power", value: pw) }
+                    if let hr = s.hr { TargetBox(symbol: "heart.fill", title: "Heart rate", value: hr) }
+                }
+            }
+            if let f = s.fuel { FuelDetail(fuel: f) }
+            if let alt = s.alt {
+                Label(alt, systemImage: "figure.run")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+            if let adj = s.adj { note(adj) }
+            if let ws = s.workouts, !ws.isEmpty { MatchingWorkoutsBox(workouts: ws) }
+            if !day.isPast { WorkoutExportBox(session: s, date: day.date, context: workout) }
+        }
+    }
+}
+
+struct TargetBox: View {
+    let symbol: String
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(title, systemImage: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+// MARK: - Readiness
+
+/// Shows the on-open Strava / Apple Health sync while the cloud works on it.
+struct SyncStatusBanner: View {
+    @ObservedObject private var server = ServerSync.shared
+
+    var body: some View {
+        switch server.state {
+        case .idle:
+            EmptyView()
+        case .waiting:
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Sync requested. Strava is being fetched \u{2013} this usually takes a minute.")
+                    .font(.footnote)
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        case .updated:
+            Label("Up to date", systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.level("g"))
+                .padding(.vertical, 4)
+        case .noNewRides:
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+                Text("No new rides.")
+                    .font(.footnote)
+                Spacer(minLength: 0)
+                Button { server.dismiss() } label: { Image(systemName: "xmark").font(.footnote) }
+                    .buttonStyle(.plain)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Dismiss")
+            }
+            .padding(10)
+            .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        case .failed(let message):
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(Palette.level("a"))
+                Text(message)
+                    .font(.footnote)
+                Spacer(minLength: 0)
+                Button { server.dismiss() } label: { Image(systemName: "xmark").font(.footnote) }
+                    .buttonStyle(.plain)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Dismiss")
+            }
+            .padding(10)
+            .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+}
+
+/// The FTP in use, how far to trust it, and a new-best note (B09).
+struct FtpInfoCard: View {
+    let info: CoachFtpInfo
+
+    private var level: String {
+        switch info.confidence {
+        case "high", "manual": return "g"
+        case "medium": return "n"
+        default: return "a"
+        }
+    }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: info.confidence == "low" ? "exclamationmark.circle" : "bolt.circle")
+                        .font(.title3)
+                        .foregroundColor(Palette.level(level))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("FTP \(info.ftp) W").font(.headline)
+                        if let label = info.label {
+                            Text("Confidence: \(label)")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
+                if let note = info.note {
+                    Text(note).font(.footnote).foregroundColor(.secondary)
+                }
+                if let b = info.breakthrough {
+                    Text(b).font(.footnote).foregroundColor(Palette.level("g"))
+                }
+                if info.testSuggested {
+                    Text("A 20-minute FTP test is in this week's plan.").font(.footnote)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+// MARK: - Status tiles
+
+struct StatusTile: View {
+    let kpi: CoachKPI
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: Status(level: kpi.level).symbol).font(.system(size: 9, weight: .bold))
+                    .foregroundColor(Status(level: kpi.level).color).accessibilityHidden(true)
+                Text(kpi.label.uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.secondary)
+            }
+            Text(kpi.value)
+                .font(.title2.weight(.bold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            Text(kpi.sub)
+                .font(.caption)
+                .foregroundColor(kpi.level == "n" ? .secondary : Palette.levelText(kpi.level))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct MixTile: View {
+    let kpi: CoachKPI
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: Status(level: kpi.level).symbol).font(.system(size: 9, weight: .bold))
+                    .foregroundColor(Status(level: kpi.level).color).accessibilityHidden(true)
+                Text("Intensity mix · last 6 weeks")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.secondary)
+            }
+            if let b = kpi.bands {
+                ZoneBar(parts: b, colors: Palette.bands, height: 10)
+                HStack {
+                    legend("Easy", b[safe: 0], Palette.bands[0])
+                    Spacer()
+                    legend("Z3", b[safe: 1], Palette.bands[1])
+                    Spacer()
+                    legend("Z4+", b[safe: 2], Palette.bands[2])
+                }
+            }
+            Text("Target about 80 % easy · 10 % Z3 · 10 % Z4+")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func legend(_ name: String, _ v: Double?, _ c: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(c).frame(width: 8, height: 8)
+            Text("\(name) \(Int(((v ?? 0) * 100).rounded())) %")
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+        }
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
+
+// MARK: - Navigation targets (shared by the Coach tab and full-screen charts)
+
+struct CoachRouteView: View {
+    let route: CoachRoute
+    @EnvironmentObject var store: DataStore
+
+    var body: some View {
+        switch route {
+        case .week(let mon):
+            if let model = store.coach, let week = model.weeks.first(where: { $0.mon == mon }) {
+                WeekDetailView(week: week, activities: model.activityWeeks.first { $0.mon == mon }?.acts ?? [])
+            }
+        case .activity(let id):
+            if let act = store.coach?.activityWeeks.flatMap(\.acts).first(where: { $0.id == id }) {
+                ActivityAssessmentView(activity: act)
+            }
+        case .metric(let kind):
+            ReadinessMetricView(kind: kind)
+        case .recentRides:
+            if let model = store.coach { RecentRidesScreen(model: model) }
+        case .pastWeeks:
+            if let model = store.coach { PastWeeksScreen(model: model) }
+        }
+    }
+}
+
+// MARK: - Readiness item → its Apple Health chart
+
+struct ReadinessMetricView: View {
+    let kind: String
+    @EnvironmentObject var store: DataStore
+    @EnvironmentObject var health: HealthSync
+    @State private var days = 90
+
+    private var title: String {
+        switch kind {
+        case "rhr": return "Resting heart rate"
+        case "sleep": return "Sleep"
+        default: return "Heart rate variability"
+        }
+    }
+    private var unit: String { kind == "rhr" ? "bpm" : kind == "sleep" ? "h" : "ms" }
+    private var color: Color { kind == "rhr" ? Palette.fitness : kind == "sleep" ? Palette.training : Palette.form }
+
+    private var points: [ChartPoint] {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? .distantPast
+        return mergedHealth(server: store.summary?.health ?? [], local: health.localDays).compactMap { m in
+            guard let d = m.day, d >= cutoff else { return nil }
+            let v: Double?
+            switch kind {
+            case "rhr": v = m.resting_hr
+            case "sleep": v = m.sleep_hours
+            default: v = m.hrv_ms
+            }
+            guard let v else { return nil }
+            return ChartPoint(date: d, value: v)
+        }
+    }
+
+    /// The readiness lines this chart explains (HRV has two: 7-day average and today).
+    private var items: [CoachReadinessItem] {
+        (store.coach?.readiness?.items ?? []).filter { readinessChartKind(key: $0.key, label: $0.label) == kind }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if !items.isEmpty {
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Today's readiness").font(.caption).foregroundColor(.secondary)
+                            ForEach(items) { item in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Image(systemName: Status(level: item.level).symbol).font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(Status(level: item.level).color).accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(item.label): \(item.value)").font(.subheadline.weight(.semibold))
+                                        Text(item.detail).font(.footnote).foregroundColor(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Picker("Range", selection: $days) {
+                    Text("1M").tag(30)
+                    Text("3M").tag(90)
+                    Text("6M").tag(180)
+                    Text("1Y").tag(365)
+                }
+                .pickerStyle(.segmented)
+                ChartCard(title: title, subtitle: "From Apple Health, with the 7-day average") { expanded in
+                    MetricChart(title: title, unit: unit, color: color, points: points, expanded: expanded)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .background(Palette.background)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Weekly load chart (tap a week for the breakdown; full screen adds a detail panel)
+
+struct WeeklyLoadChart: View {
+    let weeks: [CoachChartWeek]
+    var expanded = false
+
+    @EnvironmentObject private var store: DataStore
+    @State private var selected: String?
+
+    private var sel: CoachChartWeek? { selected.flatMap { s in weeks.first { $0.label == s } } }
+    private var selWeek: CoachWeek? {
+        guard let mon = sel?.mon else { return nil }
+        return store.coach?.weeks.first { $0.mon == mon }
+    }
+
+    var body: some View {
+        if expanded {
+            AdaptiveChartLayout {
+                charts(height: nil)
+            } side: {
+                detail
+            }
+            .navigationDestination(for: CoachRoute.self) { CoachRouteView(route: $0) }
+        } else {
+            charts(height: 170)
+        }
+    }
+
+    private func dimmed(_ w: CoachChartWeek) -> Bool { selected != nil && selected != w.label }
+
+    /// VoiceOver summary of the bar chart, e.g. "Weekly load chart: last 6 weeks, current week 140 TSS".
+    private var loadSummary: String {
+        guard let current = weeks.last else { return "Weekly load chart: no weeks yet" }
+        let tss = Int(current.train + current.commute)
+        let past = weeks.count - 1
+        return Terms.t(past > 0 ? "Weekly load chart: last \(past) weeks, current week \(tss) TSS"
+                        : "Weekly load chart: current week \(tss) TSS")
+    }
+
+    /// VoiceOver summary of the fitness and form lines.
+    private var fitnessSummary: String {
+        guard let current = weeks.last else { return "Fitness and form chart: no weeks yet" }
+        return "Fitness and form chart: fitness \(Int(current.ctl)), form \(Fmt.signed(current.tsb, decimals: 0))"
+    }
+
+    private func charts(height: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Chart {
+                ForEach(weeks) { w in
+                    BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.train))
+                        .foregroundStyle(by: .value("Load", "Training"))
+                        .opacity(dimmed(w) ? 0.35 : 1)
+                    BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.commute))
+                        .foregroundStyle(by: .value("Load", "Commute"))
+                        .opacity(dimmed(w) ? 0.35 : 1)
+                }
+                if let s = sel, !expanded {
+                    RuleMark(x: .value("Week", s.label))
+                        .foregroundStyle(ChartHighlight.rule)
+                        .lineStyle(ChartHighlight.ruleStyle)
+                        .annotation(position: .top, spacing: 4, overflowResolution: ChartHighlight.calloutOverflow) {
+                            ChartCallout {
+                                Text("Week of \(s.label)").fontWeight(.semibold)
+                                CalloutRow(color: Palette.training, label: "Training", value: Terms.t("\(Int(s.train)) TSS"))
+                                CalloutRow(color: Palette.commute, label: "Commute", value: Terms.t("\(Int(s.commute)) TSS"))
+                                CalloutRow(color: nil, label: "Fitness · form", value: "\(Int(s.ctl)) · \(Fmt.signed(s.tsb, decimals: 0))")
+                            }
+                        }
+                }
+            }
+            .chartForegroundStyleScale(["Training": Palette.training, "Commute": Palette.commute])
+            .accessibilityLabel(loadSummary)
+            .chartLegend(position: .top, alignment: .leading)
+            .chartYAxisLabel(Terms.t("TSS"))
+            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption2) } }
+            .chartTapSelection($selected, scrub: expanded, snapTo: weeks.map(\.label))
+            .frame(height: height)
+            .frame(maxHeight: height == nil ? .infinity : nil)
+
+            Chart {
+                ForEach(weeks) { w in
+                    LineMark(x: .value("Week", w.label), y: .value("Value", w.ctl))
+                        .foregroundStyle(by: .value("Metric", "Fitness"))
+                        .symbol(.circle)
+                    LineMark(x: .value("Week", w.label), y: .value("Value", w.tsb))
+                        .foregroundStyle(by: .value("Metric", Terms.t("Form")))
+                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                        .symbol(.circle)
+                }
+                RuleMark(y: .value("Zero", 0)).foregroundStyle(Color(.systemGray4))
+                if let s = sel {
+                    RuleMark(x: .value("Week", s.label)).foregroundStyle(ChartHighlight.rule).lineStyle(ChartHighlight.ruleStyle)
+                }
+            }
+            .chartForegroundStyleScale(["Fitness": Palette.fitness, Terms.t("Form"): Palette.form])
+            .accessibilityLabel(fitnessSummary)
+            .chartLegend(position: .top, alignment: .leading)
+            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption2) } }
+            .chartTapSelection($selected, scrub: expanded, snapTo: weeks.map(\.label))
+            .frame(height: height.map { $0 * 0.8 })
+            .frame(maxHeight: height == nil ? .infinity : nil)
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let s = sel, let w = selWeek {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Week of \(w.label)").font(.headline)
+                    Spacer()
+                    LevelBadge(level: w.gradeLevel, text: w.partial ? "In progress" : "Grade \(w.grade)")
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    StatTile(title: "Training", value: Terms.t("\(Int(s.train)) TSS"), sub: "\(w.hTrain) · \(w.sessions) sessions")
+                    StatTile(title: "Commute", value: Terms.t("\(Int(s.commute)) TSS"), sub: w.hCommute)
+                    StatTile(title: "Fitness", value: String(format: "%.0f", s.ctl), sub: w.dCtl.map { Fmt.signed($0) })
+                    StatTile(title: Terms.t("Form"), value: Fmt.signed(s.tsb, decimals: 0), sub: w.acwr.map { Terms.t(String(format: "ACWR %.2f", $0)) })
+                    StatTile(title: "HRV", value: w.hrv.map { "\(Int($0)) ms" } ?? "—", sub: w.sleep.map { String(format: "sleep %.1f h", $0) })
+                    StatTile(title: "Key · long", value: "\(w.keys) · \(w.longest ?? "—")", sub: "\(w.restDays) rest days")
+                }
+                Text(w.text).font(.footnote).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                NavigationLink(value: CoachRoute.week(w.mon)) {
+                    Label("Open week and sessions", systemImage: "chevron.right.circle")
+                }
+            }
+        } else {
+            Text("Tap or drag across the chart to inspect a week.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
+        }
+    }
+}
+
+// MARK: - Context menu for sessions and activities
+
+extension View {
+    func activityContextMenu(url: URL?, summary: String) -> some View {
+        contextMenu {
+            if let url {
+                Link(destination: url) { Label("Open in Strava", systemImage: "arrow.up.right.square") }
+                ShareLink(item: url, message: Text(summary)) { Label("Share", systemImage: "square.and.arrow.up") }
+            } else {
+                ShareLink(item: summary) { Label("Share", systemImage: "square.and.arrow.up") }
+            }
+            Button {
+                UIPasteboard.general.string = summary
+            } label: { Label("Copy summary", systemImage: "doc.on.doc") }
+        }
+    }
+}
+
+// MARK: - Rows
+
+struct WeekRow: View {
+    let week: CoachWeek
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Week of \(week.label)").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    LevelBadge(level: week.gradeLevel, text: week.partial ? "In progress" : "Grade \(week.grade)")
+                    Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary).accessibilityHidden(true)
+                }
+                HStack(spacing: 12) {
+                    metric(Terms.t("TSS"), "\(Int(week.tss))")
+                    metric("Time", week.hTrain)
+                    metric("Sessions", "\(week.sessions)")
+                    metric("Fitness", week.dCtl.map { Fmt.signed($0) } ?? "—")
+                }
+                if week.low != nil {
+                    ZoneBar(parts: week.bands, colors: Palette.bands, height: 6)
+                }
+                if let chips = week.chips {
+                    // what changed against the week before; nothing to flag means no line at all
+                    if !chips.isEmpty {
+                        FlowLayout(spacing: 6) {
+                            ForEach(chips, id: \.self) { chip in
+                                Text(chip)
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color(.tertiarySystemFill), in: Capsule())
+                            }
+                        }
+                    }
+                } else {
+                    Text(week.text)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text(title).font(.caption2).foregroundColor(.secondary)
+        }
+    }
+}
+
+/// Planned vs done (B07): badge plus the engine's one plain-language line.
+struct ComplianceRow: View {
+    let compliance: CoachCompliance
+    /// Lists use the engine's short line (60 characters); the day and ride screens keep the full sentence.
+    var short = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ComplianceBadge(compliance: compliance)
+            Text(short ? compliance.shortLine : compliance.line)
+                .font(.footnote)
+                .foregroundColor(.primary.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct AssessmentRow: View {
+    let activity: CoachActivity
+
+    var body: some View {
+        Card {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    Circle().fill(Palette.sport(activity.sport).opacity(0.18)).frame(width: 40, height: 40)
+                    Image(systemName: sportSymbol(activity.sport))
+                        .foregroundColor(Palette.sport(activity.sport))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(activity.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(activity.dayLabel).font(.caption).foregroundColor(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        Pill(text: activity.type, color: activity.key ? Palette.tintText : Color(.systemGray), filled: false)
+                        Text(Terms.t("\(activity.dur) · TSS \(Int(activity.tss))"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .monospacedDigit()
+                    }
+                    if let c = activity.compliance { ComplianceRow(compliance: c, short: true) }
+                    if let h = activity.headline {
+                        Label { Text(h.text).lineLimit(2) } icon: {
+                            Image(systemName: Status(level: h.level).symbol).foregroundColor(Status(level: h.level).color)
+                        }
+                        .font(.footnote)
+                        .foregroundColor(.primary.opacity(0.85))
+                    }
+                    if let z = activity.zones {
+                        ZoneBar(parts: z, colors: activity.zoneKind == "power" ? Palette.zones : Palette.bands, height: 5)
+                            .padding(.top, 2)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Races and season phase (B08)
+
+/// Phase banner (base → build → peak → taper → race) and the next races. Races are edited in Settings.
+struct RaceSeasonCard: View {
+    let phase: CoachPhase?
+    let events: [CoachEvent]
+    private static let steps = ["base", "build", "peak", "taper", "race"]
+
+    private var step: String? {
+        guard let k = phase?.key else { return nil }
+        return k == "raceweek" ? "taper" : k == "recovery" ? nil : k
+    }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                if let p = phase {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label(p.label, systemImage: "flag.checkered").font(.headline)
+                        Spacer()
+                        if let r = p.ramp { Text(Terms.t("+\(Int(r)) CTL / build week")).font(.caption).foregroundColor(.secondary) }
+                    }
+                    Text(p.text).font(.subheadline)
+                    if let cur = step {
+                        HStack(spacing: 4) {
+                            ForEach(Self.steps, id: \.self) { s in
+                                Text(s.capitalized)
+                                    .font(.caption2.weight(s == cur ? .bold : .regular))
+                                    .padding(.horizontal, 6).padding(.vertical, 3)
+                                    .frame(maxWidth: .infinity)
+                                    .foregroundColor(s == cur ? .white : .secondary)
+                                    .background(s == cur ? Palette.fitness : Color(.tertiarySystemFill), in: Capsule())
+                            }
+                        }
+                    }
+                }
+                ForEach(events.prefix(4)) { e in
+                    HStack(spacing: 10) {
+                        Text(e.priority)
+                            .font(.caption.weight(.heavy))
+                            .frame(width: 22, height: 22)
+                            .foregroundColor(.white)
+                            .background(EventRow.color(e.priority), in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(e.name).font(.subheadline.weight(.semibold))
+                            Text(detail(e)).font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func detail(_ e: CoachEvent) -> String {
+        let when = e.daysTo == 0 ? "today" : e.daysTo == 1 ? "tomorrow" : e.daysTo < 14 ? "in \(e.daysTo) days" : "in \(e.weeksTo ?? e.daysTo / 7) weeks"
+        var parts = ["\(e.label) · \(when)", "\(e.sportLabel) · \(e.estimated == true ? "≈ " : "")\(e.dur)"]
+        if e.mode == "easy", let a = e.conflictWith { parts.append("too close to \(a): ride easy or skip") }
+        else if e.mode == "taper", let a = e.conflictWith { parts.append("inside the taper for \(a)") }
+        return parts.joined(separator: " · ")
+    }
+}

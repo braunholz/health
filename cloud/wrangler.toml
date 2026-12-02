@@ -1,0 +1,164 @@
+# Health Coach API — Cloudflare Worker. TWO ENVIRONMENTS (details: docs/DEVELOPMENT.md):
+#
+#   production  Worker "health-coach-api"          the REAL data (Christopher's athlete)    wrangler deploy --env production
+#   staging     Worker "health-coach-api-staging"  SYNTHETIC test athlete only              wrangler deploy --env staging
+#
+# Wrangler does NOT inherit bindings, vars or Durable Object classes into [env.*], so each environment lists its
+# own. Everything under the top level is shared (code entry, compatibility date, limits, observability, rules).
+# The top-level name is deliberately a dummy: a bare `wrangler deploy` (forgotten --env) would create a harmless
+# empty Worker instead of touching production. CI and the npm scripts always pass --env.
+name = "health-coach-api-no-env-given"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[limits]
+cpu_ms = 300000                 # Workers Paid: up to 5 min CPU per request / alarm (rebuilds use ~1 s)
+
+# Workers Logs (free allowance included in the $5 plan): query errors in dash -> Workers -> <worker> -> Logs
+[observability]
+enabled = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.txt"]
+fallthrough = false
+
+# ─────────────────────────────── production (the existing deployed Worker; name and DO class unchanged) ──────────
+[env.production]
+name = "health-coach-api"
+workers_dev = true
+preview_urls = false
+
+# Hourly Strava sync + daily rebuild (each athlete's Durable Object decides what is due), and a nightly backup.
+# The second entry must equal BACKUP_CRON in src/index.js.
+[env.production.triggers]
+crons = ["7 * * * *", "37 2 * * *"]
+
+# Private dashboard entry point https://braunholz.com/health/cb (Basic Auth, see src/private_dashboard.js and README).
+# ONLY this path of the zone reaches the Worker; the apex / www stay proxied to the WordPress at Host Europe.
+# No www route on purpose. Needs the secret CB_AUTH_SHA256 and an API token with Zone > Workers Routes > Edit. Staging gets none.
+[[env.production.routes]]
+pattern = "braunholz.com/health/cb*"
+zone_name = "braunholz.com"
+
+# Marketing website (B55, src/site.js) — OFF until the legal texts are final (Impressum placeholders!). Go-live: fill site/*.html
+# placeholders, have them checked, then uncomment these routes. When on: ONLY these exact paths of the apex reach the Worker (a pattern without "*" matches that URL only).
+# E-mail / MX records are not touched; the apex DNS record(s) must be PROXIED (orange cloud) or Workers routes never see the request.
+# Beta sign-up: POST /site/beta, GET /site/beta/confirm. Hosts that get the pages: var SITE_HOSTS (default braunholz.com).
+# [[env.production.routes]]
+# pattern = "braunholz.com/"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/de"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/de/"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/privacy"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/imprint"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/terms"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/site.css"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/img/*"
+# zone_name = "braunholz.com"
+# [[env.production.routes]]
+# pattern = "braunholz.com/site/beta*"
+# zone_name = "braunholz.com"
+
+[[env.production.durable_objects.bindings]]
+name = "ATHLETE"
+class_name = "AthleteDO"
+
+[[env.production.durable_objects.bindings]]      # global account directory (src/auth/directory.js)
+name = "DIRECTORY"
+class_name = "DirectoryDO"
+
+[[env.production.migrations]]            # Durable Object CLASS migrations (not the SQL schema; that is src/migrate.js)
+tag = "v1"
+new_sqlite_classes = ["AthleteDO"]
+
+[[env.production.migrations]]
+tag = "v2"
+new_sqlite_classes = ["DirectoryDO"]
+
+[env.production.vars]
+ENVIRONMENT = "production"
+TIMEZONE = "Europe/Berlin"       # the athlete's "today" (the Mac's local time)
+DEFAULT_ATHLETE = "default"
+SYNC_ENABLED = "on"              # cutover 2026-11-28: the Worker is the live system (Mac job unloaded)
+STRAVA_REFRESH = "on"            # the Worker owns the Strava refresh token since the cutover
+COACH_CHAT = "on"                # B75 coach chat: needs the ANTHROPIC_API_KEY secret (cloud/README.md "Coach chat")
+SITE_HOSTS = "braunholz.com"      # B55 website: hosts that serve /, /de/, /privacy, … (src/site.js)
+COACH_MODEL = "claude-sonnet-5-5"  # Haiku answers were too weak; cost per athlete: GET /admin/coach_usage?athlete=<name>
+
+# One R2 bucket per environment (R2 enabled on the account; free tier 10 GB, no paid add-ons). Binding FILES holds
+#   files/<sha1>            original uploads (FIT / ZIP), see src/files.js
+#   backups/<athlete>/<date>.sql.gz   nightly dumps, newest 30 kept per athlete, see src/backup.js
+# Create once:  npx wrangler r2 bucket create health-coach-prod   (and ... health-coach-staging)
+[[env.production.r2_buckets]]
+binding = "FILES"
+bucket_name = "health-coach-prod"
+
+# ─────────────────────────────── staging (synthetic data only) ──────────────────────────────────────────────────
+[env.staging]
+name = "health-coach-api-staging"
+workers_dev = true
+preview_urls = false
+
+[env.staging.triggers]
+crons = ["7 * * * *", "37 2 * * *"]
+
+[[env.staging.durable_objects.bindings]]     # its own namespace: script-scoped, so no overlap with production's data
+name = "ATHLETE"
+class_name = "AthleteDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "DirectoryDO"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["AthleteDO"]
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["DirectoryDO"]
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+TIMEZONE = "Europe/Berlin"
+DEFAULT_ATHLETE = "default"
+SYNC_ENABLED = "off"             # staging never talks to Strava
+STRAVA_REFRESH = "off"
+COACH_CHAT = "off"               # B75 coach chat (see production)
+COACH_MODEL = "claude-sonnet-5-5"
+MAILER = "log"                   # accounts (B36): e-mail codes are written to the Worker log, nothing is sent. AUTH_RP_ID / AUTH_ORIGINS: see docs/DEVELOPMENT.md
+
+[[env.staging.r2_buckets]]
+binding = "FILES"
+bucket_name = "health-coach-staging"
+
+# Secrets per environment (wrangler secret put <NAME> --env <env>; values never in this file):
+#   UPLOAD_TOKEN_SHA256   sha256 hex of the iOS app's X-Upload-Token (same as the PHP files)
+#   READ_KEY              path key for the dashboard + app files (/k/<READ_KEY>/…)
+#   ADMIN_TOKEN           bearer token for /admin/*
+#   TOKEN_ENC_KEY         base64 32-byte AES-GCM key for per-athlete Strava credentials / tokens
+#   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET   bootstrap Strava app (production only; staging has none)
+#   STRAVA_REFRESH_TOKEN  bootstrap refresh token (production only)
+#   CB_AUTH_SHA256       production only: sha256 hex of "user:password" for braunholz.com/health/cb (503 until set)
+#   STRAVA_VERIFY_TOKEN   production only: verify token of the Strava push subscription (/strava/webhook answers 503 until set)
+#   STRAVA_SUBSCRIPTION_ID  optional, production only: id Strava assigned to the subscription (other ids are ignored)
+#   AUTH_RP_ID, AUTH_ORIGINS  accounts / passkeys: WebAuthn relying-party id and comma-separated allowed origins (503 on /auth/* until set); AUTH_PEPPER optional;
+#                         MAILER ("log" staging only, production: provider adapter, none yet), RESEND_API_KEY / MAIL_FROM for the future adapter
+#   HEALTH_KEY            optional: path key for the deep health check /healthz/<HEALTH_KEY>
+# Every environment has its OWN values. Never reuse a production secret in staging.
