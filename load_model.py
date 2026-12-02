@@ -250,8 +250,9 @@ class LoadModel:
     LTHR_MIN_RIDES = 10
 
     def __init__(self, conn, ftp_override=None, lthr_override=None, today=None):
+        from activity_filters import not_hidden_sql, not_power_sql
         hrs = sorted(r[0] for r in conn.execute(
-            "SELECT max_heartrate FROM activities WHERE max_heartrate > 0"))
+            "SELECT max_heartrate FROM activities a WHERE max_heartrate > 0" + not_hidden_sql(conn)))
         # 95th percentile: the raw maximum contains sensor spikes (240-254 bpm)
         self.max_hr = int(hrs[int(len(hrs) * 0.95)]) if hrs else 190
         self.rest_hr = 50.0
@@ -282,7 +283,7 @@ class LoadModel:
             for d, dur, w in conn.execute(f"""
                     SELECT substr(a.start_date_local, 1, 10) AS d, pe.duration, MAX(pe.watts)
                     FROM power_efforts pe JOIN activities a ON a.id = pe.activity_id
-                    WHERE pe.duration IN ({dph}) AND pe.watts > 0 AND a.sport_type IN ({ph})
+                    WHERE pe.duration IN ({dph}) AND pe.watts > 0 AND a.sport_type IN ({ph}){not_power_sql(conn)}
                     GROUP BY d, pe.duration""", (*FTP_FACTORS, *BIKE)):
                 best[d] = max(best.get(d, 0), w * FTP_FACTORS[dur])
             self._p20 = sorted(best.items())
@@ -325,21 +326,23 @@ class LoadModel:
         np_join = ("LEFT JOIN activity_metrics m ON m.activity_id = a.id"
                    if _has_table(conn, "activity_metrics") else "")
         np_col = "m.np_watts" if np_join else "NULL"
+        from activity_filters import not_hidden_sql, power_ignored_ids
+        no_power = power_ignored_ids(conn)       # B83: hidden + marked exclude_metrics
         ph = ",".join("?" * len(BIKE))
         self._lt_pts, self._hr_pts = [], []     # [(date, implied LTHR)], [(date, avg, max, secs)]
         cur = conn.cursor()
         cur.row_factory = sqlite3.Row           # activity() reads columns by name
         for r in cur.execute(f"""
-                SELECT a.sport_type, a.start_date_local, a.moving_time, a.distance,
+                SELECT a.id, a.sport_type, a.start_date_local, a.moving_time, a.distance,
                        a.average_heartrate, a.max_heartrate, a.average_watts, a.commute,
                        a.raw_json, {np_col} AS np_watts
                 FROM activities a {np_join}
                 WHERE a.start_date_local IS NOT NULL AND a.average_heartrate > 0
-                  AND a.sport_type IN ({ph})
+                  AND a.sport_type IN ({ph}){not_hidden_sql(conn)}
                 ORDER BY a.start_date_local""", BIKE):
             x = self.activity(r)
             d, hr, mt = r["start_date_local"][:10], r["average_heartrate"], r["moving_time"] or 0
-            if x["method"] == "power" and mt >= 1200 and x["IF"] and 0.3 <= x["IF"] <= 1.3 \
+            if x["method"] == "power" and r["id"] not in no_power and mt >= 1200 and x["IF"] and 0.3 <= x["IF"] <= 1.3 \
                     and hr > self.rest_hr + 10:
                 self._lt_pts.append((d, self.rest_hr + (hr - self.rest_hr) / x["IF"]))
             if not x["commute"]:

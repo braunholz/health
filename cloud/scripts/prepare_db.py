@@ -40,7 +40,7 @@ def main(src, out, tc=None):
             ("activity_metrics", "activity_id"), ("activity_duplicates", "activity_id"),
             ("activity_duplicates", "duplicate_of"), ("activity_duplicates_ignore", "activity_id"),
             ("activity_duplicates_ignore", "other_id"), ("activity_excluded", "activity_id"),
-            ("activity_exclusion_overrides", "activity_id"), ("activity_merges", "part_id"),
+            ("activity_exclusion_overrides", "activity_id"), ("activity_marks", "activity_id"), ("activity_merges", "part_id"),
             ("activity_merges", "parent_id"),
             ("fit_imports", "fit_id"), ("fit_imports", "activity_id")]
     tables = {r[0] for r in d.execute("SELECT name FROM sqlite_master WHERE type='table'")}

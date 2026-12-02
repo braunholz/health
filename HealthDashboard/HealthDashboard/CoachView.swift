@@ -792,6 +792,23 @@ struct WeeklyLoadChart: View {
 // MARK: - Context menu for sessions and activities
 
 extension View {
+    /// Same menu plus extra entries (B83: Not me / Ignore for power / Include again) at the end.
+    func activityContextMenu<Extra: View>(url: URL?, summary: String, @ViewBuilder extra: () -> Extra) -> some View {
+        let more = extra()
+        return contextMenu {
+            if let url {
+                Link(destination: url) { Label("Open in Strava", systemImage: "arrow.up.right.square") }
+                ShareLink(item: url, message: Text(summary)) { Label("Share", systemImage: "square.and.arrow.up") }
+            } else {
+                ShareLink(item: summary) { Label("Share", systemImage: "square.and.arrow.up") }
+            }
+            Button {
+                UIPasteboard.general.string = summary
+            } label: { Label("Copy summary", systemImage: "doc.on.doc") }
+            more
+        }
+    }
+
     func activityContextMenu(url: URL?, summary: String) -> some View {
         contextMenu {
             if let url {

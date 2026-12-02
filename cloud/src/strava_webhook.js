@@ -184,7 +184,7 @@ export function removeActivity(host, id) {
   host.ctx.storage.transactionSync(() => {
     for (const q of ['DELETE FROM activities WHERE id=?', 'DELETE FROM power_efforts WHERE activity_id=?', 'DELETE FROM power_mmp WHERE activity_id=?', 'DELETE FROM activity_streams WHERE activity_id=?',
       'DELETE FROM activity_metrics WHERE activity_id=?', 'DELETE FROM activity_duplicates WHERE activity_id=? OR duplicate_of=?1',
-      'DELETE FROM activity_excluded WHERE activity_id=?', 'DELETE FROM activity_exclusion_overrides WHERE activity_id=?',
+      'DELETE FROM activity_excluded WHERE activity_id=?', 'DELETE FROM activity_exclusion_overrides WHERE activity_id=?', 'DELETE FROM activity_marks WHERE activity_id=?',
       'DELETE FROM activity_duplicates_ignore WHERE activity_id=? OR other_id=?1', 'DELETE FROM activity_merges WHERE part_id=? OR parent_id=?1']) db.run(q, id);
   });
   return row.start_date;

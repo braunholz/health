@@ -28,7 +28,7 @@ Training coach for endurance athletes (cycling first). Data from Strava (API + w
 ```
 TZ=Europe/Berlin node tests/test_coach_<area>.mjs          # engine suites; --update only for intended golden changes
 cd cloud && node --no-warnings --test tests/*.test.mjs      # Worker
-python3 tests/test_ftp_estimate.py; python3 tests/test_watts30.py
+python3 tests/test_ftp_estimate.py; python3 tests/test_watts30.py; python3 tests/test_exclusions.py
 bash scripts/ci_smoke.sh                                    # Python export + Worker parity, tokens, contrast, methodology
 python3 cloud/scripts/sync_assets.py . && git status        # must be clean after commit
 python3 -c "import yaml,glob;[yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]"
