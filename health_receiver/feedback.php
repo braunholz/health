@@ -7,7 +7,9 @@ header('Content-Type: application/json');
 const TOKEN_SHA256 = '__TOKEN_SHA256__';
 const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
                'block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip',   // season plan inputs (B59)
-               'note'];                                                  // coach chat note (B75)
+               'note',                                                   // coach chat note (B75)
+               'terms', 'focus', 'modules'];                             // settings: plain terms (B65), focus preset (B62)
+const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health']];
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
 const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
 
@@ -79,6 +81,22 @@ foreach ($data['entries'] as $e) {
         $text = mb_substr($text, 0, 280);
         if (!isset($row['date']) || $text === '') continue;
         $row['text'] = $text;
+        $out[] = $row;
+        continue;
+    }
+    if ($e['type'] === 'modules') {   // B62, same rules as cleanModules in cloud/src/model/load_model.js
+        unset($row['date']);
+        if (array_key_exists('value', $e) && $e['value'] === null) { $row['value'] = null; $out[] = $row; continue; }
+        if (!isset($e['modules']) || !is_array($e['modules'])) continue;
+        $m = [];
+        foreach (array_slice($e['modules'], 0, 40, true) as $k => $on) if (preg_match('/^[A-Za-z]{1,24}$/', (string)$k) && is_bool($on)) $m[(string)$k] = $on;
+        $row['modules'] = (object)$m;
+        $out[] = $row;
+        continue;
+    }
+    if (isset(SETTING_VALUES[$e['type']])) {   // terms / focus: a known value or the entry is dropped
+        if (!in_array($e['value'] ?? null, SETTING_VALUES[$e['type']], true)) continue;
+        $row['value'] = $e['value'];
         $out[] = $row;
         continue;
     }

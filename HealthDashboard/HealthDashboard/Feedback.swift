@@ -25,7 +25,7 @@ enum FeedbackValue: Codable, Equatable {
 
 struct FeedbackEntry: Codable, Identifiable, Equatable {
     var id: String
-    var type: String               // avail | pattern | feel | sick | well | rpe | core | lthr | hrmode | terms | event | home_location
+    var type: String               // avail | pattern | feel | sick | well | rpe | core | lthr | hrmode | terms | focus | modules | event | home_location
     var created: String
     var date: String? = nil
     var minutes: Int? = nil        // avail (absent = clear)
@@ -53,12 +53,13 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     var weekday: Int? = nil
     var hours: Double? = nil
     var text: String? = nil        // note (B75): free text ≤ 280 characters, context for the engine only
+    var modules: [String: Bool]? = nil // Coach module overrides (B62): id → shown; reset = same id with "value": null
     /// Plan input deleted: sent as `"value": null` (the cleaners and the engine read that as delete); also kept locally.
     var removed: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, type, created, date, minutes, value, tags, activity, days, name, priority, sport, notes, lat, lon
-        case from, to, reason, monday, weekday, hours, removed, text
+        case from, to, reason, monday, weekday, hours, removed, text, modules
         case durationH = "duration_h", distanceKm = "distance_km", elevationM = "elevation_m"
     }
 
@@ -77,7 +78,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(from, forKey: .from); try c.encodeIfPresent(to, forKey: .to)
         try c.encodeIfPresent(reason, forKey: .reason); try c.encodeIfPresent(monday, forKey: .monday)
         try c.encodeIfPresent(weekday, forKey: .weekday); try c.encodeIfPresent(hours, forKey: .hours)
-        try c.encodeIfPresent(text, forKey: .text)
+        try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(modules, forKey: .modules)
         if removed == true { try c.encode(true, forKey: .removed) }
     }
 
@@ -105,7 +106,7 @@ final class FeedbackStore: ObservableObject {
             entries = e
         }
         pending = Set(defaults.stringArray(forKey: "feedbackPending") ?? [])
-        defaults.set(termsSetting == "plain", forKey: Terms.key)
+        defaults.set(effectiveTerms == "plain", forKey: Terms.key)
     }
 
     private var all: [FeedbackEntry] {
@@ -132,6 +133,23 @@ final class FeedbackStore: ObservableObject {
     var hrModeSetting: String? { all.last { $0.type == "hrmode" }?.value?.string }
     /// "expert" (default) | "plain" (B65: everyday words instead of TSS / CTL / ATL / TSB / ACWR / IF)
     var termsSetting: String { all.last { $0.type == "terms" }?.value?.string ?? "expert" }
+    /// Terms in use: the athlete's own choice, else the focus default (plain for fitness and health), like the engine's _prefs
+    var effectiveTerms: String {
+        if let t = all.last(where: { $0.type == "terms" })?.value?.string, Self.termsModes.contains(t) { return t }
+        return focusSetting == "performance" ? "expert" : "plain"
+    }
+    /// "performance" (default) | "fitness" | "health" (B62)
+    var focusSetting: String {
+        let v = all.last { $0.type == "focus" && Self.focusModes.contains($0.value?.string ?? "") }?.value?.string
+        return v ?? "performance"
+    }
+    /// true once the athlete answered the focus question or picked a focus in Settings
+    var focusChosen: Bool { all.contains { $0.type == "focus" } }
+    /// Per-module overrides (B62): id → shown; empty = the preset
+    var moduleOverrides: [String: Bool] {
+        guard let e = all.last(where: { $0.type == "modules" }), e.removed != true else { return [:] }
+        return e.modules ?? [:]
+    }
     /// Home location for the weather forecast (B16): already rounded to 2 decimals. nil = weather is off.
     var homeLocation: (lat: Double, lon: Double)? {
         guard let e = all.last(where: { $0.type == "home_location" }), let la = e.lat, let lo = e.lon else { return nil }
@@ -145,6 +163,7 @@ final class FeedbackStore: ObservableObject {
     static let lthrRange = 120...210
     static let hrModes = ["auto", "hr", "power"]
     static let termsModes = ["expert", "plain"]
+    static let focusModes = ["performance", "fitness", "health"]
     /// Races and events (B08): upcoming and the last 14 days, soonest first
     var events: [FeedbackEntry] {
         let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -14, to: Date()) ?? Date())
@@ -201,6 +220,18 @@ final class FeedbackStore: ObservableObject {
         guard Self.termsModes.contains(mode) else { return }
         UserDefaults.standard.set(mode == "plain", forKey: Terms.key)
         await record(FeedbackEntry(id: "terms", type: "terms", created: Self.now, value: .text(mode)), store: store)
+    }
+    /// Focus preset (B62): which Coach modules show and what the rings measure. Without an own terms choice it also sets the terms.
+    func setFocus(_ focus: String, store: DataStore) async {
+        guard Self.focusModes.contains(focus) else { return }
+        await record(FeedbackEntry(id: "focus", type: "focus", created: Self.now, value: .text(focus)), store: store)
+        UserDefaults.standard.set(effectiveTerms == "plain", forKey: Terms.key)
+    }
+    /// "Customise Coach": overrides for single modules; an empty map (or reset) goes back to the preset.
+    func setModuleOverrides(_ m: [String: Bool], store: DataStore) async {
+        var e = FeedbackEntry(id: "modules", type: "modules", created: Self.now)
+        if m.isEmpty { e.removed = true } else { e.modules = m }
+        await record(e, store: store)
     }
     /// Weather location (B16). The position is rounded here, on the phone; only the rounded pair is stored and uploaded.
     func setHomeLocation(lat: Double, lon: Double, store: DataStore) async {
@@ -326,7 +357,7 @@ final class FeedbackStore: ObservableObject {
               let fb = obj["feedback"], let fbData = try? JSONSerialization.data(withJSONObject: fb),
               let list = try? JSONDecoder().decode([FeedbackEntry].self, from: fbData) else { return }
         server = list
-        defaults.set(termsSetting == "plain", forKey: Terms.key)   // B65: a choice made on another device
+        defaults.set(effectiveTerms == "plain", forKey: Terms.key)   // B65: a choice made on another device
         let published = Dictionary(list.map { ($0.id, $0.created) }, uniquingKeysWith: { _, b in b })
         entries.removeAll { published[$0.id] == $0.created && !pending.contains($0.id) }
         save()
@@ -869,7 +900,7 @@ struct HeartRateSettingsSection: View {
                 LabeledContent("Now", value: now == "hr" ? "Heart rate" : "Power")
             }
             Picker("Show training terms", selection: Binding(
-                get: { fb.termsSetting },
+                get: { fb.effectiveTerms },
                 set: { m in Task { await fb.setTerms(m, store: store) } })) {
                 Text("Expert").tag("expert")
                 Text("Plain").tag("plain")

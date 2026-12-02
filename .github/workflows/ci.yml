@@ -80,6 +80,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_copy.mjs
       - name: "Plain-language terms: no TSS / CTL / ATL / TSB / ACWR / IF in any user-facing string in plain mode (B65)"
         run: TZ=Europe/Berlin node tests/test_coach_terms.mjs
+      - name: "Focus presets: module layout, overrides, terms default and rings per focus (B62-B64)"
+        run: TZ=Europe/Berlin node tests/test_coach_focus.mjs
       - name: "Power tab (B77): CP / OmPD fit, windows, profile, durability, records, trend"
         run: TZ=Europe/Berlin node tests/test_coach_power.mjs
       - name: "Design tokens: Tokens.swift and tokens.css match design/tokens.json, WCAG contrast (text 4.5:1, graphics 3:1)"
