@@ -53,6 +53,8 @@
 		AB500001000000000000000B /* DataExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB500001000000000000000A /* DataExportView.swift */; };
 		AB750002000000000000000B /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB750002000000000000000A /* CoachChatView.swift */; };
 		AB580001000000000000000B /* CoachScoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB580001000000000000000A /* CoachScoresView.swift */; };
+		AB770001000000000000000B /* PowerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB770001000000000000000A /* PowerModels.swift */; };
+		AB770002000000000000000B /* PowerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB770002000000000000000A /* PowerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -137,6 +139,8 @@
 		AB500001000000000000000A /* DataExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportView.swift; sourceTree = "<group>"; };
 		AB750002000000000000000A /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
 		AB580001000000000000000A /* CoachScoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachScoresView.swift; sourceTree = "<group>"; };
+		AB770001000000000000000A /* PowerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerModels.swift; sourceTree = "<group>"; };
+		AB770002000000000000000A /* PowerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -194,6 +198,8 @@
 				AA000025000000000000000A /* Models.swift */,
 				AA000026000000000000000A /* DataStore.swift */,
 				AA000027000000000000000A /* ActivitiesView.swift */,
+				AB770002000000000000000A /* PowerView.swift */,
+				AB770001000000000000000A /* PowerModels.swift */,
 				AA000028000000000000000A /* ActivityRowView.swift */,
 				AA000029000000000000000A /* HealthView.swift */,
 				AA000096000000000000000A /* SleepViews.swift */,
@@ -355,6 +361,8 @@
 				AA000042000000000000000A /* Models.swift in Sources */,
 				AA000043000000000000000A /* DataStore.swift in Sources */,
 				AA000044000000000000000A /* ActivitiesView.swift in Sources */,
+				AB770002000000000000000B /* PowerView.swift in Sources */,
+				AB770001000000000000000B /* PowerModels.swift in Sources */,
 				AA000045000000000000000A /* ActivityRowView.swift in Sources */,
 				AA000046000000000000000A /* HealthView.swift in Sources */,
 				AA000097000000000000000A /* SleepViews.swift in Sources */,

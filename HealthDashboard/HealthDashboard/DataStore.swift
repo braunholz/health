@@ -112,6 +112,9 @@ final class DataStore: ObservableObject {
         didSet { if let model = coach { Task { await MorningBrief.publish(model) } } }
     }
     @Published private(set) var coachError: String?
+    /// app/power.json for the Power tab (B77): text, because the shared engine parses it; nil until downloaded once.
+    @Published private(set) var powerSource: PowerSource?
+    private var powerRev = 0
     @Published private(set) var isLoading = false
     @Published private(set) var error: String?
     @Published private(set) var lastLoaded: Date?
@@ -172,6 +175,7 @@ final class DataStore: ObservableObject {
         summary = nil
         activities = []
         coach = nil
+        powerSource = nil
         trackState.tracks = []
         lastCoachInput = nil
         coachJSON = nil
@@ -185,7 +189,11 @@ final class DataStore: ObservableObject {
         coachJSON = cached("coach.json").flatMap { String(data: $0, encoding: .utf8) }
         engineSource = cached("coach_engine.js").flatMap { String(data: $0, encoding: .utf8) }
         let summaryData = cached("summary.json"), activitiesData = cached("activities.json")
+        let powerURL = cacheDir.appendingPathComponent("power.json")
         Task {
+            // power.json can be large: read and convert it off the main thread
+            let powerText = await Task.detached(priority: .userInitiated) { try? String(contentsOf: powerURL, encoding: .utf8) }.value
+            if powerSource == nil, let powerText { setPower(powerText) }
             if summaryData != nil || activitiesData != nil {
                 let sp = Perf.begin("Decode cache")
                 let (s, a) = await Task.detached(priority: .userInitiated) { () -> (Summary?, [Activity]?) in
@@ -245,7 +253,9 @@ final class DataStore: ObservableObject {
             async let a = download("activities.json")
             async let c = download("coach.json")
             async let e = download("coach_engine.js")
+            async let p: Data? = try? download("power.json")      // an older Worker has no power.json: not an error
             let (sd, ad, cd, ed) = try await (s, a, c, e)
+            let pd = await p
             // decode off the main thread (MB-sized files), then publish both
             let sp = Perf.begin("Decode download")
             let (s2, a2) = try await Task.detached(priority: .userInitiated) { () throws -> (Summary, [Activity]) in
@@ -258,6 +268,7 @@ final class DataStore: ObservableObject {
             coachJSON = String(data: cd, encoding: .utf8)
             FeedbackStore.shared.serverDidPublish(coachJSON)
             engineSource = String(data: ed, encoding: .utf8)
+            if let pd, let text = String(data: pd, encoding: .utf8) { setPower(text) }
             lastLoaded = Date()
             coachDay = nil
             await rebuildCoach()
@@ -269,6 +280,13 @@ final class DataStore: ObservableObject {
             let text = Self.describe(error)
             self.error = hasData ? "Couldn't refresh (\(text)). Showing saved data." : text
         }
+    }
+
+    /// Publishes a new power.json only when its content changed (a same-content refresh must not redraw the Power tab).
+    private func setPower(_ text: String) {
+        guard powerSource?.json != text else { return }
+        powerRev += 1
+        powerSource = PowerSource(json: text, rev: powerRev)
     }
 
     /// The plan depends on today's date, so re-run the engine when the day changed.
