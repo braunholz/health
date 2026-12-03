@@ -22,7 +22,7 @@ struct ContentView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.plan)
 
-            NavigationStack { ActivitiesView().toolbar { settingsButton } }
+            NavigationStack { ActivitiesHost().toolbar { settingsButton } }      // Activities | Power
                 .tabItem { Label("Activities", systemImage: "list.bullet") }
                 .tag(AppTab.activities)
 
