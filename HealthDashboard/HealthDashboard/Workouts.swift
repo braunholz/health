@@ -53,7 +53,17 @@ enum WorkoutExporter {
             var s: [String: Any] = ["wu": st.wu, "reps": st.reps, "on": st.on, "off": st.off, "cd": st.cd, "p": st.p]
             if let lo = st.lo { s["lo"] = lo }
             if let hi = st.hi { s["hi"] = hi }
+            if let v = st.onS { s["onS"] = v }
+            if let v = st.offS { s["offS"] = v }
+            if let u = st.sub {
+                var d: [String: Any] = ["n": u.n, "aS": u.aS, "aP": u.aP, "bS": u.bS, "bP": u.bP]
+                if let k = u.kind { d["kind"] = k }
+                s["sub"] = d
+            }
             sess["struct"] = s
+        }
+        if let l = session.late {          // B76: late efforts of a long ride
+            sess["late"] = ["reps": l.reps, "on": l.on, "off": l.off, "p": l.p, "lo": l.lo, "hi": l.hi, "kind": l.kind ?? "sst"]
         }
         var opts: [String: Any] = ["ftp": context.ftp, "mode": context.mode ?? "power", "date": date, "reduced": reduced]
         if let l = context.lthr { opts["lthr"] = l }
