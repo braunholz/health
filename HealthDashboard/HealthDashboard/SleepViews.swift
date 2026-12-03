@@ -216,6 +216,7 @@ struct SleepStagesChart: View {
             ForEach(bars) { b in
                 BarMark(x: .value("Night", b.date, unit: .day), y: .value("Hours", b.hours))
                     .foregroundStyle(by: .value("Stage", b.stage.rawValue))
+                    .cornerRadius(ChartStyle.barRadius)
             }
             if let d = sel?.day {
                 RuleMark(x: .value("Night", d, unit: .day)).foregroundStyle(ChartHighlight.rule).lineStyle(ChartHighlight.ruleStyle)
@@ -225,6 +226,7 @@ struct SleepStagesChart: View {
         .chartLegend(position: .bottom, alignment: .leading)
         .chartXScale(domain: domain)
         .chartYAxisLabel("hours")
+        .chartAxesStyle()
         .chartTapSelection($selected, scrub: expanded, snapTo: nights.compactMap(\.day))
     }
 

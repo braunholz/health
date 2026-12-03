@@ -25,7 +25,8 @@ struct PlanView: View {
             } else {
                 MessageStateView(symbol: "calendar", title: "No coaching data yet",
                                  message: store.coachError ?? store.error ?? "Pull down to refresh after the next export.",
-                                 actionTitle: "Try again", action: { Task { await store.refresh() } })
+                                 actionTitle: "Try again", action: { Task { await store.refresh() } },
+                                 illustration: store.coachError == nil && store.error == nil ? .empty : .sync)
             }
         }
         .background(Color(.systemGroupedBackground))

@@ -37,7 +37,8 @@ struct CoachView: View {
                     title: "No coaching data yet",
                     message: store.coachError ?? store.error ?? "Pull down to refresh after the next export.",
                     actionTitle: "Try again",
-                    action: { Task { await store.refresh() } }
+                    action: { Task { await store.refresh() } },
+                    illustration: store.coachError == nil && store.error == nil ? .empty : .sync
                 )
             }
         }
@@ -453,9 +454,8 @@ struct SyncStatusBanner: View {
             .padding(10)
             .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         case .failed(let message):
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(Palette.level("a"))
+            HStack(alignment: .center, spacing: 10) {
+                IllustrationView(kind: .sync, caption: "", size: 36)   // V7
                 Text(message)
                     .font(.footnote)
                 Spacer(minLength: 0)
@@ -725,6 +725,11 @@ struct WeeklyLoadChart: View {
 
     private func dimmed(_ w: CoachChartWeek) -> Bool { selected != nil && selected != w.label }
 
+    /// V8: card title that states the finding (fitness over the weeks shown).
+    static func title(_ weeks: [CoachChartWeek]) -> String {
+        ChartStyle.fitnessFinding(weeks.map(\.ctl)) ?? "Weekly load, fitness and form"
+    }
+
     /// VoiceOver summary of the bar chart, e.g. "Weekly load chart: last 6 weeks, current week 140 TSS".
     private var loadSummary: String {
         guard let current = weeks.last else { return "Weekly load chart: no weeks yet" }
@@ -746,9 +751,11 @@ struct WeeklyLoadChart: View {
                 ForEach(weeks) { w in
                     BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.train))
                         .foregroundStyle(by: .value("Load", "Training"))
+                        .cornerRadius(ChartStyle.barRadius)
                         .opacity(dimmed(w) ? 0.35 : 1)
                     BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.commute))
                         .foregroundStyle(by: .value("Load", "Commute"))
+                        .cornerRadius(ChartStyle.barRadius)
                         .opacity(dimmed(w) ? 0.35 : 1)
                 }
                 if let s = sel, !expanded {
@@ -769,7 +776,7 @@ struct WeeklyLoadChart: View {
             .accessibilityLabel(loadSummary)
             .chartLegend(position: .top, alignment: .leading)
             .chartYAxisLabel(Terms.t("TSS"))
-            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption2) } }
+            .chartAxesStyle()
             .chartTapSelection($selected, scrub: expanded, snapTo: weeks.map(\.label))
             .frame(height: height)
             .frame(maxHeight: height == nil ? .infinity : nil)
@@ -778,13 +785,14 @@ struct WeeklyLoadChart: View {
                 ForEach(weeks) { w in
                     LineMark(x: .value("Week", w.label), y: .value("Value", w.ctl))
                         .foregroundStyle(by: .value("Metric", "Fitness"))
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                         .symbol(.circle)
                     LineMark(x: .value("Week", w.label), y: .value("Value", w.tsb))
                         .foregroundStyle(by: .value("Metric", Terms.t("Form")))
-                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 3]))
                         .symbol(.circle)
                 }
-                RuleMark(y: .value("Zero", 0)).foregroundStyle(Color(.systemGray4))
+                RuleMark(y: .value("Zero", 0)).foregroundStyle(ChartStyle.zero).lineStyle(ChartStyle.gridStroke)
                 if let s = sel {
                     RuleMark(x: .value("Week", s.label)).foregroundStyle(ChartHighlight.rule).lineStyle(ChartHighlight.ruleStyle)
                 }
@@ -792,7 +800,7 @@ struct WeeklyLoadChart: View {
             .chartForegroundStyleScale(["Fitness": Palette.fitness, Terms.t("Form"): Palette.form])
             .accessibilityLabel(fitnessSummary)
             .chartLegend(position: .top, alignment: .leading)
-            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption2) } }
+            .chartAxesStyle()
             .chartTapSelection($selected, scrub: expanded, snapTo: weeks.map(\.label))
             .frame(height: height.map { $0 * 0.8 })
             .frame(maxHeight: height == nil ? .infinity : nil)
@@ -972,7 +980,7 @@ struct AssessmentRow: View {
                         .foregroundColor(.primary.opacity(0.85))
                     }
                     if let z = activity.zones {
-                        ZoneBar(parts: z, colors: activity.zoneKind == "power" ? Palette.zones : Palette.bands, height: 5)
+                        ZoneBar(parts: z, colors: activity.zoneKind == "power" ? ChartStyle.zones : Palette.bands, height: 5)
                             .padding(.top, 2)
                     }
                 }
@@ -1003,7 +1011,15 @@ struct RaceSeasonCard: View {
                         Spacer()
                         if let r = p.ramp { Text(Terms.t("+\(Int(r)) CTL / build week")).font(.caption).foregroundColor(.secondary) }
                     }
-                    Text(p.text).font(.subheadline)
+                    if p.key == "raceweek" || p.key == "race", let e = nextRace {
+                        HStack(alignment: .center, spacing: Tokens.Spacing.m) {
+                            Text(p.text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            IllustrationView(kind: .race, caption: Self.countdown(e.daysTo))   // V7
+                        }
+                    } else {
+                        Text(p.text).font(.subheadline)
+                    }
                     if let cur = step {
                         HStack(spacing: 4) {
                             ForEach(Self.steps, id: \.self) { s in
@@ -1011,8 +1027,8 @@ struct RaceSeasonCard: View {
                                     .font(.caption2.weight(s == cur ? .bold : .regular))
                                     .padding(.horizontal, 6).padding(.vertical, 3)
                                     .frame(maxWidth: .infinity)
-                                    .foregroundColor(s == cur ? .white : .secondary)
-                                    .background(s == cur ? Palette.fitness : Color(.tertiarySystemFill), in: RoundedRectangle.chip)
+                                    .foregroundColor(s == cur ? Palette.onTint : .secondary)
+                                    .background(s == cur ? Palette.tint : Color(.tertiarySystemFill), in: RoundedRectangle.chip)
                             }
                         }
                     }
@@ -1033,6 +1049,13 @@ struct RaceSeasonCard: View {
                 }
             }
         }
+    }
+
+    /// The race the race week counts down to: the next A race, else the next race.
+    private var nextRace: CoachEvent? { events.first { $0.priority == "A" } ?? events.first }
+
+    static func countdown(_ days: Int) -> String {
+        days <= 0 ? "Race day" : days == 1 ? "Race tomorrow" : "Race in \(days) days"
     }
 
     private func detail(_ e: CoachEvent) -> String {

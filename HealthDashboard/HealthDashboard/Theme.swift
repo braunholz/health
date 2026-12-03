@@ -88,18 +88,20 @@ enum Palette {
 
     /// Power zones Z1–Z7 (web: ZONE_COLORS)
     static let zones: [Color] = ["#9FB8A0", "#7A8B4B", "#C9A24D", "#D08C4A", "#B4532A", "#8B3A3A", "#5A2A2A"].map { Color(hex: $0) }
-    /// Easy / Z3 / Z4+
-    static let bands: [Color] = ["#7A8B4B", "#C9A24D", "#B4532A"].map { Color(hex: $0) }
+    /// Easy / Z3 / Z4+ (V8: the chart zone ramp; badges and session icons keep `zones`)
+    static let bands: [Color] = ChartStyle.bands
 
     static func zone(_ index: Int) -> Color {
         (index >= 0 && index < zones.count) ? zones[index] : Color(.systemGray3)
     }
 
-    static let training = Color(hex: "#3F6B73")
-    static let commute  = Color(hex: "#9FB8A0")
-    static let fitness  = Color(hex: "#B4532A")
-    static let fatigue  = Color(hex: "#C9A24D")
-    static let form     = Color(hex: "#85607E")
+    /// Chart series (V8): token colours only. Fitness is the one accent; the others are inks, told apart by the legend,
+    /// dashes (form) and position. Status colours never stand for a series. Web: SERIES in dashboard.html.
+    static let training = Tokens.Colors.secondary
+    static let commute  = Tokens.Colors.tertiary
+    static let fitness  = Tokens.Colors.accent
+    static let fatigue  = Tokens.Colors.secondary
+    static let form     = Tokens.Colors.tertiary
 
     /// Assessment levels from the coach engine: g(ood) / a(mber) / r(ed) / n(eutral)
     /// Dark variants are raised for contrast on dark cards (arcs >= 3:1, text >= 4.5:1).
@@ -562,10 +564,19 @@ struct MessageStateView: View {
     let message: String
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
+    /// V7: a line drawing instead of the symbol, for the special states (no data yet, sync problem).
+    var illustration: IllustrationView.Kind? = nil
 
     var body: some View {
         ContentUnavailableView {
-            Label(L(title), systemImage: symbol)
+            if let illustration {
+                VStack(spacing: Tokens.Spacing.m) {
+                    IllustrationView(kind: illustration, caption: "", size: 72)
+                    Text(L(title)).font(.title3.weight(.bold))
+                }
+            } else {
+                Label(L(title), systemImage: symbol)
+            }
         } description: {
             Text(L(message))
         } actions: {

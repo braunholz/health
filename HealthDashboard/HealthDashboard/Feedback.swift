@@ -531,7 +531,7 @@ struct FeelRow: View {
 
     private func sickRow(_ sick: CoachFeedbackState.Sick) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "facemask").foregroundStyle(Palette.levelText(sick.severity == "body" ? "r" : "a"))
+            IllustrationView(kind: .sick, caption: "", size: 40)   // V7
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sick since \(sick.sinceLabel)").font(.subheadline.weight(.semibold))
                 Text(sick.severity == "body" ? "Fever or below the neck: full rest." : "Above the neck: easy riding at most.")

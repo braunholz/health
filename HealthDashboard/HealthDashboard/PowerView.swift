@@ -90,7 +90,8 @@ struct PowerView: View {
                 } else {
                     MessageStateView(symbol: "bolt.slash", title: "No power data",
                                      message: store.error ?? "Rides with a power meter show up here once they are synced. Pull to refresh.",
-                                     actionTitle: "Refresh", action: { Task { await store.refresh() } })
+                                     actionTitle: "Refresh", action: { Task { await store.refresh() } },
+                                     illustration: store.error == nil ? .empty : .sync)
                 }
             } else {
                 content
