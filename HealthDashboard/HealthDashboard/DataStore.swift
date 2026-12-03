@@ -289,6 +289,27 @@ final class DataStore: ObservableObject {
         powerSource = PowerSource(json: text, rev: powerRev)
     }
 
+    /// B83: mark an activity "not mine" (reason "not_mine"), "ignore for power" ("exclude_metrics") or include it again (nil).
+    /// The Worker rebuilds within a minute; the list drops a "not mine" ride right away and reloads shortly after.
+    func markActivity(_ id: Int, reason: String?) async -> Bool {
+        guard let base = Self.effectiveBaseURL, let url = URL(string: base + "app/activity_exclude") else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = ["id": id, "reason": reason ?? NSNull()]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return false }
+        request.httpBody = data
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
+        if reason == "not_mine" { activities.removeAll { $0.id == id } }
+        Task {
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            await self.refresh()
+        }
+        return true
+    }
+
     /// The plan depends on today's date, so re-run the engine when the day changed.
     func refreshIfNeeded() async {
         if let lastLoaded, Date().timeIntervalSince(lastLoaded) < 10 * 60 {

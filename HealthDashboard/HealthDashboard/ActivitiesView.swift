@@ -100,8 +100,20 @@ struct ActivitiesView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(a.stravaURL == nil)
-                        .activityContextMenu(url: a.stravaURL, summary: a.shareText)
+                        .activityContextMenu(url: a.stravaURL, summary: a.shareText) {
+                            Button(role: .destructive) { mark(a.id, "not_mine") } label: { Label("Not me", systemImage: "person.slash") }
+                            if a.excl == nil {
+                                Button { mark(a.id, "exclude_metrics") } label: { Label("Ignore for power", systemImage: "bolt.slash") }
+                            } else {
+                                Button { mark(a.id, nil) } label: { Label("Include again", systemImage: "arrow.uturn.backward") }
+                            }
+                        }
+                        if a.excl == nil && a.suspect == true {
+                            Text("Maybe not you: looks different from your usual rides. Press and hold for options.")
+                                .font(.caption2).foregroundColor(.secondary).padding(.leading, 4)
+                        }
                     }
+                    excludedSection
                     if items.isEmpty {
                         Text("No activities match these filters.")
                             .font(.footnote)
@@ -118,6 +130,33 @@ struct ActivitiesView: View {
         }
         .searchable(text: $searchText, prompt: "Search by name")
         .refreshable { await store.refresh() }
+    }
+
+    // MARK: - Not me / ignore for power (B83)
+
+    @State private var markFailed = false
+
+    private func mark(_ id: Int, _ reason: String?) {
+        Task { markFailed = !(await store.markActivity(id, reason: reason)) }
+    }
+
+    @ViewBuilder private var excludedSection: some View {
+        if markFailed {
+            Text("Could not save. Check the connection and try again.").font(.footnote).foregroundColor(.secondary)
+        }
+        if let ex = store.summary?.excluded, !ex.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Kept out of all numbers").font(.footnote.weight(.semibold)).foregroundColor(.secondary)
+                ForEach(ex) { e in
+                    HStack {
+                        Text("\(e.date ?? "") \(e.name ?? "")").font(.footnote).lineLimit(1)
+                        Spacer()
+                        Button("Include again") { mark(e.id, nil) }.font(.footnote)
+                    }
+                }
+            }
+            .padding(.top, 8)
+        }
     }
 
     // MARK: - Filters

@@ -20,13 +20,16 @@ struct Activity: Codable, Identifiable, Hashable {
     let commute: Int?
     let trainer: Int?
     let kudos_count: Int?
+    /// B83: "metrics" = ignored for FTP, power curve and peaks; `suspect` = looks like someone else's ride (a hint only).
+    let excl: String?
+    let suspect: Bool?
 
     /// Local start date, parsed once by DataStore after decoding (not part of the JSON).
     var date: Date?
 
     enum CodingKeys: String, CodingKey {
         case id, name, sport_type, start_date_local, distance, moving_time, total_elevation_gain,
-             average_heartrate, average_watts, tss, commute, trainer, kudos_count
+             average_heartrate, average_watts, tss, commute, trainer, kudos_count, excl, suspect
     }
     var distanceKm: Double { (distance ?? 0) / 1000 }
     var isCommute: Bool { commute == 1 || sport_type == "EBikeRide" }
@@ -224,9 +227,19 @@ struct Summary: Codable {
     let vo2: VO2Data?
     let gear: [GearItem]?
     let sync: SyncHealth?
+    /// B83: activities kept out of everything (summary.json "excluded"); optional, older outputs lack it.
+    let excluded: [ExcludedActivity]?
 
     var exportedDate: Date? { Fmt.timestamp(exported_at) }
     var lastSyncDate: Date? { Fmt.timestamp(last_sync) }
+}
+
+struct ExcludedActivity: Codable, Identifiable, Hashable {
+    let id: Int
+    let date: String?
+    let name: String?
+    let sport: String?
+    let reason: String?     // "not_mine" or "rule"
 }
 
 /// Per-source sync health (summary.json "sync", B11). Optional throughout: older outputs lack it.

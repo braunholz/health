@@ -8,6 +8,7 @@
 //   POST /app/feedback.php         coach feedback         │ same request / response
 //   POST /app/sync_request.php     "sync now" from the app┘ shapes as the PHP files
 //   POST|GET|DELETE /app/coach_chat, POST /app/coach_chat/apply   coach chat (B75), X-Upload-Token, src/coach_chat.js
+//   POST /app/activity_exclude     mark an activity not mine / ignore for power / include again (B83), X-Upload-Token
 //   POST|GET /app/gear_service.php  gear service log (B49), X-Upload-Token
 //   POST /app/import?name=ride.fit  FIT / GPX / TCX (+ .gz) / .zip upload (≤ 95 MB)        ┐ X-Upload-Token
 //   POST /app/import/start → {upload_id}; PUT /app/import/<id>/<n>; POST …/finish  │ (chunked, any size)
@@ -96,6 +97,15 @@ export async function athleteWrite(env, strip, request, url, getWho) {
     if (!who) return json({ ok: false, error: 'forbidden' }, 403);
     const q = `athlete=${encodeURIComponent(who)}${ex[1] && url.searchParams.get('status') === '1' ? '&status=1' : ''}`;
     return withSec(await athleteStub(env, who).fetch(new Request(`https://athlete/ingest/${ex[1] ? `export/${ex[1]}` : 'export_start'}?${q}`, { method: ex[1] ? 'GET' : 'POST' })));
+  }
+  // B83 "not mine" / "ignore for power" / "include again": POST {id, reason: 'not_mine' | 'exclude_metrics' | null}; upload token, session (/me/…) or cb path
+  if (strip === '/app/activity_exclude') {
+    if (request.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
+    const who = await getWho();
+    if (!who) return json({ ok: false, error: 'forbidden' }, 403);
+    const body = await request.text();
+    if (body.length > 2_000) return json({ ok: false, error: 'too large' }, 413);
+    return withSec(await athleteStub(env, who).fetch(new Request('https://athlete/ingest/activity_exclude', { method: 'POST', body })));
   }
   // Polar AccessLink (B40): connect (302 to Polar, or JSON {url} for POST / ?json=1) and disconnect; session (/me/polar/…), upload token and cb path
   const po = strip.match(/^(?:\/app)?\/polar\/(connect|disconnect)$/);

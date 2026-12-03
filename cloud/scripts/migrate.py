@@ -26,7 +26,7 @@ import os
 ADMIN = (os.environ.get("ADMIN_TOKEN") or (HERE / ".secrets" / "admin_token").read_text()).strip()   # env wins (CI, staging seeding)
 TABLES = ["config", "gear", "health_metrics", "coach_feedback", "activities", "activity_metrics", "power_efforts",
           "activity_streams", "activity_duplicates", "activity_duplicates_ignore", "activity_excluded",
-          "activity_exclusion_overrides", "activity_merges",
+          "activity_exclusion_overrides", "activity_marks", "activity_merges",
           "fit_imports", "track_countries"]
 MAX_BYTES = 1_500_000
 

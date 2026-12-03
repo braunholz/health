@@ -1,7 +1,7 @@
 // Port of exclusions.py: rides that aren't the athlete's (e.g. someone else on Zwift) →
 // activity_excluded, from config 'exclude_rules' + manual overrides. Run BEFORE dedupe.
 import { J } from '../db.js';
-import { pyRound } from '../util.js';
+import { addDays, median, pyRound } from '../util.js';
 
 export const RULES_KEY = 'exclude_rules';
 // exclusions.py seeds [{"sport": "VirtualRide", "max_avg_watts": 160}] — Christopher's household rule.
@@ -58,11 +58,13 @@ export function evaluate(db) {
   const rules = getRules(db);
   const over = new Map(db.all('SELECT activity_id, action, note FROM activity_exclusion_overrides')
     .map((r) => [r.activity_id, [r.action, r.note]]));
+  const marks = markMap(db);
   const out = new Map();
   for (const a of db.iter(`SELECT id, sport_type, average_watts, name, substr(start_date_local, 1, 10) AS date,
       ${J('device_name', 'activities')} AS device FROM activities`)) {
     const o = over.get(a.id);
     if (o && o[0] === 'include') continue;
+    if (marks.get(a.id) === 'not_mine') { out.set(a.id, ['manual: not_mine', 'manual']); continue; }   // B83: the athlete's own mark
     if (o && o[0] === 'exclude') { out.set(a.id, [`manual${o[1] ? ': ' + o[1] : ''}`, 'manual']); continue; }
     for (const rule of rules) {
       if (matches(rule, a)) {
@@ -88,4 +90,65 @@ export function apply(db, now = new Date()) {
     else { db.run('INSERT INTO activity_excluded VALUES (?,?,?,?)', k, reason, rule, nowIso(now)); added++; }
   }
   return [want.size, added, gone.length];
+}
+
+// ── B83: the athlete's own marks (activity_marks) ──
+export const MARK_REASONS = ['not_mine', 'exclude_metrics'];
+
+/** Map activity_id → 'not_mine' | 'exclude_metrics' (empty before the table exists). */
+export function markMap(db) {
+  return db.hasTable('activity_marks') ? new Map(db.all('SELECT activity_id, reason FROM activity_marks').map((r) => [r.activity_id, r.reason])) : new Map();
+}
+
+/**
+ * Mark an activity (reason 'not_mine' | 'exclude_metrics') or clear the mark (reason null = "include again"), then re-sync activity_excluded.
+ * Reversible; nothing is deleted. A ride that a rule would exclude gets an 'include' override when the mark is cleared.
+ * Returns {id, reason} or null when the activity does not exist. Throws RangeError for an unknown reason.
+ */
+export function setMark(db, id, reason, now = new Date()) {
+  if (reason !== null && !MARK_REASONS.includes(reason)) throw new RangeError('reason must be not_mine, exclude_metrics or null');
+  if (!db.one('SELECT 1 AS x FROM activities WHERE id = ?', id)) return null;
+  db.run('DELETE FROM activity_marks WHERE activity_id = ?', id);
+  db.run('DELETE FROM activity_exclusion_overrides WHERE activity_id = ?', id);
+  if (reason) db.run('INSERT INTO activity_marks VALUES (?,?,?)', id, reason, nowIso(now));
+  else if (evaluate(db).has(id)) db.run("INSERT INTO activity_exclusion_overrides VALUES (?, 'include', ?, ?)", id, 'include again', nowIso(now));
+  apply(db, now);
+  return { id, reason };
+}
+
+/** [{id, date, name, sport, reason, at}] for the activities the athlete (or a rule) keeps out of everything; the UI offers "Include again". */
+export function excludedList(db) {
+  return db.all(`SELECT e.activity_id AS id, substr(a.start_date_local, 1, 10) AS date, a.name AS name, a.sport_type AS sport,
+      e.reason AS why, e.excluded_at AS at FROM activity_excluded e JOIN activities a ON a.id = e.activity_id
+      ORDER BY a.start_date_local DESC, a.id`)
+    .map((r) => ({ id: r.id, date: r.date, name: r.name, sport: r.sport, reason: r.why.startsWith('rule') ? 'rule' : 'not_mine', at: r.at }));
+}
+
+/** Ids of activities marked exclude_metrics, sorted. */
+export function metricsExcludedIds(db) {
+  return [...markMap(db)].filter(([, r]) => r === 'exclude_metrics').map(([k]) => k).sort((a, b) => a - b);
+}
+
+export const SUSPECT_DAYS = 90, SUSPECT_MIN_BASE = 5, SUSPECT_EF_OFF = 0.3;
+const VIRTUAL = ['VirtualRide'];
+/**
+ * "Maybe not you" hint (B83): ids of virtual rides with power whose heart rate is missing, or whose efficiency factor
+ * (avg watts / avg HR) is more than 30 % off the median of the athlete's rides in the 90 days before. Needs >= 5 such rides as the
+ * baseline (otherwise nothing is flagged). Only a flag for the UI; nothing is excluded. rows: visible activities (id, sport_type,
+ * start_date_local, average_heartrate, average_watts). Mirror: exclusions.py suspect_ids().
+ */
+export function suspectIds(rows) {
+  const base = rows.filter((r) => r.average_heartrate > 0 && r.average_watts > 0 && r.start_date_local)
+    .map((r) => ({ id: r.id, d: r.start_date_local.slice(0, 10), ef: r.average_watts / r.average_heartrate }));
+  const out = new Set();
+  for (const r of rows) {
+    if (!VIRTUAL.includes(r.sport_type) || !(r.average_watts > 0) || !r.start_date_local) continue;
+    const d = r.start_date_local.slice(0, 10), lo = addDays(d, -SUSPECT_DAYS);
+    const ref = base.filter((b) => b.id !== r.id && b.d >= lo && b.d <= d);
+    if (ref.length < SUSPECT_MIN_BASE) continue;
+    if (!(r.average_heartrate > 0)) { out.add(r.id); continue; }
+    const med = median(ref.map((b) => b.ef));
+    if (Math.abs(r.average_watts / r.average_heartrate / med - 1) > SUSPECT_EF_OFF) out.add(r.id);
+  }
+  return out;
 }

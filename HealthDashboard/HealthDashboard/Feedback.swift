@@ -840,6 +840,44 @@ struct TrainingSettingsSection: View {
     }
 }
 
+// MARK: - Settings: training terms (Coach page)
+
+struct TrainingTermsSettingsSection: View {
+    @EnvironmentObject var store: DataStore
+    @ObservedObject private var fb = FeedbackStore.shared
+
+    var body: some View {
+        Section {
+            Picker("Show training terms", selection: Binding(
+                get: { fb.effectiveTerms },
+                set: { m in Task { await fb.setTerms(m, store: store) } })) {
+                Text("Expert").tag("expert")
+                Text("Plain").tag("plain")
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Training terms")
+        } footer: {
+            Text("Swaps TSS, fitness (CTL), fatigue (ATL) and form (TSB) for everyday words; only the words change.")
+        }
+    }
+}
+
+/// Section footer with a short text and an optional "Learn more" disclosure for the long version.
+struct FooterNote: View {
+    let short: String
+    let more: String
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(expanded ? short + " " + more : short)
+            Button(expanded ? "Show less" : "Learn more") { withAnimation { expanded.toggle() } }
+                .font(.footnote)
+        }
+    }
+}
+
 // MARK: - Settings: threshold HR and power / heart-rate mode
 
 struct HeartRateSettingsSection: View {
@@ -899,20 +937,14 @@ struct HeartRateSettingsSection: View {
             if let c = coach, let now = c.mode {
                 LabeledContent("Now", value: now == "hr" ? "Heart rate" : "Power")
             }
-            Picker("Show training terms", selection: Binding(
-                get: { fb.effectiveTerms },
-                set: { m in Task { await fb.setTerms(m, store: store) } })) {
-                Text("Expert").tag("expert")
-                Text("Plain").tag("plain")
-            }
-            .pickerStyle(.segmented)
             if let note = coach?.modeNote {
                 Text(note).font(.footnote).foregroundColor(.secondary)
             }
         } header: {
             Text("Heart rate")
         } footer: {
-            Text("Heart-rate targets use zones of your threshold heart rate (Z2 81–89 %, threshold 95–100 %), in power mode as well. Automatic calibrates it from your rides; set it manually (120–210 bpm) if you know it from a lab or field test. Automatic mode uses power when you've ridden with a power meter in the last 60 days. “Show training terms” swaps TSS, fitness (CTL), fatigue (ATL) and form (TSB) for everyday words; only the words change. Changes apply to the plan at once and reach the website after the next sync.")
+            FooterNote(short: "Heart-rate targets use zones of your threshold heart rate, in power mode as well.",
+                       more: "Z2 is 81\u{2013}89 %, threshold 95\u{2013}100 %. Automatic calibrates it from your rides; set it manually (120\u{2013}210 bpm) if you know it from a lab or field test. Automatic mode uses power when you've ridden with a power meter in the last 60 days. Changes apply to the plan at once and reach the website after the next sync.")
         }
     }
 }
@@ -1090,7 +1122,8 @@ struct EventsSettingsSection: View {
         } header: {
             Text("Races and events")
         } footer: {
-            Text("A = goal of the season: the coach builds up to it (base, build, peak, taper) and plans recovery after it. B = important: 2–3 lighter days and an opener before it. C = training race: counts as a hard day, no taper. Swipe to delete.")
+            FooterNote(short: "A = season goal, B = important, C = training race. Swipe to delete.",
+                       more: "A: the coach builds up to it (base, build, peak, taper) and plans recovery after it. B: 2\u{2013}3 lighter days and an opener before it. C: counts as a hard day, no taper.")
         }
         .sheet(item: $draft) { d in EventEditor(draft: d) }
     }

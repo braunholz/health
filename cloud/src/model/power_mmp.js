@@ -14,7 +14,7 @@ export const KJ_LEVELS = [1000, 2000, 3000];
 export const KJ_DURS = [60, 300, 1200];
 export const MMP_VER = 1;
 export const MMP_CAP = 150;          // rides computed per build (the rest follow on the next builds)
-const NOT_HIDDEN = ' AND a.id NOT IN (SELECT activity_id FROM hidden_activities)';
+const NOT_HIDDEN = ' AND a.id NOT IN (SELECT activity_id FROM power_ignored_activities)';   // hidden ∪ marked exclude_metrics (B83)
 
 const half = (x) => Math.floor(x + 0.5);      // whole watts, half up (Python: math.floor(x + 0.5))
 
