@@ -244,7 +244,7 @@ struct ActivityAssessmentView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(activity.zoneKind == "power" ? "Time in power zones" : "Intensity (from average heart rate)")
                                 .font(.subheadline.weight(.semibold))
-                            ZoneBar(parts: z, colors: activity.zoneKind == "power" ? Palette.zones : Palette.bands, height: 12)
+                            ZoneBar(parts: z, colors: activity.zoneKind == "power" ? ChartStyle.zones : Palette.bands, height: 12)
                             zoneLegend(z)
                         }
                     }
@@ -280,7 +280,7 @@ struct ActivityAssessmentView: View {
         let names = activity.zoneKind == "power"
             ? ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"]
             : ["Easy", "Z3", "Z4+"]
-        let colors = activity.zoneKind == "power" ? Palette.zones : Palette.bands
+        let colors = activity.zoneKind == "power" ? ChartStyle.zones : Palette.bands
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], alignment: .leading, spacing: 6) {
             ForEach(Array(z.enumerated()), id: \.offset) { i, secs in
                 if i < names.count {

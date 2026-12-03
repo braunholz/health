@@ -55,8 +55,17 @@ struct TodayCard: View {
             doneRows(day)
         } else if let s = day.sess, s.code != "REST" {
             sessionBlock(s, day)
-        } else if let r = card?.reason ?? day.adj {
-            reasonText(r)
+        } else {
+            // V7: rest day or illness, the one place on the card with a drawing
+            HStack(alignment: .top, spacing: Tokens.Spacing.m) {
+                if let r = card?.reason ?? day.adj { reasonText(r) }
+                Spacer(minLength: 0)
+                if day.ill != nil && !day.isPast {
+                    IllustrationView(kind: .sick, caption: day.ill == "return" ? "Easy days" : "Recovery first")
+                } else {
+                    IllustrationView(kind: .rest)
+                }
+            }
         }
     }
 
@@ -64,9 +73,13 @@ struct TodayCard: View {
     @ViewBuilder
     private func flags(_ day: CoachPlanDay) -> some View {
         if let ev = day.event, !day.isPast {
-            Label("\(ev.priority) race: \(ev.name)", systemImage: "flag.checkered")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(EventRow.color(ev.priority))
+            HStack(alignment: .center, spacing: Tokens.Spacing.m) {
+                Label("\(ev.priority) race: \(ev.name)", systemImage: "flag.checkered")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(EventRow.color(ev.priority))
+                Spacer(minLength: 0)
+                IllustrationView(kind: .race, caption: day.isToday ? "Race day" : "Race", size: 44)   // V7
+            }
         }
         if let ill = day.ill, !day.isPast {
             Label(ill == "return" ? "Getting back after illness" : ill == "body" ? "Unwell: rest" : "Cold symptoms",
@@ -350,9 +363,28 @@ struct WeekDots: View {
                         ForEach(plan.days) { day in cell(day) }
                     }
                 }
+                if weekComplete { completeRow }
                 if let d = nextDay { nextRow(d) }
             }
         }
+    }
+
+    /// V7: every key session of the week is done.
+    private var weekComplete: Bool {
+        guard let w = glance?.week, let planned = w.keyPlanned, planned > 0 else { return false }
+        return (w.keyDone ?? 0) >= planned
+    }
+
+    private var completeRow: some View {
+        HStack(spacing: Tokens.Spacing.m) {
+            IllustrationView(kind: .weekDone, caption: "", size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Week complete").font(.subheadline.weight(.semibold))
+                if let k = keysText { Text(k).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Header and next

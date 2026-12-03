@@ -44,6 +44,20 @@ enum Tokens {
         static let recover = Color(light: "#6659DE", dark: "#A099FF")
         /// Recover word (text)
         static let recoverText = Color(light: "#4F43C2", dark: "#B0AAFF")
+        /// Zone ramp Z1 (V8): one hue, light to dark by intensity; validated with the dataviz ordinal checks on card (decorative)
+        static let zone1 = Color(light: "#EDA382", dark: "#8C431F")
+        /// Zone ramp Z2 (V8) (decorative)
+        static let zone2 = Color(light: "#D78D6B", dark: "#9F5939")
+        /// Zone ramp Z3 (V8) (decorative)
+        static let zone3 = Color(light: "#C07756", dark: "#B37051")
+        /// Zone ramp Z4 (V8) (decorative)
+        static let zone4 = Color(light: "#AA6240", dark: "#C78669")
+        /// Zone ramp Z5 (V8) (decorative)
+        static let zone5 = Color(light: "#944D2B", dark: "#DB9D82")
+        /// Zone ramp Z6 (V8) (decorative)
+        static let zone6 = Color(light: "#7E3813", dark: "#EFB59B")
+        /// Zone ramp Z7 (V8) (decorative)
+        static let zone7 = Color(light: "#692400", dark: "#FFCDB5")
     }
 
     /// SF Pro at fixed sizes (Dynamic Type scaling per `textStyle` follows in V4). Numeric styles use tabular digits.

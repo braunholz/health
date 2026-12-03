@@ -12,6 +12,8 @@ python3 "$ROOT/scripts/sync_methodology.py" --check
 python3 "$ROOT/scripts/gen_tokens.py" --check
 python3 "$ROOT/scripts/check_contrast.py"
 python3 "$ROOT/scripts/check_kb.py"
+# Illustrations (V7): iOS IllustrationView and the web ILLUS_PATHS draw the same paths
+python3 "$ROOT/scripts/check_illustrations.py"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 NOW="2026-11-20"

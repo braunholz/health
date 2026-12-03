@@ -346,6 +346,7 @@ struct ReadinessHistoryChart: View {
                 if let score = d.score {
                     BarMark(x: .value("Day", d.date), y: .value("Score", score))
                         .foregroundStyle(Palette.level(d.band))
+                        .cornerRadius(ChartStyle.barRadius)
                         .opacity(d.approx == true ? 0.5 : 1)
                 }
             }
@@ -370,9 +371,9 @@ struct ReadinessHistoryChart: View {
         }
         .chartYScale(domain: 0...100)
         .chartYAxis {
-            AxisMarks(values: [0, 50, 70, 100]) { _ in
-                AxisGridLine()
-                AxisValueLabel().font(.caption2)
+            AxisMarks(position: .leading, values: [0, 50, 70, 100]) { _ in
+                AxisGridLine(stroke: ChartStyle.gridStroke).foregroundStyle(ChartStyle.grid)
+                AxisValueLabel().font(ChartStyle.labelFont).foregroundStyle(ChartStyle.label)
             }
         }
         .chartXAxis {
@@ -415,7 +416,7 @@ struct FormSheet: View {
             statusGrid
             if let mix = model.kpis.first(where: { $0.key == "mix" }) { MixTile(kpi: mix) }
             SheetLabel("Last 6 weeks")
-            ChartCard(title: "Weekly load, fitness and form", subtitle: "Last 6 weeks and the current week") { expanded in
+            ChartCard(title: WeeklyLoadChart.title(model.chart), subtitle: "Weekly load, fitness and form · last 6 weeks and this week") { expanded in
                 WeeklyLoadChart(weeks: model.chart, expanded: expanded)
             }
         }
