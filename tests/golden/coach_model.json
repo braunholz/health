@@ -24,7 +24,7 @@
   "next": {
    "weekday": "Sat",
    "title": "Threshold intervals",
-   "sub": "1 h 15 · key session"
+   "sub": "1 h 05 · key session"
   }
  },
  "insights": [
@@ -108,8 +108,8 @@
   "trainTarget": 574,
   "commuteWk": 0,
   "doneTss": 153,
-  "plannedTss": 248,
-  "expected": 401,
+  "plannedTss": 236,
+  "expected": 389,
   "pctDone": 0.2656592737021691,
   "days": [
    {
@@ -154,9 +154,9 @@
        "status": "tooeasy",
        "label": "Too easy",
        "level": "a",
-       "score": 36,
-       "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
-       "short": "45 of 75 min · too easy for threshold",
+       "score": 39,
+       "line": "45 of 70 min, but the ride was too easy for threshold intervals (IF 0.80).",
+       "short": "45 of 70 min · too easy for threshold",
        "method": "summary",
        "code": "THR",
        "name": "Threshold intervals",
@@ -218,9 +218,9 @@
        "status": "completed",
        "label": "Completed",
        "level": "g",
-       "score": 95,
-       "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
-       "short": "68 of 75 min, hard · no power for interval check",
+       "score": 100,
+       "line": "68 min (planned 65), ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+       "short": "68 min (planned 65), hard · no power for interval check",
        "method": "summary",
        "code": "THR",
        "name": "Threshold intervals",
@@ -440,10 +440,10 @@
      "zone": "Z4",
      "zi": 3,
      "key": true,
-     "dur": "1 h 15",
-     "minutes": 75,
-     "tss": 92,
-     "desc": "15 min warm-up, 2 × 20 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm.",
+     "dur": "1 h 05",
+     "minutes": 65,
+     "tss": 80,
+     "desc": "15 min warm-up, 2 × 15 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm. Threshold level 3.0.",
      "pw": "200–215 W",
      "hr": "160–168 bpm",
      "alt": null,
@@ -452,7 +452,7 @@
      "struct": {
       "wu": 15,
       "reps": 2,
-      "on": 20,
+      "on": 15,
       "off": 5,
       "cd": 10,
       "p": 0.98,
@@ -461,15 +461,17 @@
      },
      "short": false,
      "reduced": false,
+     "level": 3,
+     "levelText": "Threshold level 3.0",
      "workouts": [
       {
-       "name": "2×20 FTP Intervals",
+       "name": "2×15 FTP Intervals",
        "platform": "Zwift",
-       "mins": 80,
+       "mins": null,
        "src": "library",
-       "meta": "Zwift · 80 min · 2 × 20 min at FTP · from the library",
+       "meta": "Zwift · 2 × 15 min at FTP, 10 min Z2 between · from the library",
        "activity": null,
-       "url": "https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals"
+       "url": "https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals"
       },
       {
        "name": "Threshold 20",
@@ -481,25 +483,25 @@
        "url": null
       },
       {
-       "name": "2×15 FTP Intervals",
+       "name": "2×20 FTP Intervals",
        "platform": "Zwift",
-       "mins": null,
+       "mins": 80,
        "src": "library",
-       "meta": "Zwift · 2 × 15 min at FTP, 10 min Z2 between · from the library",
+       "meta": "Zwift · 80 min · 2 × 20 min at FTP · from the library",
        "activity": null,
-       "url": "https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals"
+       "url": "https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals"
       }
      ],
      "fuel": {
-      "carbs": "45–60 g carbs per hour",
+      "carbs": "about 30 g carbs per hour",
       "fluid": "500–750 ml per hour",
-      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour + 1 gel (about 25 g each), plus water to about 750 ml.",
-      "timing": "Start within the first 20–30 min, then small amounts every 15–20 min.",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour, plus water to about 750 ml.",
+      "timing": null,
       "pre": "A small carb snack 30–60 min before.",
       "notes": [
        "Hot or humid day: add about 250 ml an hour."
       ],
-      "totalG": 70
+      "totalG": 35
      }
     },
     "adj": null
@@ -529,7 +531,7 @@
      "dur": "3 h 00",
      "minutes": 180,
      "tss": 139,
-     "desc": "Outdoors if possible. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start.",
+     "desc": "Outdoors if possible. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start. In the last hour: 2 × 10 min at tempo (160–179 W), 5 min easy between. Long ride level 5.0.",
      "pw": "131–158 W",
      "hr": "136–150 bpm",
      "alt": null,
@@ -538,6 +540,17 @@
      "struct": null,
      "short": false,
      "reduced": false,
+     "level": 5,
+     "levelText": "Long ride level 5.0",
+     "late": {
+      "reps": 2,
+      "on": 10,
+      "off": 5,
+      "p": 0.8,
+      "lo": 0.76,
+      "hi": 0.85,
+      "kind": "tempo"
+     },
      "workouts": null,
      "fuel": {
       "carbs": "60–75 g carbs per hour",
@@ -583,7 +596,7 @@
     "monday": "2026-11-16",
     "sunday": "2026-11-22",
     "label": "16 Nov",
-    "short": "Build · 6 h 49 · 2 key",
+    "short": "Build · 6 h 39 · 2 key",
     "index": 0,
     "projected": false,
     "current": true,
@@ -593,9 +606,9 @@
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
     "targetTss": 574,
-    "plannedTss": 401,
-    "plannedHours": 6.8,
-    "vsRecent": 0.95,
+    "plannedTss": 389,
+    "plannedHours": 6.6,
+    "vsRecent": 0.92,
     "keySessions": [
      {
       "date": "2026-11-19",
@@ -610,8 +623,9 @@
       "weekday": "Sat",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      }
     ],
     "longRide": {
@@ -622,10 +636,10 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 63.3,
-    "tsb": -2.9,
-    "acwr": 1.01,
-    "dCtl": -0.8,
+    "ctl": 63,
+    "tsb": -1.8,
+    "acwr": 0.98,
+    "dCtl": -1.1,
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -644,7 +658,7 @@
     "monday": "2026-11-23",
     "sunday": "2026-11-29",
     "label": "23 Nov",
-    "short": "Build · 9 h 45 · 2 key",
+    "short": "Build · 9 h 40 · 2 key",
     "index": 1,
     "projected": true,
     "current": false,
@@ -653,26 +667,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 498,
-    "plannedTss": 497,
-    "plannedHours": 9.8,
-    "vsRecent": 1.17,
+    "targetTss": 492,
+    "plannedTss": 491,
+    "plannedHours": 9.7,
+    "vsRecent": 1.16,
     "keySessions": [
      {
       "date": "2026-11-24",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2026-11-26",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -683,8 +699,8 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 64.6,
-    "tsb": -8.4,
+    "ctl": 64.3,
+    "tsb": -8,
     "acwr": 1.25,
     "dCtl": 1.3,
     "notes": [],
@@ -705,7 +721,7 @@
     "monday": "2026-11-30",
     "sunday": "2026-12-06",
     "label": "30 Nov",
-    "short": "Build · 9 h 45 · 2 key",
+    "short": "Build · 9 h 40 · 2 key",
     "index": 2,
     "projected": true,
     "current": false,
@@ -714,26 +730,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 552,
-    "plannedTss": 497,
-    "plannedHours": 9.8,
-    "vsRecent": 1.17,
+    "targetTss": 544,
+    "plannedTss": 491,
+    "plannedHours": 9.7,
+    "vsRecent": 1.16,
     "keySessions": [
      {
       "date": "2026-12-01",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2026-12-03",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -744,8 +762,8 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 65.8,
-    "tsb": -9.8,
+    "ctl": 65.3,
+    "tsb": -9.6,
     "acwr": 1.16,
     "dCtl": 1.1,
     "notes": [],
@@ -766,7 +784,7 @@
     "monday": "2026-12-07",
     "sunday": "2026-12-13",
     "label": "7 Dec",
-    "short": "Recovery · 6 h 30 · 0 key",
+    "short": "Recovery · 6 h · 0 key",
     "index": 3,
     "projected": true,
     "current": false,
@@ -775,19 +793,19 @@
     "weekType": "recovery",
     "typeLabel": "Recovery week",
     "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
-    "targetTss": 292,
-    "plannedTss": 283,
-    "plannedHours": 6.5,
-    "vsRecent": 0.67,
+    "targetTss": 289,
+    "plannedTss": 261,
+    "plannedHours": 6,
+    "vsRecent": 0.62,
     "keySessions": [],
     "longRide": null,
     "races": [],
     "race": null,
     "recovery": true,
-    "ctl": 62,
-    "tsb": 5.2,
-    "acwr": 0.67,
-    "dCtl": -3.7,
+    "ctl": 61.2,
+    "tsb": 6.8,
+    "acwr": 0.64,
+    "dCtl": -4.2,
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -806,7 +824,7 @@
     "monday": "2026-12-14",
     "sunday": "2026-12-20",
     "label": "14 Dec",
-    "short": "Build · 10 h · 2 key",
+    "short": "Build · 9 h 56 · 2 key",
     "index": 4,
     "projected": true,
     "current": false,
@@ -815,10 +833,10 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 560,
-    "plannedTss": 508,
-    "plannedHours": 10,
-    "vsRecent": 1.2,
+    "targetTss": 554,
+    "plannedTss": 504,
+    "plannedHours": 9.9,
+    "vsRecent": 1.19,
     "keySessions": [
      {
       "date": "2026-12-15",
@@ -826,15 +844,17 @@
       "code": "THR",
       "name": "Threshold intervals",
       "minutes": 75,
-      "done": false
+      "done": false,
+      "level": 4.5
      },
      {
       "date": "2026-12-17",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 61,
+      "done": false,
+      "level": 8.5
      }
     ],
     "longRide": {
@@ -845,9 +865,9 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 63.8,
-    "tsb": -6.6,
-    "acwr": 1.14,
+    "ctl": 63,
+    "tsb": -6.2,
+    "acwr": 1.15,
     "dCtl": 1.8,
     "notes": [],
     "userAdjusted": {
@@ -867,7 +887,7 @@
     "monday": "2026-12-21",
     "sunday": "2026-12-27",
     "label": "21 Dec",
-    "short": "Build · 10 h 30 · 2 key",
+    "short": "Build · 10 h 25 · 2 key",
     "index": 5,
     "projected": true,
     "current": false,
@@ -876,26 +896,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 572,
-    "plannedTss": 531,
-    "plannedHours": 10.5,
-    "vsRecent": 1.25,
+    "targetTss": 567,
+    "plannedTss": 525,
+    "plannedHours": 10.4,
+    "vsRecent": 1.24,
     "keySessions": [
      {
       "date": "2026-12-22",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2026-12-24",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -906,9 +928,9 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 65.8,
-    "tsb": -12.2,
-    "acwr": 1.17,
+    "ctl": 65,
+    "tsb": -12.3,
+    "acwr": 1.18,
     "dCtl": 2,
     "notes": [],
     "userAdjusted": {
@@ -928,7 +950,7 @@
     "monday": "2026-12-28",
     "sunday": "2027-01-03",
     "label": "28 Dec",
-    "short": "Build · 10 h 30 · 2 key",
+    "short": "Build · 10 h 25 · 2 key",
     "index": 6,
     "projected": true,
     "current": false,
@@ -937,26 +959,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 587,
-    "plannedTss": 531,
-    "plannedHours": 10.5,
-    "vsRecent": 1.25,
+    "targetTss": 581,
+    "plannedTss": 525,
+    "plannedHours": 10.4,
+    "vsRecent": 1.24,
     "keySessions": [
      {
       "date": "2026-12-29",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2026-12-31",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -967,9 +991,9 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 67.5,
-    "tsb": -13.3,
-    "acwr": 1.15,
+    "ctl": 66.7,
+    "tsb": -13.6,
+    "acwr": 1.16,
     "dCtl": 1.7,
     "notes": [],
     "userAdjusted": {
@@ -998,7 +1022,7 @@
     "weekType": "recovery",
     "typeLabel": "Recovery week",
     "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
-    "targetTss": 305,
+    "targetTss": 299,
     "plannedTss": 283,
     "plannedHours": 6.5,
     "vsRecent": 0.67,
@@ -1007,10 +1031,10 @@
     "races": [],
     "race": null,
     "recovery": true,
-    "ctl": 63.5,
-    "tsb": 4.7,
-    "acwr": 0.61,
-    "dCtl": -4,
+    "ctl": 62.8,
+    "tsb": 4.3,
+    "acwr": 0.62,
+    "dCtl": -3.9,
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1029,7 +1053,7 @@
     "monday": "2027-01-11",
     "sunday": "2027-01-17",
     "label": "11 Jan",
-    "short": "Build · 10 h 30 · 2 key",
+    "short": "Build · 10 h 25 · 2 key",
     "index": 8,
     "projected": true,
     "current": false,
@@ -1038,26 +1062,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 571,
-    "plannedTss": 531,
-    "plannedHours": 10.5,
-    "vsRecent": 1.25,
+    "targetTss": 566,
+    "plannedTss": 525,
+    "plannedHours": 10.4,
+    "vsRecent": 1.24,
     "keySessions": [
      {
       "date": "2027-01-12",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2027-01-14",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -1068,8 +1094,8 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 65.6,
-    "tsb": -8.2,
+    "ctl": 64.9,
+    "tsb": -8.5,
     "acwr": 1.13,
     "dCtl": 2.1,
     "notes": [],
@@ -1090,7 +1116,7 @@
     "monday": "2027-01-18",
     "sunday": "2027-01-24",
     "label": "18 Jan",
-    "short": "Build · 10 h 30 · 2 key",
+    "short": "Build · 10 h 25 · 2 key",
     "index": 9,
     "projected": true,
     "current": false,
@@ -1099,26 +1125,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 585,
-    "plannedTss": 531,
-    "plannedHours": 10.5,
-    "vsRecent": 1.25,
+    "targetTss": 580,
+    "plannedTss": 525,
+    "plannedHours": 10.4,
+    "vsRecent": 1.24,
     "keySessions": [
      {
       "date": "2027-01-19",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2027-01-21",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -1129,10 +1157,10 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 67.3,
-    "tsb": -11.9,
+    "ctl": 66.6,
+    "tsb": -12.3,
     "acwr": 1.13,
-    "dCtl": 1.8,
+    "dCtl": 1.7,
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1151,7 +1179,7 @@
     "monday": "2027-01-25",
     "sunday": "2027-01-31",
     "label": "25 Jan",
-    "short": "Build · 11 h · 2 key",
+    "short": "Build · 10 h 55 · 2 key",
     "index": 10,
     "projected": true,
     "current": false,
@@ -1160,26 +1188,28 @@
     "weekType": "build",
     "typeLabel": "Build week",
     "reason": "Build week: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.",
-    "targetTss": 597,
-    "plannedTss": 554,
-    "plannedHours": 11,
-    "vsRecent": 1.31,
+    "targetTss": 592,
+    "plannedTss": 548,
+    "plannedHours": 10.9,
+    "vsRecent": 1.29,
     "keySessions": [
      {
       "date": "2027-01-26",
       "weekday": "Tue",
       "code": "THR",
       "name": "Threshold intervals",
-      "minutes": 75,
-      "done": false
+      "minutes": 65,
+      "done": false,
+      "level": 3
      },
      {
       "date": "2027-01-28",
       "weekday": "Thu",
       "code": "VO2",
       "name": "VO2max intervals",
-      "minutes": 65,
-      "done": false
+      "minutes": 70,
+      "done": false,
+      "level": 7
      }
     ],
     "longRide": {
@@ -1190,8 +1220,8 @@
     "races": [],
     "race": null,
     "recovery": false,
-    "ctl": 69.4,
-    "tsb": -14.6,
+    "ctl": 68.6,
+    "tsb": -14.9,
     "acwr": 1.17,
     "dCtl": 2,
     "notes": [],
@@ -1221,7 +1251,7 @@
     "weekType": "recovery",
     "typeLabel": "Recovery week",
     "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
-    "targetTss": 317,
+    "targetTss": 312,
     "plannedTss": 283,
     "plannedHours": 6.5,
     "vsRecent": 0.67,
@@ -1230,10 +1260,10 @@
     "races": [],
     "race": null,
     "recovery": true,
-    "ctl": 65.1,
-    "tsb": 5.1,
+    "ctl": 64.4,
+    "tsb": 4.7,
     "acwr": 0.6,
-    "dCtl": -4.3,
+    "dCtl": -4.2,
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1257,15 +1287,15 @@
      "2026-11-16",
      "2026-11-23"
     ],
-    "plannedTss": 898,
-    "plannedHours": 16.6,
-    "targetTss": 1072,
+    "plannedTss": 880,
+    "plannedHours": 16.3,
+    "targetTss": 1066,
     "phases": [],
     "races": [],
     "recoveryWeeks": 0,
     "keySessions": 4,
     "blockedDays": 0,
-    "short": "November 2026 · 16 h 36"
+    "short": "November 2026 · 16 h 18"
    },
    {
     "month": "2026-12",
@@ -1277,15 +1307,15 @@
      "2026-12-21",
      "2026-12-28"
     ],
-    "plannedTss": 2350,
-    "plannedHours": 47.3,
-    "targetTss": 2563,
+    "plannedTss": 2306,
+    "plannedHours": 46.4,
+    "targetTss": 2535,
     "phases": [],
     "races": [],
     "recoveryWeeks": 1,
     "keySessions": 8,
     "blockedDays": 0,
-    "short": "December 2026 · 47 h 18"
+    "short": "December 2026 · 46 h 24"
    },
    {
     "month": "2027-01",
@@ -1296,15 +1326,15 @@
      "2027-01-18",
      "2027-01-25"
     ],
-    "plannedTss": 1899,
-    "plannedHours": 38.5,
-    "targetTss": 2058,
+    "plannedTss": 1881,
+    "plannedHours": 38.2,
+    "targetTss": 2037,
     "phases": [],
     "races": [],
     "recoveryWeeks": 1,
     "keySessions": 6,
     "blockedDays": 0,
-    "short": "January 2027 · 38 h 30"
+    "short": "January 2027 · 38 h 12"
    },
    {
     "month": "2027-02",
@@ -1314,7 +1344,7 @@
     ],
     "plannedTss": 283,
     "plannedHours": 6.5,
-    "targetTss": 317,
+    "targetTss": 312,
     "phases": [],
     "races": [],
     "recoveryWeeks": 1,
@@ -1947,9 +1977,9 @@
       "status": "completed",
       "label": "Completed",
       "level": "g",
-      "score": 95,
-      "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
-      "short": "68 of 75 min, hard · no power for interval check",
+      "score": 100,
+      "line": "68 min (planned 65), ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+      "short": "68 min (planned 65), hard · no power for interval check",
       "method": "summary",
       "code": "THR",
       "name": "Threshold intervals",
@@ -1995,9 +2025,9 @@
       "status": "tooeasy",
       "label": "Too easy",
       "level": "a",
-      "score": 36,
-      "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
-      "short": "45 of 75 min · too easy for threshold",
+      "score": 39,
+      "line": "45 of 70 min, but the ride was too easy for threshold intervals (IF 0.80).",
+      "short": "45 of 70 min · too easy for threshold",
       "method": "summary",
       "code": "THR",
       "name": "Threshold intervals",
@@ -2100,8 +2130,8 @@
       "label": "Completed",
       "level": "g",
       "score": 100,
-      "line": "82 min (planned 65), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
-      "short": "82 min (planned 65), hard · no power for interval check",
+      "line": "82 min (planned 70), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
+      "short": "82 min (planned 70), hard · no power for interval check",
       "method": "summary",
       "code": "VO2",
       "name": "VO2max intervals",
@@ -2724,9 +2754,9 @@
     "status": "completed",
     "label": "Completed",
     "level": "g",
-    "score": 95,
-    "line": "68 of 75 min, ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
-    "short": "68 of 75 min, hard · no power for interval check",
+    "score": 100,
+    "line": "68 min (planned 65), ridden as hard work, average heart rate 163 bpm. Interval detail needs a power stream.",
+    "short": "68 min (planned 65), hard · no power for interval check",
     "method": "summary",
     "code": "THR",
     "name": "Threshold intervals",
@@ -2740,9 +2770,9 @@
     "status": "tooeasy",
     "label": "Too easy",
     "level": "a",
-    "score": 36,
-    "line": "45 of 75 min, but the ride was too easy for threshold intervals (IF 0.80).",
-    "short": "45 of 75 min · too easy for threshold",
+    "score": 39,
+    "line": "45 of 70 min, but the ride was too easy for threshold intervals (IF 0.80).",
+    "short": "45 of 70 min · too easy for threshold",
     "method": "summary",
     "code": "THR",
     "name": "Threshold intervals",
@@ -2773,8 +2803,8 @@
     "label": "Completed",
     "level": "g",
     "score": 100,
-    "line": "82 min (planned 65), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
-    "short": "82 min (planned 65), hard · no power for interval check",
+    "line": "82 min (planned 70), ridden as hard work, average heart rate 154 bpm. Interval detail needs a power stream.",
+    "short": "82 min (planned 70), hard · no power for interval check",
     "method": "summary",
     "code": "VO2",
     "name": "VO2max intervals",
@@ -3045,10 +3075,10 @@
  "glance": {
   "week": {
    "pct": 27,
-   "plannedPct": 70,
+   "plannedPct": 68,
    "done": 153,
    "target": 574,
-   "expected": 401,
+   "expected": 389,
    "keyDone": 1,
    "keyPlanned": 3
   },
@@ -3453,6 +3483,63 @@
     "drift": false
    }
   ]
+ },
+ "progression": {
+  "vo2": {
+   "level": 8.1,
+   "levelText": "VO2max level 8.1",
+   "trend": "up",
+   "source": "history",
+   "sessions": 8,
+   "next": {
+    "level": 7,
+    "name": "5 × 5 min"
+   }
+  },
+  "thr": {
+   "level": 4,
+   "levelText": "Threshold level 4.0",
+   "trend": "up",
+   "source": "history",
+   "sessions": 6,
+   "next": {
+    "level": 3,
+    "name": "2 × 15 min"
+   }
+  },
+  "sst": {
+   "level": 6.55,
+   "levelText": "Sweet spot level 6.6",
+   "trend": "up",
+   "source": "history",
+   "sessions": 1,
+   "next": {
+    "level": 6.5,
+    "name": "3 × 20 min"
+   }
+  },
+  "an": {
+   "level": 5,
+   "levelText": "Anaerobic level 5.0",
+   "trend": "steady",
+   "source": "default",
+   "sessions": 0,
+   "next": {
+    "level": 5,
+    "name": "6 × 1 min"
+   }
+  },
+  "long": {
+   "level": 5,
+   "levelText": "Long ride level 5.0",
+   "trend": "steady",
+   "source": "default",
+   "sessions": 0,
+   "next": {
+    "level": 5,
+    "name": "3 h 30 + 2 × 10 min tempo"
+   }
+  }
  },
  "zones": {
   "power": [

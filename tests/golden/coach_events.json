@@ -5,9 +5,9 @@
   "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue SST 53 short",
+   "Tue SST 72 short",
    "Wed END 60 +core [easy]",
-   "Thu THR 55 short [tkey]",
+   "Thu THR 60 short [tkey]",
    "Fri REST [rest]",
    "Sat PRE 40 [opener]",
    "Sun RACE 300 [race]"
@@ -29,7 +29,7 @@
   "phase": "Peak: 3 weeks to Road Classic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue VO2 65",
+   "Tue VO2 61",
    "Wed END 90",
    "Thu THR 75",
    "Fri REC 40 +core",
@@ -48,9 +48,9 @@
   "phase": "Peak: 3 weeks to Gravel Epic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
-   "Wed END 45",
-   "Thu SST 70",
+   "Tue THR 65",
+   "Wed END 60",
+   "Thu SST 72",
    "Fri REC 40 +core",
    "Sat LONG 240",
    "Sun END 45"
@@ -69,9 +69,9 @@
   "phase": "Build: 8 weeks to Winter Gravel (Sun 17 Jan)",
   "days": [
    "Mon REST +core",
-   "Tue SST 70",
+   "Tue SST 72",
    "Wed END 105",
-   "Thu THR 75",
+   "Thu THR 65",
    "Fri REC 40 +core",
    "Sat LONG 210",
    "Sun END 120"
@@ -92,7 +92,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 65",
+   "Thu VO2 61",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"
@@ -132,7 +132,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue VO2 65",
+   "Tue VO2 61",
    "Wed END 105 +core",
    "Thu RACE 40 [race]",
    "Fri REC 40 [recovery]",
@@ -154,7 +154,7 @@
   "phase": "Peak: 13 days to Gravel Epic (Sun 6 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue THR 55 short",
+   "Tue THR 60 short",
    "Wed END 75 +core",
    "Thu END 75",
    "Fri REC 40",
@@ -177,9 +177,9 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 55 short",
+   "Tue THR 54 short",
    "Wed END 60 +core [easy]",
-   "Thu VO2 43 short [tkey]",
+   "Thu VO2 63 short [tkey]",
    "Fri REST [rest]",
    "Sat PRE 40 [opener]",
    "Sun RACE 180 [race]"
@@ -256,7 +256,7 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 55 short",
+   "Tue THR 54 short",
    "Wed END 60 +core [easy]",
    "Thu REST [tkey]",
    "Fri PRE 40 [rest]",
@@ -306,7 +306,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 65",
+   "Thu VO2 61",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"

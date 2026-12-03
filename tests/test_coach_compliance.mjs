@@ -44,7 +44,8 @@ const ride = (date, ps, extra = {}) => {
            kj: null, ef: null, cad: 88, re: null, trainer: true, z: null, ps, ...extra };
 };
 // fixture without its last two weeks of rides: the scenarios supply those
-const base = (...acts) => ({ ...JSON.parse(JSON.stringify(FIX)),
+// levels pinned to the pre-B76 steps (2 × 20 threshold): these scenarios test scoring, not progression (B76)
+const base = (...acts) => ({ ...JSON.parse(JSON.stringify(FIX)), _progPin: true,
   activities: [...FIX.activities.filter((a) => a.date < '2026-11-08'), ...acts] });
 const run = (c, today = TODAY) => JSON.parse(E.modelJSON(JSON.stringify(c), today));
 const plannedAt = (c, day, today = day) => run(c, today).plan.days.find((d) => d.date === day).sess;

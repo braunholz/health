@@ -211,7 +211,7 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 
 **Fit to the target.** The week's planned load is brought to the target: endurance rides are scaled first. When the week still plans more than 5% over its target (an easy week at low fitness, where the rides have minimum lengths), it gets lighter step by step: shorter endurance rides, endurance days become recovery spins, openers become spins, spins become rest days, key sessions their short versions, the long ride 2 hours, and at most one key session is dropped. Race days and the days around a race stay. **(chosen.)**
 
-**Key sessions.** Two types: VO2max intervals (5 × 4 min at 106–118% FTP, 4 min easy between, 15 min warm-up, 10 min cool-down) and threshold (2 × 20 min at 95–102% FTP, 5 min easy). A sweet-spot session (3 × 12 min at 88–94%) is used for some event types. Short versions keep the intensity with fewer repetitions in taper. Endurance is 62–75% FTP, recovery below 55%. Which key session comes first depends on how much high-intensity work was done recently. **(all intensity and duration values: chosen.)**
+**Key sessions.** Two types: VO2max intervals (106–118% FTP, 15 min warm-up, 10 min cool-down) and threshold (95–102% FTP). A sweet-spot session (88–94%) is used for some event types, an anaerobic session for short road and MTB races. The number and length of the intervals come from your progression level (see Progression levels). Short versions keep the intensity with fewer repetitions in taper. Endurance is 62–75% FTP, recovery below 55%. Which key session comes first depends on how much high-intensity work was done recently. **(all intensity and duration values: chosen.)**
 
 **Season phase** relative to the next A race, counting days to the race: race day; race week (6 days or fewer); taper (the last 7 to 10 days, by event length: 10 days from 4 h, 8 days from 2 h, otherwise 7); peak (the 14 days before the taper); build (the 56 days before the peak); base before that. After an A race, recovery lasts 2 to 5 easy days depending on expected load against fitness (expected load ÷ CTL, rounded). **(chosen.)**
 
@@ -226,6 +226,24 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 **Limits.** Plans are rules, not a coach's judgement. They depend on the FTP, the heart-rate zones and the data you record. Feel ratings adjust the targets, but only within a small range.
 
 **Validation.** The coach golden file (`tests/test_coach_engine.mjs`, engine v8), `tests/test_coach_events.mjs` (14 race scenarios), `tests/test_coach_ftp.mjs` and `tests/test_coach_strength.mjs` (templates per phase, progression, recovery deload, rating nudge).
+
+## Progression levels
+
+**What it means.** Each energy system has a ladder of workouts ordered by difficulty, each tagged with a level from 1.0 to 10.0. Your level per family comes from your recent sessions, and the plan picks the workout at that level, so key sessions grow instead of repeating. Intensities stay % of FTP as before; the level changes the number and length of the efforts.
+
+**Ladders.** VO2max: 4 × 3 min (1), 5 × 3 (2), 4 × 4 (3), 5 × 4 (4), 4 × 5 (5), 6 × 4 (6), 5 × 5 (7), 30/15 s 3 sets of 10 (8.5), 6 × 5 (10). Threshold: 3 × 10 (1), 3 × 12 (2), 2 × 15 (3), 2 × 20 (4.5), 3 × 15 (5.5), over-unders 3 × (4 × 2 min at 95% / 1 min at 105%) (7), 2 × 25 (8), 2 × 30 (10). Sweet spot: 3 × 10 (1), 3 × 12 (2.5), 3 × 15 (4), 2 × 20 (5), 3 × 20 (6.5), 2 × 30 (8), 3 × 25 with a 15 s burst every 5 min (10). Anaerobic (short climbs and attacks, 120–170% FTP): 8 × 30 s (1) up to 6 × 2 min (10), with 3.5 to 5 min easy between. Long ride: 2 h Z2 (1) up to 5 h with 3 × 20 min sweet spot in the last hour (10); the planned duration stays what the week's load needs, the level adds the late efforts that fit it. Short versions use the step below. **(chosen.)**
+
+**Your level** (from the last 8 weeks, only data before today; no stored state):
+- Start: past rides of a family are mapped to the nearest ladder step by their work minutes (time in the zone of that family); the median of those steps is the starting level, at most 2 above a default by fitness (CTL below 25: 1, below 40: 2, below 55: 3, below 70: 4, else 5). Without rides of a family the default applies.
+- Each session of the family: completed and rated about right (or scored completed without a rating) +1.0 up to level 3, falling to +0.5 from level 8; rated easy (1–2) +1.0; rated very hard (4) or partly done: hold; could not finish (5), no work found or missed: −0.5. A ride without a compliance score or a rating counts half a step. A session more than one level below yours does not raise it.
+- Each full week without the family: −0.25. Recovery weeks (weekly load below 60% of 7 × CTL), weeks you marked easy and weeks with 3 or more ill or blocked days hold. After 3 or more days ill: −1 for every family.
+- Trend: the change over the last 28 days (up or down by 0.5 or more).
+
+**The plan.** Each key slot takes the workout at your level; on a fresh week (TSB +5 or more) half a level higher, on a day with reduced (amber) readiness one level lower. Which families the week uses is unchanged, except that a short road or MTB race (up to 1 h 30) puts the anaerobic session in place of threshold in its peak weeks. **(chosen.)**
+
+**Limits.** The mapping from past rides uses time in zones, not the exact intervals, so the starting level is an estimate; it settles after a few planned sessions are scored and rated.
+
+**Validation.** `tests/test_coach_progression.mjs` (ladders, level up, hold, down, decay, illness, starting level, the plan using the level, workout files for every step).
 
 ## Season plan
 

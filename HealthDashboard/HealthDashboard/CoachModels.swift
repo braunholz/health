@@ -257,6 +257,19 @@ struct CoachSession: Decodable {
     var reduced: Bool? = nil              // main set cut by a third today (reduced readiness)
     var workouts: [CoachWorkoutMatch]? = nil   // matching Zwift / MyWhoosh workouts
     var fuel: CoachFuel? = nil            // carbs, fluid and a bottle/gel plan (B15; older engines have none)
+    var level: Double? = nil              // progression level of this workout (B76; key sessions and long rides)
+    var levelText: String? = nil          // "Threshold level 4.5" (B76)
+    var late: CoachLate? = nil            // long ride: efforts in the last hour (B76)
+
+    /// "Level 4.5", nil for older engines and sessions without a level
+    var levelLabel: String? { level.map { String(format: "Level %.1f", $0) } }
+}
+
+/// Late efforts of a long ride (B76): reps × on min at p (fractions of FTP), off min easy between.
+struct CoachLate: Decodable {
+    let reps: Int, on: Int, off: Int
+    let p: Double, lo: Double, hi: Double
+    var kind: String? = nil               // tempo | sst
 }
 
 /// Fuelling for a planned session or race (coach_engine.js _sessFuel).
@@ -286,6 +299,14 @@ struct CoachStruct: Decodable {
     let p: Double                         // interval power as a fraction of FTP
     var lo: Double? = nil                 // target range as fractions of FTP (B07; older engines have none)
     var hi: Double? = nil
+    var onS: Int? = nil                   // B76: rep and recovery in seconds when not whole minutes
+    var offS: Int? = nil
+    var sub: CoachStructSub? = nil        // B76: each rep as n × (a s at aP, b s at bP): 30/15s, over-unders, bursts
+}
+
+struct CoachStructSub: Decodable {
+    let n: Int, aS: Int, aP: Double, bS: Int, bP: Double
+    var kind: String? = nil
 }
 
 // MARK: - Planned vs done (B07)
