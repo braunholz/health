@@ -301,6 +301,42 @@ A block counts when at least one of these has data in both weeks; the last three
 
 **Validation.** `tests/test_coach_style.mjs`: synthetic HRV, resting heart rate and RPE patterns, the override and the sparse-data default.
 
+## Running
+
+**What it means.** Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.
+
+**Threshold pace.** The pace you could hold for about an hour, in min/km. Your own setting wins. Otherwise the fastest of your Strava best efforts (5k, 10k, half marathon, marathon) of the last 180 days, converted with Riegel's formula (time grows with distance to the power 1.06). Without best efforts: your runs with heart rate, the pace on the flat times your heart-rate intensity (heart rate above resting, against threshold), the median of the three fastest (confidence low). Without any of these, run targets go by heart rate and feel.
+
+**Run threshold heart rate.** The highest average heart rate of a 20–75 min run of the last 90 days, when it reaches 98% of your cycling threshold heart rate (at most cycling threshold + 12 bpm and 97% of max HR). Otherwise cycling threshold + 5 bpm: running uses more muscle, so heart rate sits higher.
+
+**Zones.** Pace, as a share of threshold speed: Z1 recovery under 78%, Z2 easy 78–88%, Z3 tempo 88–95%, Z4 threshold 95–101%, Z5 VO2max 101–111%, Z6 speed above. Heart rate, % of run threshold: Z1 under 85, Z2 85–89, Z3 90–94, Z4 95–100, Z5 above.
+
+**Load (rTSS).** Hours × IF² × 100 with IF = threshold pace / graded pace. Graded pace is normalised graded pace when the activity has it, otherwise the average pace with 0.5 km added per 100 m of climbing. Trail runs and runs without pace use heart rate (hrTSS against run threshold). In Running and Bike-and-run mode these numbers replace the cycling-based estimates for runs, and fitness and fatigue follow. Fitness, fatigue and form are also shown per sport (each sport's load alone; the plan uses the combined numbers).
+
+**Sessions.** Easy run, recovery run, easy run with strides, pre-race shakeout, long run (with a progression or fast-finish ending at higher levels), tempo run (20 → 50 min), cruise intervals (3 × 8 → 2 × 20 min at threshold), VO2max (30/30s, then 6 × 800 m → 6 × 1200 m) and hill repeats (6 × 1 → 8 × 3 min). Each has a ladder of levels like the bike sessions; the level starts from running fitness and rises half a level per hard run of the last 8 weeks (at most 3). Targets are a pace range and a heart-rate range; workout files (.fit) carry a speed range from your threshold pace, or heart rate without one.
+
+**Running weeks.** Two key runs and a long run, easy runs in between, never two hard days in a row and no key run the day after the long run. Safety rules for the impact of running **(chosen, may be tuned)**:
+- run days per week by running fitness: 3 below 15, 4 below 30, 5 below 45, otherwise 6;
+- run minutes at most 10% above the average of the last 4 weeks (at least 90 min): easy runs shrink first, then key runs take their short version, then the long run, then easy runs are dropped;
+- the long run at most 30% of the week's running;
+- new to running (running fitness under 10): one key run a week.
+
+**Races.** Run and trail races take a standard distance (5k, 10k, half, marathon); without a duration, the time comes from your threshold pace (Riegel). The taper is 7 days, 10 for a half marathon, 14 for a marathon: volume down, intensity kept. In Running mode a half marathon or longer focuses on tempo, threshold and the long run.
+
+**Limits.** Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. Planned-versus-done scoring covers rides only for now.
+
+**Validation.** `tests/test_coach_running.mjs`: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode.
+
+## Both sports
+
+**What it means.** Bike and run in one plan: one weekly load budget for both sports (the combined fitness), one key session per sport, the long ride and a long run (the day after the long ride), an easy run midweek. Hard sessions are never on consecutive days, whatever the sport. The same run-day and run-volume limits as in Running mode apply, with fewer run days (2 below running fitness 20, 3 below 40, otherwise 4).
+
+**Races.** Triathlon (sprint, olympic, 70.3, full) and duathlon (sprint, standard) are race types. In build and peak weeks before one, the long ride ends with a brick: 10–20 min easy running straight off the bike. A run race puts the run key session first.
+
+**Limits.** Swimming is not planned yet; a triathlon is prepared on bike and run.
+
+**Validation.** `tests/test_coach_running.mjs`: no hard days back to back across sports (this week and the season weeks), the brick before a triathlon.
+
 ## Season plan
 
 **What it means.** The weeks from this Monday to your last A or B race plus one recovery week (at least 12 weeks, at most 26): the phase, week type, load target, planned hours, key sessions, long ride and races of each week, and a summary per month. Tap a week for its days.

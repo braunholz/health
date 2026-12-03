@@ -274,6 +274,7 @@
      "struct": null,
      "short": false,
      "reduced": false,
+     "sport": "bike",
      "workouts": [
       {
        "name": "FTP Builder: Active Recovery",
@@ -463,6 +464,7 @@
      "reduced": false,
      "level": 3,
      "levelText": "Threshold level 3.0",
+     "sport": "bike",
      "workouts": [
       {
        "name": "2×15 FTP Intervals",
@@ -551,6 +553,7 @@
       "hi": 0.85,
       "kind": "tempo"
      },
+     "sport": "bike",
      "workouts": null,
      "fuel": {
       "carbs": "60–75 g carbs per hour",
@@ -3204,6 +3207,95 @@
    "ctl": 60,
    "ctlDelta7": -0.9
   }
+ },
+ "sport": "cycling",
+ "sportOptions": [
+  {
+   "key": "cycling",
+   "label": "Cycling"
+  },
+  {
+   "key": "running",
+   "label": "Running"
+  },
+  {
+   "key": "both",
+   "label": "Bike and run"
+  }
+ ],
+ "thresholds": {
+  "bike": {
+   "ftp": 211,
+   "lthr": 168
+  },
+  "run": {
+   "pace": null,
+   "paceText": null,
+   "paceMethod": null,
+   "paceSource": null,
+   "paceConfidence": null,
+   "best": null,
+   "paceOverride": null,
+   "lthr": 173,
+   "lthrMethod": "from-bike",
+   "lthrSource": "bike threshold HR + 5"
+  }
+ },
+ "load": {
+  "combined": {
+   "ctl": 60.3,
+   "atl": 47.1,
+   "tsb": 13.3
+  },
+  "bike": {
+   "ctl": 60.3,
+   "atl": 47.1,
+   "tsb": 13.2,
+   "ramp7": -0.9,
+   "weekMin": 114,
+   "avgWeekMin": 311,
+   "lastWeekMin": 209
+  },
+  "run": {
+   "ctl": 0,
+   "atl": 0,
+   "tsb": 0,
+   "ramp7": 0,
+   "weekMin": 0,
+   "avgWeekMin": 0,
+   "lastWeekMin": 0
+  }
+ },
+ "runZones": {
+  "pace": [],
+  "hr": [
+   [
+    "Z1",
+    "< 147"
+   ],
+   [
+    "Z2",
+    "147–154"
+   ],
+   [
+    "Z3",
+    "156–163"
+   ],
+   [
+    "Z4",
+    "164–173"
+   ],
+   [
+    "Z5",
+    "> 173"
+   ]
+  ]
+ },
+ "sportLayout": {
+  "power": true,
+  "bikeZones": true,
+  "runZones": false,
+  "note": null
  },
  "focus": "performance",
  "terms": "expert",

@@ -163,7 +163,7 @@ const TAGS = { legs: 'have heavy legs', stress: 'are stressed', sleep: 'slept ba
 const TAG_SHORT = { legs: 'heavy legs', stress: 'stressed', sleep: 'slept badly', sore: 'sore' };
 const _lc = n => /^VO2/.test(n) ? n : n.toLowerCase();
 // Short copy (UX 2): plain words for headlines and one-line reasons; the long texts stay for the detail sheets
-const _KEY_SHORT = { VO2: 'VO2max', THR: 'threshold', SST: 'sweet spot', AN: 'anaerobic', GRV: 'gravel' };
+const _KEY_SHORT = { VO2: 'VO2max', THR: 'threshold', SST: 'sweet spot', AN: 'anaerobic', GRV: 'gravel', RVO2: 'VO2max', RTHR: 'threshold', RTMP: 'tempo', RHIL: 'hill' };
 const _clip = (t, n) => {                                    // safety net: cut at a word, never past n characters
   t = String(t == null ? '' : t);
   if (t.length <= n) return t;
@@ -444,7 +444,8 @@ const _DE_MK = { '#': '\uE000', '§': '\uE001', '¶': '\uE002', 'µ': '\uE003', 
 const _DE_MARKS = '\uE000\uE001\uE002\uE003\uE004\uE005\uE006';
 const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'state',
   'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
-  'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat']);
+  'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
+  'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);   // B85
 const _DE_RAW = {};
 // <<DE_TABLE
 Object.assign(_DE_RAW, {
@@ -2208,11 +2209,183 @@ Object.assign(_DE_RAW, {
   "Long endurance ride moved to § # µ: rain (# mm even in the best # h window) forecast on § # µ": "Lange Grundlagenfahrt auf § # µ verschoben: Am § # µ ist Regen vorhergesagt (# mm selbst im besten #-h-Fenster)",
   "Ride it as an easy training ride (Z#, no racing): your ‡ race comes first": "Fahr es als lockere Trainingsfahrt (Z#, kein Rennen): Dein ‡-Rennen geht vor",
 });
+// B85: running and both sports
+Object.assign(_DE_RAW, {
+  "TSS # (pace)": "TSS # (Pace)",
+  "IF # · TSS # (pace)": "IF # · TSS # (Pace)",
+  "¤ (‡ race, ¶): # lighter days with an opener before it, # easy day after": "¤ (‡-Rennen, ¶): # leichtere Tage mit einem Öffner davor, # lockerer Tag danach",
+  "Go: tempo day": "Los: Tempotag",
+  "Go: short tempo day": "Los: kurzer Tempotag",
+  "Go: hill day": "Los: Bergtag",
+  "Go: short hill day": "Los: kurzer Bergtag",
+  "Easy jog: threshold moves to §": "Locker traben: Die Schwelle wandert auf §",
+  "Easy jog: VO#max moves to §": "Locker traben: VO#max wandert auf §",
+  "Easy jog: tempo moves to §": "Locker traben: Das Tempo wandert auf §",
+  "Easy jog: hill moves to §": "Locker traben: Die Bergeinheit wandert auf §",
+  "# h # · # km · # m · #:# /km": "# h # · # km · # m · #:# /km",
+  "# min · # km · # m · #:# /km": "# min · # km · # m · #:# /km",
+  "# h · # km · # m · #:# /km": "# h · # km · # m · #:# /km",
+  "HR # (#%) · # spm": "HF # (#%) · # spm",
+  "# h # run": "# h # gelaufen",
+  "# h run": "# h gelaufen",
+  "# min easy jog with # strides, # min continuous at #:#–#:# /km, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # min am Stück in #:#–#:# /km, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # min continuous at #–# bpm (RPE #), # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # min am Stück bei #–# bpm (RPE #), # min lockeres Auslaufen",
+  "# min easy jog with # strides, # sets of # × (# s fast, # s jog) (fast = #:#–#:# /km) with # min jog between sets, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # Serien zu # × (# s schnell, # s traben) (schnell = #:#–#:# /km) mit # min Trabpause zwischen den Serien, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # sets of # × (# s fast, # s jog) with # min jog between sets, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # Serien zu # × (# s schnell, # s traben) mit # min Trabpause zwischen den Serien, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # × # m at #+ bpm by the end of each rep (RPE #–#) with # min jog, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # × # m, am Ende jeder Wiederholung über # bpm (RPE #–#), mit # min Trabpause, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # × # m at #:#–#:# /km with # min jog, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # × # m in #:#–#:# /km mit # min Trabpause, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # × # min at #:#–#:# /km with # min jog, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # × # min in #:#–#:# /km mit # min Trabpause, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # × # min at #–# bpm (RPE #) with # min jog, # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # × # min bei #–# bpm (RPE #) mit # min Trabpause, # min lockeres Auslaufen",
+  "# min easy jog with # strides, # × # min hard uphill (RPE #) on a steady hill, jog back down (# min), # min easy jog": "# min lockeres Einlaufen mit # Steigerungen, # × # min hart bergauf (RPE #) an einem gleichmäßigen Anstieg, locker zurücktraben (# min), # min lockeres Auslaufen",
+  "# min run": "# min gelaufen",
+  "#:# /km": "#:# /km",
+  "#:#–#:# /km": "#:#–#:# /km",
+  "#–# min easy, then # × # s strides (quick and relaxed, not a sprint) with # s walk or jog between": "#–# min locker, dann # × # s Steigerungen (schnell und locker, kein Sprint) mit # s Gehen oder Traben dazwischen",
+  "#–# min very easy with # × # s strides at race pace, # s jog between": "#–# min sehr locker mit # × # s Steigerungen im Renntempo, # s Traben dazwischen",
+  "**Peak week**: race-like quality for ¤ (long runs, tempo and hills) at a steady load (about +# fitness point)": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (lange Läufe, Tempo und Berg) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "**Peak week**: race-like quality for ¤ (long runs, tempo and hills) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (lange Läufe, Tempo und Berg) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "**Peak week**: race-like quality for ¤ (tempo, threshold and the long run) at a steady load (about +# fitness point)": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Tempo, Schwelle und der lange Lauf) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "**Peak week**: race-like quality for ¤ (tempo, threshold and the long run) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Tempo, Schwelle und der lange Lauf) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "**Peak week**: race-like quality for ¤ (threshold and VO#max, and bricks) at a steady load (about +# fitness point)": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Schwelle und VO#max sowie Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "**Peak week**: race-like quality for ¤ (threshold and VO#max, and bricks) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Schwelle und VO#max sowie Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "**Peak week**: race-like quality for ¤ (threshold on the bike and the run, long sessions and bricks) at a steady load (about +# fitness point)": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Schwelle auf dem Rad und beim Laufen, lange Einheiten und Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "**Peak week**: race-like quality for ¤ (threshold on the bike and the run, long sessions and bricks) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "**Spitzenwoche**: wettkampfnahe Qualität für ¤ (Schwelle auf dem Rad und beim Laufen, lange Einheiten und Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "30/30 run intervals": "30/30-Laufintervalle",
+  "30/30 run intervals (short)": "30/30-Laufintervalle (kurz)",
+  "A #–# % hill: drive the arms, quick steps, tall posture": "Ein Anstieg mit #–# %: kräftiger Armeinsatz, schnelle Schritte, aufrechte Haltung",
+  "At most # run days a week at your current running fitness: # easy runs become rest days (cycling or swimming instead is fine)": "Höchstens # Lauftage pro Woche bei deiner aktuellen Lauffitness: # lockere Läufe werden zu Ruhetagen (Radfahren oder Schwimmen stattdessen ist in Ordnung)",
+  "At most # run days a week at your current running fitness: one easy run becomes a rest day (cycling or swimming instead is fine)": "Höchstens # Lauftage pro Woche bei deiner aktuellen Lauffitness: Ein lockerer Lauf wird zum Ruhetag (Radfahren oder Schwimmen stattdessen ist in Ordnung)",
+  "Bike and run": "Rad und Lauf",
+  "Bike and run: one load budget for both sports, one key session each, and never two hard days in a row, whatever the sport": "Rad und Lauf: ein Lastbudget für beide Sportarten, je eine Schlüsseleinheit und nie zwei harte Tage hintereinander, egal in welcher Sportart",
+  "Bike and run: power for rides, pace for runs, one load budget for both": "Rad und Lauf: Leistung fürs Rad, Pace fürs Laufen, ein Lastbudget für beides",
+  "Bottles filled, number on, a last toilet stop": "Flaschen gefüllt, Startnummer dran, ein letzter Toilettengang",
+  "Breakfast #–# h before: normal, carb-rich": "Frühstück #–# h vorher: normal, kohlenhydratreich",
+  "Brick": "Koppellauf",
+  "Brick for ¤: the long ride ends with a # min easy run": "Koppeltraining für ¤: Die lange Fahrt endet mit # min lockerem Laufen",
+  "Brick: straight off the bike, # min easy run (#:#–#:# /km) to get used to running on tired legs": "Koppellauf: direkt vom Rad # min locker laufen (#:#–#:# /km), um das Laufen mit müden Beinen zu gewöhnen",
+  "Brick: straight off the bike, # min easy run (below # bpm) to get used to running on tired legs": "Koppellauf: direkt vom Rad # min locker laufen (unter # bpm), um das Laufen mit müden Beinen zu gewöhnen",
+  "Comfortably hard: you could hold it for about an hour": "Angenehm hart: Du könntest es etwa eine Stunde halten",
+  "Cruise intervals": "Schwellenintervalle (Lauf)",
+  "Cruise intervals (short)": "Schwellenintervalle (Lauf, kurz)",
+  "Cycling": "Radfahren",
+  "Easy": "Locker",
+  "Easy jog or rest today": "Heute locker traben oder Ruhetag",
+  "Easy run": "Lockerer Lauf",
+  "Easy run + strides": "Lockerer Lauf + Steigerungen",
+  "Easy run with strides today": "Heute lockerer Lauf mit Steigerungen",
+  "Easy run: conversational pace": "Lockerer Lauf: Plaudertempo",
+  "Easy, conversational pace (RPE #–#)": "Lockeres Tempo, bei dem du dich unterhalten kannst (RPE #–#)",
+  "Even pace, relaxed shoulders": "Gleichmäßiges Tempo, lockere Schultern",
+  "Fast finish: the last # min at #:#–#:# /km": "Schneller Schluss: die letzten # min in #:#–#:# /km",
+  "Fast finish: the last # min at #–# bpm": "Schneller Schluss: die letzten # min bei #–# bpm",
+  "Focus for ¤: long runs, tempo and hills": "Fokus für ¤: lange Läufe, Tempo und Berg",
+  "Focus for ¤: tempo, threshold and the long run": "Fokus für ¤: Tempo, Schwelle und der lange Lauf",
+  "Focus for ¤: threshold and VO#max, and bricks": "Fokus für ¤: Schwelle und VO#max sowie Koppeltraining",
+  "Focus for ¤: threshold on the bike and the run, long sessions and bricks": "Fokus für ¤: Schwelle auf dem Rad und beim Laufen, lange Einheiten und Koppeltraining",
+  "Fuel prep: mix # bottle, pack spares": "Verpflegung vorbereiten: # Flasche mischen, Reserve einpacken",
+  "Fuel prep: mix # bottles, pack spares": "Verpflegung vorbereiten: # Flaschen mischen, Reserve einpacken",
+  "Good form, quick feet": "Saubere Technik, schnelle Füße",
+  "Hard days never back to back": "Harte Tage nie direkt hintereinander",
+  "Hill repeats": "Bergsprints",
+  "Hill repeats (short)": "Bergsprints (kurz)",
+  "Hills": "Berg",
+  "Hills level #": "Berg, Stufe #",
+  "Keep heart rate below # bpm; slow down on hills instead of pushing": "Halte die Herzfrequenz unter # bpm; an Anstiegen langsamer werden, statt zu drücken",
+  "Last rep as fast as the first; on a track or a flat loop": "Die letzte Wiederholung so schnell wie die erste; auf der Bahn oder einer flachen Runde",
+  "Legs should feel light, not tired": "Die Beine sollen sich leicht anfühlen, nicht müde",
+  "Long endurance ride + brick run": "Lange Grundlagenfahrt + Koppellauf",
+  "Long ride moved here to make room for the VO#max repeats on § # µ": "Lange Fahrt hierher verschoben, um Platz für die VO#max-Wiederholungen am § # µ zu schaffen",
+  "Long ride moved here to make room for the cruise intervals on § # µ": "Lange Fahrt hierher verschoben, um Platz für die Schwellenintervalle am § # µ zu schaffen",
+  "Long ride moved here to make room for the tempo run on § # µ": "Lange Fahrt hierher verschoben, um Platz für den Tempolauf am § # µ zu schaffen",
+  "Long ride moved to § # µ to make room for the VO#max repeats": "Lange Fahrt auf § # µ verschoben, um Platz für die VO#max-Wiederholungen zu schaffen",
+  "Long ride moved to § # µ to make room for the cruise intervals": "Lange Fahrt auf § # µ verschoben, um Platz für die Schwellenintervalle zu schaffen",
+  "Long ride moved to § # µ to make room for the tempo run": "Lange Fahrt auf § # µ verschoben, um Platz für den Tempolauf zu schaffen",
+  "Long run": "Langer Lauf",
+  "Long run cut to # h #: at most # % of the week's running": "Langer Lauf auf # h # gekürzt: höchstens # % des Wochenumfangs beim Laufen",
+  "Long run cut to # h: at most # % of the week's running": "Langer Lauf auf # h gekürzt: höchstens # % des Wochenumfangs beim Laufen",
+  "Long run cut to # min: at most # % of the week's running": "Langer Lauf auf # min gekürzt: höchstens # % des Wochenumfangs beim Laufen",
+  "Long run level #": "Langer Lauf, Stufe #",
+  "Long run moved here to make room for the VO#max repeats on § # µ": "Langer Lauf hierher verschoben, um Platz für die VO#max-Wiederholungen am § # µ zu schaffen",
+  "Long run moved here to make room for the cruise intervals on § # µ": "Langer Lauf hierher verschoben, um Platz für die Schwellenintervalle am § # µ zu schaffen",
+  "Long run moved here to make room for the hill repeats on § # µ": "Langer Lauf hierher verschoben, um Platz für die Bergsprints am § # µ zu schaffen",
+  "Long run moved here to make room for the tempo run on § # µ": "Langer Lauf hierher verschoben, um Platz für den Tempolauf am § # µ zu schaffen",
+  "Long run moved to § # µ to make room for the VO#max repeats": "Langer Lauf auf § # µ verschoben, um Platz für die VO#max-Wiederholungen zu schaffen",
+  "Long run moved to § # µ to make room for the cruise intervals": "Langer Lauf auf § # µ verschoben, um Platz für die Schwellenintervalle zu schaffen",
+  "Long run moved to § # µ to make room for the hill repeats": "Langer Lauf auf § # µ verschoben, um Platz für die Bergsprints zu schaffen",
+  "Long run moved to § # µ to make room for the tempo run": "Langer Lauf auf § # µ verschoben, um Platz für den Tempolauf zu schaffen",
+  "Long run, fast finish": "Langer Lauf mit schnellem Schluss",
+  "Long run: keep it easy": "Langer Lauf: locker bleiben",
+  "New to running (run fitness under #): one key run a week until bones and tendons are used to the impact": "Neu beim Laufen (Lauffitness unter #): ein Schlüssellauf pro Woche, bis sich Knochen und Sehnen an die Stoßbelastung gewöhnt haben",
+  "No room left for the 30/30 run intervals without stacking hard days": "Kein Platz mehr für die 30/30-Laufintervalle, ohne harte Tage zu stapeln",
+  "No room left for the Cruise intervals without stacking hard days": "Kein Platz mehr für die Schwellenintervalle (Lauf), ohne harte Tage zu stapeln",
+  "No room left for the Hill repeats without stacking hard days": "Kein Platz mehr für die Bergsprints, ohne harte Tage zu stapeln",
+  "No room left for the Tempo run without stacking hard days": "Kein Platz mehr für den Tempolauf, ohne harte Tage zu stapeln",
+  "No room left for the VO#max repeats without stacking hard days": "Kein Platz mehr für die VO#max-Wiederholungen, ohne harte Tage zu stapeln",
+  "Optional: skip it if your legs are sore": "Optional: Lass ihn aus, wenn deine Beine schmerzen",
+  "Pace #:#–#:# /km": "Pace #:#–#:# /km",
+  "Peak week: race-like quality for ¤ (long runs, tempo and hills) at a steady load (about +# fitness point)": "Spitzenwoche: wettkampfnahe Qualität für ¤ (lange Läufe, Tempo und Berg) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "Peak week: race-like quality for ¤ (long runs, tempo and hills) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "Spitzenwoche: wettkampfnahe Qualität für ¤ (lange Läufe, Tempo und Berg) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "Peak week: race-like quality for ¤ (tempo, threshold and the long run) at a steady load (about +# fitness point)": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Tempo, Schwelle und der lange Lauf) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "Peak week: race-like quality for ¤ (tempo, threshold and the long run) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Tempo, Schwelle und der lange Lauf) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "Peak week: race-like quality for ¤ (threshold and VO#max, and bricks) at a steady load (about +# fitness point)": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Schwelle und VO#max sowie Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "Peak week: race-like quality for ¤ (threshold and VO#max, and bricks) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Schwelle und VO#max sowie Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "Peak week: race-like quality for ¤ (threshold on the bike and the run, long sessions and bricks) at a steady load (about +# fitness point)": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Schwelle auf dem Rad und beim Laufen, lange Einheiten und Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt)",
+  "Peak week: race-like quality for ¤ (threshold on the bike and the run, long sessions and bricks) at a steady load (about +# fitness point); no extra recovery week after # build weeks, because the taper starting § # µ does that job": "Spitzenwoche: wettkampfnahe Qualität für ¤ (Schwelle auf dem Rad und beim Laufen, lange Einheiten und Koppeltraining) bei gleichbleibender Last (etwa +# Fitnesspunkt); keine zusätzliche Erholungswoche nach # Aufbauwochen, weil das Tapering ab § # µ diese Aufgabe übernimmt",
+  "Pre-race shakeout": "Vorbelastungslauf",
+  "Progression long run": "Langer Steigerungslauf",
+  "Progression: build over the last # min up to #:#–#:# /km": "Steigerung: über die letzten # min bis auf #:#–#:# /km",
+  "Progression: build over the last # min up to #–# bpm": "Steigerung: über die letzten # min bis auf #–# bpm",
+  "Recovery run": "Erholungslauf",
+  "Run volume held at about # h # this week: at most # % more than your recent weeks, so bones and tendons keep up": "Laufumfang diese Woche bei etwa # h # gehalten: höchstens # % mehr als in den letzten Wochen, damit Knochen und Sehnen mithalten",
+  "Run volume held at about # h this week: at most # % more than your recent weeks, so bones and tendons keep up": "Laufumfang diese Woche bei etwa # h gehalten: höchstens # % mehr als in den letzten Wochen, damit Knochen und Sehnen mithalten",
+  "Run volume held at about # min this week: at most # % more than your recent weeks, so bones and tendons keep up": "Laufumfang diese Woche bei etwa # min gehalten: höchstens # % mehr als in den letzten Wochen, damit Knochen und Sehnen mithalten",
+  "Running": "Laufen",
+  "Running focus: pace and heart-rate zones; the power tab is for rides only": "Lauffokus: Pace- und Herzfrequenzzonen; der Leistungs-Tab gilt nur für Radfahrten",
+  "Running focus: run-only week, two key runs and a long run, easy runs in between": "Lauffokus: reine Laufwoche, zwei Schlüsselläufe und ein langer Lauf, dazwischen lockere Läufe",
+  "Speed": "Schnelligkeit",
+  "Steady and controlled (RPE #), a pace you could race for about two hours": "Gleichmäßig und kontrolliert (RPE #), ein Tempo, das du etwa zwei Stunden im Wettkampf laufen könntest",
+  "Steady and easy (RPE #–#), heart rate below # bpm": "Gleichmäßig und locker (RPE #–#), Herzfrequenz unter # bpm",
+  "Strength for running with less impact than speed work": "Kraft fürs Laufen mit weniger Stoßbelastung als Tempotraining",
+  "Take water; beyond # min, #–# g carbs per hour": "Nimm Wasser mit; ab # min #–# g Kohlenhydrate pro Stunde",
+  "Tempo level #": "Tempo, Stufe #",
+  "Tempo run": "Tempolauf",
+  "Tempo run (short)": "Tempolauf (kurz)",
+  "That is a lot of grey-zone running": "Das ist viel Laufen in der Grauzone",
+  "VO#max repeats": "VO#max-Wiederholungen",
+  "VO#max repeats (short)": "VO#max-Wiederholungen (kurz)",
+  "Very easy jog (RPE #–#), walk breaks are fine": "Sehr lockeres Traben (RPE #–#), Gehpausen sind in Ordnung",
+  "Volume about #% lower while the intensity stays (short versions of the key sessions), no long run": "Umfang etwa #% niedriger, die Intensität bleibt (kurze Versionen der Schlüsseleinheiten), kein langer Lauf",
+  "bike threshold HR + #": "Schwellen-HF Rad + #",
+  "by feel (RPE #)": "nach Gefühl (RPE #)",
+  "duathlon": "Duathlon",
+  "estimated from heart rate": "aus der Herzfrequenz geschätzt",
+  "from your best efforts": "aus deinen Bestleistungen",
+  "from your hardest runs": "aus deinen härtesten Läufen",
+  "trail run": "Traillauf",
+  "triathlon": "Triathlon",
+  "‡ duathlon · ≈ # h # · # km": "Duathlon (‡) · ≈ # h # · # km",
+  "‡ race, duathlon, § # µ, about # h # (estimated)": "‡-Rennen, Duathlon, § # µ, etwa # h # (geschätzt)",
+  "‡ race, run, § # µ, about # h # (estimated)": "‡-Rennen, Lauf, § # µ, etwa # h # (geschätzt)",
+  "‡ race, run, § # µ, about # min (estimated)": "‡-Rennen, Lauf, § # µ, etwa # min (geschätzt)",
+  "‡ race, trail run, § # µ, about # h #": "‡-Rennen, Traillauf, § # µ, etwa # h #",
+  "‡ race, trail run, § # µ, about # h # (estimated)": "‡-Rennen, Traillauf, § # µ, etwa # h # (geschätzt)",
+  "‡ race, trail run, § # µ, about # min (estimated)": "‡-Rennen, Traillauf, § # µ, etwa # min (geschätzt)",
+  "‡ race, triathlon, § # µ, about # h # (estimated)": "‡-Rennen, Triathlon, § # µ, etwa # h # (geschätzt)",
+  "‡ race, triathlon, § # µ, about # h (estimated)": "‡-Rennen, Triathlon, § # µ, etwa # h (geschätzt)",
+  "‡ run · ≈ # h # · # km": "Lauf (‡) · ≈ # h # · # km",
+  "‡ run · ≈ # min · # km": "Lauf (‡) · ≈ # min · # km",
+  "‡ trail run · ≈ # h # · # km": "Traillauf (‡) · ≈ # h # · # km",
+  "‡ trail run · ≈ # min · # km": "Traillauf (‡) · ≈ # min · # km",
+  "‡ triathlon · ≈ # h # · # km": "Triathlon (‡) · ≈ # h # · # km",
+  "‡ triathlon · ≈ # h · # km": "Triathlon (‡) · ≈ # h · # km",
+  "≤ #:# /km": "≤ #:# /km",
+  "≥ #:# /km": "≥ #:# /km",
+});
 // DE_TABLE>>
 const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/[#§¶µ¦¤‡]/g, ch => _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
 const _DE_MISS = new Set();
-const _DE_RX = new RegExp('\\b[ABC]\\b(?= (?:race\\b|MTB race|gran fondo|gravel race|road race|run\\b|time trial|crit\\b))|(\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\\b'
+const _DE_RX = new RegExp('\\b[ABC]\\b(?= (?:race\\b|MTB race|gran fondo|gravel race|road race|run\\b|time trial|crit\\b|trail run\\b|triathlon\\b|duathlon\\b))|(\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\\b'
   + '|\\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))*(?: and (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))\\b|\\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))*\\b'
   + '|\\d{1,3}(?:,\\d{3})+\\b|\\d+(?:\\.\\d+)?'
   + '|\\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\b|\\b(January|February|March|April|June|July|August|September|October|November|December)\\b|\\bMay(?= \\d)'
@@ -5353,6 +5526,10 @@ function _shortCopy(E) {
     else if (rr && rr.role === 'tkey') headline = 'Short and sharp: keep the intensity.';
     else if (s.base === 'REST') headline = cap[todayIdx] === 0 ? (off[todayIdx] ? _clip(off[todayIdx].replace('no training planned', 'no training today'), 40) : 'No time today: rest day.') : rr && rr.role === 'rest' ? (rr.post ? 'Rest day after the race.' : 'Rest day before the race.') : 'Rest day. Sleep is training too.';
     else if (s.base === 'PRE' || s.base === 'OPEN') headline = 'Short and sharp: openers today.';
+    else if (s.base === 'PRER' || s.base === 'OPENR') headline = 'Easy run with strides today.';            // B85 runs
+    else if (s.base === 'RECR') headline = rx && rx.kind === 'moved' ? `Easy jog: ${_KEY_SHORT[rx.key]} moves to ${_fmtDay(days[rx.to], 'wd')}.` : 'Easy jog or rest today.';
+    else if (s.base === 'LONGR') headline = 'Long run: keep it easy.';
+    else if (s.base === 'ENDR') headline = 'Easy run: conversational pace.';
     else if (s.test) headline = 'Test day: find your FTP.';
     else if (s.key) headline = rx && rx.kind === 'keyreduced' ? 'Do it, but cut the main set.' : `Go: ${s.short ? 'short ' : ''}${kn} day.`;
     else if (s.base === 'REC') headline = rx && rx.kind === 'moved' ? `Easy spin: ${_KEY_SHORT[rx.key]} moves to ${_fmtDay(days[rx.to], 'wd')}.`
@@ -5362,7 +5539,7 @@ function _shortCopy(E) {
     // target chips: power and heart rate (heart rate first in heart-rate mode), then cautions, core, fuel
     const pwT = !s.pw ? null : s.test ? `Open near ${(s.pw.match(/near (\d+ W)/) || [])[1] || '—'}` : s.race ? `Average ≈ ${(s.pw.match(/≈ (\d+ W)/) || [])[1] || '—'}` : `Power ${s.pw}`;
     const hrT = s.hr ? `HR ${s.hr}` : null;
-    chips = (hr ? [hrT, pwT] : [pwT, hrT]).filter(Boolean);
+    chips = s.sport === 'run' ? [s.pace ? `Pace ${s.pace}` : null, hrT].filter(Boolean) : (hr ? [hrT, pwT] : [pwT, hrT]).filter(Boolean);
     if (s.cadence) chips.push(`Cadence ${s.cadence}`);                      // B78: low-cadence torque
     const easyCap = CR && CR.easy && ['END', 'LONG', 'REC'].includes(s.base) && adj[todayIdx] && adj[todayIdx].includes(CR.easy);
     if (easyCap) chips.push(`Last ride too hard · stay under ${hr ? `${Math.round(L * (s.base === 'REC' ? 0.81 : 0.89)) + (s.base === 'REC' ? 2 : 0)} bpm` : `${Math.round(c.ftp * (s.base === 'REC' ? 0.55 : 0.75))} W`}`);
@@ -6106,7 +6283,7 @@ function _model(c, todayIso) {
         line1: [_fmtH(a.mt), a.dist ? `${a.dist.toFixed(1)} km` : null, a.elev ? `${a.elev} m` : null,
                 pace || (a.dist ? `${(a.dist / (a.mt / 3600)).toFixed(1)} km/h` : null)].filter(Boolean).join(' · '),
         line2: [a.np ? `NP ${a.np} W` : null, a.avgw ? `avg ${a.avgw} W` : null, a.if ? `IF ${a.if.toFixed(2)}` : null,
-                a.vi ? `VI ${a.vi.toFixed(2)}` : null, `TSS ${Math.round(a.tss)}${a.method !== 'power' ? (a.method === 'hr' ? ' (HR)' : ' (est.)') : ''}`,
+                a.vi ? `VI ${a.vi.toFixed(2)}` : null, `TSS ${Math.round(a.tss)}${a.method !== 'power' ? (a.method === 'hr' ? ' (HR)' : a.method === 'pace' ? ' (pace)' : ' (est.)') : ''}`,
                 a.kj ? `${a.kj} kJ` : null].filter(Boolean).join(' · '),
         line3: [a.hr ? `HR ${Math.round(a.hr)} (${c._hr ? `${Math.round(a.hr / _lthr(c) * 100)}% LTHR` : `${Math.round(a.hr / c.max_hr * 100)}%`})` : null, a.ef ? `EF ${a.ef.toFixed(2)}` : null,
                 a.cad ? `${a.cad} ${run ? 'spm' : 'rpm'}` : null, a.re ? `RE ${a.re}` : null].filter(Boolean).join(' · '),
@@ -6129,7 +6306,7 @@ function _model(c, todayIso) {
       const pd = P.plan.find(p => p.status === 'today-done'), tr = pd ? pd.done.filter(a => a.kind === 'training') : [];
       const mins = tr.reduce((x, a) => x + a.mt / 60, 0), cmp = todayDay.done.map(d => d.compliance).find(Boolean);
       todayCard.headline = 'Done for today';
-      todayCard.reason = _clip(cmp && cmp.short ? cmp.short : tr.length ? `${_durTxt(mins)} ridden. Eat well and rest up.` : 'Training done. Eat well and rest up.', 90);
+      todayCard.reason = _clip(cmp && cmp.short ? cmp.short : tr.length ? `${_durTxt(mins)} ${c._sport === 'running' ? 'run' : 'ridden'}. Eat well and rest up.` : 'Training done. Eat well and rest up.', 90);
       todayCard.chips = [tr.length ? _durTxt(mins) : null, cmp ? cmp.label : null].filter(Boolean);
     }
     const nd = planDays.find(d => d.date > todayDay.date && d.sess && d.sess.code !== 'REST');
@@ -6386,8 +6563,50 @@ function _trends(c, day) {
 // a block is { repeat: n, steps: [step, …] }.
 const _WK_INT = { active: 0, rest: 1, warmup: 2, cooldown: 3, recovery: 4, interval: 5 };
 function _wkUseHr(o) { return o.mode === 'hr' || !(o.ftp > 0); }
+// B85 runs: targets are fractions of threshold speed (pw) and of run LTHR (hr); the FIT file gets a speed range in m/s
+// from the threshold pace in the session (struct.tp), or heart rate without a pace. No .zwo / .mrc for runs.
+function _wkPlanRun(s, o) {
+  const minutes = Math.round((s && s.minutes) || (s && s.dur) || 0);
+  if (minutes <= 0) return null;
+  const k = s.struct || null, red = !!(o.reduced || s.reduced), code = s.code;
+  const step = (name, sec, int, pw, hr, x) => ({ name, sec: Math.round(sec), int, pw, hr, ...(x || {}) });
+  const EZ = [[0.78, 0.88], [0.85, 0.89]];
+  const easy = (name, m) => step(name, m * 60, 'active', EZ[0], EZ[1]);
+  const jog = (sec, name) => step(name || 'Jog', sec, 'recovery', [0.65, 0.80], [0.70, 0.85]);
+  const items = [];
+  if (k && RUN_KEYC.includes(code)) {
+    const hrf = { RTHR: [0.95, 1.00], RTMP: [0.90, 0.94] }[code] || null;
+    const n = red ? Math.max(1, Math.round(k.reps * 2 / 3)) : k.reps;
+    items.push(step('Warm-up', k.wu * 60, 'warmup', [0.70, 0.85], [0.75, 0.85]));
+    if (k.sub) {
+      const A = step('Fast', k.sub.aS, 'interval', [k.lo, k.hi], null, { note: 'Fast and relaxed (RPE 8)' }), B = jog(k.sub.bS);
+      for (let i = n; i > 0; i--) { items.push({ repeat: k.sub.n, steps: [A, B] }); if (k.offS > 0 && i > 1) items.push(jog(k.offS)); }
+    } else {
+      const work = k.hill ? step('Hill', k.onS, 'active', null, null, { open: true, note: 'Hard uphill (RPE 8)' })
+                          : step('Work', k.onS, 'active', [k.lo, k.hi], hrf, k.m ? { note: `${k.m} m` } : {});
+      const rec = jog(k.offS, k.hill ? 'Jog down' : 'Jog');
+      if (n > 1 && k.offS > 0) items.push({ repeat: n, steps: [work, rec] }); else items.push(work);
+    }
+    items.push(step('Cool-down', k.cd * 60, 'cooldown', [0.65, 0.80], [0.70, 0.85]));
+  } else if (code === 'RECR') items.push(step('Recovery run', minutes * 60, 'recovery', [0.65, 0.78], [0.70, 0.85]));
+  else if (code === 'ENDR') items.push(easy('Easy run', minutes));
+  else if (code === 'LONGR') {
+    const lt = s.late;
+    items.push(easy('Long run', Math.max(10, minutes - (lt ? lt.on : 0))));
+    if (lt) items.push(step(lt.kind === 'fast' ? 'Fast finish' : 'Progression', lt.on * 60, 'active', [lt.lo, lt.hi], [0.90, 0.94]));
+  } else if (code === 'OPENR' || code === 'PRER') {
+    const n = code === 'OPENR' ? 6 : 4;
+    items.push(easy('Easy run', Math.max(5, minutes - n * 80 / 60)), { repeat: n, steps: [step('Stride', 20, 'interval', null, null, { open: true, note: 'Quick and relaxed' }), jog(60)] });
+  } else return null;
+  const nm = [s.name, o.date].filter(Boolean).join(' ');
+  const sec = items.reduce((a, it) => a + (it.repeat ? it.repeat * it.steps.reduce((x, t) => x + t.sec, 0) : it.sec), 0);
+  return { name: nm, desc: (s.desc || '') + (red ? ' (main set reduced for readiness)' : ''), items, seconds: sec, test: false,
+           run: true, tp: (k && k.tp) || (s.targets && s.targets.pace ? Math.round((s.targets.pace.lo * 0.88 + s.targets.pace.hi * 0.78) / 2) : null) || o.runPace || null,
+           lthr: (k && k.lthr) || o.runLthr || null };
+}
 function _wkPlan(s, o) {
   o = o || {};
+  if (s && s.sport === 'run') return _wkPlanRun(s, o);
   const minutes = Math.round((s && s.minutes) || 0);
   if (!s || minutes <= 0 || s.code === 'REST') return null;
   const L = o.lthr > 0 ? Math.round(o.lthr) : 0;
@@ -6489,7 +6708,7 @@ function _wkUtf8(str, max) {              // UTF-8 bytes, cut on a character bou
 }
 function _wkFit(plan, o) {
   o = o || {};
-  const useHr = _wkUseHr(o), L = o.lthr > 0 ? Math.round(o.lthr) : 0;
+  const useHr = plan.run ? o.mode === 'hr' || !(plan.tp > 0) : _wkUseHr(o), L = plan.run ? Math.round(plan.lthr || 0) : o.lthr > 0 ? Math.round(o.lthr) : 0;
   const data = [];
   const u16 = v => [v & 255, (v >> 8) & 255];
   const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
@@ -6501,7 +6720,9 @@ function _wkFit(plan, o) {
   const created = y ? Math.floor(Date.UTC(y, mo - 1, d, 6) / 1000) - 631065600 : 1000000000 - 631065600;
   const flat = [], nodes = [];
   const target = (t) => {                       // → [type, value, low, high]
-    if (!useHr && t.pw && !t.open) {
+    if (plan.run && !useHr && t.pw && !t.open)   // B85: speed range in m/s × 1000 from the threshold pace
+      return [0, 0, Math.round(1000 / plan.tp * t.pw[0] * 1000), Math.round(1000 / plan.tp * t.pw[1] * 1000)];
+    if (!useHr && t.pw && !t.open && !plan.run) {
       const lo = Math.round(o.ftp * t.pw[0]), hi = Math.max(lo + 1, Math.round(o.ftp * t.pw[1]));
       return [4, 0, lo + 1000, hi + 1000];      // power, custom range: watts + 1000
     }
@@ -6518,7 +6739,7 @@ function _wkFit(plan, o) {
   def(0, 0, [[0, 1, ENUM], [1, 2, U16], [2, 2, U16], [3, 4, U32Z], [4, 4, U32], [8, 20, STR]]);
   data.push(0, 5, ...u16(255), ...u16(1), ...u32(1), ...u32(created), ...str('Health Coach', 20));
   def(1, 26, [[4, 1, ENUM], [6, 2, U16], [8, 40, STR]]);
-  data.push(1, 2, ...u16(nodes.length), ...str(plan.name, 40));
+  data.push(1, plan.run ? 1 : 2, ...u16(nodes.length), ...str(plan.name, 40));   // sport: 1 running, 2 cycling
   // B78: a plan with a cadence target adds the secondary target fields (19-22: type 3 = cadence, low / high in rpm);
   // plans without one keep the original layout byte for byte
   const hasCad = nodes.some(nd => nd.t && nd.t.cad);
@@ -6587,6 +6808,8 @@ function _wkExport(s, o) {
   const plan = _wkPlan(s, o);
   if (!plan) return null;
   const hr = _wkUseHr(o || {});
+  if (plan.run) return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds, sport: 'run',
+                         targets: (o || {}).mode !== 'hr' && plan.tp > 0 ? 'pace' : 'hr', zwo: null, mrc: null, fitBase64: _wkB64(_wkFit(plan, o)) };
   return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds,
            targets: hr ? 'hr' : 'power', zwo: _wkZwo(plan), mrc: _wkMrc(plan), fitBase64: _wkB64(_wkFit(plan, o)) };
 }
@@ -7104,7 +7327,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 21;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81)
+const ENGINE_VERSION = 22;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17)
 const API_COMPAT = 1;
 
 return {
@@ -7142,8 +7365,12 @@ return {
   seasonWeekJSON: (json, monday, todayIso, optsJson) => JSON.stringify(_seasonWeek(JSON.parse(json), monday, todayIso, JSON.parse(optsJson || '{}'))),
   // Workout files (B06): plan = the steps, fit() = Uint8Array, exportJSON = every format for the iOS share sheet
   workout: { plan: _wkPlan, fit: (s, o) => { const p = _wkPlan(s, o); return p ? _wkFit(p, o) : null; },
-             zwo: (s, o) => { const p = _wkPlan(s, o); return p ? _wkZwo(p) : null; },
-             mrc: (s, o) => { const p = _wkPlan(s, o); return p ? _wkMrc(p) : null; }, export: _wkExport },
+             zwo: (s, o) => { const p = _wkPlan(s, o); return p && !p.run ? _wkZwo(p) : null; },
+             mrc: (s, o) => { const p = _wkPlan(s, o); return p && !p.run ? _wkMrc(p) : null; }, export: _wkExport },
+  // B85 running: thresholds, rTSS / hrTSS of one run, the run zones, one run session at a level (tests, previews; no plan)
+  run: { thresholds: (c, todayIso) => _runThr(c, todayIso || _iso(new Date()), _prefs(c)), tss: (a, rt) => _runTss(a, rt), zones: _runZones,
+         ladder: RUN_LADDER, label: _runLabel,
+         session: (c, code, level, rt) => _runSess({ ...c, _rt: rt || _runThr(c, c.generated || _iso(new Date()), _prefs(c)), _lvlRun: Object.fromEntries(RUN_FAMS.map(f => [f, level || 2])) }, code) },
   // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
   progression: { ladder: PROG_LADDER, label: _progLabel,
                  session: (c, code, level, opts) => { const o = opts || {}, cc = { ...c, _hr: o.mode === 'hr', _lvl: { [code.replace(/^(END|LONG)\d+$/, '$1')]: level } };
