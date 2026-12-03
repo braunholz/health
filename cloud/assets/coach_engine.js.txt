@@ -6216,7 +6216,7 @@ function _model(c, todayIso) {
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
                   level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   cadence: s.cadence || undefined,                          // B78: "55–65 rpm" when the session has a cadence target
-                  sport: s.base === 'REST' ? null : s.sport || (s.race ? undefined : 'bike'),   // B85: bike | run (null on rest days)
+                  sport: s.base === 'REST' ? null : s.race ? (RUN_EV.includes(s.sport) ? 'run' : MULTI_EV.includes(s.sport) ? 'multi' : 'bike') : s.sport || 'bike',   // B85: bike | run | multi (null on rest days)
                   pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined,
                   workouts: s.workouts && s.workouts.length ? s.workouts : null,
                   fuel: s.fuel || null } : null,
