@@ -18,7 +18,7 @@ import { open, seal } from './crypto.js';
 import { Importer } from './importer.js';
 import { parseHealthDays, upsertHealthDays } from './model/health_ingest.js';
 import { applyGearOp, GearError, gearServicesObject } from './model/gear_service.js';
-import { apply as applyExclusions } from './model/exclusions.js';
+import { apply as applyExclusions, MARK_REASONS, setMark } from './model/exclusions.js';
 import { coachChatRoute, coachUsage } from './coach_chat.js';
 import { weeklyReview } from './coach_review.js';
 import { exportResponse, exportStep, markFailed, pruneExports, startExport } from './data_export.js';
@@ -187,6 +187,7 @@ export class AthleteDO extends DurableObject {
       if (p === '/ingest/polar_event') return json(await polarEvent(this, await request.json().catch(() => ({}))));   // signature checked by the Worker
       if (p === '/admin/polar_pull') return json({ ok: true, ...(polarEnabled(this.env) && polarConnected(this) ? await polarPull(this, 'admin') : { error: 'not connected' }) });
       if (p === '/ingest/strava_event') return json(await receiveEvent(this, await request.json().catch(() => ({}))));   // validated by the Worker (strava_webhook.js)
+      if (p === '/ingest/activity_exclude') return this.ingestActivityExclude(await request.json().catch(() => null));
       if (p === '/ingest/gear_service') return request.method === 'GET'
         ? json({ ok: true, services: gearServicesObject(this.db) })
         : this.ingestGearService(await request.json().catch(() => null));
@@ -694,6 +695,19 @@ export class AthleteDO extends DurableObject {
     await this.schedule({ rebuild: true }, 5000);
     const t = now.toISOString().replace(/[-:]/g, '').replace(/\.(\d+)Z$/, (_, ms) => ms.padEnd(6, '0') + 'Z');
     return json({ ok: true, days: days.length, file: `health_${t}_${crypto.randomUUID().slice(0, 6)}.json` });
+  }
+
+  // B83: mark an activity not mine / exclude from power metrics / include again, then rebuild
+  async ingestActivityExclude(data) {
+    const id = data && Number.isSafeInteger(data.id) ? data.id : null;
+    const reason = data && data.reason !== undefined ? data.reason : null;
+    if (id === null || !(reason === null || MARK_REASONS.includes(reason))) return json({ ok: false, error: 'expected {"id": <activity id>, "reason": "not_mine" | "exclude_metrics" | null}' }, 400);
+    let r;
+    this.ctx.storage.transactionSync(() => { r = setMark(this.db, id, reason, new Date()); });
+    if (!r) return json({ ok: false, error: 'unknown activity' }, 404);
+    this.kvPut('dirty', true);
+    await this.schedule({ rebuild: true }, 1000);
+    return json({ ok: true, id, reason });
   }
 
   // gear service log (B49): add / update / delete one entry, then rebuild so the gear data shows it

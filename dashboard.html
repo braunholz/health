@@ -172,6 +172,10 @@
   td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: #f8f9fa; }
+  .act-menu { font-size: 12px; max-width: 74px; background: transparent; color: var(--muted); border: 1px solid var(--border, #8884); border-radius: 6px; }
+  .act-hint, .act-tag { font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+  .act-ex { font-size: 13px; margin-top: 10px; color: var(--muted); }
+  .act-ex button { font-size: 12px; margin-left: 8px; }
   .sport-badge {
     display: inline-flex; align-items: center; gap: 4px;
     background: var(--bg); border-radius: 4px; padding: 2px 6px;
@@ -1361,6 +1365,7 @@
              id="tbl-search" oninput="filterTable()">
       <span class="table-meta">Showing <span id="tbl-showing">—</span> of <span id="tbl-total">—</span></span>
     </div>
+    <div class="act-ex hidden" id="act-note" role="status" aria-live="polite"></div>
     <div class="tbl-wrap">
       <table id="activities-table">
         <thead>
@@ -1376,6 +1381,7 @@
             <th class="col-optional" onclick="sortTable('average_watts')">Avg W <span class="sort-arrow">↕</span></th>
             <th class="col-optional" onclick="sortTable('tss')">TSS <span class="sort-arrow">↕</span></th>
             <th class="col-optional" onclick="sortTable('kudos_count')">Kudos <span class="sort-arrow">↕</span></th>
+            <th class="col-act hidden"><span class="sr">Mark</span></th>
           </tr>
         </thead>
         <tbody id="tbl-body"></tbody>
@@ -4012,6 +4018,46 @@ function renderHRPower(activities) {
   }
 }
 
+// ── Not me / ignore for power / include again (B83) ──────────────────────────
+// POST app/activity_exclude {id, reason}; the Worker rebuilds the numbers within a minute. Shown only where writing is on.
+function actMenuCell(a) {
+  if (webWriteMode() !== 'on') return '';
+  const opt = (v, t) => `<option value="${v}">${t}</option>`;
+  return `<td class="col-act"><select class="act-menu" aria-label="Mark this activity" onchange="actMark(${a.id}, this.value); this.value=''">
+    <option value="">⋯</option>${opt('not_mine', 'Not me')}${a.excl ? '' : opt('exclude_metrics', 'Ignore for power')}${a.excl ? opt('none', 'Include again') : ''}</select></td>`;
+}
+function actShowExcluded() {
+  const on = webWriteMode() === 'on';
+  document.querySelectorAll('th.col-act').forEach(th => th.classList.toggle('hidden', !on));
+  const el = document.getElementById('act-note'), ex = (window._STATIC && window._STATIC.excluded) || [];
+  if (!el) return;
+  el.classList.toggle('hidden', !on || !ex.length);
+  if (on && ex.length) el.innerHTML = ex.map(e => `<div>${escHtml((e.date || '') + ' ' + (e.name || ''))} <span class="act-tag">${e.reason === 'rule' ? 'hidden by rule' : 'not me'}</span>`
+    + `<button type="button" class="pl-btn" onclick="actMark(${e.id}, 'none')">Include again</button></div>`).join('');
+}
+async function actMark(id, reason) {
+  if (!reason) return;
+  const body = { id, reason: reason === 'none' ? null : reason };
+  try {
+    const r = await fetch(webUrl('app/activity_exclude'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...webHdr() }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('Server answered ' + r.status + '.');
+  } catch (e) { alert('Could not save: ' + (e.message || 'offline')); return; }
+  const S = window._STATIC || (window._STATIC = {}), a = (state.activities || []).find(x => x.id === id);
+  S.excluded = S.excluded || [];
+  if (reason === 'not_mine' && a) {
+    state.activities = state.activities.filter(x => x.id !== id);
+    S.excluded.unshift({ id, date: (a.start_date_local || '').slice(0, 10), name: a.name, sport: a.sport_type, reason: 'not_mine' });
+  } else if (reason === 'exclude_metrics' && a) { a.excl = 'metrics'; delete a.suspect; }
+  else if (reason === 'none') {
+    if (a) delete a.excl;
+    S.excluded = S.excluded.filter(x => x.id !== id);
+  }
+  renderTable();
+  const el = document.getElementById('act-note');
+  if (el && reason === 'none') { el.classList.remove('hidden'); el.textContent = 'Saved. Totals, FTP and load update within a minute; an included ride is back in the list after the next refresh.'; }
+  else if (el && !el.textContent) el.classList.remove('hidden');
+}
+
 // ── Table ─────────────────────────────────────────────────────────────────────
 function renderTable() {
   const q = state.searchQuery.toLowerCase();
@@ -4060,9 +4106,11 @@ function renderTable() {
       ? `<a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener noreferrer"
             style="color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)">${name}</a>`
       : name;
+    const tag = a.excl === 'metrics' ? '<span class="act-tag" title="Not used for FTP, power curve and peaks">ignored for power</span>'
+      : a.suspect ? '<span class="act-hint" title="Looks different from your usual rides (heart rate or efficiency)">maybe not you</span>' : '';
     return `<tr>
       <td>${date}</td>
-      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nameCell}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${nameCell}${tag}</td>
       <td><span class="sport-badge">${icon} ${sport}</span></td>
       <td>${dist}</td>
       <td>${time}</td>
@@ -4072,8 +4120,10 @@ function renderTable() {
       <td class="col-optional">${watts}</td>
       <td class="col-optional">${tss}</td>
       <td class="col-optional">${kudos}</td>
+      ${actMenuCell(a)}
     </tr>`;
   }).join('');
+  actShowExcluded();
 
   // Update sort arrow indicators
   document.querySelectorAll('th').forEach(th => {

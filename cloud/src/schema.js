@@ -130,6 +130,15 @@ export const MIGRATIONS = [
   { version: 13, name: 'power_mmp',
     up: [`CREATE TABLE IF NOT EXISTS power_mmp (activity_id INTEGER NOT NULL, after_kj INTEGER NOT NULL DEFAULT 0,
       duration INTEGER NOT NULL, watts REAL, PRIMARY KEY (activity_id, after_kj, duration))`] },
+  // B83 "not mine" / "ignore for power": the athlete's own marks on activities (model/exclusions.js setMark).
+  // not_mine = hidden everywhere (like a rule exclusion); exclude_metrics = stays in lists and load, ignored for FTP / curve / peaks.
+  // power_ignored_activities = everything the power metrics skip (hidden ∪ exclude_metrics).
+  { version: 14, name: 'activity_marks',
+    up: [`CREATE TABLE IF NOT EXISTS activity_marks (
+      activity_id INTEGER PRIMARY KEY, reason TEXT NOT NULL CHECK (reason IN ('not_mine', 'exclude_metrics')), created_at TEXT)`,
+    `CREATE VIEW IF NOT EXISTS power_ignored_activities AS
+      SELECT activity_id FROM hidden_activities
+      UNION SELECT activity_id FROM activity_marks WHERE reason = 'exclude_metrics'`] },
 ];
 
 export const SCHEMA_VERSION = Math.max(BASELINE_VERSION, ...MIGRATIONS.map((m) => m.version));
@@ -144,5 +153,5 @@ export const UPGRADES = {
 export const IMPORT_TABLES = [
   'config', 'activities', 'power_efforts', 'activity_streams', 'activity_metrics', 'gear',
   'health_metrics', 'coach_feedback', 'activity_duplicates', 'activity_duplicates_ignore',
-  'activity_excluded', 'activity_exclusion_overrides', 'activity_merges', 'fit_imports', 'track_countries',
+  'activity_excluded', 'activity_exclusion_overrides', 'activity_marks', 'activity_merges', 'fit_imports', 'track_countries',
 ];

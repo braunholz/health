@@ -124,7 +124,7 @@ test('python zipfile accepts the archive (real-world reader)', async () => {
   writeFileSync(f, FILES.objs.get(`exports/default/${r.id}.zip`));
   const p = spawnSync('python3', ['-I', '-c', 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()))', f]);
   if (p.error) return;                                                // no python on this machine
-  assert.equal(p.status, 0, String(p.stderr)); assert.equal(Number(p.stdout), 14);
+  assert.equal(p.status, 0, String(p.stderr)); assert.equal(Number(p.stdout), 15);
 });
 
 test('rate limit: 2 per rolling day, a running job is returned instead of a new one; failure marks the job', async () => {

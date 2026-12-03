@@ -12,7 +12,7 @@ import os
 from itertools import accumulate
 from operator import sub
 
-from activity_filters import not_hidden_sql
+from activity_filters import not_hidden_sql, not_power_sql
 from merge_activities import part_ids
 
 MMP_DURS = [1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720,
@@ -127,7 +127,7 @@ def build_power(conn, today, env_weight=None, cap=MMP_CAP):
         SELECT a.id, substr(a.start_date_local, 1, 10), a.name, a.sport_type, a.trainer, a.moving_time, a.average_watts,
                (CASE WHEN json_valid(a.raw_json) THEN json_extract(a.raw_json, '$.kilojoules') END)
         FROM activities a
-        WHERE a.sport_type IN ({ph}) AND EXISTS (SELECT 1 FROM power_mmp p WHERE p.activity_id = a.id AND p.duration > 0){not_hidden_sql(conn)}
+        WHERE a.sport_type IN ({ph}) AND EXISTS (SELECT 1 FROM power_mmp p WHERE p.activity_id = a.id AND p.duration > 0){not_power_sql(conn)}
         ORDER BY a.start_date_local, a.id""", BIKE):
         aid, date, name, sport, trainer, mt, aw, kj = r
         kj = float(kj) if kj is not None else ((aw * mt) / 1000 if aw and mt else None)
