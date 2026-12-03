@@ -110,6 +110,7 @@ struct PlanWeekSheet: View {
         var p = [live.hoursText]
         if let t = live.plannedTss { p.append(Terms.t("\(Int(t.rounded())) of \(live.targetTss.map { String(Int($0.rounded())) } ?? "–") TSS")) }
         if !live.keySessions.isEmpty { p.append("\(live.keySessions.count) key") }
+        if store.coach?.showsSportIcons == true, let m = detail?.sportMinutes, let t = SportHours.text(bike: m.bike, run: m.run) { p.append(t) }
         return p.joined(separator: " · ")
     }
 
@@ -129,11 +130,13 @@ struct PlanWeekSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 if let s = day.sess {
                     HStack(spacing: 6) {
+                        if store.coach?.showsSportIcons == true { SportGlyph(kind: s.kind).font(.footnote).foregroundStyle(.secondary) }
                         Text(s.name).font(.subheadline)
                         if s.key { Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(Palette.tint).accessibilityLabel("Key session") }
                     }
                     Text([s.dur, s.tss.map { Terms.t("TSS \($0)") }].compactMap { $0 }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    if s.brickRun != nil { BrickLine(session: s) }
                     if let t = s.targets { Text(t).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
                 } else if let off = day.off {
                     Text(off).font(.subheadline).foregroundStyle(.secondary)
@@ -221,5 +224,28 @@ struct PlanWeekSheet: View {
             saved = true
             busy = false
         }
+    }
+}
+
+/// A brick in the week list: the ride and the run after it, in one line each.
+struct BrickLine: View {
+    let session: SeasonSession
+    var body: some View {
+        let run = session.brickRun ?? 0
+        VStack(alignment: .leading, spacing: 1) {
+            Label { Text("Part 1: ride") + Text(" \u{00B7} " + RunFmt.minutes(Double(max(0, (session.minutes ?? 0) - run)))) } icon: { Image(systemName: "bicycle") }
+            Label { Text("Part 2: brick run") + Text(" \u{00B7} \(run) min" + (RunFmt.range(session.brickPace).map { " \u{00B7} " + $0 } ?? "")) } icon: { Image(systemName: "figure.run") }
+        }
+        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+enum SportHours {
+    /// "Bike 5 h 10 · Run 2 h 20"; nil when both are 0
+    static func text(bike: Int, run: Int) -> String? {
+        let parts = [bike > 0 ? String(localized: "Bike") + " " + RunFmt.minutes(Double(bike)) : nil,
+                     run > 0 ? String(localized: "Run") + " " + RunFmt.minutes(Double(run)) : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
 }

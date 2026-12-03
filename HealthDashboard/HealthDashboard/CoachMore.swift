@@ -54,7 +54,12 @@ struct CoachMoreList: View {
                                    title: "Recent rides", subtitle: ridesLine))) }
         if on("pastWeeks") { out.append(AnyView(linkRow(.pastWeeks, icon: .symbol("calendar"), color: Palette.form,
                                    title: "Past weeks", subtitle: weeksLine))) }
-        if on("ftp"), let ftp = model.ftpInfo {
+        if on("ftp"), model.showsSportIcons, let th = model.thresholds {          // B85: thresholds per sport
+            let bits = [model.sportMode != "running" ? th.bike?.ftp.map { "FTP \($0) W" } : nil,
+                        th.run?.paceText.map { String(localized: "Threshold pace") + " " + $0 }].compactMap { $0 }
+            out.append(AnyView(sheetRow(.ftp, icon: .symbol("bolt.fill"), color: Palette.fatigue,
+                                        title: "Thresholds", subtitle: bits.joined(separator: " \u{00B7} "))))
+        } else if on("ftp"), let ftp = model.ftpInfo {
             out.append(AnyView(sheetRow(.ftp, icon: .symbol("bolt.fill"), color: Palette.fatigue,
                                         title: ftp.short ?? "FTP \(ftp.ftp) W",
                                         subtitle: ftp.shortNote ?? ftp.label.map { "\($0.capitalized) confidence" })))
@@ -160,14 +165,27 @@ struct CoachMoreList: View {
 struct RecentRidesScreen: View {
     let model: CoachModel
     @ObservedObject private var fb = FeedbackStore.shared
+    @State private var filter = 0          // B85: 0 all, 1 rides, 2 runs
 
     private var rides: [CoachActivity] {
-        Array(model.activityWeeks.flatMap(\.acts).filter { !$0.isCommute }.prefix(12))
+        Array(model.activityWeeks.flatMap(\.acts).filter { a in
+            guard !a.isCommute else { return false }
+            let run = (a.sport ?? "").hasSuffix("Run")
+            return filter == 0 || (filter == 2 ? run : !run)
+        }.prefix(12))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if model.showsSportIcons {
+                    Picker("Sport", selection: $filter) {
+                        Text("All").tag(0)
+                        Text("Ride").tag(1)
+                        Text("Run").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                }
                 if (model.compliance?.keyTotal ?? 0) > 0, let text = model.compliance?.text {
                     Text(text).font(.footnote).foregroundStyle(.secondary)
                 }

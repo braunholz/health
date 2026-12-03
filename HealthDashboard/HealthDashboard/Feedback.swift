@@ -25,7 +25,7 @@ enum FeedbackValue: Codable, Equatable {
 
 struct FeedbackEntry: Codable, Identifiable, Equatable {
     var id: String
-    var type: String               // avail | pattern | feel | sick | well | rpe | core | lthr | hrmode | terms | focus | modules | event | home_location
+    var type: String               // avail | pattern | feel | sick | well | rpe | core | lthr | hrmode | terms | focus | modules | sport | runpace | event | home_location
     var created: String
     var date: String? = nil
     var minutes: Int? = nil        // avail (absent = clear)
@@ -40,6 +40,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     var durationH: Double? = nil
     var distanceKm: Double? = nil
     var elevationM: Double? = nil
+    var raceDistance: String? = nil // B85: 5k | 10k | hm | m (run, trail), sprint | olympic | 70.3 | full (triathlon), sprint | standard (duathlon)
     var notes: String? = nil
     // home_location (weather, B16): rounded to 2 decimals (about 1 km) before it is stored or sent; no coordinates = cleared
     var lat: Double? = nil
@@ -60,7 +61,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, type, created, date, minutes, value, tags, activity, days, name, priority, sport, notes, lat, lon
         case from, to, reason, monday, weekday, hours, removed, text, modules
-        case durationH = "duration_h", distanceKm = "distance_km", elevationM = "elevation_m"
+        case durationH = "duration_h", distanceKm = "distance_km", elevationM = "elevation_m", raceDistance = "race_distance"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -79,6 +80,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(reason, forKey: .reason); try c.encodeIfPresent(monday, forKey: .monday)
         try c.encodeIfPresent(weekday, forKey: .weekday); try c.encodeIfPresent(hours, forKey: .hours)
         try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(modules, forKey: .modules)
+        try c.encodeIfPresent(raceDistance, forKey: .raceDistance)
         if removed == true { try c.encode(true, forKey: .removed) }
     }
 
@@ -179,7 +181,31 @@ final class FeedbackStore: ObservableObject {
     }
     nonisolated static let eventPriorities = ["A", "B", "C"]
     static let eventSports: [(String, String)] = [("road", "Road race"), ("gravel", "Gravel"), ("granfondo", "Gran fondo"),
-                                                  ("mtb", "MTB"), ("tt", "Time trial"), ("run", "Run"), ("other", "Other")]
+                                                  ("mtb", "MTB"), ("tt", "Time trial"), ("run", "Run"), ("trail", "Trail run"),
+                                                  ("duathlon", "Duathlon"), ("triathlon", "Triathlon"), ("other", "Other")]
+    /// Standard distances per race sport (B85): key and label, as `race_distance` in the engine. Sports without an entry have none.
+    static let raceDistances: [String: [(String, String)]] = [
+        "run": [("5k", "5 km"), ("10k", "10 km"), ("hm", "Half marathon"), ("m", "Marathon")],
+        "trail": [("5k", "5 km"), ("10k", "10 km"), ("hm", "Half marathon"), ("m", "Marathon")],
+        "triathlon": [("sprint", "Sprint"), ("olympic", "Olympic"), ("70.3", "70.3"), ("full", "Full distance")],
+        "duathlon": [("sprint", "Sprint"), ("standard", "Standard")],
+    ]
+    static func raceDistanceLabel(sport: String?, key: String?) -> String? {
+        guard let sport, let key else { return nil }
+        return raceDistances[sport]?.first { $0.0 == key }?.1
+    }
+    static let sportModes = ["cycling", "running", "both"]
+    static let runPaceRange = 150...600     // s/km, as the engine accepts
+    /// "cycling" (default) | "running" | "both" (B85)
+    var sportSetting: String { all.last { $0.type == "sport" && Self.sportModes.contains($0.value?.string ?? "") }?.value?.string ?? "cycling" }
+    /// true once the athlete answered the sport question
+    var sportChosen: Bool { all.contains { $0.type == "sport" } }
+    /// Run threshold pace override in s/km: nil = never set here (the published data decides), .some(nil) = Automatic
+    var runPaceSetting: Double?? {
+        guard let e = all.last(where: { $0.type == "runpace" }) else { return nil }
+        if case .number(let d)? = e.value { return .some(d) }
+        return .some(nil)
+    }
 
     // MARK: Writing (each call updates the plan right away and uploads in the background)
 
@@ -235,6 +261,17 @@ final class FeedbackStore: ObservableObject {
         await record(FeedbackEntry(id: "focus", type: "focus", created: Self.now, value: .text(focus)), store: store)
         UserDefaults.standard.set(effectiveTerms == "plain", forKey: Terms.key)
     }
+    /// Sport mode (B85): cycling, running or both. The plan is rebuilt at once.
+    func setSport(_ sport: String, store: DataStore) async {
+        guard Self.sportModes.contains(sport) else { return }
+        await record(FeedbackEntry(id: "sport", type: "sport", created: Self.now, value: .text(sport)), store: store)
+    }
+    /// Run threshold pace in s/km (150–600), or nil for Automatic (clears the override, also on the server).
+    func setRunPace(_ secPerKm: Int?, store: DataStore) async {
+        if let s = secPerKm, !Self.runPaceRange.contains(s) { return }
+        await record(FeedbackEntry(id: "runpace", type: "runpace", created: Self.now,
+                                   value: secPerKm.map { .number(Double($0)) }, removed: secPerKm == nil ? true : nil), store: store)
+    }
     /// Training style (B80): which key sessions a week gets.
     func setStyle(_ style: String, store: DataStore) async {
         guard Self.styleModes.contains(style) else { return }
@@ -270,14 +307,14 @@ final class FeedbackStore: ObservableObject {
     }
     /// Adds a race (id nil) or replaces one (same id).
     func saveEvent(id: String?, date: String, name: String, priority: String, sport: String, durationH: Double?,
-                   distanceKm: Double?, elevationM: Double?, notes: String?, store: DataStore) async {
+                   distanceKm: Double?, elevationM: Double?, notes: String?, raceDistance: String? = nil, store: DataStore) async {
         guard Self.eventPriorities.contains(priority) else { return }
         let eid = id ?? "event-\(UUID().uuidString.prefix(8).lowercased())"
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let n = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         await record(FeedbackEntry(id: eid, type: "event", created: Self.now, date: date, value: .text(priority),
                                    name: trimmed.isEmpty ? nil : String(trimmed.prefix(80)), priority: priority, sport: sport,
-                                   durationH: durationH, distanceKm: distanceKm, elevationM: elevationM,
+                                   durationH: durationH, distanceKm: distanceKm, elevationM: elevationM, raceDistance: raceDistance,
                                    notes: (n?.isEmpty ?? true) ? nil : String(n!.prefix(500))), store: store)
     }
     /// Deletes a race: the same id without a priority (the server stores it as value null).
@@ -921,6 +958,128 @@ struct TrainingTermsSettingsSection: View {
     }
 }
 
+// MARK: - Settings: sport (B85, B17)
+
+enum SportCopy {
+    /// One line per sport mode; the engine only sends key and label, so the sentences live here (and in the string catalog).
+    static func text(_ key: String) -> String {
+        switch key {
+        case "running": return String(localized: "Run-only weeks with pace and heart-rate targets.")
+        case "both": return String(localized: "Bike and run in one plan with one combined load budget.")
+        default: return String(localized: "The plan as before: rides, power and FTP.")
+        }
+    }
+    static func label(_ key: String) -> String {
+        switch key {
+        case "running": return String(localized: "Running")
+        case "both": return String(localized: "Bike and run")
+        default: return String(localized: "Cycling")
+        }
+    }
+    /// The options of the model, else the three fixed ones (older engine: the choice is stored and takes effect with the next engine)
+    static func options(_ coach: CoachModel?) -> [String] {
+        (coach?.sportOptions?.map(\.key) ?? FeedbackStore.sportModes).filter { FeedbackStore.sportModes.contains($0) }
+    }
+    static func symbol(_ kind: String?) -> String? {
+        switch kind {
+        case "run": return "figure.run"
+        case "multi": return "figure.run.circle"
+        case "bike": return "bicycle"
+        default: return nil
+        }
+    }
+    static func word(_ kind: String?) -> String {
+        switch kind {
+        case "run": return String(localized: "Run")
+        case "multi": return String(localized: "Bike and run")
+        default: return String(localized: "Ride")
+        }
+    }
+}
+
+/// The sport choices as radio rows: used in Settings → Training and under the focus question.
+struct SportChoiceList: View {
+    @EnvironmentObject var store: DataStore
+    @ObservedObject private var fb = FeedbackStore.shared
+    var showText = true
+
+    var body: some View {
+        ForEach(SportCopy.options(store.coach), id: \.self) { key in
+            let on = fb.sportSetting == key
+            Button { Task { await fb.setSport(key, store: store) } } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(on ? Palette.tint : Color.secondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SportCopy.label(key)).foregroundStyle(.primary)
+                        if showText { Text(SportCopy.text(key)).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        }
+    }
+}
+
+struct SportSettingsSection: View {
+    @EnvironmentObject var store: DataStore
+
+    var body: some View {
+        Section {
+            SportChoiceList()
+        } header: {
+            Text("Sport")
+        } footer: {
+            Text(store.coach?.sportLayout?.note ?? String(localized: "Thresholds, zones, load and sessions are kept per sport. Changes apply to the plan at once."))
+        }
+    }
+}
+
+/// Run threshold pace next to FTP: Automatic (best efforts, then heart rate) or a manual pace in 5 s steps.
+struct RunPaceSettingRows: View {
+    @EnvironmentObject var store: DataStore
+    @ObservedObject private var fb = FeedbackStore.shared
+    @State private var draft: Int?
+
+    private var run: CoachThresholds.Run? { store.coach?.thresholds?.run }
+    /// Manual pace in effect: the phone's setting, else a manual value in the published data
+    private var manual: Int? {
+        if let s = fb.runPaceSetting { return s.map { Int($0) } }
+        return run?.paceOverride.map { Int($0) }
+    }
+    private func text(_ s: Int) -> String { RunFmt.pace(Double(s)) + " /km" }
+
+    var body: some View {
+        if run != nil {
+            Toggle("Automatic run pace", isOn: Binding(
+                get: { manual == nil },
+                set: { on in
+                    let v: Int? = on ? nil : (draft ?? run?.pace.map { Int($0) } ?? 300)
+                    Task { await fb.setRunPace(v.map { min(max($0, FeedbackStore.runPaceRange.lowerBound), FeedbackStore.runPaceRange.upperBound) }, store: store) }
+                }))
+            if let m = manual {
+                Stepper(value: Binding(get: { draft ?? m }, set: { draft = $0 }), in: FeedbackStore.runPaceRange, step: 5) {
+                    LabeledContent("Run threshold pace", value: text(draft ?? m))
+                }
+                .accessibilityValue(text(draft ?? m))
+                if let d = draft, d != m {
+                    Button("Use \(text(d))") { Task { await fb.setRunPace(d, store: store); draft = nil } }
+                }
+            } else {
+                LabeledContent("Run threshold pace", value: run?.paceText ?? String(localized: "not known yet"))
+                if let src = run?.paceSource {
+                    Text(src.prefix(1).uppercased() + src.dropFirst()).font(.footnote).foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+}
+
 /// Section footer with a short text and an optional "Learn more" disclosure for the long version.
 struct FooterNote: View {
     let short: String
@@ -987,6 +1146,7 @@ struct HeartRateSettingsSection: View {
                     Text(note).font(.footnote).foregroundColor(.secondary)
                 }
             }
+            RunPaceSettingRows()
             Picker("Coaching mode", selection: Binding(
                 get: { mode },
                 set: { m in Task { await fb.setHRMode(m, store: store) } })) {
@@ -1141,6 +1301,7 @@ struct EventDraft: Identifiable {
     var distanceKm: Double
     var elevationM: Double
     var notes: String
+    var raceDistance: String? = nil   // B85: a standard distance replaces duration and distance
 
     static func new() -> EventDraft {
         EventDraft(id: UUID().uuidString, existing: false,
@@ -1152,11 +1313,16 @@ struct EventDraft: Identifiable {
         self.id = id; self.existing = existing; self.date = date; self.name = name; self.priority = priority; self.sport = sport
         self.byDistance = byDistance; self.hours = hours; self.distanceKm = distanceKm; self.elevationM = elevationM; self.notes = notes
     }
+    /// Distances on offer for the chosen sport (empty for road, gravel and the like)
+    var standardOptions: [(String, String)] { FeedbackStore.raceDistances[sport] ?? [] }
+    /// true when a standard distance is chosen and the sport has them
+    var usesStandard: Bool { raceDistance != nil && standardOptions.contains { $0.0 == raceDistance } }
     init(_ e: FeedbackEntry) {
         self.init(id: e.id, existing: true, date: Fmt.localDate(e.date) ?? Date(), name: e.name ?? "",
                   priority: e.priority ?? e.value?.string ?? "A", sport: e.sport ?? "other",
                   byDistance: e.durationH == nil && e.distanceKm != nil, hours: e.durationH ?? 3,
                   distanceKm: e.distanceKm ?? 100, elevationM: e.elevationM ?? 0, notes: e.notes ?? "")
+        self.raceDistance = e.raceDistance
     }
 }
 
@@ -1191,9 +1357,10 @@ struct EventRow: View {
     let entry: FeedbackEntry
 
     private var detail: String {
-        let sport = FeedbackStore.eventSports.first { $0.0 == entry.sport }?.1 ?? "Event"
+        let sport = FeedbackStore.eventSports.first { $0.0 == entry.sport }.map { String(localized: String.LocalizationValue($0.1)) } ?? String(localized: "Event")
         var parts = [Fmt.dayMonth(Fmt.localDate(entry.date)), sport]
-        if let h = entry.durationH { parts.append(Self.hoursText(h)) }
+        if let d = FeedbackStore.raceDistanceLabel(sport: entry.sport, key: entry.raceDistance) { parts.append(String(localized: String.LocalizationValue(d))) }
+        else if let h = entry.durationH { parts.append(Self.hoursText(h)) }
         else if let km = entry.distanceKm { parts.append("\(Int(km)) km") }
         return parts.joined(separator: " · ")
     }
@@ -1241,17 +1408,42 @@ struct EventEditor: View {
                         Text("C · training race").tag("C")
                     }
                     Picker("Type", selection: $draft.sport) {
-                        ForEach(FeedbackStore.eventSports, id: \.0) { Text($0.1).tag($0.0) }
+                        ForEach(FeedbackStore.eventSports, id: \.0) { Text(LocalizedStringKey($0.1)).tag($0.0) }
+                    }
+                    .onChange(of: draft.sport) { _, _ in
+                        // a distance of another sport does not apply; a sport with standard distances starts on the first one
+                        if !draft.standardOptions.contains(where: { $0.0 == draft.raceDistance }) { draft.raceDistance = draft.standardOptions.first?.0 }
                     }
                 }
                 Section {
-                    Picker("Length by", selection: $draft.byDistance) {
-                        Text("Duration").tag(false)
-                        Text("Distance").tag(true)
+                    if !draft.standardOptions.isEmpty {
+                        Picker("Length by", selection: Binding(
+                            get: { draft.usesStandard ? 0 : draft.byDistance ? 2 : 1 },
+                            set: { v in
+                                if v == 0 { draft.raceDistance = draft.raceDistance ?? draft.standardOptions.first?.0 }
+                                else { draft.raceDistance = nil; draft.byDistance = (v == 2) }
+                            })) {
+                            Text("Standard").tag(0)
+                            Text("Duration").tag(1)
+                            Text("Distance").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                        if draft.usesStandard {
+                            Picker("Race distance", selection: Binding(get: { draft.raceDistance ?? "" }, set: { draft.raceDistance = $0 })) {
+                                ForEach(draft.standardOptions, id: \.0) { Text(LocalizedStringKey($0.1)).tag($0.0) }
+                            }
+                        }
+                    } else {
+                        Picker("Length by", selection: $draft.byDistance) {
+                            Text("Duration").tag(false)
+                            Text("Distance").tag(true)
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
-                    if draft.byDistance {
-                        Stepper(value: $draft.distanceKm, in: 5...600, step: draft.sport == "run" ? 1 : 5) {
+                    if draft.usesStandard {
+                        EmptyView()
+                    } else if draft.byDistance {
+                        Stepper(value: $draft.distanceKm, in: 5...600, step: ["run", "trail"].contains(draft.sport) ? 1 : 5) {
                             LabeledContent("Distance", value: "\(Int(draft.distanceKm)) km")
                         }
                     } else {
@@ -1263,7 +1455,8 @@ struct EventEditor: View {
                         LabeledContent("Climbing", value: "\(Int(draft.elevationM)) m")
                     }
                 } footer: {
-                    Text("Duration and climbing set the taper length, the recovery after the race and the fuelling advice.")
+                    Text(draft.usesStandard ? "The coach estimates the time from the distance (for runs from your threshold pace). Climbing sets the taper length and the recovery after the race."
+                                            : "Duration and climbing set the taper length, the recovery after the race and the fuelling advice.")
                 }
                 Section("Notes") {
                     TextField("Optional", text: $draft.notes, axis: .vertical).lineLimit(1...4)
@@ -1289,9 +1482,10 @@ struct EventEditor: View {
                         let d = draft
                         Task {
                             await fb.saveEvent(id: d.existing ? d.id : nil, date: Fmt.isoDay(d.date), name: d.name, priority: d.priority,
-                                               sport: d.sport, durationH: d.byDistance ? nil : d.hours,
-                                               distanceKm: d.byDistance ? d.distanceKm : nil,
-                                               elevationM: d.elevationM > 0 ? d.elevationM : nil, notes: d.notes, store: store)
+                                               sport: d.sport, durationH: d.byDistance || d.usesStandard ? nil : d.hours,
+                                               distanceKm: d.byDistance && !d.usesStandard ? d.distanceKm : nil,
+                                               elevationM: d.elevationM > 0 ? d.elevationM : nil, notes: d.notes,
+                                               raceDistance: d.usesStandard ? d.raceDistance : nil, store: store)
                             dismiss()
                         }
                     }

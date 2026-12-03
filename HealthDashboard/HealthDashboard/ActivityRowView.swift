@@ -60,7 +60,8 @@ struct ActivityRowView: View {
         if let mt = activity.moving_time, mt > 0 { parts.append(Fmt.duration(mt)) }
         if let e = activity.total_elevation_gain, e > 0 { parts.append(String(format: "%.0f m", e)) }
         if let hr = activity.average_heartrate, hr > 0 { parts.append("♥ \(Int(hr))") }
-        if let w = activity.average_watts, w > 0, activity.sport_type != "EBikeRide" { parts.append("\(Int(w)) W") }
+        if let pace = activity.paceText { parts.append(pace) }          // B85: runs show pace, not watts
+        else if let w = activity.average_watts, w > 0, activity.sport_type != "EBikeRide" { parts.append("\(Int(w)) W") }
         return parts.joined(separator: " · ")
     }
 }

@@ -103,7 +103,7 @@ struct TodayCard: View {
             HStack(alignment: .center, spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.zone(s.zi).opacity(0.2))
-                    Image(systemName: "bicycle").font(.title3).foregroundStyle(Palette.zone(s.zi))
+                    SportGlyph(kind: s.sportKind).font(.title3).foregroundStyle(Palette.zone(s.zi))
                 }
                 .frame(width: iconSize, height: iconSize)
                 .accessibilityHidden(true)
@@ -129,6 +129,7 @@ struct TodayCard: View {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in chipView(chip) }
                 }
             }
+            if s.brick != nil { BrickPartsView(session: s) }
             if let reason, !reason.isEmpty { reasonText(reason) }
             if let w = day.weather, w.alert != nil { weatherWarning(w) }
             buttons(s, day, canSend: canSend)
@@ -146,12 +147,14 @@ struct TodayCard: View {
     /// The engine's chips (targets first, then cautions); older engines: the session's own targets.
     private func chipList(_ s: CoachSession) -> [String] {
         if let c = card?.chips, !c.isEmpty { return c }
-        let power = s.pw.map { "Power \($0)" }, hr = s.hr.map { "HR \($0)" }
+        let hr = s.hr.map { "HR \($0)" }
+        if s.sport == "run" { return [s.pace.map { "Pace \($0)" }, hr].compactMap { $0 } }      // B85
+        let power = s.pw.map { "Power \($0)" }
         return (model.mode == "hr" ? [hr, power] : [power, hr]).compactMap { $0 }
     }
 
     private func chipView(_ text: String) -> some View {
-        let symbol: String? = text.hasPrefix("Power") ? "bolt.fill" : text.hasPrefix("HR") ? "heart.fill" : nil
+        let symbol: String? = text.hasPrefix("Power") ? "bolt.fill" : text.hasPrefix("HR") ? "heart.fill" : text.hasPrefix("Pace") ? "speedometer" : nil
         return HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.caption2).foregroundStyle(.secondary) }
             Text(text)
@@ -328,6 +331,7 @@ struct WeekDots: View {
     let plan: CoachPlan
     let glance: CoachGlance?
     let next: CoachTodayCard.Next?
+    var showSport = false                  // B85: a sport icon per day outside cycling mode
     var onDay: (String) -> Void = { _ in }
     var onWeek: () -> Void = {}
 
@@ -412,7 +416,7 @@ struct WeekDots: View {
     private func nextRow(_ d: CoachPlanDay) -> some View {
         let s = d.sess
         let title = next.map { $0.title } ?? s?.name ?? ""
-        let sub = next?.sub ?? [s?.dur.map(Fmt.spokenDuration), s?.pw].compactMap { $0 }.joined(separator: " · ")
+        let sub = next?.sub ?? [s?.dur.map(Fmt.spokenDuration), s?.sport == "run" ? s?.pace : s?.pw].compactMap { $0 }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 10) {
             Divider()
             Button { onDay(d.date) } label: {
@@ -456,6 +460,10 @@ struct WeekDots: View {
                     .foregroundStyle(day.isToday ? Palette.tintText : Color.primary)
                     .monospacedDigit()
                 DayMarkView(mark: DayMark(day: day), size: markSize)
+                if showSport {
+                    SportGlyph(kind: day.sportKind).font(.caption2).foregroundStyle(.secondary)
+                        .frame(minHeight: 14)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -474,6 +482,7 @@ struct WeekDots: View {
         Button { onDay(day.date) } label: {
             HStack(spacing: 12) {
                 DayMarkView(mark: DayMark(day: day), size: markSize)
+                if showSport { SportGlyph(kind: day.sportKind).font(.subheadline).foregroundStyle(.secondary).frame(minWidth: 22) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(day.isToday ? "\(day.label) · today" : day.label).font(.subheadline.weight(.semibold))
                     Text(summary(day).capitalizedFirst).font(.footnote).foregroundStyle(.secondary)
@@ -497,7 +506,8 @@ struct WeekDots: View {
     private func spoken(_ day: CoachPlanDay) -> String {
         var date = day.label
         if let d = Fmt.localDate(day.date) { date = d.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
-        return [date, day.isToday ? "today" : nil, summary(day)].compactMap { $0 }.joined(separator: ", ")
+        let sport = showSport ? day.sportKind.map { SportCopy.word($0) } : nil
+        return [date, day.isToday ? "today" : nil, sport, summary(day)].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func summary(_ day: CoachPlanDay) -> String {
@@ -515,6 +525,71 @@ struct WeekDots: View {
             return key ? "\(name), key session" : "\(name) planned"
         case .rest:
             return day.isPast ? "no ride" : "rest day"
+        }
+    }
+}
+
+// MARK: - Sport (B85)
+
+/// bike / run / bike and run as SF Symbols; draws nothing for a rest day (kind nil).
+struct SportGlyph: View {
+    let kind: String?
+    var body: some View {
+        switch kind {
+        case "multi":
+            HStack(spacing: 1) { Image(systemName: "bicycle"); Image(systemName: "figure.run") }
+                .accessibilityElement(children: .ignore).accessibilityLabel(SportCopy.word("multi"))
+        case "run", "bike":
+            Image(systemName: SportCopy.symbol(kind) ?? "bicycle").accessibilityLabel(SportCopy.word(kind))
+        default:
+            EmptyView()
+        }
+    }
+}
+
+extension CoachPlanDay {
+    /// What the day shows: a done activity's sport, else the planned session's (brick = both); nil on a rest day
+    var sportKind: String? {
+        if let a = done.first { return (a.sport ?? "").hasSuffix("Run") ? "run" : "bike" }
+        guard let s = sess, (s.minutes ?? 0) > 0 else { return nil }
+        return s.sportKind
+    }
+}
+
+/// A brick as two linked parts: the ride, then the run straight after it.
+struct BrickPartsView: View {
+    let session: CoachSession
+
+    private var run: Int { session.brick?.run ?? 0 }
+    private var rideMinutes: Double { max(0, (session.minutes ?? 0) - Double(run)) }
+    private var runDetail: String {
+        [String(localized: "\(run) min easy, straight off the bike"), RunFmt.range(session.brick?.pace)].compactMap { $0 }.joined(separator: " \u{00B7} ")
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 0) {
+                Image(systemName: "bicycle").font(.footnote)
+                Rectangle().fill(Color(.separator)).frame(width: 2).frame(minHeight: 16)
+                Image(systemName: "figure.run").font(.footnote)
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 10) {
+                part("Part 1: ride", RunFmt.minutes(rideMinutes))
+                part("Part 2: brick run", runDetail)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func part(_ title: LocalizedStringKey, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.footnote.weight(.semibold))
+            Text(detail).font(.footnote).foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
     }
 }

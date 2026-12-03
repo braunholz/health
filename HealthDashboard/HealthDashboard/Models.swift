@@ -34,6 +34,13 @@ struct Activity: Codable, Identifiable, Hashable {
     var distanceKm: Double { (distance ?? 0) / 1000 }
     var isCommute: Bool { commute == 1 || sport_type == "EBikeRide" }
     var isRide: Bool { (sport_type ?? "").hasSuffix("Ride") }
+    /// Run, TrailRun, VirtualRun (B85)
+    var isRun: Bool { (sport_type ?? "").hasSuffix("Run") }
+    /// "4:45 /km" for runs with distance and time
+    var paceText: String? {
+        guard isRun, distanceKm > 0.2, let mt = moving_time, mt > 0 else { return nil }
+        return RunFmt.pace(Double(mt) / distanceKm) + " /km"
+    }
     var sportColor: Color { Palette.sport(sport_type) }
     var symbol: String { sportSymbol(sport_type) }
     /// Strava ids are positive; negative ids are imports from older apps (no Strava page).

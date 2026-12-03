@@ -152,7 +152,7 @@ struct CoachView: View {
                       onTellCoach: { sheet = .checkIn })
             feelPrompt(model)
         case "week":
-            WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next,
+            WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next, showSport: model.showsSportIcons,
                      onDay: { sheet = .day($0) },
                      onWeek: { sheet = .week })
         case "insights":
@@ -354,6 +354,7 @@ struct DayPlanCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 Pill(text: s.zone, color: Palette.zone(s.zi))
+                if store.coach?.showsSportIcons == true { SportGlyph(kind: s.sportKind).font(.subheadline).foregroundStyle(.secondary) }
                 Text(s.name).font(.title3.weight(.semibold))
                 if s.key {
                     Image(systemName: "star.fill").font(.caption).foregroundColor(Palette.accent)
@@ -371,7 +372,13 @@ struct DayPlanCard: View {
             Text(s.desc)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-            if s.pw != nil || s.hr != nil {
+            if s.brick != nil { BrickPartsView(session: s) }
+            if s.sport == "run", s.pace != nil || s.hr != nil {
+                HStack(spacing: 10) {
+                    if let pace = s.pace { TargetBox(symbol: "speedometer", title: "Pace", value: pace) }
+                    if let hr = s.hr { TargetBox(symbol: "heart.fill", title: "Heart rate", value: hr) }
+                }
+            } else if s.pw != nil || s.hr != nil {
                 HStack(spacing: 10) {
                     if let pw = s.pw { TargetBox(symbol: "bolt.fill", title: "Power", value: pw) }
                     if let hr = s.hr { TargetBox(symbol: "heart.fill", title: "Heart rate", value: hr) }
@@ -725,6 +732,25 @@ struct WeeklyLoadChart: View {
 
     private func dimmed(_ w: CoachChartWeek) -> Bool { selected != nil && selected != w.label }
 
+    /// B85: bike and run TSS per week (from the weeks' activities) in bike-and-run mode; nil = one training bar as before.
+    private var split: [String: (bike: Double, run: Double)]? {
+        guard let m = store.coach, m.sportMode == "both", !m.activityWeeks.isEmpty else { return nil }
+        var out: [String: (bike: Double, run: Double)] = [:]
+        for w in m.activityWeeks {
+            var b = 0.0, r = 0.0
+            for a in w.acts where a.kind == "training" { if (a.sport ?? "").hasSuffix("Run") { r += a.tss } else { b += a.tss } }
+            out[w.mon] = (b, r)
+        }
+        return out
+    }
+    /// Training TSS of a week as (bike, run); what the activities do not account for (core sessions) stays in the bike bar
+    private func parts(_ w: CoachChartWeek, _ s: [String: (bike: Double, run: Double)]) -> (bike: Double, run: Double) {
+        let p = s[w.mon ?? ""] ?? (bike: w.train, run: 0)
+        return (p.bike + max(0, w.train - p.bike - p.run), p.run)
+    }
+    private var bikeName: String { String(localized: "Bike") }
+    private var runName: String { String(localized: "Run") }
+
     /// V8: card title that states the finding (fitness over the weeks shown).
     static func title(_ weeks: [CoachChartWeek]) -> String {
         ChartStyle.fitnessFinding(weeks.map(\.ctl)) ?? "Weekly load, fitness and form"
@@ -735,6 +761,10 @@ struct WeeklyLoadChart: View {
         guard let current = weeks.last else { return "Weekly load chart: no weeks yet" }
         let tss = Int(current.train + current.commute)
         let past = weeks.count - 1
+        if let sp = split {                                  // B85: say the split too
+            let p = parts(current, sp)
+            return Terms.t("Weekly load chart by sport: current week \(Int(p.bike)) TSS bike, \(Int(p.run)) TSS run")
+        }
         return Terms.t(past > 0 ? "Weekly load chart: last \(past) weeks, current week \(tss) TSS"
                         : "Weekly load chart: current week \(tss) TSS")
     }
@@ -749,10 +779,22 @@ struct WeeklyLoadChart: View {
         VStack(alignment: .leading, spacing: 12) {
             Chart {
                 ForEach(weeks) { w in
-                    BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.train))
-                        .foregroundStyle(by: .value("Load", "Training"))
-                        .cornerRadius(ChartStyle.barRadius)
-                        .opacity(dimmed(w) ? 0.35 : 1)
+                    if let sp = split {
+                        let p = parts(w, sp)
+                        BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), p.bike))
+                            .foregroundStyle(by: .value("Load", bikeName))
+                            .cornerRadius(ChartStyle.barRadius)
+                            .opacity(dimmed(w) ? 0.35 : 1)
+                        BarMark(x: .value("Week", w.label), y: .value("rTSS", p.run))
+                            .foregroundStyle(by: .value("Load", runName))
+                            .cornerRadius(ChartStyle.barRadius)
+                            .opacity(dimmed(w) ? 0.35 : 1)
+                    } else {
+                        BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.train))
+                            .foregroundStyle(by: .value("Load", "Training"))
+                            .cornerRadius(ChartStyle.barRadius)
+                            .opacity(dimmed(w) ? 0.35 : 1)
+                    }
                     BarMark(x: .value("Week", w.label), y: .value(Terms.t("TSS"), w.commute))
                         .foregroundStyle(by: .value("Load", "Commute"))
                         .cornerRadius(ChartStyle.barRadius)
@@ -765,14 +807,22 @@ struct WeeklyLoadChart: View {
                         .annotation(position: .top, spacing: 4, overflowResolution: ChartHighlight.calloutOverflow) {
                             ChartCallout {
                                 Text("Week of \(s.label)").fontWeight(.semibold)
-                                CalloutRow(color: Palette.training, label: "Training", value: Terms.t("\(Int(s.train)) TSS"))
+                                if let sp = split {
+                                    let p = parts(s, sp)
+                                    CalloutRow(color: Palette.sport("Ride"), label: bikeName, value: Terms.t("\(Int(p.bike)) TSS"))
+                                    CalloutRow(color: Palette.sport("Run"), label: runName, value: Terms.t("\(Int(p.run)) TSS"))
+                                } else {
+                                    CalloutRow(color: Palette.training, label: "Training", value: Terms.t("\(Int(s.train)) TSS"))
+                                }
                                 CalloutRow(color: Palette.commute, label: "Commute", value: Terms.t("\(Int(s.commute)) TSS"))
                                 CalloutRow(color: nil, label: "Fitness · form", value: "\(Int(s.ctl)) · \(Fmt.signed(s.tsb, decimals: 0))")
                             }
                         }
                 }
             }
-            .chartForegroundStyleScale(["Training": Palette.training, "Commute": Palette.commute])
+            .chartForegroundStyleScale(split != nil
+                ? [bikeName: Palette.sport("Ride"), runName: Palette.sport("Run"), "Commute": Palette.commute]
+                : ["Training": Palette.training, "Commute": Palette.commute])
             .accessibilityLabel(loadSummary)
             .chartLegend(position: .top, alignment: .leading)
             .chartYAxisLabel(Terms.t("TSS"))
@@ -1060,7 +1110,7 @@ struct RaceSeasonCard: View {
 
     private func detail(_ e: CoachEvent) -> String {
         let when = e.daysTo == 0 ? "today" : e.daysTo == 1 ? "tomorrow" : e.daysTo < 14 ? "in \(e.daysTo) days" : "in \(e.weeksTo ?? e.daysTo / 7) weeks"
-        var parts = ["\(e.label) · \(when)", "\(e.sportLabel) · \(e.estimated == true ? "≈ " : "")\(e.dur)"]
+        var parts = ["\(e.label) · \(when)", "\(e.sportLabel)\(FeedbackStore.raceDistanceLabel(sport: e.sport, key: e.raceDistance).map { " · " + String(localized: String.LocalizationValue($0)) } ?? "") · \(e.estimated == true ? "≈ " : "")\(e.dur)"]
         if e.mode == "easy", let a = e.conflictWith { parts.append("too close to \(a): ride easy or skip") }
         else if e.mode == "taper", let a = e.conflictWith { parts.append("inside the taper for \(a)") }
         return parts.joined(separator: " · ")

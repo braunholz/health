@@ -54,7 +54,8 @@ struct SettingsView: View {
         }
         let manual = fb.lthrSetting ?? nil
         let bpm = manual ?? store.coach?.lthr
-        return bpm.map { "\(mode) \u{00B7} \($0) bpm" } ?? mode
+        let base = bpm.map { "\(mode) \u{00B7} \($0) bpm" } ?? mode
+        return fb.sportSetting == "cycling" ? base : "\(SportCopy.label(fb.sportSetting)) \u{00B7} \(base)"
     }
     private var sourcesSummary: String { health.connected ? "Health connected" : "Health not connected" }
 
@@ -87,6 +88,7 @@ struct SettingsView: View {
 
     private var trainingPage: some View {
         Form {
+            SportSettingsSection()
             HeartRateSettingsSection()
             TrainingSettingsSection()
             TrainingStyleSettingsSection()
