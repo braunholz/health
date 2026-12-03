@@ -74,6 +74,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_weather.mjs
       - name: "Season plan: weeks ahead, phases, recovery rhythm, blocks, hours, moves and skips (B59)"
         run: TZ=Europe/Berlin node tests/test_coach_season.mjs
+      - name: "Training style, time-crunched and recovery rhythm on synthetic patterns (B80, B81)"
+        run: TZ=Europe/Berlin node tests/test_coach_style.mjs
       - name: "Race day: countdown, pacing, fuel plan, checklists, forecast (B73)"
         run: TZ=Europe/Berlin node tests/test_coach_raceday.mjs
       - name: "Short copy: length limits of every short field, copy rules and copy bugs on ~120 synthetic scenarios (UX 2)"

@@ -212,7 +212,7 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 **What it means.** Each week gets a type, a load target and up to two key sessions. Races reshape the weeks around them.
 
 **Week type** (from the start of the week):
-- Recovery if form (TSB) is below −25, ACWR is above 1.5, or there have been three build weeks in a row. **(chosen, may be tuned.)**
+- Recovery if form (TSB) is below −25, ACWR is above 1.5, or the build streak has reached your recovery rhythm (2, 3 or 4 build weeks in a row; 3 by default, see Recovery rhythm). **(chosen, may be tuned.)**
 - Build if TSB is above −12 and ACWR is at most 1.3. **(chosen.)**
 - Otherwise maintain.
 - Downgrades: low readiness or a red HRV trend on Monday turns build into maintain (recovery if already maintain). A drifting trend turns build into maintain. Illness turns any week into recovery.
@@ -221,7 +221,7 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 
 **Fit to the target.** The week's planned load is brought to the target: endurance rides are scaled first. When the week still plans more than 5% over its target (an easy week at low fitness, where the rides have minimum lengths), it gets lighter step by step: shorter endurance rides, endurance days become recovery spins, openers become spins, spins become rest days, key sessions their short versions, the long ride 2 hours, and at most one key session is dropped. Race days and the days around a race stay. **(chosen.)**
 
-**Key sessions.** Two types: VO2max intervals (106–118% FTP, 15 min warm-up, 10 min cool-down) and threshold (95–102% FTP). A sweet-spot session (88–94%) is used for some event types, an anaerobic session for short road and MTB races. The number and length of the intervals come from your progression level (see Progression levels). Short versions keep the intensity with fewer repetitions in taper. Endurance is 62–75% FTP, recovery below 55%. Which key session comes first depends on how much high-intensity work was done recently. **(all intensity and duration values: chosen.)**
+**Key sessions.** The training style decides which (see Training style). Balanced, the default, uses two types: VO2max intervals (106–118% FTP, 15 min warm-up, 10 min cool-down) and threshold (95–102% FTP). A sweet-spot session (88–94%) is used for some event types, an anaerobic session for short road and MTB races. The number and length of the intervals come from your progression level (see Progression levels). Short versions keep the intensity with fewer repetitions in taper. Endurance is 62–75% FTP, recovery below 55%. Which key session comes first depends on how much high-intensity work was done recently. **(all intensity and duration values: chosen.)**
 
 **Season phase** relative to the next A race, counting days to the race: race day; race week (6 days or fewer); taper (the last 7 to 10 days, by event length: 10 days from 4 h, 8 days from 2 h, otherwise 7); peak (the 14 days before the taper); build (the 56 days before the peak); base before that. After an A race, recovery lasts 2 to 5 easy days depending on expected load against fitness (expected load ÷ CTL, rounded). **(chosen.)**
 
@@ -268,6 +268,38 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 **Limits.** Durability needs long rides with a power meter; indoor and outdoor meters can differ by a few percent. The best effort after 2000 kJ is often not an all-out effort, so a low number can also mean you simply rode easy late in your long rides.
 
 **Validation.** `tests/test_coach_gravel.mjs` (durability gate and levels, gravel race picks the gravel family, late efforts scale with race length, cadence in the workout files, road races unchanged).
+
+## Training style and time-crunched mode
+
+**What it means.** A setting for how the intensity of a week is spread, and a mode for weeks with little time. The safety rules (form, load ratio, illness, readiness, ramp limits) are the same in every style.
+
+**Styles** (setting, default balanced):
+- Balanced: VO2max and threshold intervals; threshold first after six weeks with more than 15% of the time in Z4 and above. Target mix about 80 / 10 / 10 (easy / Z3 / Z4+).
+- Polarised: VO2max and threshold intervals; every other ride strictly in Z1–Z2, no sweet spot or tempo, also no late efforts in the long ride. Target mix about 80 / 5 / 15. In race-focus weeks the race-specific sessions stay; sweet spot becomes threshold or VO2max. **(chosen.)**
+- Sweet spot: sweet spot and threshold (sweet spot and VO2max after six weeks with less than 8% in Z4+); the long ride keeps its late efforts. Target mix about 70 / 22 / 8. Suits low volume. The grey-zone warning starts at 30% Z3 instead of 20%. **(chosen.)**
+
+**Time-crunched** (on or off, default off; suggested, never switched on by itself, when the last four weeks averaged 6 hours or less, or your weekly hours setting is 6 or less): build and maintain weeks only. A build week gets three key sessions (the third: sweet spot in balanced, threshold or VO2max in sweet spot, anaerobic in polarised) on the day before the long ride and every second day back, never on Monday or the day after the long ride. Maintain weeks keep two. The long ride is 2 hours (at most 2 h 30), endurance rides are not made longer than their template and there are no recovery spins. The load target and the ramp guard are the same; when the shorter week holds less load than the target, the target becomes what the week holds. **(chosen.)**
+
+**Planned distribution.** `model.week.dist` gives the week's minutes and shares in easy (Z1–Z2), Z3 and Z4+: ridden sessions by their zones, planned sessions by their structure (the work part of key sessions: sweet spot and torque or tempo gravel sessions count as Z3, the rest as Z4+; the long ride's late efforts Z3; openers Z4+; races Z3; everything else easy). It is an estimate from the plan, not a measurement.
+
+**Validation.** `tests/test_coach_style.mjs`: key sessions and distribution per style, time-crunched hours, key count and spacing.
+
+## Recovery rhythm
+
+**What it means.** How many build weeks come before a recovery week: 2+1, 3+1 or, rarely, 4+1. Set it yourself (2+1 or 3+1) or leave it on Auto.
+
+**Auto.** The coach looks at the build blocks (two or more weeks in a row in which fitness rose by 2 or more) that started in the last 12 weeks, and compares week 2 (and week 3) of each block with its week 1:
+- HRV (weekly mean) more than 5% lower, resting heart rate 3 bpm or more higher, or sleep 0.5 h or more shorter;
+- the rating (RPE) of the key sessions 1 step or more higher;
+- the share of completed key sessions down by half or more (only with two or more scored key sessions in both weeks).
+
+A block counts when at least one of these has data in both weeks; the last three such blocks decide. Fewer than two blocks: 3+1 (the default). Two or more blocks with a drop in week 2: 2+1. No drop at all, fitness (CTL) 70 or more and two blocks without a drop through week 3: 4+1. Otherwise 3+1. **(all thresholds: chosen, may be tuned.)**
+
+**What it changes.** Only the length of the build streak. Deep fatigue, load spikes, illness, low readiness and drifting trends still make a week easier, whatever the rhythm. The season plan uses the same rhythm for the weeks ahead. The recovery week's reason names the rhythm and why.
+
+**Limits.** Weekly means of HRV, resting heart rate and sleep move for many reasons (travel, stress, illness). The rule looks for a pattern over several blocks, not a single week.
+
+**Validation.** `tests/test_coach_style.mjs`: synthetic HRV, resting heart rate and RPE patterns, the override and the sparse-data default.
 
 ## Season plan
 

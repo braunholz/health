@@ -101,3 +101,27 @@ from load_model import valid_setting
 print(json.dumps([e["id"] for e in json.loads(sys.stdin.read()) if valid_setting(e)]))`], { input: JSON.stringify(FOCUS_CASES), cwd: ROOT }).toString());
   assert.deepEqual(py.sort(), ['focus', 'mo3', 'modules']);
 });
+
+// Training style, time-crunched (B80) and recovery rhythm (B81): one known value each, or the entry is dropped.
+const STYLE_CASES = [
+  { id: 'style', type: 'style', created: C, value: 'polarised' },
+  { id: 's2', type: 'style', created: C, value: 'hiit' },                                             // dropped
+  { id: 'crunch', type: 'crunch', created: C, value: 'on' },
+  { id: 'c2', type: 'crunch', created: C, value: true },                                              // dropped
+  { id: 'rhythm', type: 'rhythm', created: C, value: '2+1' },
+  { id: 'r2', type: 'rhythm', created: C, value: '4+1' },                                             // dropped (auto only)
+];
+test('style, crunch and rhythm settings: cleaned like the Mac inbox, junk dropped', async () => {
+  const d = makeDO();
+  const r = await d.ingestFeedback({ entries: STYLE_CASES });
+  assert.equal(r.status, 200);
+  const rows = Object.fromEntries(d.db.all('SELECT id, json FROM coach_feedback').map(x => [x.id, JSON.parse(x.json)]));
+  assert.deepEqual(Object.keys(rows).sort(), ['crunch', 'rhythm', 'style']);
+  assert.deepEqual([rows.style.value, rows.crunch.value, rows.rhythm.value], ['polarised', 'on', '2+1']);
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(ROOT)})
+from load_model import valid_setting
+print(json.dumps([e["id"] for e in json.loads(sys.stdin.read()) if valid_setting(e)]))`], { input: JSON.stringify(STYLE_CASES), cwd: ROOT }).toString());
+  assert.deepEqual(py.sort(), ['crunch', 'rhythm', 'style']);
+});

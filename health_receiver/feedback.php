@@ -8,8 +8,10 @@ const TOKEN_SHA256 = '__TOKEN_SHA256__';
 const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
                'block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip',   // season plan inputs (B59)
                'note',                                                   // coach chat note (B75)
-               'terms', 'focus', 'modules'];                             // settings: plain terms (B65), focus preset (B62)
-const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health']];
+               'terms', 'focus', 'modules',                              // settings: plain terms (B65), focus preset (B62)
+               'style', 'crunch', 'rhythm'];                             // training style, time-crunched (B80), recovery rhythm (B81)
+const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health'],
+                        'style' => ['balanced', 'polarised', 'sweetspot'], 'crunch' => ['on', 'off'], 'rhythm' => ['auto', '2+1', '3+1']];
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
 const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
 
@@ -94,7 +96,7 @@ foreach ($data['entries'] as $e) {
         $out[] = $row;
         continue;
     }
-    if (isset(SETTING_VALUES[$e['type']])) {   // terms / focus: a known value or the entry is dropped
+    if (isset(SETTING_VALUES[$e['type']])) {   // terms / focus / style / crunch / rhythm: a known value or the entry is dropped
         if (!in_array($e['value'] ?? null, SETTING_VALUES[$e['type']], true)) continue;
         $row['value'] = $e['value'];
         $out[] = $row;

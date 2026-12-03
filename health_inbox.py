@@ -65,7 +65,8 @@ def _upsert(conn: sqlite3.Connection, days: list, source: str, now: str) -> int:
 def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
     """Coach feedback from the app (availability, feel, illness, ratings, settings). Same id = same
     entry. Settings ('lthr' threshold HR 120-210 bpm or null = automatic, 'hrmode' auto/hr/power, 'terms' expert/plain,
-    'focus' performance/fitness/health, 'modules' {id: bool})
+    'focus' performance/fitness/health, 'modules' {id: bool}, 'style' balanced/polarised/sweetspot, 'crunch' on/off,
+    'rhythm' auto/2+1/3+1)
     with an invalid value are dropped; the newest valid one overrides config (load_model.py)."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS coach_feedback (

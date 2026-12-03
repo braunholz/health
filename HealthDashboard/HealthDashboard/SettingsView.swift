@@ -89,6 +89,7 @@ struct SettingsView: View {
         Form {
             HeartRateSettingsSection()
             TrainingSettingsSection()
+            TrainingStyleSettingsSection()
             EventsSettingsSection()
             WeatherSettingsSection()
         }

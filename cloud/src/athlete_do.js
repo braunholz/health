@@ -9,7 +9,7 @@ import { backupKey, prune, writeBackup } from './backup.js';
 import { Exporter } from './model/export.js';
 import { generateHtml } from './model/html.js';
 import { parseSitemap, SITEMAP_URL } from './model/workouts.js';
-import { validSetting, MODE_PREFS, TERMS_PREFS, FOCUS_PREFS, cleanModules } from './model/load_model.js';
+import { validSetting, MODE_PREFS, TERMS_PREFS, FOCUS_PREFS, STYLE_PREFS, CRUNCH_PREFS, RHYTHM_PREFS, cleanModules } from './model/load_model.js';
 import { cleanLocation, loadWeather } from './weather.js';
 import { run as dedupeRun } from './model/dedupe.js';
 import { RateLimitError, StravaClient, UPSERT_ACTIVITY, activityRow, storeStream } from './strava.js';
@@ -36,7 +36,7 @@ const TYPES = { 'summary.json': 'application/json; charset=utf-8', 'coach.json':
   'coach_engine.js': 'application/javascript; charset=utf-8', 'index.html': 'text/html; charset=utf-8',
   'static.json': 'application/json; charset=utf-8' };
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
-const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'event', 'home_location', 'note', ...PLAN_TYPES];
+const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'event', 'home_location', 'note', ...PLAN_TYPES];
 // Season plan inputs (B59), same rules as load_model.clean_plan (Python, Mac inbox) and _planInputs in coach_engine.js:
 //   block {from, to, reason holiday|travel|illness|other} (1-60 days), week_easy {monday}, long_day {weekday 1-7 | null},
 //   hours_week {monday?, hours 0-40 | null}, move {from, to}, skip {date}; delete = the same id with value null.
@@ -136,7 +136,8 @@ export function cleanFeedback(e) {
     const v = e.value;
     row.value = numeric(v) ? Number(v)
       : ['neck', 'body'].includes(v) || (e.type === 'hrmode' && MODE_PREFS.includes(v)) || (e.type === 'terms' && TERMS_PREFS.includes(v))
-        || (e.type === 'focus' && FOCUS_PREFS.includes(v)) ? v : null;
+        || (e.type === 'focus' && FOCUS_PREFS.includes(v)) || (e.type === 'style' && STYLE_PREFS.includes(v))
+        || (e.type === 'crunch' && CRUNCH_PREFS.includes(v)) || (e.type === 'rhythm' && RHYTHM_PREFS.includes(v)) ? v : null;
   }
   if (numeric(e.activity)) row.activity = Math.trunc(Number(e.activity));
   if (Array.isArray(e.tags)) row.tags = e.tags.filter((t) => FB_TAGS.includes(t));
