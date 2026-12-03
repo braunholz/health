@@ -485,6 +485,36 @@ def watts30(w):
     return out
 
 
+RUN_BEST_KEYS = {"5k": "5k", "10k": "10k", "Half-Marathon": "hm", "Marathon": "m"}
+RUN_BEST_ORDER = ["5k", "10k", "hm", "m"]
+
+
+def run_best(conn, since: str) -> list:
+    """B85 coach.json runBest: [[date, key, seconds], ...], the 3 fastest 5k / 10k / half / marathon efforts per
+    distance from runs since `since` (Strava best_efforts in raw_json). Same rules as cloud/src/model/run_best.js."""
+    by = {}
+    for r in conn.execute(f"""
+            SELECT substr(a.start_date_local, 1, 10) AS date, a.raw_json FROM activities a
+            WHERE a.start_date_local >= ? AND a.sport_type IN ('Run', 'TrailRun', 'VirtualRun'){not_hidden_sql(conn)}
+            ORDER BY a.start_date_local""", (since,)):
+        try:
+            be = (json.loads(r["raw_json"] or "{}") or {}).get("best_efforts")
+        except (TypeError, ValueError, AttributeError):
+            be = None
+        if not isinstance(be, list):
+            continue
+        for e in be:
+            k = RUN_BEST_KEYS.get(e.get("name")) if isinstance(e, dict) else None
+            s = e.get("elapsed_time") if k else None
+            if not k or not isinstance(s, int) or isinstance(s, bool) or s <= 0:
+                continue
+            by.setdefault(k, []).append([r["date"], k, s])
+    out = []
+    for k in RUN_BEST_ORDER:
+        out += sorted(by.get(k, []), key=lambda x: (x[2], x[0]))[:3]
+    return sorted(out, key=lambda x: (x[0], RUN_BEST_ORDER.index(x[1]), x[2]))
+
+
 def fetch_coach(analytics: dict) -> dict:
     """Coach tab: per-activity KPIs for the current + 6 previous weeks and the
     daily load series (TSS / CTL / ATL), both from the shared load model
@@ -635,13 +665,16 @@ def fetch_coach(analytics: dict) -> dict:
     mode_pref = app_mode or ("hr" if hr_only else "auto")
     hr_only = mode_pref == "hr"
 
+    with db_connect() as conn:                       # B85: run best efforts
+        run_best_rows = run_best(conn, (today - timedelta(days=365)).isoformat())
+
     feedback = []
     with db_connect() as conn:
         if table_exists(conn, "coach_feedback"):
             since = (today - timedelta(days=90)).isoformat()
             rows = conn.execute("""
                 SELECT json FROM coach_feedback
-                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'long_day', 'hours_week'))
+                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'long_day', 'hours_week'))
                   AND type != 'home_location'
                 ORDER BY created""", (since,)).fetchall()
             feedback = [json.loads(r["json"]) for r in rows]
@@ -662,7 +695,7 @@ def fetch_coach(analytics: dict) -> dict:
             "lthr_auto": m.lthr_auto, "lthr_auto_method": m.lthr_auto_method, "modePref": mode_pref,
             "ftp_info": m.ftp_info,
             "generated": today.isoformat(), "window_start": win.isoformat(),
-            "activities": acts, "series": series}
+            "activities": acts, "series": series, "runBest": run_best_rows}
 
 
 def fetch_gear() -> list:

@@ -22,6 +22,21 @@ const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const fb = (type, value, extra = {}) => ({ id: type + String(value), type, created: T0, value, ...extra });
 const ev = (date, sport, h, prio = 'A', name) => ({ id: 'e-' + date + sport, type: 'event', created: T0, date, name: name || `Test ${sport} race`, priority: prio, value: prio, sport, duration_h: h });
 const mk = (feedback = [], patch = {}) => { const c = JSON.parse(FIX); c.feedback = [...(c.feedback || []), ...feedback]; return Object.assign(c, patch); };
+// B85: synthetic runs (Tue / Thu / Sun) and best efforts for the running and both scenarios
+const withRuns = (c) => {
+  let id = 900;
+  for (let d = c.window_start; d <= '2026-11-22'; d = add(d, 1)) {
+    const wd = new Date(d + 'T12:00:00Z').getUTCDay();
+    if (![0, 2, 4].includes(wd)) continue;
+    const km = wd === 0 ? 14 : 8, p = wd === 4 ? 290 : 330;
+    c.activities.push({ id: ++id, name: 'Synthetic run', sport_type: 'Run', start: d + 'T07:00', date: d, kind: 'training', dist: km, mt: km * p, et: km * p,
+      elev: 40, hr: wd === 4 ? 165 : 148, maxhr: 175, avgw: null, np: null, if: null, vi: null, tss: 50, method: 'hr', kj: null, ef: null, cad: 170, re: null, trainer: false, z: null });
+  }
+  c.activities.sort((a, b) => a.start.localeCompare(b.start));
+  c.runBest = [['2026-10-20', '10k', 2700], ['2026-11-01', '5k', 1290]];
+  return c;
+};
+const evd = (date, sport, rd, prio = 'A', name) => ({ id: 'e-' + date + sport, type: 'event', created: T0, date, name: name || `Test ${sport} race`, priority: prio, value: prio, sport, race_distance: rd });
 const durab = (long, pct) => {
   const rows = [[add(TODAY, -10), 900, 340, 300, null, null]];
   for (let i = 0; i < long; i++) rows.push([add(TODAY, -15 - 7 * i), 2600, 300, 260, Math.round(340 * pct / 100), Math.round(300 * pct / 100)]);
@@ -39,7 +54,7 @@ const shape = (v) => Array.isArray(v) ? v.map(shape) : v && typeof v === 'object
 const ENGLISH = /\b(the|your|you|and|today|tomorrow|yesterday|with|for|is|are|were|from|this|that|week|weeks|easy|hard|day|days|session|sessions|before|after)\b/i;
 // identifiers and user data that stay as they are
 const OK_NAME = /^(Synthetic|Test )|^(Ride|Run|VirtualRide|WeightTraining|Workout|Zwift|MyWhoosh)\b/;
-const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
+const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform|paceMethod|lthrMethod|paceConfidence|raceDistance|dist|family)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
 let checked = 0, bad = 0;
 const noEnglish = (o, label) => {
   for (const [p, s] of strings(J(o), label, [])) {
@@ -51,7 +66,7 @@ const noEnglish = (o, label) => {
   }
 };
 // identifier fields must be equal in en and de
-const ID_KEYS = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'mode', 'terms', 'style', 'rhythm', 'route', 'weekType', 'phases', 'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade']);
+const ID_KEYS = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'mode', 'terms', 'style', 'rhythm', 'route', 'weekType', 'phases', 'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);
 const sameIds = (en, de, p = '') => {
   if (Array.isArray(en)) return en.forEach((x, i) => sameIds(x, de[i], `${p}[${i}]`));
   if (en && typeof en === 'object') return Object.keys(en).forEach(k => {
@@ -74,6 +89,11 @@ const SCEN = {
   sweet: () => mk([fb('style', 'sweetspot'), fb('rhythm', '2+1')]),
   sick: () => mk([{ id: 's', type: 'sick', created: T0, date: TODAY, value: 'body' }]),
   feel: () => mk([{ id: 'f', type: 'feel', created: T0, date: TODAY, value: 2, tags: ['legs', 'stress'] }]),
+  running: () => withRuns(mk([fb('sport', 'running')])),
+  runHalf: () => withRuns(mk([fb('sport', 'running'), evd(add(TODAY, 40), 'run', 'hm', 'A', 'Test Half'), evd(add(TODAY, 12), 'trail', '10k', 'B', 'Test Trail')])),
+  runNew: () => mk([fb('sport', 'running'), { id: 'a', type: 'avail', created: T0, date: add(TODAY, 1), minutes: 30 }]),
+  both: () => withRuns(mk([fb('sport', 'both')])),
+  bothTri: () => withRuns(mk([fb('sport', 'both'), evd(add(TODAY, 50), 'triathlon', 'olympic', 'A', 'Test Tri'), evd(add(TODAY, 20), 'duathlon', 'sprint', 'B', 'Test Du')])),
   time: () => mk([{ id: 'a', type: 'avail', created: T0, date: TODAY, minutes: 0 }, { id: 'a2', type: 'avail', created: T0, date: add(TODAY, 2), minutes: 45 },
     { id: 'b', type: 'block', created: T0, from: add(TODAY, 3), to: add(TODAY, 9), reason: 'holiday' }, { id: 'h', type: 'hours_week', created: T0, hours: 4 }]),
 };

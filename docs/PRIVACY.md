@@ -5,6 +5,7 @@ Short and factual; the legal text (controller, retention, rights wording) is sti
 | Data | Where | Why |
 |---|---|---|
 | Activities (Strava API / webhook, FIT, GPX, TCX uploads): summary values and the Strava JSON | athlete Durable Object (SQLite) | training load, plan |
+| Run best efforts (5k, 10k, half, marathon: name, distance, times; inside the Strava JSON of runs, B85) | athlete DO (part of the activity's Strava JSON) | run threshold pace; exported with the activity |
 | Original uploaded files (incl. GPS tracks) | SQLite chunks or R2 `files/` | re-reading, bulk import |
 | Apple Health days: HRV, resting HR, sleep, steps, VO2max, weight, overnight vitals | athlete DO | recovery, load |
 | Coach feedback and settings: feel, availability, plan inputs, LTHR, mode, home location (rounded to about 1 km) | athlete DO | the plan |

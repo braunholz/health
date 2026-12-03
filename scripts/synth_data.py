@@ -170,6 +170,31 @@ def main():
             eff = {dd: r["avg_w"] * (1.0 + 0.9 * math.exp(-dd / 300.0)) for dd in DURATIONS if dd <= dur}
         db.executemany("INSERT INTO power_efforts VALUES (?,?,?)", [(r["id"], k, round(v, 1)) for k, v in eff.items()])
 
+    # B85: a few runs in the last 120 days (own random stream: the rides above stay as they were), with Strava-style
+    # best_efforts in raw_json (5k / 10k / half) so the run thresholds and coach.json runBest have data
+    rr = random.Random(a.seed + 85)
+    rd = max(start, end - timedelta(days=120))
+    rid = 9_000_000
+    while rd <= end:
+        if rr.random() < 0.18:
+            rid += 1
+            km = round(5 + rr.random() * 9, 2)
+            pace = 290 + rr.random() * 50                     # s/km
+            dur = int(km * pace)
+            local = datetime(rd.year, rd.month, rd.day, 7 + rr.randrange(0, 11), rr.randrange(0, 60))
+            utc = local - timedelta(hours=1)
+            hr = 140 + rr.random() * 22
+            be = [{"name": "5k", "distance": 5000, "elapsed_time": int(5 * pace * (0.93 + rr.random() * 0.05)), "moving_time": int(5 * pace * 0.95)}]
+            if km >= 10:
+                be.append({"name": "10k", "distance": 10000, "elapsed_time": int(10 * pace * (0.96 + rr.random() * 0.04)), "moving_time": int(10 * pace * 0.97)})
+            raw = {"best_efforts": be}
+            db.execute("""INSERT INTO activities VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                rid, f"Synthetic run {rid % 1000}", "Run", utc.strftime("%Y-%m-%dT%H:%M:%SZ"), local.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                km * 1000, dur, dur + rr.randrange(0, 120), round(km * (5 + rr.random() * 10), 1),
+                round(1000 / pace, 2), round(1000 / pace * 1.3, 2), round(hr, 1), round(hr + 15, 1),
+                None, None, None, 84.0, None, 0, round(40 + dur / 60, 1), 0, 0, 0, 0, None, json.dumps(raw), stamp))
+        rd += timedelta(days=1)
+
     d = start
     kg, vo2 = 72.0, 51.0
     while d <= end:

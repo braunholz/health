@@ -55,6 +55,8 @@ FOCUS_PREFS = ("performance", "fitness", "health")   # B62: focus preset (engine
 STYLE_PREFS = ("balanced", "polarised", "sweetspot")  # B80: training style (engine-only setting)
 CRUNCH_PREFS = ("on", "off")                         # B80: time-crunched mode
 RHYTHM_PREFS = ("auto", "2+1", "3+1")                # B81: recovery rhythm
+SPORT_PREFS = ("cycling", "running", "both")         # B85: sport mode
+RUNPACE_RANGE = (150, 600)                           # B85: run threshold pace override, s/km
 
 
 def clean_modules(m):
@@ -70,7 +72,8 @@ def valid_setting(e: dict) -> bool:
     {type:'hrmode', value:'auto'|'hr'|'power'} and {type:'terms', value:'expert'|'plain'},
     {type:'focus', value:'performance'|'fitness'|'health'}, {type:'modules', modules:{id: bool}},
     {type:'style', value:'balanced'|'polarised'|'sweetspot'}, {type:'crunch', value:'on'|'off'},
-    {type:'rhythm', value:'auto'|'2+1'|'3+1'}. Other types are not checked here."""
+    {type:'rhythm', value:'auto'|'2+1'|'3+1'}, {type:'sport', value:'cycling'|'running'|'both'},
+    {type:'runpace', value: 150-600 s/km | null}. Other types are not checked here."""
     t, v = e.get("type"), e.get("value")
     if t == "lthr":
         return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -87,13 +90,19 @@ def valid_setting(e: dict) -> bool:
         return v in CRUNCH_PREFS
     if t == "rhythm":
         return v in RHYTHM_PREFS
+    if t == "sport":
+        return v in SPORT_PREFS
+    if t == "runpace":
+        return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
+                             and RUNPACE_RANGE[0] <= v <= RUNPACE_RANGE[1])
     if t == "modules":                  # B62: {modules: {id: bool}} or value null (back to the preset)
         return ("value" in e and v is None) or clean_modules(e.get("modules")) is not None
     return True
 
 
 EVENT_PRIOS = ("A", "B", "C")
-EVENT_SPORTS = ("road", "gravel", "mtb", "granfondo", "tt", "run", "other")
+EVENT_SPORTS = ("road", "gravel", "mtb", "granfondo", "tt", "run", "trail", "triathlon", "duathlon", "other")
+EVENT_DISTANCES = ("5k", "10k", "hm", "m", "sprint", "olympic", "70.3", "full", "standard")   # B85
 
 
 def clean_event(e: dict):
@@ -138,6 +147,8 @@ def clean_event(e: dict):
         v = num(e.get(k), lo, hi)
         if v is not None:
             row[k] = v
+    if e.get("race_distance") in EVENT_DISTANCES:
+        row["race_distance"] = e["race_distance"]
     return row
 
 

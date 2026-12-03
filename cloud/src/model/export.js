@@ -1,6 +1,7 @@
 // Port of export_static.py's fetch_* functions: builds the web dashboard's static data and the
 // iOS app's JSON files from the athlete's SQLite database. Keep in step with the Python file.
 import { J } from '../db.js';
+import { runBest } from './run_best.js';
 import { addDays, localDate, pyIsoNow, pyRound, utcDate, weekday } from '../util.js';
 import { ACT_MODEL_COLS, BIKE, BIKE_PH, LoadModel, feedbackSettings } from './load_model.js';
 import { computeVo2max } from './vo2max.js';
@@ -370,7 +371,7 @@ export class Exporter {
 
     const since = addDays(today, -90);
     const feedback = db.all(`SELECT json FROM coach_feedback
-        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'long_day', 'hours_week'))
+        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'long_day', 'hours_week'))
           AND type != 'home_location'
         ORDER BY created`, since).map((r) => JSON.parse(r.json));
 
@@ -385,6 +386,7 @@ export class Exporter {
       ftp_info: m.ftp_info,
       power_rides_60d: powerRides60, hrOnly,
       generated: today, window_start: win, activities: acts, series,
+      runBest: runBest(db, addDays(today, -365), hidden),   // B85: best 5k / 10k / half / marathon efforts
     };
   }
 

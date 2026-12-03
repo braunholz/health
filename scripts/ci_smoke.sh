@@ -46,6 +46,7 @@ s = json.load(open("app_export/summary.json"))
 assert s["activity_count"] > 100, s["activity_count"]
 c = json.load(open("app_export/coach.json"))
 assert c.get("ftp") and c.get("workouts") is not None, "coach.json is empty"
+assert c.get("runBest"), "coach.json runBest is empty (B85: synthetic runs carry best_efforts)"
 print("python export ok:", s["activity_count"], "activities, ftp", round(c["ftp"]))
 PY
 

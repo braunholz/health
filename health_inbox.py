@@ -66,7 +66,7 @@ def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
     """Coach feedback from the app (availability, feel, illness, ratings, settings). Same id = same
     entry. Settings ('lthr' threshold HR 120-210 bpm or null = automatic, 'hrmode' auto/hr/power, 'terms' expert/plain,
     'focus' performance/fitness/health, 'modules' {id: bool}, 'style' balanced/polarised/sweetspot, 'crunch' on/off,
-    'rhythm' auto/2+1/3+1)
+    'rhythm' auto/2+1/3+1, 'sport' cycling/running/both, 'runpace' 150-600 s/km or null)
     with an invalid value are dropped; the newest valid one overrides config (load_model.py)."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS coach_feedback (
