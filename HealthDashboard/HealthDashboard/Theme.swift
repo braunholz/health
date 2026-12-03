@@ -281,15 +281,18 @@ struct Card<Content: View>: View {
     }
 }
 
+/// Looks a runtime string up in Localizable.xcstrings (for literals passed through `String` parameters); unknown text is returned unchanged.
+func L(_ s: String) -> String { NSLocalizedString(s, comment: "") }
+
 struct SectionHeader: View {
     let title: String
     var subtitle: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.title3.weight(.semibold))
+            Text(L(title)).font(.title3.weight(.semibold))
             if let subtitle {
-                Text(subtitle).font(.footnote).foregroundColor(.secondary)
+                Text(L(subtitle)).font(.footnote).foregroundColor(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -425,7 +428,7 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased())
+            Text(L(title).uppercased())
                 .font(.caption2.weight(.semibold))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
@@ -507,12 +510,12 @@ struct MessageStateView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: symbol)
+            Label(L(title), systemImage: symbol)
         } description: {
-            Text(message)
+            Text(L(message))
         } actions: {
             if let actionTitle, let action {
-                Button(actionTitle, action: action).buttonStyle(.borderedProminent)
+                Button(L(actionTitle), action: action).buttonStyle(.borderedProminent)
             }
         }
     }

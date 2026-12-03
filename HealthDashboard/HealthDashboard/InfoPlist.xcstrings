@@ -1,0 +1,91 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health Coach reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health Coach liest Herzfrequenzvariabilität, Ruhepuls, Schlaf und Schlafphasen, Atemfrequenz, Blutsauerstoff, Handgelenktemperatur im Schlaf, Herzfrequenz, Schritte, VO2max und Körpergewicht, um sie deinem Trainings-Dashboard hinzuzufügen und deine VO2max zu schätzen."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centres the map on your area (the position is not stored). If you choose \"Use my current location for weather\", only a position rounded to about 1 km is saved and sent to your own server for the forecast."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zentriert die Karte auf deine Umgebung (die Position wird nicht gespeichert). Wenn du „Meinen aktuellen Standort für das Wetter nutzen“ wählst, wird nur eine auf etwa 1 km gerundete Position gespeichert und für die Vorhersage an deinen eigenen Server gesendet."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used only while you dictate a message to your coach. Nothing is recorded or sent."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nur genutzt, solange du deinem Coach eine Nachricht diktierst. Es wird nichts aufgenommen oder gesendet."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns your voice into text on this device when you dictate a message to your coach. No audio is stored or sent."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wandelt deine Stimme auf diesem Gerät in Text um, wenn du deinem Coach eine Nachricht diktierst. Es wird kein Audio gespeichert oder gesendet."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only used if you point the app at a data address on your home network."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nur genutzt, wenn du die App auf eine Datenadresse in deinem Heimnetz zeigen lässt."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

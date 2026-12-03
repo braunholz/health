@@ -418,3 +418,13 @@ What made the app feel slow, and what changed (perf/ios-responsiveness):
 
 Measure (Debug build, Instruments → os_signpost instrument, subsystem = bundle id, category `perf`; the same names also log to the console):
 `Present sheet` (tap → sheet visible; target < 50 ms), `Evaluate engine` (once per engine source per launch), `Engine modelJSON`, `Decode CoachModel`, `Rebuild coach` (whole rebuild incl. injection), `Decode cache` / `Decode download`, `Workout files`. Release builds compile `Perf` to nothing. Check the Time Profiler main thread while switching tabs and pulling to refresh: no JSContext or JSONSerialization frames should appear there.
+
+## 19. Localisation (B26)
+
+Languages: English (source) and German. Engine and server texts (`coach_engine.js`, Worker replies) are not localised yet; they need a key/term layer first.
+
+**iOS.** `HealthDashboard/HealthDashboard/Localizable.xcstrings` (app) and `HealthDashboardWidget/Localizable.xcstrings` (widget); `InfoPlist.xcstrings` holds the permission texts. The key is the English text, so SwiftUI literals (`Text("Save")`, `Button`, `Label`, `navigationTitle`, `.accessibilityLabel`) are picked up with no code change. To add a string: write the literal in code, add an entry with a `de` value to the catalog (Xcode adds it on the next build; keep `extractionState` as is). A string with a value goes in as a format key (`"Week of %@"`, `%lld` for integers) and is built in code with `String(localized: "Week of \(label)")`. Literals handed through a `String` parameter (`SectionHeader(title:)`, `StatTile`, `ChartCard`, `MessageStateView`, `CalloutRow`) are looked up by `L(_:)` in `Theme.swift`; use it for any new helper that shows a `String` parameter. Dates and numbers use `.formatted()` and `NumberFormatter` (current locale); the `en_US_POSIX` formatters are parsers only. Not localised yet: strings with several interpolations, anything from the engine or server.
+
+**German style.** Du-form, short, plain, sentence case, no anglicism where a plain word exists (keep FTP, TSS, CTL, HRV). Durations stay "40 min" / "1 h 05" (rule 9).
+
+**Web.** `dashboard.html`: `I18N_DE` (English text to German) and `t(s)`. `applyI18n` translates the static markup once at load (exact text match, plus `aria-label`, `placeholder`, `title`); text built in JS calls `t()` itself. Language: `localStorage.hcLang` (`de` / `en`), else `navigator.language`; the toggle is in "Settings in use" and reloads the page. After editing: `python3 cloud/scripts/sync_assets.py .`.

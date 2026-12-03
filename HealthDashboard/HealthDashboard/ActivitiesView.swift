@@ -308,7 +308,7 @@ struct DistanceChart: View {
 
     private func periodLabel(_ d: Date) -> String {
         switch unit {
-        case .weekOfYear: return "Week of " + d.formatted(.dateTime.day().month(.abbreviated).year())
+        case .weekOfYear: return String(localized: "Week of \(d.formatted(.dateTime.day().month(.abbreviated).year()))")
         case .month: return d.formatted(.dateTime.month(.wide).year())
         default: return d.formatted(.dateTime.year())
         }
