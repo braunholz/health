@@ -898,7 +898,7 @@ struct WeekRow: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
-                                    .background(Color(.tertiarySystemFill), in: Capsule())
+                                    .background(Color(.tertiarySystemFill), in: RoundedRectangle.tag)
                             }
                         }
                     }
@@ -1012,7 +1012,7 @@ struct RaceSeasonCard: View {
                                     .padding(.horizontal, 6).padding(.vertical, 3)
                                     .frame(maxWidth: .infinity)
                                     .foregroundColor(s == cur ? .white : .secondary)
-                                    .background(s == cur ? Palette.fitness : Color(.tertiarySystemFill), in: Capsule())
+                                    .background(s == cur ? Palette.fitness : Color(.tertiarySystemFill), in: RoundedRectangle.chip)
                             }
                         }
                     }

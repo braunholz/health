@@ -966,6 +966,34 @@
   .cdot.bad { color: var(--c-rT); } .cdot.badA { color: var(--c-aT); }
   .cdot.miss { border: 1.5px solid var(--pv-tertiary); color: var(--pv-secondary); }
   .cdot.plan.key { color: var(--pv-accent); }
+
+  /* ── V4 type and shape, V5 rings / week dots / motion ── */
+  body { font-variant-numeric: tabular-nums; }
+  .cg-v b { font-family: inherit; font-weight: 600; letter-spacing: var(--pv-font-metric-tracking); }
+  .cg-v b i { color: var(--pv-secondary); font-weight: 500; }
+  .cg-v small { font-weight: 500; }
+  .cg-arc { animation: cg-draw var(--pv-motion-ring-draw) ease-out backwards; }
+  @keyframes cg-draw { from { stroke-dasharray: 0 214; } }
+  .cg-mark { animation: cg-fade var(--pv-motion-base) ease-out var(--pv-motion-ring-draw) backwards; }
+  @keyframes cg-fade { from { opacity: 0; } }
+  .cdot.rest { border: none; opacity: 1; background: none; color: var(--pv-tertiary); }
+  .cdot.rest svg { width: 20px; height: 20px; }
+  .cdot { transition: background-color var(--pv-motion-base) ease-out, border-color var(--pv-motion-base) ease-out; }
+  .cd, .chero, .cbtn { transition: background-color var(--pv-motion-fast) ease-out; }
+  .cprog > div, .cwk-bar > div, .ccon-m i { transition: width var(--pv-motion-base) ease-out; }
+  /* radii: 14 card / 10 button + control / 8 inner / 2 bar; no capsules */
+  .btn, .btn-primary, .connect-btn, .page-btn { border-radius: var(--pv-radius-button); }
+  .cinfo-btn, .cchip, .chero { border-radius: var(--pv-radius-control); }
+  .cday, .cfb, .csc-panel, .cpop { border-radius: var(--pv-radius-inner); }
+  .cpop { border-radius: var(--pv-radius-card); box-shadow: none; border: .5px solid var(--pv-hairline); }
+  .zpill, .cbadge, .cphase-steps span, .cev-p, .crd-conf, .country-pill, .gear-badge, .cins-b { border-radius: calc(var(--pv-radius-bar) * 2); }
+  .cprog, .cprog > div, .zbar, .cwk-bar, .cwk-bar > div, .ccon-m, .ccon-m i, .gear-progress-bg, .gear-progress-bar { border-radius: var(--pv-radius-bar); }
+  .clegend i { border-radius: var(--pv-radius-bar); }
+  .cd-w, .chead-date { letter-spacing: var(--pv-font-eyebrow-tracking); }
+  @media (prefers-reduced-motion: reduce) {
+    .cg-arc, .cg-mark { animation: none; }
+    *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+  }
   .ctd-wx.alert { color: var(--c-rT); }
   .gear-badge.primary, :root[data-theme="dark"] .gear-badge.primary { background: transparent; color: var(--pv-accent-text); border-color: var(--pv-accent); }
   .cphase, :root[data-theme="dark"] .cphase { background: var(--pv-sunken); color: var(--pv-ink); }
@@ -3525,14 +3553,31 @@ const _GC = 2 * Math.PI * 34;                 // circumference of the r = 34 rin
 const _ARC = _GC * 0.75;                      // the 270° form gauge
 function _lvlVar(l) { return `var(--c-${['g', 'a', 'r', 'fresh'].includes(l) ? l : 'n'})`; }
 function _gaugeSvg(inner) { return `<svg viewBox="0 0 80 80" aria-hidden="true">${inner}</svg>`; }
-function _ringArc(frac, color, w = 8, opacity) {
-  const f = Math.max(0, Math.min(1, frac)), L = f * _GC;
-  return L <= 0 ? '' : `<circle cx="40" cy="40" r="34" fill="none" stroke="${color}"${opacity != null ? ` stroke-opacity="${opacity}"` : ''} stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${L.toFixed(1)} ${_GC.toFixed(1)}" transform="rotate(-90 40 40)"/>`;
+// V5: 5.5 of 80 units = 6 pt on the 88 pt ring; butt caps; the arc draws in once a day (0.6 s), a 1.2 pt ink end mark and a tick at the target
+const _RW = 5.5;
+let _drawNow = false;
+function _ringDrawToday() {              // true the first time rings are drawn on a given day; reduced motion is handled in CSS
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('pv-ring-draw') === day) return false;
+    localStorage.setItem('pv-ring-draw', day);
+    return true;
+  } catch (e) { return false; }
 }
-function _readyRing(RD, w = 8) {
+function _ringArc(frac, color, w = _RW, opacity) {
+  const f = Math.max(0, Math.min(1, frac)), L = f * _GC;
+  return L <= 0 ? '' : `<circle${_drawNow ? ' class="cg-arc"' : ''} cx="40" cy="40" r="34" fill="none" stroke="${color}"${opacity != null ? ` stroke-opacity="${opacity}"` : ''} stroke-width="${w}" stroke-linecap="butt" stroke-dasharray="${L.toFixed(1)} ${_GC.toFixed(1)}" transform="rotate(-90 40 40)"/>`;
+}
+// a radial line across the stroke at fraction f of the circle (0 = 12 o'clock): end mark (ink) or target tick (tertiary, reaches past the stroke)
+function _ringMark(f, { color = 'var(--pv-ink)', sw = 1.2, extra = 0, w = _RW, cls = 'cg-mark' } = {}) {
+  const a = (-90 + Math.max(0, Math.min(1, f)) * 360) * Math.PI / 180, r1 = 34 - w / 2 - extra, r2 = 34 + w / 2 + extra;
+  return `<line class="${cls}" x1="${(40 + r1 * Math.cos(a)).toFixed(2)}" y1="${(40 + r1 * Math.sin(a)).toFixed(2)}" x2="${(40 + r2 * Math.cos(a)).toFixed(2)}" y2="${(40 + r2 * Math.sin(a)).toFixed(2)}" stroke="${color}" stroke-width="${sw}"/>`;
+}
+const _endMark = f => (f > 0.02 && f < 0.995 ? _ringMark(f) : '');
+function _readyRing(RD, w = _RW) {
   const has = RD && RD.score != null;
   const track = `<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="${w}"${has && RD.approx ? ' stroke-dasharray="3.2 4.1"' : ''}/>`;
-  return _gaugeSvg(track + (has ? _ringArc(RD.score / 100, _lvlVar(RD.band || RD.level)) : ''));
+  return _gaugeSvg(track + (has ? _ringArc(RD.score / 100, _lvlVar(RD.band || RD.level)) + (RD.approx ? '' : _endMark(RD.score / 100)) : ''));
 }
 // Form: 270° gauge from −30 to +30 with the engine's zone limits; marker at today's value
 const _FORM_ZONES = [[-30, -10, 'g', .75], [-10, 5, 'n', .55], [5, 25, 'fresh', .85], [25, 30, 'a', .6]];
@@ -3542,9 +3587,9 @@ function _formGauge(F) {
   const zones = _FORM_ZONES.map(([lo, hi, c, o]) =>
     `<circle cx="40" cy="40" r="34" stroke="var(--c-${c})" stroke-opacity="${o}" stroke-dasharray="${((hi - lo) * u - 2).toFixed(1)} ${_GC.toFixed(1)}" stroke-dashoffset="${(-((lo + 30) * u + 1)).toFixed(1)}"/>`).join('');
   const frac = Math.max(0, Math.min(1, (F.tsb + 30) / 60)), a = (135 + frac * 270) * Math.PI / 180;
-  return _gaugeSvg(`<g transform="rotate(135 40 40)" fill="none" stroke-width="8">
-      <circle cx="40" cy="40" r="34" class="cg-track" stroke-dasharray="${_ARC.toFixed(1)} ${_GC.toFixed(1)}" stroke-linecap="round"/>${zones}</g>
-    <circle cx="${(40 + 34 * Math.cos(a)).toFixed(1)}" cy="${(40 + 34 * Math.sin(a)).toFixed(1)}" r="6.5" fill="var(--card)" stroke="var(--text)" stroke-width="2.5"/>`);
+  return _gaugeSvg(`<g transform="rotate(135 40 40)" fill="none" stroke-width="${_RW}">
+      <circle cx="40" cy="40" r="34" class="cg-track" stroke-dasharray="${_ARC.toFixed(1)} ${_GC.toFixed(1)}" stroke-linecap="butt"/>${zones}</g>
+    <line class="cg-mark" x1="${(40 + (34 - _RW / 2 - 2.5) * Math.cos(a)).toFixed(2)}" y1="${(40 + (34 - _RW / 2 - 2.5) * Math.sin(a)).toFixed(2)}" x2="${(40 + (34 + _RW / 2 + 2.5) * Math.cos(a)).toFixed(2)}" y2="${(40 + (34 + _RW / 2 + 2.5) * Math.sin(a)).toFixed(2)}" stroke="var(--pv-ink)" stroke-width="2"/>`);
 }
 // Fallbacks: an older model without `glance` still gets week and form numbers from plan and kpis
 function _glance(M) {
@@ -3563,13 +3608,15 @@ function _ringHtml(R) {
   const go = String(R.sheet || '').startsWith('score:') ? `coachScoreOpen('${R.sheet.slice(6)}')` : `coachGo('${escHtml(R.sheet || 'week')}')`;
   const aria = has ? `${R.label} ${R.value}${R.max ? ` of ${R.max}` : ''}, ${R.word || ''}${R.caption ? ', ' + R.caption : ''}. Shows details.` : `${R.label}: ${R.word || 'no data'}.`;
   return `<button type="button" class="chero" onclick="${go}" aria-label="${escHtml(aria)}">
-      <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="8"/>` + (has ? _ringArc(frac, _lvlVar(R.level === 'n' ? 'fresh' : R.level)) : ''))}
+      <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="${_RW}"/>` + (has ? _ringArc(frac, _lvlVar(R.level === 'n' ? 'fresh' : R.level)) + _endMark(frac) +
+          (R.target && R.max ? [R.target.low, R.target.high].map(t => _ringMark((t - lo) / (R.max - lo), { color: 'var(--pv-tertiary)', sw: .9, extra: 2, cls: '' })).join('') : '') : ''))}
         <div class="cg-v"><b>${has ? R.value : '—'}</b>${R.target ? `<small>${R.target.low}–${R.target.high}</small>` : ''}</div></div>
       <div class="chero-t">${escHtml(R.label)}</div>
       <div class="chero-s"><b style="color:${has ? _lvlVar(R.level) : 'var(--muted)'}">${escHtml(R.word || '')}</b>${R.caption && !R.target ? ` <span>· ${escHtml(R.caption)}</span>` : ''}</div></button>`;
 }
 function renderCoachHero(M) {
   const RD = M.readiness, G = _glance(M), el = document.getElementById('coach-hero');
+  _drawNow = _ringDrawToday();
   renderCoachScores(M);
   const parts = [], known = {};
   // Readiness
@@ -3588,8 +3635,8 @@ function renderCoachHero(M) {
     const W = G.week, pl = Math.max(W.pct, Math.min(100, W.plannedPct || 0));
     const aria = `Week ${W.pct} percent done, ${W.done} of ${W.target} TSS. Planned sessions bring it to ${Math.round(W.plannedPct || 0)} percent. Shows details.`;
     known.week = (`<button type="button" class="chero" onclick="coachGo('week')" aria-label="${escHtml(aria)}">
-      <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="8"/>` +
-          _ringArc(pl / 100, 'var(--c-planned)') + _ringArc(W.pct / 100, 'var(--pv-accent)'))}
+      <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="${_RW}"/>` +
+          _ringArc(pl / 100, 'var(--c-planned)') + _ringArc(W.pct / 100, 'var(--pv-accent)') + _ringMark(0, { color: 'var(--pv-tertiary)', sw: .9, extra: 2, cls: '' }) + _endMark(W.pct / 100))}
         <div class="cg-v"><b>${W.pct}<i>%</i></b><small>${W.done}/${W.target}</small></div></div>
       <div class="chero-t">Week</div>
       <div class="chero-s"><span>Plan reaches ${Math.round(W.plannedPct || 0)} %</span></div></button>`);
@@ -3607,6 +3654,7 @@ function renderCoachHero(M) {
   if (M.rings) M.rings.forEach(R => parts.push(known[R.id] || _ringHtml(R)));
   else ['readiness', 'week', 'form'].forEach(k => { if (known[k]) parts.push(known[k]); });
   el.innerHTML = parts.join('');
+  _drawNow = false;
   el.style.gridTemplateColumns = `repeat(${Math.max(1, parts.length)}, minmax(0, 1fr))`;
 }
 
@@ -3729,6 +3777,7 @@ function renderCoachToday(M) {
 
 // ── Week strip: one dot per day, one expandable day below ──
 let _coachSel = null;
+const DAY_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 function _dayDot(d) {
   const s = d.sess, cs = (d.done || []).map(a => a.compliance).filter(Boolean);
   const bad = cs.find(c => c.status === 'missed' || c.status === 'toohard' || c.status === 'tooeasy') || (d.compliance && ['missed', 'toohard', 'tooeasy'].includes(d.compliance.status) ? d.compliance : null);
@@ -3739,7 +3788,7 @@ function _dayDot(d) {
     return part ? { c: 'part', sym: '✓', t: 'done in part' } : { c: 'ok', sym: '✓', t: 'done' };
   }
   if ((d.strength || []).length && !s) return { c: 'ok', sym: '✓', t: 'core done' };
-  if (!s || s.code === 'REST' || !(s.minutes > 0)) return { c: 'rest', sym: '', t: 'rest' };
+  if (!s || s.code === 'REST' || !(s.minutes > 0)) return { c: 'rest', sym: DAY_MOON, t: 'rest' };
   return { c: 'plan' + (s.key ? ' key' : '') + (s.code === 'LONG' ? ' long' : ''), sym: s.key ? '★' : '', t: (s.key ? 'key session planned' : 'planned'), col: _zcol(s.zi) };
 }
 function renderCoachStrip(M) {
@@ -3847,7 +3896,7 @@ function renderCoachDetails(M) {
         : `<i style="height:${Math.max(6, h.score)}%;background:${_lvlVar(h.band)};${h.approx ? 'opacity:.55;' : ''}${n === H.length - 1 ? 'outline:2px solid var(--text);outline-offset:1px;' : ''}" title="${escHtml(h.date)}: ${h.score}${h.approx ? ' (approximate)' : ''}"></i>`).join('')}</div>
       <div class="cspark-l"><span>${escHtml(_fmtShort(H[0].date))}</span><span>Today</span></div>
       <div class="clegend"><span><i style="background:var(--c-g)"></i>70+ ready</span><span><i style="background:var(--c-a)"></i>50–69 ease off</span><span><i style="background:var(--c-r)"></i>under 50 recover</span><span>faded = approximate</span></div>` : '';
-    rdB.innerHTML = `<div class="crd-top">${RD.score != null ? `<div class="cg">${_readyRing(RD, 7)}<div class="cg-v"><b>${RD.approx ? '~' : ''}${RD.score}</b><small>of 100</small></div></div>` : ''}
+    rdB.innerHTML = `<div class="crd-top">${RD.score != null ? `<div class="cg">${_readyRing(RD)}<div class="cg-v"><b>${RD.approx ? '~' : ''}${RD.score}</b><small>of 100</small></div></div>` : ''}
         <div style="flex:1;min-width:200px"><div class="crd-lvl" style="color:${_lvlVar(band)}">${escHtml(RD.label)}</div><div>${escHtml(RD.summary)}</div>${conf}</div></div>` +
       (RD.strain ? `<p class="text-muted">Breathing, temperature or sleep differ from your usual.</p>` : '') +
       (RD.confidenceNote && RD.confidence !== 'low' ? `<p class="text-muted">${escHtml('Confidence is ' + RD.confidence + ' because ' + RD.confidenceNote + '.')}</p>` : '') +

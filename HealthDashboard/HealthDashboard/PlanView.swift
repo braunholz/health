@@ -151,8 +151,8 @@ private struct PlanLoadBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.track)
-                if let r = ratio { Capsule().fill(Palette.tint).frame(width: geo.size.width * r) }
+                RoundedRectangle.bar.fill(Palette.track)
+                if let r = ratio { RoundedRectangle.bar.fill(Palette.tint).frame(width: geo.size.width * r) }
             }
         }
         .frame(height: 4)
@@ -167,7 +167,7 @@ struct PlanTag: View {
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6).padding(.vertical, 1)
-            .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 0.5))
+            .overlay(RoundedRectangle.tag.strokeBorder(Color(.separator), lineWidth: 0.5))
     }
 }
 

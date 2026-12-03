@@ -183,7 +183,7 @@ struct ActivitiesView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(Color(.tertiarySystemFill))
-                        .clipShape(Capsule())
+                        .clipShape(RoundedRectangle.chip)
                 }
                 Toggle(isOn: $hideCommutes) {
                     Text("Hide commutes").font(.footnote.weight(.semibold))

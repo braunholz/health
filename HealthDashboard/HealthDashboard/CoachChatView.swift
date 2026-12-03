@@ -42,8 +42,8 @@ struct CoachComposerBar: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, 4)
-        .background(Palette.sunken, in: Capsule())
-        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 0.5))
+        .background(Palette.sunken, in: RoundedRectangle.chip)
+        .overlay(RoundedRectangle.chip.strokeBorder(Palette.hairline, lineWidth: 0.5))
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .background(Palette.background.opacity(0.94))
@@ -125,7 +125,7 @@ struct SessionFeelPrompt: View {
                 .padding(.vertical, 7)
                 .frame(minHeight: 32)
                 .foregroundStyle(Color.primary)
-                .background(Palette.sunken, in: Capsule())
+                .background(Palette.sunken, in: RoundedRectangle.chip)
         }
         .buttonStyle(.plain)
     }
@@ -488,7 +488,7 @@ struct CoachChatView: View {
                     ForEach(["Yes", "No"], id: \.self) { a in
                         Button { send(a) } label: {
                             Text(a).font(.footnote.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 7).frame(minHeight: 32)
-                                .background(Palette.sunken, in: Capsule())
+                                .background(Palette.sunken, in: RoundedRectangle.chip)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Answer \(a)")

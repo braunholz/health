@@ -300,6 +300,49 @@ struct SectionHeader: View {
     }
 }
 
+/// A number with its unit: value in tabular digits, unit smaller and in the secondary colour ("40 min", "211 W").
+struct ValueUnit: View {
+    let value: String
+    var unit: String? = nil
+    var valueFont: Font = .body.weight(.semibold)
+    var unitFont: Font = .footnote
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(valueFont).monospacedDigit().contentTransition(.numericText())
+            if let unit { Text(unit).font(unitFont).foregroundStyle(.secondary) }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A token font that follows Dynamic Type: the size scales relative to a text style (ScaledMetric), digits stay tabular.
+struct TokenFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let weight: Font.Weight
+    let tracking: CGFloat
+    let numeric: Bool
+
+    init(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle, tracking: CGFloat, numeric: Bool) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight; self.tracking = tracking; self.numeric = numeric
+    }
+
+    func body(content: Content) -> some View {
+        let f = Font.system(size: size, weight: weight)
+        content.font(numeric ? f.monospacedDigit() : f).tracking(tracking)
+    }
+}
+
+extension View {
+    func tokenFont(_ size: CGFloat, weight: Font.Weight = .semibold, relativeTo style: Font.TextStyle = .body,
+                   tracking: CGFloat = 0, numeric: Bool = true) -> some View {
+        modifier(TokenFont(size: size, weight: weight, relativeTo: style, tracking: tracking, numeric: numeric))
+    }
+}
+
 struct Pill: View {
     let text: String
     var color: Color
@@ -313,23 +356,35 @@ struct Pill: View {
             .padding(.vertical, 3)
             .foregroundColor(filled ? .white : color)
             .background(filled ? color : (Palette.source == .goldenHour ? .clear : color.opacity(0.15)))
-            .clipShape(Capsule())
+            .clipShape(RoundedRectangle.tag)
             .overlay {
-                if !filled && Palette.source == .goldenHour { Capsule().strokeBorder(color.opacity(0.6), lineWidth: Tokens.Stroke.hairline) }
+                if !filled && Palette.source == .goldenHour { RoundedRectangle.tag.strokeBorder(color.opacity(0.6), lineWidth: Tokens.Stroke.hairline) }
             }
     }
 }
 
-/// Filled call-to-action (Send workout). Own style because white text on the dark-mode tint would be too faint.
+/// Golden Hour shapes (V4): no capsules. `chip` for tappable chips and fields, `tag` for small labels, `bar` for meters.
+extension RoundedRectangle {
+    static var chip: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.control, style: .continuous) }
+    static var tag: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.bar * 2, style: .continuous) }
+    static var bar: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.bar, style: .continuous) }
+}
+
+/// Filled call-to-action (Send workout): 10 pt radius, accent fill. Use it for the ONE primary action per screen; every
+/// other button is `SecondaryActionStyle` or plain. Own style because white text on the dark-mode tint would be too faint.
 struct PrimaryActionStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.horizontal, 8)
+            .monospacedDigit()
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.buttonHeight)
+            .padding(.horizontal, Tokens.Spacing.s)
             .foregroundStyle(Palette.onTint)
-            .background(Palette.tint, in: RoundedRectangle(cornerRadius: Palette.buttonRadius, style: .continuous))
+            .background(Palette.tint, in: RoundedRectangle(cornerRadius: Tokens.Radius.button, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: Tokens.Motion.fast), value: configuration.isPressed)
     }
 }
 
@@ -338,10 +393,10 @@ struct SecondaryActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.buttonHeight)
+            .padding(.horizontal, Tokens.Spacing.s)
             .foregroundStyle(Palette.tintText)
-            .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Palette.buttonRadius, style: .continuous))
+            .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.button, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -362,7 +417,7 @@ struct LevelBadge: View {
                 .padding(.vertical, 3)
                 .foregroundColor(level == "n" ? Color(.secondaryLabel) : Palette.level(level))
                 .background(Palette.levelFill(level))
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle.tag)
         }
     }
 }
@@ -386,7 +441,7 @@ struct ZoneBar: View {
         }
         .frame(height: height)
         .background(Palette.source == .goldenHour ? Palette.track : Color(.systemGray5))
-        .clipShape(Capsule())
+        .clipShape(RoundedRectangle.bar)
         .accessibilityHidden(true)
     }
 }

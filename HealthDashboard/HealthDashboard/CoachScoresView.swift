@@ -137,8 +137,9 @@ struct ScoreSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(has ? "\(score?.score ?? 0)" : "—")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .monospacedDigit()
+                        .tokenFont(40, weight: .semibold, relativeTo: .largeTitle, tracking: Tokens.Tracking.display)
+                        .contentTransition(.numericText())
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .foregroundStyle(has ? Palette.levelText(level) : Color.secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(has ? (score?.label ?? "") : "No data")

@@ -233,7 +233,7 @@ struct ActivityAssessmentView: View {
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
                                     .background(Color(.tertiarySystemGroupedBackground))
-                                    .clipShape(Capsule())
+                                    .clipShape(RoundedRectangle.chip)
                             }
                         }
                     }
