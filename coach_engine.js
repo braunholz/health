@@ -345,13 +345,15 @@ function _mode(c) {
 const LTHR_MIN = 120, LTHR_MAX = 210, MODE_PREFS = ['auto', 'hr', 'power'], TERMS_PREFS = ['expert', 'plain'];
 const _okLthr = v => v != null && v !== '' && isFinite(+v) && +v >= LTHR_MIN && +v <= LTHR_MAX;
 function _prefs(c) {
-  let lt = null, hm = null, tm = null;
-  (c.feedback || []).filter(f => f && (f.type === 'lthr' || f.type === 'hrmode' || f.type === 'terms'))
+  let lt = null, hm = null, tm = null, fc = null, md = null;
+  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules'].includes(f.type))
     .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
     .forEach(f => {
       if (f.type === 'lthr' && (f.value == null || _okLthr(f.value))) lt = f;       // out-of-range entries are ignored
       if (f.type === 'hrmode' && MODE_PREFS.includes(f.value)) hm = f;
       if (f.type === 'terms' && TERMS_PREFS.includes(f.value)) tm = f;
+      if (f.type === 'focus' && FOCUS_PREFS.includes(f.value)) fc = f;                  // B62
+      if (f.type === 'modules' && (f.value === null || (f.modules && typeof f.modules === 'object'))) md = f;
     });
   const auto = c.lthr_auto != null ? { v: c.lthr_auto, m: c.lthr_auto_method || null }
              : c.lthr_method !== 'override' && c.lthr ? { v: c.lthr, m: c.lthr_method || null }
@@ -365,8 +367,11 @@ function _prefs(c) {
   if (!L) [L, m] = [dflt, 'default'];
   if (!auto.v) [auto.v, auto.m] = [dflt, 'default'];
   const pref = hm ? hm.value : MODE_PREFS.includes(c.modePref) ? c.modePref : c.hrOnly ? 'hr' : 'auto';
-  const terms = tm ? tm.value : TERMS_PREFS.includes(c.termsPref) ? c.termsPref : 'expert';
-  return { L, m, pref, terms, autoL: auto.v, autoM: auto.m };
+  const focus = fc ? fc.value : FOCUS_PREFS.includes(c.focusPref) ? c.focusPref : 'performance';
+  // terms: the athlete's own choice wins; without one, the focus sets the default (plain for fitness and health)
+  const terms = tm ? tm.value : TERMS_PREFS.includes(c.termsPref) ? c.termsPref : focus === 'performance' ? 'expert' : 'plain';
+  const modules = md && md.value !== null ? _cleanModules(md.modules) : {};
+  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m };
 }
 function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
 // Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
@@ -404,6 +409,91 @@ function _plainModel(M) {
   return o;
 }
 function _plainFor(c, out) { return c._terms === 'plain' ? _plainify(out) : out; }
+
+// ── Focus and Coach modules (B62–B64) ─────────────────────────────────────────
+// One Coach tab for every athlete; the focus preset (setting 'focus', newest entry wins, default 'performance')
+// decides which modules show and in what order, and what the three rings measure. Per-module overrides: setting
+// 'modules' {modules: {id: true|false}}, newest entry wins as a whole (value null = back to the preset).
+// model.layout = [{id, label, visible, preset}] in display order; the apps keep a registry id → view and fall back
+// to their fixed layout when model.layout is missing (older engine). Unknown ids are ignored, new ids show by default.
+//   performance: everything, the order the Coach tab had before B62 (race-focused amateur, data enthusiast)
+//   fitness:     plain words by default, scores and week first, no load chart (time-crunched, fitness and weight)
+//   health:      sleep, stress and energy first, training modules kept to today, week and rides
+// model.rings = [{id, label, value, min, max, word, caption, level, sheet}]: ring 1 readiness; ring 2 week
+// (health: sleep); ring 3 form (fitness: strain vs today's target; health: sleep score, 7-day average).
+// A fuel ring for fitness needs a logged intake number, which the model does not have yet.
+const FOCUS_PREFS = ['performance', 'fitness', 'health'];
+const COACH_MODULES = [
+  ['rings', 'Rings'], ['scores', 'Daily scores'], ['chatPrompt', 'Ask the coach'], ['today', 'Today'], ['week', 'This week'],
+  ['insights', 'Insights'], ['season', 'Season and races'], ['raceDay', 'Race day'], ['loadChart', 'Load and fitness'],
+  ['fuel', 'Fuelling'], ['ftp', 'FTP'], ['rides', 'Recent rides'], ['pastWeeks', 'Past weeks'], ['trends', 'Health trends'],
+];
+const _MOD_IDS = COACH_MODULES.map(m => m[0]);
+const _FOCUS_PRESET = {
+  performance: { order: _MOD_IDS, hidden: [] },
+  fitness: { order: ['rings', 'scores', 'week', 'today', 'chatPrompt', 'insights', 'fuel', 'season', 'raceDay', 'rides', 'trends', 'ftp', 'pastWeeks', 'loadChart'],
+             hidden: ['loadChart'] },
+  health: { order: ['scores', 'rings', 'trends', 'chatPrompt', 'today', 'week', 'insights', 'rides', 'season', 'raceDay', 'fuel', 'ftp', 'pastWeeks', 'loadChart'],
+            hidden: ['season', 'raceDay', 'fuel', 'ftp', 'pastWeeks', 'loadChart'] },
+};
+const FOCUS_INFO = {
+  performance: { label: 'Performance', text: 'Races, power and the full training picture.' },
+  fitness: { label: 'Fitness', text: 'Get fitter and keep the week on track, in plain words.' },
+  health: { label: 'Health', text: 'Sleep, stress and energy first; training stays light.' },
+};
+// For Settings: the three choices with their one-line text and the modules each preset shows
+function _focusOptions() {
+  return FOCUS_PREFS.map(id => ({ id, label: FOCUS_INFO[id].label, text: FOCUS_INFO[id].text,
+    modules: _layout(id, {}).filter(m => m.visible).map(m => m.label) }));
+}
+function _cleanModules(m) {
+  const o = {};
+  if (m && typeof m === 'object') for (const k of Object.keys(m)) if (_MOD_IDS.includes(k) && typeof m[k] === 'boolean') o[k] = m[k];
+  return o;
+}
+function _layout(focus, overrides) {
+  const P = _FOCUS_PRESET[focus] || _FOCUS_PRESET.performance, lbl = Object.fromEntries(COACH_MODULES);
+  return P.order.map(id => {
+    const preset = !P.hidden.includes(id);
+    return { id, label: lbl[id], visible: id in (overrides || {}) ? overrides[id] : preset, preset };
+  });
+}
+const _scLvl = v => v == null ? 'n' : v >= 70 ? 'g' : v >= 50 ? 'a' : 'r';
+function _rings(c, focus, today, RS, glance, SC) {
+  const R = RS || {}, has = R.score != null;
+  const readiness = { id: 'readiness', label: 'Readiness', value: has ? R.score : null, min: 0, max: 100,
+    word: has ? R.bandLabel || null : 'No data', caption: has ? (R.approx ? 'approximate' : null) : 'Needs about 3 weeks',
+    level: has ? R.band || 'n' : 'n', sheet: 'readiness' };
+  const W = glance.week;
+  const week = { id: 'week', label: 'Week', value: W && W.target > 0 ? W.pct : null, planned: W && W.target > 0 ? W.plannedPct : null,
+    min: 0, max: 100, word: W && W.target > 0 && W.plannedPct != null ? `Plan: ${W.plannedPct} %` : 'No target yet',
+    caption: W && W.target > 0 ? `${W.done} of ${W.target} TSS` : null, level: 'n', sheet: 'week' };
+  const F = glance.form;
+  const form = { id: 'form', label: 'Form', value: F ? F.tsb : null, min: -30, max: 30, word: F ? F.label : 'No data',
+    caption: F ? `fitness ${F.ctl}` : null, level: F ? ({ productive: 'g', neutral: 'n', fresh: 'g', detraining: 'a', overreaching: 'r' })[F.zone] || 'n' : 'n',
+    zone: F ? F.zone : null, sheet: 'form' };
+  if (focus === 'fitness') {
+    const S = (SC && SC.strain) || {}, t = S.target;
+    const strain = { id: 'strain', label: 'Strain', value: S.score != null ? S.score : null, min: 0, max: 100,
+      word: S.score != null ? S.label : 'No data', caption: t ? `target ${t.low}–${t.high}` : null,
+      target: t ? { low: t.low, high: t.high } : null,
+      level: S.score == null || !t ? 'n' : S.score > t.high ? 'a' : S.score >= t.low ? 'g' : 'n', sheet: 'score:strain' };
+    return [readiness, week, strain];
+  }
+  if (focus === 'health') {
+    const S = (SC && SC.sleep) || {};
+    const sleep = { id: 'sleep', label: 'Sleep', value: S.score != null ? S.score : null, min: 0, max: 100,
+      word: S.score != null ? S.label : 'No data', caption: S.hours ? _fmtH(S.hours * 3600) : null, level: _scLvl(S.score), sheet: 'score:sleep' };
+    const v = [];
+    for (let i = 0; i < 7; i++) { const x = _sleepScore(c, _addDays(today, -i)); if (x.score != null) v.push(x.score); }
+    const avg = v.length >= 3 ? Math.round(_mean(v)) : null;
+    const trend = { id: 'healthTrend', label: 'Health trend', value: avg, min: 0, max: 100,
+      word: avg != null ? _SC_LBL(avg, _SL_LABEL) : 'No data', caption: avg != null ? 'sleep, 7-day average' : 'Needs 3 nights',
+      level: _scLvl(avg), sheet: 'trends' };
+    return [readiness, sleep, trend];
+  }
+  return [readiness, week, form];
+}
 
 // ── Classification of a single activity ───────────────────────────────────────
 function _classify(a, c) {
@@ -3359,7 +3449,7 @@ function _model(c, todayIso) {
   if (!c._noComp) c._compHist = COMP.sessions;
   const S = _coachSeries(c, todayD);
   const PR = _prefs(c);
-  c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms;
+  c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms; c._focus = PR.focus;
   c._hr = _mode(c) === 'hr';
   c._ftpInfo = _ftpInfo(c, S.today);
   // Races (B08): season phase from the next A race; a run as the A race switches the plan to heart rate.
@@ -3554,6 +3644,9 @@ function _model(c, todayIso) {
   if (insights.length > 3) insights.length = 3;
   const f = c.ftp, R = x => Math.round(f * x);
   const L = _lthr(c), LH = x => Math.round(L * x);
+  const SCORES = _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today));
+  const LAYOUT = _layout(PR.focus, PR.modules);
+  if (todayCard && LAYOUT.some(m => m.id === 'fuel' && !m.visible)) todayCard.chips = todayCard.chips.filter(t => !/^Fuel:/.test(t));   // B62
   return {
     version: 1, today: S.today, generated: c.generated,
     sub: c._hr ? `Heart-rate mode · threshold HR ${L} bpm (${_LTHR_SRC[c._Lm] || 'from your data'}) · max HR ${c.max_hr} · data until ${_fmtDay(c.generated)}`
@@ -3583,8 +3676,9 @@ function _model(c, todayIso) {
                  score: RS.score, raw: RS.raw, band: RS.band, bandLabel: RS.bandLabel, approx: RS.approx,
                  contributors: RS.contributors,
                  history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
-    scores: _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today)),
+    scores: SCORES,
     glance,
+    focus: PR.focus, terms: PR.terms, layout: LAYOUT, focusOptions: _focusOptions(), rings: _rings(c, PR.focus, S.today, RS, glance, SCORES),
     commuteCount: acts.filter(a => a.kind === 'commute').length,
     trends: TRM,
     power: _powerSummary(c, S.today),   // B77: only when c.power (power.json) is attached
@@ -4411,7 +4505,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 19;   // 18 is taken by the focus PR; B76 progression levels
+const ENGINE_VERSION = 19;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76)
 const API_COMPAT = 1;
 
 return {
@@ -4433,6 +4527,10 @@ return {
     return _scores(c, d, R, _readinessScore(c, d, R), o.plan || null, o.now ? new Date(o.now) : _scNow(c, d)); },
   readiness: (c, todayIso) => { const d = todayIso || _iso(new Date()), R = _readiness(c, d);
     return { level: R.level, label: R.label, confidence: R.confidence, hasData: R.hasData, ..._readinessScore(c, d, R) }; },
+  // Focus (B62): the resolved settings without running the model (web terms switch, previews), and the presets
+  focus: { prefs: (c) => { const P = _prefs(c || {}); return { focus: P.focus, terms: P.terms, modules: P.modules }; },
+           layout: (focus, modules) => _layout(FOCUS_PREFS.includes(focus) ? focus : 'performance', _cleanModules(modules)),
+           options: _focusOptions, modules: COACH_MODULES.map(([id, label]) => ({ id, label })) },
   modelJSON: (json, todayIso) => JSON.stringify(model(JSON.parse(json), todayIso)),
   // Season plan (B59): the days of one week of model.season ("tap a week"), the same planner as the Coach tab.
   // monday: any day of the week; null when the week is outside the season. Runs the model (same input, same day).

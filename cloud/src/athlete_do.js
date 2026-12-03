@@ -9,7 +9,7 @@ import { backupKey, prune, writeBackup } from './backup.js';
 import { Exporter } from './model/export.js';
 import { generateHtml } from './model/html.js';
 import { parseSitemap, SITEMAP_URL } from './model/workouts.js';
-import { validSetting, MODE_PREFS, TERMS_PREFS } from './model/load_model.js';
+import { validSetting, MODE_PREFS, TERMS_PREFS, FOCUS_PREFS, cleanModules } from './model/load_model.js';
 import { cleanLocation, loadWeather } from './weather.js';
 import { run as dedupeRun } from './model/dedupe.js';
 import { RateLimitError, StravaClient, UPSERT_ACTIVITY, activityRow, storeStream } from './strava.js';
@@ -18,7 +18,7 @@ import { open, seal } from './crypto.js';
 import { Importer } from './importer.js';
 import { parseHealthDays, upsertHealthDays } from './model/health_ingest.js';
 import { applyGearOp, GearError, gearServicesObject } from './model/gear_service.js';
-import { apply as applyExclusions } from './model/exclusions.js';
+import { apply as applyExclusions, MARK_REASONS, setMark } from './model/exclusions.js';
 import { coachChatRoute, coachUsage } from './coach_chat.js';
 import { weeklyReview } from './coach_review.js';
 import { exportResponse, exportStep, markFailed, pruneExports, startExport } from './data_export.js';
@@ -36,7 +36,7 @@ const TYPES = { 'summary.json': 'application/json; charset=utf-8', 'coach.json':
   'coach_engine.js': 'application/javascript; charset=utf-8', 'index.html': 'text/html; charset=utf-8',
   'static.json': 'application/json; charset=utf-8' };
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
-const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'event', 'home_location', 'note', ...PLAN_TYPES];
+const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'event', 'home_location', 'note', ...PLAN_TYPES];
 // Season plan inputs (B59), same rules as load_model.clean_plan (Python, Mac inbox) and _planInputs in coach_engine.js:
 //   block {from, to, reason holiday|travel|illness|other} (1-60 days), week_easy {monday}, long_day {weekday 1-7 | null},
 //   hours_week {monday?, hours 0-40 | null}, move {from, to}, skip {date}; delete = the same id with value null.
@@ -117,6 +117,13 @@ export function cleanFeedback(e) {
   if (typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) row.date = e.date;
   if (e.type === 'event') return eventFields(e, row) ? row : null;
   if (e.type === 'note') return noteFields(e, row);
+  if (e.type === 'modules') {                      // B62: Coach module overrides {id: true|false}; value null = back to the preset
+    delete row.date;
+    if (e.value === null) { row.value = null; return row; }
+    const m = cleanModules(e.modules);
+    if (!m) return null;
+    row.modules = m; return row;
+  }
   if (PLAN_TYPES.includes(e.type)) return planFields(e, row) ? row : null;
   if (e.type === 'home_location') {                // B16: only a rounded pair (2 decimals, about 1 km) is ever stored; value null clears it
     const loc = cleanLocation(e.lat, e.lon);
@@ -128,7 +135,8 @@ export function cleanFeedback(e) {
   if ('value' in e) {
     const v = e.value;
     row.value = numeric(v) ? Number(v)
-      : ['neck', 'body'].includes(v) || (e.type === 'hrmode' && MODE_PREFS.includes(v)) || (e.type === 'terms' && TERMS_PREFS.includes(v)) ? v : null;
+      : ['neck', 'body'].includes(v) || (e.type === 'hrmode' && MODE_PREFS.includes(v)) || (e.type === 'terms' && TERMS_PREFS.includes(v))
+        || (e.type === 'focus' && FOCUS_PREFS.includes(v)) ? v : null;
   }
   if (numeric(e.activity)) row.activity = Math.trunc(Number(e.activity));
   if (Array.isArray(e.tags)) row.tags = e.tags.filter((t) => FB_TAGS.includes(t));
@@ -179,6 +187,7 @@ export class AthleteDO extends DurableObject {
       if (p === '/ingest/polar_event') return json(await polarEvent(this, await request.json().catch(() => ({}))));   // signature checked by the Worker
       if (p === '/admin/polar_pull') return json({ ok: true, ...(polarEnabled(this.env) && polarConnected(this) ? await polarPull(this, 'admin') : { error: 'not connected' }) });
       if (p === '/ingest/strava_event') return json(await receiveEvent(this, await request.json().catch(() => ({}))));   // validated by the Worker (strava_webhook.js)
+      if (p === '/ingest/activity_exclude') return this.ingestActivityExclude(await request.json().catch(() => null));
       if (p === '/ingest/gear_service') return request.method === 'GET'
         ? json({ ok: true, services: gearServicesObject(this.db) })
         : this.ingestGearService(await request.json().catch(() => null));
@@ -686,6 +695,19 @@ export class AthleteDO extends DurableObject {
     await this.schedule({ rebuild: true }, 5000);
     const t = now.toISOString().replace(/[-:]/g, '').replace(/\.(\d+)Z$/, (_, ms) => ms.padEnd(6, '0') + 'Z');
     return json({ ok: true, days: days.length, file: `health_${t}_${crypto.randomUUID().slice(0, 6)}.json` });
+  }
+
+  // B83: mark an activity not mine / exclude from power metrics / include again, then rebuild
+  async ingestActivityExclude(data) {
+    const id = data && Number.isSafeInteger(data.id) ? data.id : null;
+    const reason = data && data.reason !== undefined ? data.reason : null;
+    if (id === null || !(reason === null || MARK_REASONS.includes(reason))) return json({ ok: false, error: 'expected {"id": <activity id>, "reason": "not_mine" | "exclude_metrics" | null}' }, 400);
+    let r;
+    this.ctx.storage.transactionSync(() => { r = setMark(this.db, id, reason, new Date()); });
+    if (!r) return json({ ok: false, error: 'unknown activity' }, 404);
+    this.kvPut('dirty', true);
+    await this.schedule({ rebuild: true }, 1000);
+    return json({ ok: true, id, reason });
   }
 
   // gear service log (B49): add / update / delete one entry, then rebuild so the gear data shows it

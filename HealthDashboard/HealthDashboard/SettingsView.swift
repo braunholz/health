@@ -5,8 +5,8 @@ struct SettingsView: View {
     @EnvironmentObject var health: HealthSync
     @Environment(\.dismiss) private var dismiss
     @State private var urlText = ""
-    @State private var showAdvanced = false
     @ObservedObject private var server = ServerSync.shared
+    @ObservedObject private var fb = FeedbackStore.shared
     @AppStorage("appearance") private var appearance: AppearanceMode = .system
 
     private enum Connection: Equatable { case idle, loading, ok(String), failed(String) }
@@ -39,58 +39,65 @@ struct SettingsView: View {
         return "\(v) (\(b))"
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Appearance", selection: $appearance) {
-                        ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                EventsSettingsSection()
-                TrainingSettingsSection()
-                CoachChatSettingsSection()
-                WeatherSettingsSection()
-                MorningBriefSettingsSection()
-                HeartRateSettingsSection()
+    // MARK: Summaries (right side of the top-level rows)
 
-                DataExportSettingsSection()
+    private var focusOptions: [CoachFocusOption] { store.coach?.focusOptions ?? FocusCopy.fallback }
+    private var coachSummary: String {
+        focusOptions.first { $0.id == fb.focusSetting }?.label ?? fb.focusSetting.capitalized
+    }
+    private var trainingSummary: String {
+        let mode: String
+        switch fb.hrModeSetting ?? store.coach?.modePref ?? "auto" {
+        case "hr": mode = "Heart rate"
+        case "power": mode = "Power"
+        default: mode = "Automatic"
+        }
+        let manual = fb.lthrSetting ?? nil
+        let bpm = manual ?? store.coach?.lthr
+        return bpm.map { "\(mode) \u{00B7} \($0) bpm" } ?? mode
+    }
+    private var sourcesSummary: String { health.connected ? "Health connected" : "Health not connected" }
 
-                Section("Data") {
-                    LabeledContent("Strava", value: store.stravaSyncText)
-                    LabeledContent("Apple Health", value: store.appleHealthSyncText)
-                    LabeledContent("Dashboard exported", value: Fmt.relative(store.summary?.exportedDate))
-                    LabeledContent("Activities", value: store.summary?.activity_count.map { Fmt.number(Double($0)) } ?? "—")
-                    LabeledContent("Health data until", value: store.summary?.health_until ?? "—")
-                    Button {
-                        Task { await store.refresh() }
-                    } label: {
-                        HStack {
-                            Label("Refresh now", systemImage: "arrow.clockwise")
-                            Spacer()
-                            if store.isLoading { ProgressView() }
-                        }
-                    }
-                    .disabled(store.isLoading)
-                    Button {
-                        Task { await server.requestNow(store: store) }
-                    } label: {
-                        HStack {
-                            Label("Sync Strava now", systemImage: "arrow.triangle.2.circlepath")
-                            Spacer()
-                            if server.isWaiting { ProgressView() }
-                        }
-                    }
-                    .disabled(server.isWaiting || store.baseURL.isEmpty)
-                    if let status = server.statusText {
-                        Text(status).font(.footnote).foregroundColor(.secondary)
-                    }
-                    if let err = store.error {
-                        Text(err).font(.footnote).foregroundColor(Palette.level("r"))
-                    }
-                }
+    private func row<Page: View>(_ title: String, _ icon: String, _ summary: String, @ViewBuilder page: @escaping () -> Page) -> some View {
+        NavigationLink {
+            page()
+        } label: {
+            HStack {
+                Label(title, systemImage: icon)
+                Spacer(minLength: 8)
+                Text(summary).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(summary)")
+    }
 
+    // MARK: Pages
+
+    private var coachPage: some View {
+        Form {
+            FocusSettingsSection()
+            TrainingTermsSettingsSection()
+            CoachChatSettingsSection()
+            MorningBriefSettingsSection()
+        }
+        .navigationTitle("Coach")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var trainingPage: some View {
+        Form {
+            HeartRateSettingsSection()
+            TrainingSettingsSection()
+            EventsSettingsSection()
+            WeatherSettingsSection()
+        }
+        .navigationTitle("Training")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var sourcesPage: some View {
+        Form {
                 Section {
                     if health.connected {
                         LabeledContent("Apple Health", value: health.lastSync.map { "synced \(Fmt.relative($0))" } ?? "connected")
@@ -126,6 +133,40 @@ struct SettingsView: View {
                     Text("Tip: in the Shortcuts app add an automation \u{201C}When my wake-up alarm is stopped \u{2192} Sync Apple Health data\u{201D} so the sync runs every morning.")
                 }
 
+                Section("Data") {
+                    LabeledContent("Strava", value: store.stravaSyncText)
+                    LabeledContent("Apple Health", value: store.appleHealthSyncText)
+                    LabeledContent("Dashboard exported", value: Fmt.relative(store.summary?.exportedDate))
+                    LabeledContent("Activities", value: store.summary?.activity_count.map { Fmt.number(Double($0)) } ?? "—")
+                    LabeledContent("Health data until", value: store.summary?.health_until ?? "—")
+                    Button {
+                        Task { await store.refresh() }
+                    } label: {
+                        HStack {
+                            Label("Refresh now", systemImage: "arrow.clockwise")
+                            Spacer()
+                            if store.isLoading { ProgressView() }
+                        }
+                    }
+                    .disabled(store.isLoading)
+                    Button {
+                        Task { await server.requestNow(store: store) }
+                    } label: {
+                        HStack {
+                            Label("Sync Strava now", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if server.isWaiting { ProgressView() }
+                        }
+                    }
+                    .disabled(server.isWaiting || store.baseURL.isEmpty)
+                    if let status = server.statusText {
+                        Text(status).font(.footnote).foregroundColor(.secondary)
+                    }
+                    if let err = store.error {
+                        Text(err).font(.footnote).foregroundColor(Palette.level("r"))
+                    }
+                }
+
                 if let dashboard = store.dashboardURL {
                     Section {
                         Link(destination: dashboard) {
@@ -136,8 +177,35 @@ struct SettingsView: View {
                     }
                 }
 
-                Section {
-                    DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
+        }
+        .navigationTitle("Data sources")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var yourDataPage: some View {
+        Form {
+            DataExportSettingsSection()
+        }
+        .navigationTitle("Your data")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var appearancePage: some View {
+        Form {
+            Section {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+        .navigationTitle("Appearance")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var advancedPage: some View {
+        Form {
+            Section("Data address") {
                         TextField(DataStore.defaultURL.isEmpty ? "https://\u{2026}/app/" : DataStore.defaultURL, text: $urlText)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -172,9 +240,7 @@ struct SettingsView: View {
                             Task { await store.refresh() }
                         }
                         .disabled(busy)
-                    }
-                }
-
+            }
                 Section {
                     NavigationLink {
                         HowItWorksView()
@@ -189,6 +255,23 @@ struct SettingsView: View {
                     LabeledContent("Version", value: version)
                     if AppConfig.isDev { LabeledContent("Build", value: "Dev (staging data, no Health upload)") }
                 }
+        }
+        .navigationTitle("Advanced")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { urlText = store.baseURL }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    row("Coach", "figure.run", coachSummary) { coachPage }
+                    row("Training", "heart.text.square", trainingSummary) { trainingPage }
+                    row("Data sources", "arrow.triangle.2.circlepath", sourcesSummary) { sourcesPage }
+                    row("Your data", "square.and.arrow.up", "Export") { yourDataPage }
+                    row("Appearance", "circle.lefthalf.filled", appearance.label) { appearancePage }
+                    row("Advanced", "gearshape.2", version) { advancedPage }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -197,7 +280,6 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .onAppear { urlText = store.baseURL }
         }
     }
 }

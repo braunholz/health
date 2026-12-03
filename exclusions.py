@@ -24,6 +24,13 @@ Default (written on first run): [{"sport": "VirtualRide", "max_avg_watts": 160}]
 Manual overrides: ``activity_exclusion_overrides(activity_id PK, action, note, created_at)``,
 action 'exclude' (always hidden) or 'include' (never hidden by a rule). Overrides win.
 
+B83 -- the athlete's own marks: ``activity_marks(activity_id PK, reason, created_at)`` with reason
+  not_mine         excluded from everything (written to activity_excluded like a manual exclude)
+  exclude_metrics  stays in lists and load, ignored for FTP / LTHR calibration, power curve / profile and zones
+                   (activity_filters.not_power_sql); reversible with set_mark(conn, id, None) = "include again".
+suspect_ids() flags virtual rides that look like someone else's (HR missing or efficiency far off the 90-day median);
+only a hint (``suspect`` in activities.json), never an exclusion.
+
 Order on sync: exclusions.apply() BEFORE dedupe.run() -- dedupe never pairs with
 an excluded ride, so a watch recording next to the wife's Zwift ride counts again.
 
@@ -33,6 +40,7 @@ Usage:
   python3 exclusions.py [strava.db] --exclude ID [--note TEXT]
   python3 exclusions.py [strava.db] --include ID [--note TEXT]
   python3 exclusions.py [strava.db] --reset ID       # drop a manual override
+  python3 exclusions.py [strava.db] --mark ID not_mine|exclude_metrics   # B83 (--unmark ID = include again)
   python3 exclusions.py [strava.db] --rules '[{"sport":"VirtualRide","max_avg_watts":160}]'
 """
 import json
@@ -51,6 +59,11 @@ CREATE TABLE IF NOT EXISTS activity_excluded (
     reason      TEXT,
     rule        TEXT,
     excluded_at TEXT
+);
+CREATE TABLE IF NOT EXISTS activity_marks (
+    activity_id INTEGER PRIMARY KEY,
+    reason      TEXT NOT NULL CHECK (reason IN ('not_mine', 'exclude_metrics')),
+    created_at  TEXT
 );
 CREATE TABLE IF NOT EXISTS activity_exclusion_overrides (
     activity_id INTEGER PRIMARY KEY,
@@ -140,10 +153,14 @@ def evaluate(conn):
     rules = get_rules(conn)
     over = {r[0]: (r[1], r[2]) for r in conn.execute(
         "SELECT activity_id, action, note FROM activity_exclusion_overrides")}
+    marks = mark_map(conn)
     out = {}
     for a in _activities(conn):
         o = over.get(a["id"])
         if o and o[0] == "include":
+            continue
+        if marks.get(a["id"]) == "not_mine":      # B83: the athlete's own mark
+            out[a["id"]] = ("manual: not_mine", "manual")
             continue
         if o and o[0] == "exclude":
             out[a["id"]] = (f"manual{': ' + o[1] if o[1] else ''}", "manual")
@@ -187,6 +204,73 @@ def override(conn, activity_id, action, note=None):
         conn.execute("INSERT OR REPLACE INTO activity_exclusion_overrides VALUES (?,?,?,?)",
                      (activity_id, action, note, _now()))
     conn.commit()
+
+
+MARK_REASONS = ("not_mine", "exclude_metrics")
+
+
+def mark_map(conn):
+    """{activity_id: 'not_mine' | 'exclude_metrics'}"""
+    ensure_tables(conn)
+    return {r[0]: r[1] for r in conn.execute("SELECT activity_id, reason FROM activity_marks")}
+
+
+def set_mark(conn, activity_id, reason, now=None):
+    """Mark an activity or clear the mark (reason None = include again), then re-sync activity_excluded.
+    A ride that a rule would exclude gets an 'include' override when the mark is cleared. Returns False for an unknown id."""
+    if reason is not None and reason not in MARK_REASONS:
+        raise ValueError("reason must be not_mine, exclude_metrics or None")
+    ensure_tables(conn)
+    if not conn.execute("SELECT 1 FROM activities WHERE id = ?", (activity_id,)).fetchone():
+        return False
+    conn.execute("DELETE FROM activity_marks WHERE activity_id = ?", (activity_id,))
+    conn.execute("DELETE FROM activity_exclusion_overrides WHERE activity_id = ?", (activity_id,))
+    if reason:
+        conn.execute("INSERT INTO activity_marks VALUES (?,?,?)", (activity_id, reason, now or _now()))
+    elif activity_id in evaluate(conn):
+        conn.execute("INSERT INTO activity_exclusion_overrides VALUES (?, 'include', 'include again', ?)",
+                     (activity_id, now or _now()))
+    apply(conn)
+    return True
+
+
+def excluded_list(conn):
+    """[{id, date, name, sport, reason ('rule'|'not_mine'), at}] -- what the UI offers "Include again" for."""
+    ensure_tables(conn)
+    return [{"id": r[0], "date": r[1], "name": r[2], "sport": r[3],
+             "reason": "rule" if (r[4] or "").startswith("rule") else "not_mine", "at": r[5]}
+            for r in conn.execute("""
+                SELECT e.activity_id, substr(a.start_date_local, 1, 10), a.name, a.sport_type, e.reason, e.excluded_at
+                FROM activity_excluded e JOIN activities a ON a.id = e.activity_id
+                ORDER BY a.start_date_local DESC, a.id""")]
+
+
+SUSPECT_DAYS, SUSPECT_MIN_BASE, SUSPECT_EF_OFF = 90, 5, 0.3
+
+
+def suspect_ids(rows):
+    """Ids of virtual rides with power whose HR is missing or whose efficiency (avg W / avg HR) is > 30 % off the median
+    of the rides in the 90 days before (>= 5 such rides needed). rows: dicts with id, sport_type, start_date_local,
+    average_heartrate, average_watts. Mirror of exclusions.js suspectIds()."""
+    from datetime import date, timedelta
+    from statistics import median
+    day = lambda r: r["start_date_local"][:10]
+    base = [(r["id"], day(r), r["average_watts"] / r["average_heartrate"]) for r in rows
+            if (r["average_heartrate"] or 0) > 0 and (r["average_watts"] or 0) > 0 and r["start_date_local"]]
+    out = set()
+    for r in rows:
+        if r["sport_type"] != "VirtualRide" or not (r["average_watts"] or 0) > 0 or not r["start_date_local"]:
+            continue
+        d = day(r)
+        lo = (date.fromisoformat(d) - timedelta(days=SUSPECT_DAYS)).isoformat()
+        ref = [ef for i, bd, ef in base if i != r["id"] and lo <= bd <= d]
+        if len(ref) < SUSPECT_MIN_BASE:
+            continue
+        if not (r["average_heartrate"] or 0) > 0:
+            out.add(r["id"])
+        elif abs(r["average_watts"] / r["average_heartrate"] / median(ref) - 1) > SUSPECT_EF_OFF:
+            out.add(r["id"])
+    return out
 
 
 def _rerun_dedupe(conn):
@@ -240,6 +324,13 @@ def main(argv):
             override(conn, aid, action, opt("--note"))
             print(f"{flag[2:]} {aid}")
             changed = True
+    if "--mark" in argv or "--unmark" in argv:
+        aid = int(opt("--mark") or opt("--unmark"))
+        reason = argv[argv.index("--mark") + 2] if "--mark" in argv else None
+        if not set_mark(conn, aid, reason):
+            sys.exit(f"activity {aid} not found")
+        print(f"{reason or 'unmark'} {aid}")
+        changed = True
     if "--rules" in argv:
         set_rules(conn, json.loads(opt("--rules")))
         changed = True

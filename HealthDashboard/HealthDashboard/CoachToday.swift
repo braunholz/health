@@ -18,6 +18,7 @@ struct TodayCard: View {
     var onTellCoach: () -> Void = {}
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.coachHiddenModules) private var hiddenModules     // B62: "fuel" off hides the Fuel button
     @ScaledMetric(relativeTo: .title3) private var iconSize: CGFloat = 44
 
     private var card: CoachTodayCard? { model.todayCard }
@@ -163,7 +164,7 @@ struct TodayCard: View {
 
     @ViewBuilder
     private func buttons(_ s: CoachSession, _ day: CoachPlanDay, canSend: Bool) -> some View {
-        let hasFuel = s.fuel.map { !$0.carbs.hasPrefix("No food") } ?? false
+        let hasFuel = !hiddenModules.contains("fuel") && (s.fuel.map { !$0.carbs.hasPrefix("No food") } ?? false)
         let workouts = s.workouts?.count ?? 0
         if canSend || hasFuel || workouts > 0 {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))

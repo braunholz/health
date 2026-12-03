@@ -7,7 +7,7 @@
 //   2. /health/cb -> redirect to /health/cb/ ; /health/cb/<rest> is answered exactly like /k/<READ_KEY>/<rest>
 //      (internal rewrite via the `read` callback, same athlete) so the read key never reaches the browser.
 //      GET / HEAD: only the read files (index.html, app/*.json, coach_engine.js, manifest + icons), no uploads.
-//      Writes by the page (owner only, same Basic Auth): POST app/feedback.php, app/coach_chat, app/coach_chat/apply, app/sync_request.php
+//      Writes by the page (owner only, same Basic Auth): POST app/feedback.php, app/coach_chat, app/coach_chat/apply, app/sync_request.php, app/activity_exclude
 //      and GET app/coach_chat (history), via the `write` callback (= the athlete endpoints as the default athlete; the upload token
 //      is never involved). Anything else (other paths, PUT / DELETE / PATCH) -> 404 / 405. Writes need the header X-Pacivo: 1 (a
 //      non-simple header, so a foreign site cannot ride on the browser's cached Basic credentials) and a same-origin Origin if sent.
@@ -22,7 +22,8 @@ export const MAX_FAILS = 10;
 export const WINDOW_S = 900;
 /** the only writes allowed on the cb host: path (below the prefix) -> methods */
 export const CB_WRITES = { '/app/feedback.php': ['POST'], '/app/coach_chat': ['POST', 'GET'], '/app/coach_chat/apply': ['POST'], '/app/sync_request.php': ['POST'],
-  '/app/export': ['POST'] };   // data export (B50); GET /app/export/<id> is allowed by the pattern below
+  '/app/export': ['POST'],
+  '/app/activity_exclude': ['POST'] };   // B83 not mine / ignore for power   // data export (B50); GET /app/export/<id> is allowed by the pattern below
 export const CB_WRITE_MAX = 64_000;   // bytes (Content-Length); the athlete routes apply their own, tighter caps on top
 
 const HDR = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };

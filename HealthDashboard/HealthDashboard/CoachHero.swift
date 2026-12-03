@@ -276,9 +276,14 @@ struct FormGauge: View {
 struct HeroGaugeRow: View {
     let readiness: CoachReadiness?
     let glance: CoachGlance
+    /// B64: the rings the focus asks for (model.rings); nil = readiness, week, form (older engine)
+    var rings: [CoachRing]? = nil
     var onReadiness: () -> Void = {}
     var onWeek: () -> Void = {}
     var onForm: () -> Void = {}
+    var onRing: (CoachRing) -> Void = { _ in }
+
+    private var ids: [String] { rings?.map(\.id) ?? ["readiness", "week", "form"] }
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title) private var scaled: CGFloat = 92
@@ -340,27 +345,58 @@ struct HeroGaugeRow: View {
         Card {
             if wide {
                 VStack(alignment: .leading, spacing: 12) {
-                    tile(title: "Readiness", word: readinessWord, wordColor: Palette.levelText(hasReadiness ? band : "n"),
-                         sub: readinessSub, spoken: readinessSpoken, action: onReadiness) { readinessRing }
-                    Divider()
-                    tile(title: "Week", word: weekSub, wordColor: .secondary, sub: nil, spoken: weekSpoken, action: onWeek) { weekRing }
-                    Divider()
-                    tile(title: Terms.t("Form"), word: glance.form?.label ?? "No data",
-                         wordColor: FormZoneStyle.textColor(glance.form?.zone ?? ""), sub: formSub,
-                         spoken: formSpoken, action: onForm) { formGauge }
+                    ForEach(Array(ids.enumerated()), id: \.offset) { i, id in
+                        if i > 0 { Divider() }
+                        tile(for: id)
+                    }
                 }
             } else {
                 HStack(alignment: .top, spacing: 4) {
-                    tile(title: "Readiness", word: readinessWord, wordColor: Palette.levelText(hasReadiness ? band : "n"),
-                         sub: readinessSub, spoken: readinessSpoken, action: onReadiness) { readinessRing }
-                    tile(title: "Week", word: weekSub, wordColor: .secondary, sub: nil, spoken: weekSpoken, action: onWeek) { weekRing }
-                    tile(title: Terms.t("Form"), word: glance.form?.label ?? "No data",
-                         wordColor: FormZoneStyle.textColor(glance.form?.zone ?? ""), sub: formSub,
-                         spoken: formSpoken, action: onForm) { formGauge }
+                    ForEach(ids, id: \.self) { tile(for: $0) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Registry: readiness, week and form keep their own drawing; any other ring is a plain 0–max ring with the engine's words.
+    @ViewBuilder
+    private func tile(for id: String) -> some View {
+        switch id {
+        case "readiness":
+            tile(title: "Readiness", word: readinessWord, wordColor: Palette.levelText(hasReadiness ? band : "n"),
+                 sub: readinessSub, spoken: readinessSpoken, action: onReadiness) { readinessRing }
+        case "week":
+            tile(title: "Week", word: weekSub, wordColor: .secondary, sub: nil, spoken: weekSpoken, action: onWeek) { weekRing }
+        case "form":
+            tile(title: Terms.t("Form"), word: glance.form?.label ?? "No data",
+                 wordColor: FormZoneStyle.textColor(glance.form?.zone ?? ""), sub: formSub,
+                 spoken: formSpoken, action: onForm) { formGauge }
+        default:
+            if let r = rings?.first(where: { $0.id == id }) {
+                let lvl = r.level ?? "n", has = r.value != nil
+                tile(title: Terms.t(r.label), word: r.word ?? "No data", wordColor: Palette.levelText(has ? lvl : "n"),
+                     sub: r.caption.map { Terms.t($0) }, spoken: spoken(r), action: { onRing(r) }) {
+                    // a plain share of the range (every generic ring today is 0–100, so the number shown is the value)
+                    ReadinessRing(score: share(r), band: has ? lvl : "n", hasData: has, diameter: diameter, lineWidth: line)
+                }
+            }
+        }
+    }
+
+    private func share(_ r: CoachRing) -> Int? {
+        guard let v = r.value else { return nil }
+        let lo = r.min ?? 0, hi = r.max ?? 100
+        return Int(((v - lo) / Swift.max(1, hi - lo) * 100).rounded())
+    }
+
+    private func spoken(_ r: CoachRing) -> String {
+        guard let v = r.value else { return "\(r.label), \(r.word ?? "no data")" }
+        var s = "\(r.label) \(Int(v.rounded()))"
+        if let m = r.max { s += " of \(Int(m))" }
+        if let w = r.word { s += ", \(w.lowercased())" }
+        if let c = r.caption { s += ", \(c)" }
+        return Terms.t(s)
     }
 
     private var readinessRing: some View {

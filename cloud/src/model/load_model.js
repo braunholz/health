@@ -14,15 +14,25 @@ export const ACT_MODEL_COLS = `a.sport_type, a.start_date_local, a.moving_time, 
 export const LTHR_RANGE = [120, 210];
 export const MODE_PREFS = ['auto', 'hr', 'power'];
 export const TERMS_PREFS = ['expert', 'plain'];   // B65: engine-only setting
+export const FOCUS_PREFS = ['performance', 'fitness', 'health'];   // B62: engine-only setting
+/** B62 Coach module overrides: {id: boolean}, ids are short words (the engine ignores ids it does not know); null = invalid. */
+export function cleanModules(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(m).slice(0, 40)) if (/^[A-Za-z]{1,24}$/.test(k) && typeof v === 'boolean') out[k] = v;
+  return out;
+}
 
 /** App settings sent as coach feedback: {type:'lthr', value: 120-210 | null} and
- *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'}. Other types are not checked here. */
+ *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'},
+ *  {type:'focus', value:'performance'|'fitness'|'health'}. Other types are not checked here. */
 export function validSetting(e) {
   const t = e.type, v = e.value;
   if (t === 'lthr') return v === null || v === undefined
     || (typeof v === 'number' && v >= LTHR_RANGE[0] && v <= LTHR_RANGE[1]);
   if (t === 'hrmode') return MODE_PREFS.includes(v);
   if (t === 'terms') return TERMS_PREFS.includes(v);
+  if (t === 'focus') return FOCUS_PREFS.includes(v);
   return true;
 }
 
@@ -61,7 +71,8 @@ export class LoadModel {
 
   constructor(db, { ftpOverride = null, lthrOverride = null, today } = {}) {
     this.today = today;                                   // date.today() fallback (local date)
-    const hrs = sortedNum(db.all('SELECT max_heartrate FROM activities WHERE max_heartrate > 0')
+    const hrs = sortedNum(db.all(`SELECT max_heartrate FROM activities WHERE max_heartrate > 0
+        AND id NOT IN (SELECT activity_id FROM hidden_activities)`)
       .map((r) => r.max_heartrate));
     this.max_hr = hrs.length ? Math.trunc(hrs[Math.trunc(hrs.length * 0.95)]) : 190;
     this.rest_hr = 50.0;
@@ -89,6 +100,7 @@ export class LoadModel {
           SELECT substr(a.start_date_local, 1, 10) AS d, pe.duration AS dur, MAX(pe.watts) AS w
           FROM power_efforts pe JOIN activities a ON a.id = pe.activity_id
           WHERE pe.duration IN (${durs.map(() => '?').join(',')}) AND pe.watts > 0 AND a.sport_type IN (${BIKE_PH})
+            AND a.id NOT IN (SELECT activity_id FROM power_ignored_activities)
           GROUP BY d, pe.duration`, ...durs, ...BIKE)) {
         best.set(r.d, Math.max(best.get(r.d) || 0, r.w * FTP_FACTORS[r.dur]));
       }
@@ -128,15 +140,16 @@ export class LoadModel {
     const npJoin = db.hasTable('activity_metrics') ? 'LEFT JOIN activity_metrics m ON m.activity_id = a.id' : '';
     const npCol = npJoin ? 'm.np_watts' : 'NULL';
     this._lt_pts = []; this._hr_pts = [];
+    const noPower = new Set(db.all('SELECT activity_id FROM power_ignored_activities').map((r) => r.activity_id));   // B83: exclude_metrics
     for (const r of db.iter(`
-        SELECT ${ACT_MODEL_COLS}, a.max_heartrate, ${npCol} AS np_watts
+        SELECT a.id, ${ACT_MODEL_COLS}, a.max_heartrate, ${npCol} AS np_watts
         FROM activities a ${npJoin}
         WHERE a.start_date_local IS NOT NULL AND a.average_heartrate > 0
-          AND a.sport_type IN (${BIKE_PH})
+          AND a.sport_type IN (${BIKE_PH}) AND a.id NOT IN (SELECT activity_id FROM hidden_activities)
         ORDER BY a.start_date_local`, ...BIKE)) {
       const x = this.activity(r);
       const d = r.start_date_local.slice(0, 10), hr = r.average_heartrate, mt = r.moving_time || 0;
-      if (x.method === 'power' && mt >= 1200 && x.IF && x.IF >= 0.3 && x.IF <= 1.3 && hr > this.rest_hr + 10) {
+      if (x.method === 'power' && !noPower.has(r.id) && mt >= 1200 && x.IF && x.IF >= 0.3 && x.IF <= 1.3 && hr > this.rest_hr + 10) {
         this._lt_pts.push([d, this.rest_hr + (hr - this.rest_hr) / x.IF]);
       }
       if (!x.commute) this._hr_pts.push([d, hr, r.max_heartrate || 0, mt]);

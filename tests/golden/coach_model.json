@@ -3090,6 +3090,189 @@
    "ctlDelta7": -0.9
   }
  },
+ "focus": "performance",
+ "terms": "expert",
+ "layout": [
+  {
+   "id": "rings",
+   "label": "Rings",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "scores",
+   "label": "Daily scores",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "chatPrompt",
+   "label": "Ask the coach",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "today",
+   "label": "Today",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "week",
+   "label": "This week",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "insights",
+   "label": "Insights",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "season",
+   "label": "Season and races",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "raceDay",
+   "label": "Race day",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "loadChart",
+   "label": "Load and fitness",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "fuel",
+   "label": "Fuelling",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "ftp",
+   "label": "FTP",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "rides",
+   "label": "Recent rides",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "pastWeeks",
+   "label": "Past weeks",
+   "visible": true,
+   "preset": true
+  },
+  {
+   "id": "trends",
+   "label": "Health trends",
+   "visible": true,
+   "preset": true
+  }
+ ],
+ "focusOptions": [
+  {
+   "id": "performance",
+   "label": "Performance",
+   "text": "Races, power and the full training picture.",
+   "modules": [
+    "Rings",
+    "Daily scores",
+    "Ask the coach",
+    "Today",
+    "This week",
+    "Insights",
+    "Season and races",
+    "Race day",
+    "Load and fitness",
+    "Fuelling",
+    "FTP",
+    "Recent rides",
+    "Past weeks",
+    "Health trends"
+   ]
+  },
+  {
+   "id": "fitness",
+   "label": "Fitness",
+   "text": "Get fitter and keep the week on track, in plain words.",
+   "modules": [
+    "Rings",
+    "Daily scores",
+    "This week",
+    "Today",
+    "Ask the coach",
+    "Insights",
+    "Fuelling",
+    "Season and races",
+    "Race day",
+    "Recent rides",
+    "Health trends",
+    "FTP",
+    "Past weeks"
+   ]
+  },
+  {
+   "id": "health",
+   "label": "Health",
+   "text": "Sleep, stress and energy first; training stays light.",
+   "modules": [
+    "Daily scores",
+    "Rings",
+    "Health trends",
+    "Ask the coach",
+    "Today",
+    "This week",
+    "Insights",
+    "Recent rides"
+   ]
+  }
+ ],
+ "rings": [
+  {
+   "id": "readiness",
+   "label": "Readiness",
+   "value": 69,
+   "min": 0,
+   "max": 100,
+   "word": "Ease off",
+   "caption": null,
+   "level": "a",
+   "sheet": "readiness"
+  },
+  {
+   "id": "week",
+   "label": "Week",
+   "value": 27,
+   "planned": 68,
+   "min": 0,
+   "max": 100,
+   "word": "Plan: 68 %",
+   "caption": "153 of 574 TSS",
+   "level": "n",
+   "sheet": "week"
+  },
+  {
+   "id": "form",
+   "label": "Form",
+   "value": 13,
+   "min": -30,
+   "max": 30,
+   "word": "Fresh",
+   "caption": "fitness 60",
+   "level": "g",
+   "zone": "fresh",
+   "sheet": "form"
+  }
+ ],
  "commuteCount": 0,
  "trends": {
   "asOf": "2026-11-20",

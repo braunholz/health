@@ -10,6 +10,7 @@ import { mergeGroups, mergeRows, mergedRow, mergedWatts, partIds } from './merge
 import { gearServices } from './gear_service.js';
 import { SLEEP_KEYS, wristTempDeviations } from './health_ingest.js';
 import { buildPower } from './power_mmp.js';
+import { excludedList, markMap, suspectIds } from './exclusions.js';
 
 // coach.json health[] keys for the readiness (B10): column -> compact key. Keep in sync with COACH_NIGHT_KEYS in export_static.py.
 const COACH_NIGHT_KEYS = {
@@ -22,6 +23,7 @@ const COACH_NIGHT_KEYS = {
 };
 
 const NOT_HIDDEN = ' AND a.id NOT IN (SELECT activity_id FROM hidden_activities)';   // activity_filters.py
+const NOT_POWER = ' AND a.id NOT IN (SELECT activity_id FROM power_ignored_activities)';   // + rides marked exclude_metrics (B83)
 
 // Planned vs done (B07): power rides of the last PS_DAYS days carry their 1 Hz watts stream as 30 s averages (`ps`) in
 // coach.json, so the engine can score the intervals against the plan. Whole watts, half up (integer arithmetic:
@@ -125,7 +127,10 @@ export class Exporter {
     const merged = new Map();
     for (const [k, p] of dups) { if (!merged.has(p)) merged.set(p, []); merged.get(p).push(k); }
     const out = [];
+    const marks = markMap(db), suspect = suspectIds(visible);   // B83
     for (const d of visible) {
+      if (marks.get(d.id) === 'exclude_metrics') d.excl = 'metrics';
+      if (suspect.has(d.id)) d.suspect = true;
       if (merged.has(d.id)) d.merged = [...merged.get(d.id)].sort((x, y) => x - y);
       let tss;
       if ('_tss_parts' in d) { tss = d._tss_parts; delete d._tss_parts; } else tss = m.activity(d).tss;
@@ -205,7 +210,7 @@ export class Exporter {
              substr(a.start_date_local, 1, 10) as date
       FROM power_efforts pe
       JOIN activities a ON a.id = pe.activity_id
-      WHERE pe.duration > 0 AND pe.watts IS NOT NULL${NOT_HIDDEN}
+      WHERE pe.duration > 0 AND pe.watts IS NOT NULL${NOT_POWER}
       GROUP BY a.sport_type, year, pe.duration
       ORDER BY year, pe.duration`);
     const parts = partIds(db);                      // efforts of a merged part link to the parent
@@ -223,7 +228,7 @@ export class Exporter {
         SELECT a.id, a.sport_type, substr(a.start_date_local,1,10) AS d,
                a.moving_time, a.average_heartrate AS hr, m.np_watts AS np
         FROM activity_metrics m JOIN activities a ON a.id = m.activity_id
-        WHERE m.np_watts > 0 AND a.average_heartrate > 0 AND a.moving_time >= 900${NOT_HIDDEN}
+        WHERE m.np_watts > 0 AND a.average_heartrate > 0 AND a.moving_time >= 900${NOT_POWER}
         ORDER BY a.start_date_local`)) {
       out.ef.push({ id: r.id, sport_type: r.sport_type, start_date_local: r.d, np: pyRound(r.np, 1),
         hr: pyRound(r.hr, 1), mt: r.moving_time });
@@ -233,7 +238,7 @@ export class Exporter {
       for (const r of db.iter(`
           SELECT a.id, a.sport_type, substr(a.start_date_local,1,10) AS d, a.moving_time, s.watts_json
           FROM activity_streams s JOIN activities a ON a.id = s.activity_id
-          WHERE s.watts_json IS NOT NULL AND a.sport_type IN (${BIKE_PH})${NOT_HIDDEN}`, ...BIKE)) {
+          WHERE s.watts_json IS NOT NULL AND a.sport_type IN (${BIKE_PH})${NOT_POWER}`, ...BIKE)) {
         let w;
         try { w = JSON.parse(r.watts_json); } catch { continue; }
         if (!w || !w.length) continue;
@@ -365,7 +370,7 @@ export class Exporter {
 
     const since = addDays(today, -90);
     const feedback = db.all(`SELECT json FROM coach_feedback
-        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'long_day', 'hours_week'))
+        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'long_day', 'hours_week'))
           AND type != 'home_location'
         ORDER BY created`, since).map((r) => JSON.parse(r.json));
 
@@ -566,6 +571,7 @@ export class Exporter {
       track_countries: trackCountries, country_centroids: centroids, exported_at: exportedAt,
       map_key: this.opts.mapKey || '',
     };
+    staticData.excluded = excludedList(this.db);
     // ── app files (build_app_files) ──
     const keep = ['id', 'name', 'sport_type', 'start_date_local', 'distance', 'moving_time',
       'total_elevation_gain', 'average_heartrate', 'average_watts', 'tss', 'commute', 'trainer', 'kudos_count'];
@@ -573,8 +579,11 @@ export class Exporter {
       const o = {};
       for (const k of keep) o[k] = a[k] === undefined ? null : a[k];
       for (const k of ['distance', 'total_elevation_gain', 'average_heartrate', 'average_watts']) if (o[k] != null) o[k] = pyRound(o[k], 1);
+      if (a.excl) o.excl = a.excl;            // B83: 'metrics' = ignored for FTP / curve / peaks
+      if (a.suspect) o.suspect = true;        // B83: "maybe not you" hint
       return o;
     });
+    const excluded = excludedList(this.db);   // B83: kept out of everything ("not mine" or by rule); the UI offers "Include again"
     const p = pmc[365] || {};
     const health = this.healthMetrics();
     const summary = {
@@ -582,7 +591,7 @@ export class Exporter {
       ftp: coach.ftp, max_hr: coach.max_hr, lthr: coach.lthr, lthr_method: coach.lthr_method,
       pmc: { dates: p.dates, tss: p.tss, ctl: p.ctl, atl: p.atl, tsb: p.tsb },
       health, health_until: health.length ? health[health.length - 1].date : null, vo2,
-      sync: this.syncHealth(),
+      sync: this.syncHealth(), excluded,
       gear: gear.map((g) => { const o = { ...g }; delete o.monthly; delete o.raw_json; return o; }),
     };
     return {

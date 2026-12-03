@@ -21,8 +21,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from config import env
-from activity_filters import hidden_ids, not_hidden_sql
+from activity_filters import hidden_ids, not_hidden_sql, not_power_sql
 from dedupe import duplicate_map
+from exclusions import excluded_list, mark_map, suspect_ids
 from merge_activities import merge_groups, merge_rows, merged_watts, part_ids
 from load_model import LoadModel, feedback_settings
 from power_mmp import build_power
@@ -139,7 +140,14 @@ def fetch_activities() -> list:
     for k, p in dups.items():
         merged.setdefault(p, []).append(k)
     result = []
+    with db_connect() as conn:
+        marks = mark_map(conn)                          # B83
+    suspect = suspect_ids(rows)
     for d in rows:
+        if marks.get(d["id"]) == "exclude_metrics":
+            d["excl"] = "metrics"
+        if d["id"] in suspect:
+            d["suspect"] = True
         if d["id"] in merged:
             d["merged"] = sorted(merged[d["id"]])
         tss = d.pop("_tss_parts") if "_tss_parts" in d else m.activity(d)["tss"]
@@ -369,7 +377,7 @@ def fetch_power_curve() -> dict:
                    substr(a.start_date_local, 1, 10) as date
             FROM power_efforts pe
             JOIN activities a ON a.id = pe.activity_id
-            WHERE pe.duration > 0 AND pe.watts IS NOT NULL{not_hidden_sql(conn)}
+            WHERE pe.duration > 0 AND pe.watts IS NOT NULL{not_power_sql(conn)}
             GROUP BY a.sport_type, year, pe.duration
             ORDER BY year, pe.duration
         """).fetchall()
@@ -409,7 +417,7 @@ def fetch_analytics() -> dict:
         out["ftp"] = ftp
         out["ftp_info"] = m.ftp_info
 
-        hide = not_hidden_sql(conn)         # duplicates + excluded rides
+        hide = not_power_sql(conn)          # duplicates + excluded rides + rides marked exclude_metrics (B83)
         for r in conn.execute(f"""
             SELECT a.id, a.sport_type, substr(a.start_date_local,1,10) AS d,
                    a.moving_time, a.average_heartrate AS hr, m.np_watts AS np
@@ -633,7 +641,7 @@ def fetch_coach(analytics: dict) -> dict:
             since = (today - timedelta(days=90)).isoformat()
             rows = conn.execute("""
                 SELECT json FROM coach_feedback
-                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'long_day', 'hours_week'))
+                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'long_day', 'hours_week'))
                   AND type != 'home_location'
                 ORDER BY created""", (since,)).fetchall()
             feedback = [json.loads(r["json"]) for r in rows]
@@ -1101,6 +1109,8 @@ def generate_html(activities, status, power_curve, gear, pmc_ranges, tracks,
         "exported_at":       exported_at,
         "map_key":           env("CARTO_API_KEY", "") or "",
     }
+    with db_connect() as conn:
+        static_data["excluded"] = excluded_list(conn)    # B83
 
     html = HTML_IN.read_text(encoding="utf-8")
     # Inline the shared coach engine (the iOS app loads the same file from app/)
@@ -1230,6 +1240,13 @@ def build_app_files(activities, status, gear, pmc_ranges, tracks, coach, exporte
         for k in ("distance", "total_elevation_gain", "average_heartrate", "average_watts"):
             if a[k] is not None:
                 a[k] = round(a[k], 1)
+    for a, src in zip(acts, activities):          # B83: 'metrics' = ignored for FTP / curve / peaks; "maybe not you" hint
+        if src.get("excl"):
+            a["excl"] = src["excl"]
+        if src.get("suspect"):
+            a["suspect"] = True
+    with db_connect() as conn:
+        excluded = excluded_list(conn)
     pmc = pmc_ranges.get(365) or {}
     health = fetch_health_metrics()
     summary = {
@@ -1243,6 +1260,7 @@ def build_app_files(activities, status, gear, pmc_ranges, tracks, coach, exporte
         "health": health,
         "health_until": health[-1]["date"] if health else None,
         "vo2": vo2,
+        "excluded": excluded,
         "gear": [{k: v for k, v in g.items() if k not in ("monthly", "raw_json")} for g in gear],
     }
     dump = lambda o: json.dumps(o, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

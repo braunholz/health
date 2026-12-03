@@ -21,6 +21,15 @@ mkdir -p "$WORK/repo"
 (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard | grep -zv '^HealthDashboard/' | xargs -0 -I{} cp --parents {} "$WORK/repo/")
 cd "$WORK/repo"
 python3 scripts/synth_data.py strava.db --end "$NOW"
+# B83: one ride "not mine", one "ignore for power": Python and Worker must agree on every output
+python3 - <<'PY'
+import sqlite3, exclusions as X
+c = sqlite3.connect("strava.db")
+ids = [r[0] for r in c.execute("SELECT id FROM activities WHERE sport_type = 'Ride' AND average_watts > 0 ORDER BY start_date_local DESC LIMIT 30")]
+assert len(ids) >= 12
+X.set_mark(c, ids[3], "not_mine"); X.set_mark(c, ids[8], "exclude_metrics")
+PY
+python3 tests/test_exclusions.py
 cp strava.db "$WORK/work.db"
 
 # FTP_* are dummies only so config import succeeds; --local never opens a connection
