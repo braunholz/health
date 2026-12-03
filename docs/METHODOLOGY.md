@@ -335,9 +335,9 @@ Nothing is deleted. The hidden copies are listed in a table, and every reader sk
 
 **What it means.** Rides that are not yours (for example a virtual ride by someone else on your account) are kept out of every statistic.
 
-**Method.** The default rule hides virtual rides with an average power below 160 W. Rules are configurable by sport, power range, device, name, or date range. Exclusions are applied before duplicate detection, so a watch recording next to an excluded ride still counts. Nothing is deleted. A manual include or exclude always wins over a rule. **(160 W: a decision by the owner, may be tuned.)**
+**Method.** The default rule hides virtual rides with an average power below 160 W and a best 20-minute power below 200 W, so an indoor interval session with strong efforts stays in. Rules are configurable by sport, power range, device, name, or date range. Exclusions are applied before duplicate detection, so a watch recording next to an excluded ride still counts. Nothing is deleted. A manual include or exclude always wins over a rule. **(160 W and 200 W: a decision by the owner, may be tuned.)**
 
-**Limits.** A low-power ride by you is hidden too. Use a manual include to keep it.
+**Limits.** An easy, low-power virtual ride by you is hidden too. Use a manual include to keep it.
 
 **Validation.** `cloud/tests/strava_webhook.test.mjs` (a virtual ride below 160 W is hidden; a same-session pair is linked).
 

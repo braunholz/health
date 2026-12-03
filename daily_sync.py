@@ -270,7 +270,7 @@ def main():
 
     fetch_athlete_weight(conn, token)
 
-    # Rides that are not Christopher's (wife on Zwift: VirtualRide < 160 W) → activity_excluded.
+    # Rides that are not the athlete's (another person on the same account: VirtualRide < 160 W avg and < 200 W best 20 min) → activity_excluded.
     # Before dedupe, so a watch recording is not hidden behind an excluded ride (exclusions.py).
     try:
         from exclusions import apply as apply_exclusions

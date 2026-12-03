@@ -4,9 +4,12 @@ import { J } from '../db.js';
 import { addDays, median, pyRound } from '../util.js';
 
 export const RULES_KEY = 'exclude_rules';
-// exclusions.py seeds [{"sport": "VirtualRide", "max_avg_watts": 160}] — Christopher's household rule.
-// His migrated config carries that rule; any other athlete starts with no rules (multi-user).
+// exclusions.py seeds RULES_DEFAULT (low-power, low-peak virtual rides = another person on the same account).
+// A migrated config carries that rule; any other athlete starts with no rules (multi-user).
 export const DEFAULT_RULES = [];
+export const SEED_RULES = [{ sport: 'VirtualRide', max_avg_watts: 160, max_best20_watts: 200 }];
+// B84: the first version of the seeded rule had no peak condition and dropped the athlete's own indoor interval workouts.
+const OLD_SEED_RULES = [{ sport: 'VirtualRide', max_avg_watts: 160 }];
 
 /** Python json.dumps(obj, sort_keys=True) for plain JSON values (separators ', ' / ': ', ASCII). */
 export function pyDumps(v, sortKeys = false) {
@@ -28,7 +31,12 @@ export function getRules(db) {
     db.run('INSERT INTO config(key, value) VALUES (?, ?)', RULES_KEY, pyDumps(DEFAULT_RULES));
     return DEFAULT_RULES.map((r) => ({ ...r }));
   }
-  return JSON.parse(row.value || '[]');
+  const rules = JSON.parse(row.value || '[]');
+  if (pyDumps(rules, true) === pyDumps(OLD_SEED_RULES, true)) {      // B84: exactly the old seeded rule -> the new one
+    db.run('UPDATE config SET value = ? WHERE key = ?', pyDumps(SEED_RULES), RULES_KEY);
+    return SEED_RULES.map((r) => ({ ...r }));
+  }
+  return rules;
 }
 
 export function matches(rule, a) {
@@ -37,6 +45,11 @@ export function matches(rule, a) {
   const w = a.average_watts;
   if ('max_avg_watts' in rule && (w === null || w <= 0 || w >= rule.max_avg_watts)) return false;
   if ('min_avg_watts' in rule && (w === null || w < rule.min_avg_watts)) return false;
+  // B84: strong peaks = the athlete's own interval session. Best 20 min (power_efforts / power_mmp), else NP; no peak data at all: not decided here.
+  if ('max_best20_watts' in rule) {
+    const peak = a.best20 ?? a.np ?? null;
+    if (peak !== null && peak >= rule.max_best20_watts) return false;
+  }
   if ('device' in rule && !(a.device || '').toLowerCase().includes(String(rule.device).toLowerCase())) return false;
   if ('name_contains' in rule && !(a.name || '').toLowerCase().includes(String(rule.name_contains).toLowerCase())) return false;
   if ('before' in rule && !((a.date || '') < rule.before)) return false;
@@ -49,6 +62,7 @@ function describe(rule) {
   if ('sport' in rule) parts.push(typeof rule.sport === 'string' ? rule.sport : rule.sport.join('/'));
   if ('max_avg_watts' in rule) parts.push(`avg < ${rule.max_avg_watts} W`);
   if ('min_avg_watts' in rule) parts.push(`avg >= ${rule.min_avg_watts} W`);
+  if ('max_best20_watts' in rule) parts.push(`best 20 min < ${rule.max_best20_watts} W`);
   for (const k of ['device', 'name_contains', 'before', 'after']) if (k in rule) parts.push(`${k} ${rule[k]}`);
   return parts.join(', ') || 'all';
 }
@@ -61,7 +75,11 @@ export function evaluate(db) {
   const marks = markMap(db);
   const out = new Map();
   for (const a of db.iter(`SELECT id, sport_type, average_watts, name, substr(start_date_local, 1, 10) AS date,
-      ${J('device_name', 'activities')} AS device FROM activities`)) {
+      ${J('device_name', 'activities')} AS device,
+      COALESCE((SELECT watts FROM power_efforts WHERE activity_id = activities.id AND duration = 1200),
+               (SELECT watts FROM power_mmp WHERE activity_id = activities.id AND after_kj = 0 AND duration = 1200)) AS best20,
+      COALESCE((SELECT np_watts FROM activity_metrics WHERE activity_id = activities.id), weighted_avg_watts) AS np
+      FROM activities`)) {
     const o = over.get(a.id);
     if (o && o[0] === 'include') continue;
     if (marks.get(a.id) === 'not_mine') { out.set(a.id, ['manual: not_mine', 'manual']); continue; }   // B83: the athlete's own mark
