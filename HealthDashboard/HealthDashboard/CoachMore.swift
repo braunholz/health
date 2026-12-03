@@ -59,6 +59,12 @@ struct CoachMoreList: View {
                                         title: ftp.short ?? "FTP \(ftp.ftp) W",
                                         subtitle: ftp.shortNote ?? ftp.label.map { "\($0.capitalized) confidence" })))
         }
+        if let d = model.durability {         // B78: fatigue resistance, compact and informational (no detail sheet)
+            out.append(AnyView(rowContent(icon: .symbol("speedometer"), color: Palette.level(d.level ?? "n"),
+                                          title: "Durability", subtitle: d.text, chevron: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Durability, \(d.text)")))
+        }
         if on("trends"), showsTrendsRow, let w = model.trends?.warning {
             out.append(AnyView(sheetRow(.trends, icon: .symbol("waveform.path.ecg"), color: Palette.level("a"),
                                         title: "Recovery trends", subtitle: w.text)))
@@ -68,7 +74,7 @@ struct CoachMoreList: View {
 
     private enum Icon { case letter(String), symbol(String) }
 
-    private func rowContent(icon: Icon, color: Color, title: String, subtitle: String?) -> some View {
+    private func rowContent(icon: Icon, color: Color, title: String, subtitle: String?, chevron: Bool = true) -> some View {
         HStack(spacing: 12) {
             Group {
                 switch icon {
@@ -89,7 +95,7 @@ struct CoachMoreList: View {
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

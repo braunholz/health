@@ -141,3 +141,20 @@ export function buildPower(db, { today, envWeight = null, cap = MMP_CAP } = {}) 
     filled,
   };
 }
+
+// B78: the compact durability summary for coach.json (`durab`): one row per ride of the last DURAB_DAYS days,
+// [date, kj, best 5 min, best 20 min, best 5 min after 2000 kJ, best 20 min after 2000 kJ] (null where missing).
+// The engine (CoachEngine `_durability`) turns it into model.durability. Port: power_mmp.py coach_durability.
+export const DURAB_DAYS = 180;
+export function coachDurability(power) {
+  const today = power.generated;
+  const from = new Date(Date.parse(today + 'T12:00:00Z') - (DURAB_DAYS - 1) * 864e5).toISOString().slice(0, 10);
+  const i5 = MMP_DURS.indexOf(300), i20 = MMP_DURS.indexOf(1200), L = KJ_LEVELS.indexOf(2000);
+  const j5 = KJ_DURS.indexOf(300), j20 = KJ_DURS.indexOf(1200);
+  const v = (x) => (x == null ? null : x);
+  const rows = power.activities.filter((a) => a.date >= from && a.date <= today).map((a) => {
+    const k = a.k && a.k[L];
+    return [a.date, v(a.kj), v(a.p[i5]), v(a.p[i20]), k ? v(k[j5]) : null, k ? v(k[j20]) : null];
+  });
+  return { v: 1, days: DURAB_DAYS, rows };
+}

@@ -9,7 +9,7 @@ import { countryForPoint, decodePolylineFirst, loadCountries } from './countries
 import { mergeGroups, mergeRows, mergedRow, mergedWatts, partIds } from './merge.js';
 import { gearServices } from './gear_service.js';
 import { SLEEP_KEYS, wristTempDeviations } from './health_ingest.js';
-import { buildPower } from './power_mmp.js';
+import { buildPower, coachDurability } from './power_mmp.js';
 import { excludedList, markMap, suspectIds } from './exclusions.js';
 
 // coach.json health[] keys for the readiness (B10): column -> compact key. Keep in sync with COACH_NIGHT_KEYS in export_static.py.
@@ -560,6 +560,7 @@ export class Exporter {
     this.log.push(`${power.activities.length} rides with a power curve (${filled} computed now)`);
     const analytics = this.analytics();
     const coach = this.coach(analytics);
+    coach.durab = coachDurability(power);          // B78: durability summary for the engine (model.durability)
     const gear = this.gear();
     const tracks = this.tracks();
     const [trackCountries, centroids] = this.trackCountries();

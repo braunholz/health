@@ -60,6 +60,7 @@ enum WorkoutExporter {
                 if let k = u.kind { d["kind"] = k }
                 s["sub"] = d
             }
+            if let c = st.cad { s["cad"] = c }     // B78: cadence target in the FIT and .zwo files
             sess["struct"] = s
         }
         if let l = session.late {          // B76: late efforts of a long ride

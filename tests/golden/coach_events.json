@@ -5,7 +5,7 @@
   "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue SST 72 short",
+   "Tue SST 65 short",
    "Wed END 60 +core [easy]",
    "Thu THR 60 short [tkey]",
    "Fri REST [rest]",
@@ -50,7 +50,7 @@
    "Mon REST +core",
    "Tue THR 65",
    "Wed END 60",
-   "Thu SST 72",
+   "Thu GRV 75",
    "Fri REC 40 +core",
    "Sat LONG 240",
    "Sun END 45"
@@ -60,7 +60,8 @@
   ],
   "why": [
    "**Peak week**: race-like quality for Gravel Epic (long rides and sweet spot / threshold durability) at a steady load (about +1 fitness point).",
-   "Season: **Peak**, 3 weeks to Gravel Epic (A race, Sun 13 Dec)."
+   "Season: **Peak**, 3 weeks to Gravel Epic (A race, Sun 13 Dec).",
+   "For your 5 h gravel race: surges and late efforts build fatigue resistance. One gravel session a week, and 2 × 20 min sweet spot in the last hour of the long ride."
   ]
  },
  "A race in 8 weeks (gravel, 6 h)": {
@@ -69,9 +70,9 @@
   "phase": "Build: 8 weeks to Winter Gravel (Sun 17 Jan)",
   "days": [
    "Mon REST +core",
-   "Tue SST 72",
+   "Tue SST 97",
    "Wed END 105",
-   "Thu THR 65",
+   "Thu GRV 75",
    "Fri REC 40 +core",
    "Sat LONG 210",
    "Sun END 120"
@@ -81,7 +82,8 @@
   ],
   "why": [
    "**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +4 fitness points. Focus for Winter Gravel: long rides and sweet spot / threshold durability.",
-   "Season: **Build**, 8 weeks to Winter Gravel (A race, Sun 17 Jan)."
+   "Season: **Build**, 8 weeks to Winter Gravel (A race, Sun 17 Jan).",
+   "For your 6 h gravel race: surges and late efforts build fatigue resistance. One gravel session a week, and 3 × 15 min sweet spot in the last hour of the long ride."
   ]
  },
  "A race in 16 weeks (granfondo)": {

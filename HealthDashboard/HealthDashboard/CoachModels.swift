@@ -49,6 +49,7 @@ struct CoachModel: Decodable {
     var layout: [CoachModule]? = nil          // Coach-tab modules in display order, with visibility
     var rings: [CoachRing]? = nil             // the three hero rings
     var focusOptions: [CoachFocusOption]? = nil
+    var durability: CoachDurability? = nil    // B78 (engine v20): fatigue resistance after 2000 kJ; absent without power data
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 }
@@ -266,6 +267,7 @@ struct CoachSession: Decodable {
     var level: Double? = nil              // progression level of this workout (B76; key sessions and long rides)
     var levelText: String? = nil          // "Threshold level 4.5" (B76)
     var late: CoachLate? = nil            // long ride: efforts in the last hour (B76)
+    var cadence: String? = nil            // "55–65 rpm" when the session has a cadence target (B78)
 
     /// "Level 4.5", nil for older engines and sessions without a level
     var levelLabel: String? { level.map { String(format: "Level %.1f", $0) } }
@@ -308,6 +310,21 @@ struct CoachStruct: Decodable {
     var onS: Int? = nil                   // B76: rep and recovery in seconds when not whole minutes
     var offS: Int? = nil
     var sub: CoachStructSub? = nil        // B76: each rep as n × (a s at aP, b s at bP): 30/15s, over-unders, bursts
+    var cad: [Int]? = nil                 // B78: cadence target [low, high] rpm (low-cadence torque)
+}
+
+/// Durability (B78, coach_engine.js _durOut): best 20 / 5 min power after 2000 kJ as % of the fresh best, last 90 days.
+/// ready == false: fewer than 3 rides past 2000 kJ; `text` then gives the reason.
+struct CoachDurability: Decodable {
+    let ready: Bool
+    var window: Int? = nil
+    var rides: Int? = nil
+    var pct20After2000: Int? = nil
+    var pct5After2000: Int? = nil
+    var trend: String? = nil              // up | down | steady
+    var trendText: String? = nil
+    var level: String? = nil              // g | a | r
+    let text: String
 }
 
 struct CoachStructSub: Decodable {

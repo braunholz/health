@@ -374,6 +374,7 @@ struct DayPlanCard: View {
                 HStack(spacing: 10) {
                     if let pw = s.pw { TargetBox(symbol: "bolt.fill", title: "Power", value: pw) }
                     if let hr = s.hr { TargetBox(symbol: "heart.fill", title: "Heart rate", value: hr) }
+                    if let cad = s.cadence { TargetBox(symbol: "arrow.triangle.2.circlepath", title: "Cadence", value: cad) }   // B78
                 }
             }
             if let f = s.fuel { FuelDetail(fuel: f) }

@@ -9,6 +9,7 @@ and the power.json app file. Port of cloud/src/model/power_mmp.js (same grid, ro
 import json
 import math
 import os
+from datetime import date, timedelta
 from itertools import accumulate
 from operator import sub
 
@@ -182,3 +183,28 @@ def build_power(conn, today, env_weight=None, cap=MMP_CAP):
         out.append(o)
     return {"version": 1, "generated": today, "durations": MMP_DURS, "kj_levels": KJ_LEVELS, "kj_durations": KJ_DURS,
             "activities": out, "weight": _weights(conn, env_weight)}, filled
+
+
+# B78: the compact durability summary for coach.json (`durab`): one row per ride of the last DURAB_DAYS days,
+# [date, kj, best 5 min, best 20 min, best 5 min after 2000 kJ, best 20 min after 2000 kJ] (None where missing).
+# Port of cloud/src/model/power_mmp.js coachDurability.
+DURAB_DAYS = 180
+
+
+def coach_durability(power):
+    today = power["generated"]
+    start = (date.fromisoformat(today) - timedelta(days=DURAB_DAYS - 1)).isoformat()
+    i5, i20, L = MMP_DURS.index(300), MMP_DURS.index(1200), KJ_LEVELS.index(2000)
+    j5, j20 = KJ_DURS.index(300), KJ_DURS.index(1200)
+
+    def at(p, i):
+        return p[i] if i < len(p) else None
+
+    rows = []
+    for a in power["activities"]:
+        if not (start <= a["date"] <= today):
+            continue
+        k = a["k"][L] if a.get("k") else None
+        rows.append([a["date"], a["kj"], at(a["p"], i5), at(a["p"], i20),
+                     k[j5] if k else None, k[j20] if k else None])
+    return {"v": 1, "days": DURAB_DAYS, "rows": rows}

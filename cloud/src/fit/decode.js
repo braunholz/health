@@ -31,7 +31,8 @@ const FIELDS = {
   // duration_value is milliseconds for a time step, the step to loop back to for a repeat step (target_value = repeat count)
   workout_step: { 254: ['message_index', 1, 0], 0: ['wkt_step_name', 1, 0], 1: ['duration_type', 1, 0], 2: ['duration_value', 1, 0],
     3: ['target_type', 1, 0], 4: ['target_value', 1, 0], 5: ['custom_target_value_low', 1, 0], 6: ['custom_target_value_high', 1, 0],
-    7: ['intensity', 1, 0], 8: ['notes', 1, 0] },
+    7: ['intensity', 1, 0], 8: ['notes', 1, 0], 19: ['secondary_target_type', 1, 0], 20: ['secondary_target_value', 1, 0],
+    21: ['secondary_custom_target_value_low', 1, 0], 22: ['secondary_custom_target_value_high', 1, 0] },
   activity: { 253: ['timestamp', 1, 0], 0: ['total_timer_time', 1000, 0], 1: ['num_sessions', 1, 0], 5: ['local_timestamp', 1, 0] },
 };
 const CRC = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];

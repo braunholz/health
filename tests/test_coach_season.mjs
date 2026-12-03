@@ -141,10 +141,11 @@ t('A race: phases base → build → peak → taper → race → recovery', () =
   assert.ok(bw && bw.race.priority === 'B');
   assert.deepEqual(race.season.months.find(m => m.month === '2027-03').races.map(r => r.name), ['Gravel Epic']);
 });
-t('A race: build weeks use the race emphasis (gravel: sweet spot / threshold, longer long rides)', () => {
+t('A race: build weeks use the race emphasis (gravel: sweet spot + a gravel session (B78), longer long rides)', () => {
   const b = race.season.weeks.filter(w => w.phase === 'build' && w.weekType === 'build' && !w.races.length);
   assert.ok(b.length >= 2);
-  for (const w of b) assert.ok(w.keySessions.every(k => ['SST', 'THR'].includes(k.code)), w.monday);
+  for (const w of b) assert.ok(w.keySessions.every(k => ['SST', 'THR', 'GRV'].includes(k.code)), w.monday);
+  assert.ok(b.some(w => w.keySessions.some(k => k.code === 'GRV')), 'gravel family in the build');
   assert.ok(b.some(w => w.longRide && w.longRide.minutes >= 210));
 });
 t('a race far out: capped at 26 weeks, with a note', () => {
