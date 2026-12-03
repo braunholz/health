@@ -3379,6 +3379,9 @@ const _progOut = (P, grv) => P ? Object.fromEntries(PROG_FAMS.filter(f => f !== 
   sessions: P[f].sessions, next: P[f].next }])) : undefined;
 
 function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
+  // B85: run sessions (both mode: run codes; running mode: every slot but rest)
+  if (code !== 'REST' && (_isRunCode(code) || (c._sport === 'running' && RUN_OF[(code.match(/^(END|LONG)\d+$/) || [0, code])[1]])))
+    return _runSess(c, code, fEnd, fLong, short);
   const f = c.ftp, m = c.max_hr;
   const pw = (lo, hi) => `${Math.round(f * lo)}–${Math.round(f * hi)} W`;
   const hr = (lo, hi) => `${Math.round(m * lo)}–${Math.round(m * hi)} bpm`;
@@ -3529,7 +3532,7 @@ function _fit(c, s, cap, fEnd, fLong) {
     const sh = _sess(c, s.base, fEnd, fLong, true);
     if (sh.dur <= cap) return { ...sh, capNote: `Short version to fit your ${cap} min: same intensity, fewer reps.` };
     if (cap >= 30) {
-      const e = _sess(c, 'END'), dur = Math.floor(cap / 5) * 5;
+      const e = _sess(c, s.sport === 'run' ? 'ENDR' : 'END'), dur = Math.floor(cap / 5) * 5;
       return { ...e, dur, tss: tss(dur, e.ifv), capNote: `Only ${cap} min: too short for the ${_lc(s.name)}, so steady Z2 instead.` };
     }
     return { ..._sess(c, 'REST'), capNote: `Only ${cap} min today: rest, or use the time for core work.` };
@@ -3802,10 +3805,14 @@ function _compReact(c, today) {
 // A races are periodised (base → build → peak → taper → race → recovery), B races get a mini-taper,
 // C races are a hard training day. Every change to the plan gets a plain-language note.
 const EV_PRIO = ['A', 'B', 'C'], EV_RANK = { A: 3, B: 2, C: 1 };
-const EV_SPORTS = ['road', 'gravel', 'mtb', 'granfondo', 'tt', 'run', 'other'];
-const EV_LABEL = { road: 'road race', gravel: 'gravel race', mtb: 'MTB race', granfondo: 'gran fondo', tt: 'time trial', run: 'run', other: 'event' };
-const EV_SPEED = { road: 32, granfondo: 27, gravel: 23, mtb: 15, tt: 38, run: 10, other: 25 };       // km/h on the flat
-const EV_HOURS = { road: 3, granfondo: 4.5, gravel: 4, mtb: 2, tt: 1, run: 1, other: 2 };            // when nothing is given
+const EV_SPORTS = ['road', 'gravel', 'mtb', 'granfondo', 'tt', 'run', 'trail', 'triathlon', 'duathlon', 'other'];
+const RUN_EV = ['run', 'trail'], MULTI_EV = ['triathlon', 'duathlon'];            // B85
+// B85: standard race distances → [km, hours when no duration is given (multisport only; runs use your threshold pace)]
+const EV_DIST = { run: { '5k': [5], '10k': [10], hm: [21.1], m: [42.2] }, trail: { '5k': [5], '10k': [10], hm: [21.1], m: [42.2] },
+  triathlon: { sprint: [25.75, 1.4], olympic: [51.5, 2.6], '70.3': [113, 5.5], full: [226, 12] }, duathlon: { sprint: [27.5, 1.4], standard: [55, 2.7] } };
+const EV_LABEL = { road: 'road race', gravel: 'gravel race', mtb: 'MTB race', granfondo: 'gran fondo', tt: 'time trial', run: 'run', trail: 'trail run', triathlon: 'triathlon', duathlon: 'duathlon', other: 'event' };
+const EV_SPEED = { road: 32, granfondo: 27, gravel: 23, mtb: 15, tt: 38, run: 10, trail: 8, triathlon: 22, duathlon: 24, other: 25 };       // km/h on the flat
+const EV_HOURS = { road: 3, granfondo: 4.5, gravel: 4, mtb: 2, tt: 1, run: 1, trail: 2, triathlon: 3, duathlon: 2, other: 2 };            // when nothing is given
 // Race-specific emphasis: key sessions in build and peak, the sharpening session of race week, long-ride focus.
 const EV_EMPH = {
   gravel:    { build: ['SST', 'THR'], peak: ['THR', 'SST'], tkey: 'THR', long: true, text: 'long rides and sweet spot / threshold durability' },
@@ -3814,12 +3821,17 @@ const EV_EMPH = {
   road:      { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'VO2', long: false, text: 'threshold and VO2max' },
   tt:        { build: ['THR', 'SST'], peak: ['THR', 'VO2'], tkey: 'THR', long: false, text: 'sustained threshold power' },
   run:       { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'THR', long: false, text: 'threshold and VO2max, by heart rate' },
+  trail:     { build: ['SST', 'AN'], peak: ['THR', 'AN'], tkey: 'THR', long: true, text: 'long runs, tempo and hills' },              // B85
+  triathlon: { build: ['THR', 'SST'], peak: ['THR', 'VO2'], tkey: 'THR', long: true, text: 'threshold on the bike and the run, long sessions and bricks' },
+  duathlon:  { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'THR', long: false, text: 'threshold and VO2max, and bricks' },
   other:     { build: null, peak: null, tkey: 'THR', long: false, text: 'a balanced mix' },
 };
 // B76: a short road or MTB race (up to 1 h 30, crit-like) asks for short, punchy efforts: in peak weeks the
 // anaerobic session takes the threshold slot. Everything else keeps EV_EMPH.
-function _emph(e) {
+function _emph(e, sport) {
   const E = EV_EMPH[e.sport];
+  // B85: a half marathon or longer asks for tempo, threshold and the long run
+  if (sport && sport !== 'cycling' && e.sport === 'run' && e.hours >= 1.5) return { ...E, build: ['SST', 'THR'], peak: ['THR', 'SST'], long: true, text: 'tempo, threshold and the long run' };
   return E && (e.sport === 'road' || e.sport === 'mtb') && e.hours <= 1.5 ? { ...E, peak: ['VO2', 'AN'], text: 'VO2max and short, punchy efforts' } : E;
 }
 const _DNL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -3842,21 +3854,31 @@ function _events(c) {
     });
   return Object.values(by).map(({ f, prio }) => {
     const sport = EV_SPORTS.includes(f.sport) ? f.sport : 'other';
-    const km = _num(f.distance_km, 0, 2000), elev = _num(f.elevation_m, 0, 20000);
+    // B85: standard distances (run, trail: 5k / 10k / half / marathon; triathlon: sprint / olympic / 70.3 / full; duathlon)
+    const rd = (EV_DIST[sport] || {})[f.race_distance] ? f.race_distance : null;
+    const km = _num(f.distance_km, 0, 2000) || (rd ? EV_DIST[sport][rd][0] : null), elev = _num(f.elevation_m, 0, 20000);
     let hours = _num(f.duration_h, 0, 48), est = false;
     if (hours == null) {
       est = true;
-      hours = km ? km / EV_SPEED[sport] + (elev || 0) / 1000 * (sport === 'run' ? 0.6 : 0.5) : EV_HOURS[sport];
+      const T = c._rt && c._rt.pace;
+      hours = rd && MULTI_EV.includes(sport) ? EV_DIST[sport][rd][1]
+            : km && T && RUN_EV.includes(sport) ? 3600 * Math.pow(km * T / 3600, 1.06) / 3600 + (elev || 0) / 1000 * 0.6     // Riegel from your threshold pace
+            : km ? km / EV_SPEED[sport] + (elev || 0) / 1000 * (RUN_EV.includes(sport) ? 0.6 : 0.5) : EV_HOURS[sport];
     }
     hours = Math.max(0.25, Math.min(48, hours));
     const ifv = _evIF(sport, hours);
     return { id: String(f.id), date: f.date, name: String(f.name || '').trim().slice(0, 80) || `${prio} ${EV_LABEL[sport]}`,
              prio, sport, hours: +hours.toFixed(2), est, km, elev, ifv, tss: Math.round(hours * ifv * ifv * 100),
-             notes: f.notes ? String(f.notes).slice(0, 500) : null };
+             notes: f.notes ? String(f.notes).slice(0, 500) : null, ...(rd ? { raceDistance: rd } : {}) };
   }).sort((a, b) => a.date.localeCompare(b.date) || EV_RANK[b.prio] - EV_RANK[a.prio]);
 }
 // Taper length for an A race: longer events need more freshness (7–10 days).
-function _taperDays(e) { return e.hours >= 4 ? 10 : e.hours >= 2 ? 8 : 7; }
+// B85: runs taper by distance (marathon 14 days, half 10, shorter 7), a full or 70.3 triathlon like a long ride.
+function _taperDays(e) {
+  if (RUN_EV.includes(e.sport)) return e.raceDistance === 'm' || e.hours >= 3 ? 14 : e.raceDistance === 'hm' || e.hours >= 1.4 ? 10 : 7;
+  if (e.sport === 'triathlon' && e.hours >= 8) return 14;
+  return e.hours >= 4 ? 10 : e.hours >= 2 ? 8 : 7;
+}
 // Easy days after a race, scaled by the expected race load against your fitness (CTL).
 function _recDays(e, ctl) {
   const r = e.tss / Math.max(20, ctl || 0);
@@ -3897,7 +3919,7 @@ function _phase(EV, today, ctl) {
 }
 // Fuelling for race day: carbs per hour by duration and intensity (runs tolerate a little less).
 function _fuel(e) {
-  const h = e.hours, run = e.sport === 'run';
+  const h = e.hours, run = RUN_EV.includes(e.sport);
   let t;
   if (h < 1) t = 'Under an hour: no food needed during the race; a few sips of sports drink (or a carb mouth rinse) are enough. A normal carb-rich meal 2–3 h before.';
   else if (h < 2) t = `${run ? '30–45' : '30–60'} g carbs per hour (sports drink plus a gel), starting in the first 20 minutes. Breakfast with 1–2 g carbs per kg body weight 2–3 h before.`;
@@ -3931,7 +3953,7 @@ function _sessFuel(c, s, wx) {
   const min = Math.round(s.dur || 0);
   if (!min || s.code === 'REST' || s.base === 'REST') return null;
   const ifv = s.ifv || 0.6, hard = ifv >= 0.80, race = !!s.race && !s.easy, aRace = race && s.prio === 'A';
-  const run = s.sport === 'run', hours = min / 60, ph = c._phase || null;
+  const run = s.sport === 'run' || RUN_EV.includes(s.sport), hours = min / 60, ph = c._phase || null;
   const b = _carbBand(min, ifv, run, race);
   const goal = aRace ? 'hi' : (!race && ph && ph.key === 'base') ? 'lo' : 'mid';
   const carbs = !b ? 0 : Math.round((goal === 'hi' ? b.hi : goal === 'lo' ? b.lo : (b.lo + b.hi) / 2) / 5) * 5;
@@ -4157,7 +4179,7 @@ function _tmpl(T, L) {
   for (let i = 0; i < 7; i++) if (!out[i]) out[i] = rest.shift() || 'REST';
   return out;
 }
-const _KEYC = ['VO2', 'THR', 'SST', 'AN', 'GRV'];
+const _KEYC = ['VO2', 'THR', 'SST', 'AN', 'GRV', 'RVO2', 'RTHR', 'RTMP', 'RHIL'];   // B85: run keys (both mode codes)
 // ── Training style and recovery rhythm (B80, B81) ─────────────────────────────
 // Style (setting 'style'): which key sessions a normal week gets. balanced (default, unchanged): VO2max + threshold,
 // threshold first after a lot of Z4+; polarised (about 80/20): VO2max + threshold, endurance strictly Z1–Z2, no sweet
@@ -4209,8 +4231,8 @@ function _dist(c, fin, firstPlan, doneTrain, style) {
     if (s.race) mid = s.dur;
     else if (s.key && s.struct) {
       const w = Math.min(s.dur, s.struct.reps * (s.struct.onS != null ? s.struct.onS / 60 : s.struct.on));
-      if (s.base === 'SST' || (s.base === 'GRV' && !/^Z5/.test(s.zone || ''))) mid = w; else hi = w;
-    } else if (s.base === 'OPEN') hi = 3;
+      if (s.base === 'SST' || s.base === 'RTMP' || (s.base === 'GRV' && !/^Z5/.test(s.zone || ''))) mid = w; else hi = w;
+    } else if (s.base === 'OPEN' || s.base === 'OPENR') hi = 3;
     else if (s.base === 'PRE') hi = 4;
     if (s.late) mid += s.late.reps * s.late.on;
     m[0] += Math.max(0, s.dur - hi - mid); m[1] += mid; m[2] += hi;
@@ -4361,7 +4383,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const reentryOn = !!reentry && (type === 'build' || type === 'peak');
   if (reentryOn) type = 'maintain';
   const blockedN = days.filter(d => FB.blocked(d)).length;
-  const emph = wp ? _emph(wp.ev) : null;
+  const emph = wp ? _emph(wp.ev, c._sport) : null;
   const dayName = d => _DNL[new Date(d + 'T12:00:00').getDay()];
   const evDay = d => (d >= mon && d <= days[6]) ? dayName(d) : (d < mon && d >= _addDays(mon, -7)) ? `last ${dayName(d)}`
                    : (d > days[6] && d <= _addDays(days[6], 7)) ? `next ${dayName(d)}` : _fmtDay(d);
@@ -4472,7 +4494,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // Gravel and durability (B78): an A race on gravel, or any event of 4 h or more, puts one gravel session in the second
   // key slot of build and peak weeks, and the long ride gets late efforts scaled to the race length. With weak fatigue
   // resistance (durability a / r) the gravel slot comes first and takes the 30/30 surges.
-  const grvEv = wp && ['build', 'peak'].includes(wp.key) && !['run', 'tt'].includes(wp.ev.sport) && (wp.ev.sport === 'gravel' || wp.ev.hours >= 4) ? wp.ev : null;
+  const grvEv = wp && ['build', 'peak'].includes(wp.key) && !['run', 'tt', 'trail', 'triathlon', 'duathlon'].includes(wp.ev.sport) && (wp.ev.sport === 'gravel' || wp.ev.hours >= 4) ? wp.ev : null;
   const DU = c._durab && c._durab.ready ? c._durab : null;
   c._grvOn = !!(grvEv && evKeys && !reentryOn && keys.length);
   c._grvPref = null; c._lateRace = null;
@@ -5173,7 +5195,7 @@ function _evOut({ e, m }) {
            tss: e.tss, daysTo: d, weeksTo: d >= 0 ? Math.ceil(d / 7) : null, past: d < 0,
            taperDays: e.prio === 'A' ? _taperDays(e) : e.prio === 'B' && m.mode === 'normal' ? _miniTaper(e) : 0,
            recoveryDays: m.mode === 'easy' ? 0 : m.mode === 'taper' ? 1 : _recDays(e, ctl),
-           mode: m.mode, conflictWith: m.a ? m.a.name : null, fuel: _fuel(e) };
+           mode: m.mode, conflictWith: m.a ? m.a.name : null, fuel: _fuel(e), raceDistance: e.raceDistance || undefined };
 }
 
 // ── Short copy for the first screen (UX 2) ────────────────────────────────────
@@ -5371,6 +5393,287 @@ function _weekChipsRaw(w) {
     if (w.monotony != null) { if (w.monotony > 2) add('mono', 'r', 'Days too similar'); else if (w.monotony > 1.5) add('mono', 'a', 'Little hard-easy contrast'); }
   }
   return k;
+}
+
+// ── Running and sport mode (B85, B17) ─────────────────────────────────────────
+// Setting 'sport': cycling (default: the plan as before), running (run-only weeks) or both (bike + run in one
+// combined weekly load budget). Everything sport-specific is kept per family (SPORT_FAMS: thresholds, zones, load,
+// session library, progression ladders), so a swim family can be added next to bike and run later.
+// Run threshold pace (s/km): the setting 'runpace' > Strava best efforts of the last 180 days (coach.json runBest,
+//   [date, '5k'|'10k'|'hm'|'m', seconds]) converted to the pace you could hold for about 60 min (Riegel, exponent 1.06;
+//   the fastest one counts) > an estimate from your runs with heart rate (pace on the flat × heart-rate intensity
+//   against run LTHR, median of the 3 fastest) > none (targets by heart rate and feel only).
+// Run LTHR: the highest average heart rate of a 20–75 min run in the last 90 days when it reaches 98 % of the bike LTHR
+//   (at most bike LTHR + 12 and 97 % of max HR); otherwise bike LTHR + 5 (runners use more muscle, HR runs higher).
+// Run load: rTSS = hours × IF² × 100 with IF = threshold pace / graded pace (normalised graded pace a.ngp when the
+//   activity has it, else average pace with 0.5 km added per 100 m climbed); trail runs and runs without distance use
+//   hrTSS from run LTHR. In running and both mode these replace the export's bike-based numbers for runs (and the load
+//   series moves by the difference); cycling mode keeps its numbers and only reports the run family next to it.
+const SPORT_FAMS = ['bike', 'run'];                             // swim: a third family later
+const SPORT_LABEL = { cycling: 'Cycling', running: 'Running', both: 'Bike and run' };
+const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
+const _isRun = a => RUN_TYPES.includes(a.sport_type);
+const RUN_KM = { '5k': 5, '10k': 10, hm: 21.0975, m: 42.195 };
+const _riegel60 = (km, s) => 3600 / (km * Math.pow(3600 / s, 1 / 1.06));        // s/km you could hold for 60 min
+const _paceTxt = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const RUN_PACE_SRC = { override: 'set manually', 'best-efforts': 'from your best efforts', 'hr-estimate': 'estimated from heart rate' };
+const RUN_LTHR_SRC = { runs: 'from your hardest runs', 'from-bike': 'bike threshold HR + 5' };
+function _runThr(c, today, P) {
+  const bikeL = P.L || _lthr(c), mx = c.max_hr || 190, rest = c.rest_hr || 50;
+  const runs = (c.activities || []).filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= _addDays(today, -90) && a.date <= today);
+  const top = runs.filter(a => a.hr && a.mt >= 1200 && a.mt <= 4500).map(a => a.hr).sort((x, y) => y - x)[0];
+  const [lthr, lthrMethod] = top && top >= bikeL * 0.98 ? [Math.round(Math.min(top, bikeL + 12, mx * 0.97)), 'runs']
+                                                        : [Math.round(Math.min(bikeL + 5, mx * 0.95)), 'from-bike'];
+  let pace = null, method = null, confidence = null, source = null;
+  if (P.runPace) [pace, method, confidence] = [P.runPace, 'override', 'high'];
+  else {
+    const rb = (c.runBest || []).filter(r => Array.isArray(r) && RUN_KM[r[1]] && r[2] > 0 && r[0] >= _addDays(today, -180) && r[0] <= today)
+      .map(r => ({ date: r[0], dist: r[1], seconds: r[2], p: _riegel60(RUN_KM[r[1]], r[2]) })).sort((x, y) => x.p - y.p);
+    if (rb.length) {
+      const b = rb[0];
+      [pace, method, confidence] = [Math.round(b.p), 'best-efforts', b.date >= _addDays(today, -60) ? 'high' : 'medium'];
+      source = { date: b.date, dist: b.dist, seconds: b.seconds, time: _fmtH(b.seconds) };
+    } else {
+      const est = runs.filter(a => a.hr && a.dist >= 3 && a.mt >= 900 && a.sport_type !== 'TrailRun').map(a => {
+        const f = (a.hr - rest) / Math.max(1, lthr - rest);
+        return f >= 0.7 && f <= 1.05 ? a.mt / (a.dist + 0.005 * (a.elev || 0)) * f : null;
+      }).filter(x => x).sort((x, y) => x - y);
+      if (est.length) [pace, method, confidence] = [Math.round(_median(est.slice(0, 3))), 'hr-estimate', 'low'];
+    }
+  }
+  if (pace != null) pace = Math.max(150, Math.min(600, pace));
+  return { pace, method, confidence, source, lthr, lthrMethod, rest };
+}
+// rTSS (pace) or hrTSS (heart rate) of one run; null when neither works (the export's number stays)
+function _runTss(a, RT) {
+  const h = (a.mt || 0) / 3600;
+  if (!h) return null;
+  if (RT.pace && a.sport_type !== 'TrailRun' && (a.ngp > 0 || a.dist >= 1)) {
+    const p = a.ngp > 0 ? a.ngp : a.mt / (a.dist + 0.005 * (a.elev || 0));
+    const IF = Math.max(0.3, Math.min(1.3, RT.pace / p));
+    return { tss: +(h * IF * IF * 100).toFixed(1), if: +IF.toFixed(3), method: 'pace' };
+  }
+  if (a.hr) {
+    const IF = Math.max(0, Math.min(1.2, (a.hr - RT.rest) / Math.max(1, RT.lthr - RT.rest)));
+    return { tss: +(h * IF * IF * 100).toFixed(1), if: +IF.toFixed(3), method: 'hr' };
+  }
+  return null;
+}
+// Once per coach object, before anything else of the model: the sport, the run thresholds and (running / both) the run
+// load in place of the export's numbers. Copies of c (compliance re-runs, season weeks) carry the result.
+function _sportPrep(c, today) {
+  const P = _prefs(c);
+  c._sport = P.sport;
+  c._rt = _runThr(c, today, P);
+  if (c._sport === 'cycling' || c._sportDone || !c.activities || !c.series || !c.series.length) return;
+  const delta = {};
+  c.activities = c.activities.map(a => {
+    if (!_isRun(a)) return a;
+    const r = _runTss(a, c._rt);
+    if (!r) return a;
+    delta[a.date] = (delta[a.date] || 0) + r.tss - (a.tss || 0);
+    return { ...a, tss0: a.tss, tss: r.tss, if: r.if, method: r.method === 'pace' ? 'pace' : 'hr' };
+  });
+  const kC = 1 - Math.exp(-1 / 42), kA = 1 - Math.exp(-1 / 7);
+  let dc = 0, da = 0;
+  c.series = c.series.map(x => {
+    const t = delta[x.date] || 0;
+    dc += kC * (t - dc); da += kA * (t - da);
+    return t || dc || da ? { ...x, tss: +(x.tss + t).toFixed(1), train: +((x.train || 0) + t).toFixed(1), ctl: +(x.ctl + dc).toFixed(2), atl: +(x.atl + da).toFixed(2) } : x;
+  });
+  c._sportDone = true;
+}
+// Per-family load (model.load): EWMA fitness / fatigue per sport from the activities, seeded at the window start with
+// the combined fitness split by each sport's share of the first 28 days; combined = the plan's series.
+function _sportLoad(c, S, acts) {
+  const w0 = c.window_start, seed = S.byDate[_addDays(w0, -1)] || S.s[0];
+  const fam = a => _isRun(a) ? 'run' : _isBike(a) ? 'bike' : null;
+  const tssOf = a => fam(a) === 'run' && c._sport === 'cycling' ? ((_runTss(a, c._rt) || {}).tss ?? a.tss) : a.tss;
+  const day = { bike: {}, run: {} }, first = { bike: 0, run: 0, all: 0 };
+  acts.forEach(a => {
+    const f = fam(a), t = tssOf(a) || 0;
+    if (a.date < w0 || a.date > S.today) return;
+    if (a.date < _addDays(w0, 28)) { first.all += t; if (f) first[f] += t; }
+    if (f) day[f][a.date] = (day[f][a.date] || 0) + t;
+  });
+  const kC = 1 - Math.exp(-1 / 42), kA = 1 - Math.exp(-1 / 7), mon = _mondayOf(S.today);
+  const out = {};
+  const now = S.byDate[S.today];
+  out.combined = { ctl: +now.ctl.toFixed(1), atl: +now.atl.toFixed(1), tsb: +(now.ctl - now.atl).toFixed(1) };
+  for (const f of SPORT_FAMS) {
+    const sh = first.all > 0 ? first[f] / first.all : 0;
+    let ctl = seed.ctl * sh, atl = seed.atl * sh, ctl7 = null;
+    for (let d = w0; d <= S.today; d = _addDays(d, 1)) {
+      const t = day[f][d] || 0;
+      ctl += kC * (t - ctl); atl += kA * (t - atl);
+      if (d === _addDays(S.today, -7)) ctl7 = ctl;
+    }
+    const mins = from => acts.filter(a => fam(a) === f && a.kind !== 'commute' && a.date >= from && a.date <= _addDays(from, 6)).reduce((x, a) => x + (a.mt || 0) / 60, 0);
+    const prev = [1, 2, 3, 4].map(k => mins(_addDays(mon, -7 * k)));
+    out[f] = { ctl: +ctl.toFixed(1), atl: +atl.toFixed(1), tsb: +(ctl - atl).toFixed(1), ramp7: ctl7 != null ? +(ctl - ctl7).toFixed(1) : null,
+               weekMin: Math.round(mins(mon)), avgWeekMin: Math.round(prev.reduce((x, v) => x + v, 0) / 4), lastWeekMin: Math.round(prev[0]) };
+  }
+  return out;
+}
+// Pace zones (fractions of threshold speed; pace = threshold pace / fraction) and run HR zones (% of run LTHR)
+const RUN_PACE_Z = [['Z1', 'Recovery', null, 0.78], ['Z2', 'Easy', 0.78, 0.88], ['Z3', 'Tempo', 0.88, 0.95], ['Z4', 'Threshold', 0.95, 1.01],
+                    ['Z5', 'VO2max', 1.01, 1.11], ['Z6', 'Speed', 1.11, null]];
+const RUN_HR_Z = [['Z1', null, 0.85], ['Z2', 0.85, 0.89], ['Z3', 0.90, 0.94], ['Z4', 0.95, 1.00], ['Z5', 1.00, null]];
+function _runZones(RT) {
+  const T = RT.pace, L = RT.lthr, b = x => Math.round(L * x);
+  return {
+    pace: T ? RUN_PACE_Z.map(([z, label, lo, hi]) => [z, lo == null ? `≥ ${_paceTxt(T / hi)} /km` : hi == null ? `≤ ${_paceTxt(T / lo)} /km` : `${_paceTxt(T / hi)}–${_paceTxt(T / lo)} /km`, label]) : [],
+    hr: RUN_HR_Z.map(([z, lo, hi]) => [z, lo == null ? `< ${b(hi)}` : hi == null ? `> ${b(lo)}` : `${b(lo)}–${b(hi)}`]),
+  };
+}
+// Run session library with progression ladders (the B76 framework): steps { lv, reps, onS | m (metres a rep), offS,
+// p / lo / hi (fractions of threshold speed), sub? }. Distance reps take their time from your threshold pace.
+const _RS = (lv, reps, on, off, p, lo, hi, x) => ({ lv, reps, onS: Math.round(on * 60), offS: Math.round(off * 60), p, lo, hi, ...(x || {}) });
+const _RV = (lv, reps, m, off) => _RS(lv, reps, m / 250, off, 1.06, 1.03, 1.10, { m });       // nominal 4:10 /km when there is no pace
+const _RT = (lv, reps, on, off) => _RS(lv, reps, on, off, 0.99, 0.97, 1.01);
+const _RP = (lv, reps, on, off) => _RS(lv, reps, on, off, 0.91, 0.88, 0.94);
+const _RH = (lv, reps, on, off) => _RS(lv, reps, on, off, null, null, null, { hill: true });
+const RUN_LADDER = {
+  RVO2: [_RS(1, 2, 8, 3, 1.10, 1.06, 1.14, { sub: { n: 8, aS: 30, aP: 1.10, bS: 30, bP: 0.70, kind: '3030' } }), _RV(2, 5, 800, 2), _RV(3, 6, 800, 2),
+         _RV(4, 4, 1000, 2.5), _RV(5, 5, 1000, 2.5), _RV(6, 4, 1200, 3), _RV(7, 6, 1000, 2.5), _RV(8.5, 5, 1200, 3), _RV(10, 6, 1200, 3)],
+  RTHR: [_RT(1, 3, 8, 2), _RT(2, 3, 10, 2), _RT(3, 4, 8, 2), _RT(4, 4, 10, 2), _RT(5, 3, 12, 2), _RT(6, 2, 15, 3), _RT(8, 2, 18, 3), _RT(10, 2, 20, 3)],
+  RTMP: [_RP(1, 1, 20, 0), _RP(2, 1, 25, 0), _RP(3, 1, 30, 0), _RP(4, 1, 35, 0), _RP(5, 2, 20, 3), _RP(6, 1, 40, 0), _RP(8, 1, 45, 0), _RP(10, 2, 25, 3)],
+  RHIL: [_RH(1, 6, 1, 2), _RH(2, 8, 1, 2), _RH(3, 6, 1.5, 2.5), _RH(4, 8, 1.5, 2.5), _RH(5, 6, 2, 3), _RH(6, 8, 2, 3), _RH(8, 6, 3, 4), _RH(10, 8, 3, 4)],
+  RLONG: [[1, 60], [2, 70], [3, 80], [4, 90], [5, 90, 10, 'fast'], [6, 100], [7, 105, 15, 'progression'], [8, 120], [9, 120, 20, 'fast'], [10, 135, 20, 'fast']]
+    .map(([lv, dur, min, kind]) => ({ lv, dur, ...(min ? { late: { min, kind, p: 0.91, lo: 0.88, hi: 0.94 } } : {}) })),
+};
+const RUN_FAMS = ['RVO2', 'RTHR', 'RTMP', 'RHIL', 'RLONG'];
+const RUN_FAM_NAME = { RVO2: 'VO2max', RTHR: 'Threshold', RTMP: 'Tempo', RHIL: 'Hills', RLONG: 'Long run' };
+const RUN_KEYC = ['RVO2', 'RTHR', 'RTMP', 'RHIL'];
+// running mode: the plan's bike codes become run sessions; both mode uses the run codes themselves
+const RUN_OF = { END: 'ENDR', LONG: 'LONGR', REC: 'RECR', OPEN: 'OPENR', PRE: 'PRER', VO2: 'RVO2', THR: 'RTHR', SST: 'RTMP', AN: 'RHIL', GRV: 'RHIL' };
+const _isRunCode = code => /^(ENDR|LONGR|RECR|OPENR|PRER|RVO2|RTHR|RTMP|RHIL)\d*$/.test(code);
+function _runIdx(fam, level, maxDur) {
+  let i = 0;
+  RUN_LADDER[fam].forEach((s, j) => { if (s.lv <= level + 1e-9 && (maxDur == null || s.dur == null || s.dur <= maxDur)) i = j; });
+  return i;
+}
+const _runLabel = (fam, s) => fam === 'RLONG' ? _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.min} min ${s.late.kind === 'fast' ? 'fast finish' : 'progression'}` : '')
+  : s.sub ? `${s.reps} × ${s.sub.n} × 30/30 s` : s.m ? `${s.reps} × ${s.m} m` : s.reps > 1 ? `${s.reps} × ${_secTxt(s.onS)}` : _secTxt(s.onS);
+// Level per run family: a start from run fitness (CTL), half a level per hard run of the last 56 days (at most +3), and the
+// long run from the longest run of those weeks. Simple on purpose: compliance scoring of runs comes later.
+function _runProg(c, acts, today, runCtl) {
+  const runs = acts.filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= _addDays(today, -56) && a.date < today);
+  const L = c._rt.lthr, hard = runs.filter(a => a.hr && a.mt >= 1200 && a.hr >= 0.9 * L).length;
+  const base = _progDefault(runCtl || 0), lv = Math.min(10, base + Math.min(3, hard * 0.5));
+  const longest = runs.reduce((x, a) => Math.max(x, (a.mt || 0) / 60), 0);
+  let ll = 1; RUN_LADDER.RLONG.forEach(s => { if (!s.late && s.dur <= longest + 10) ll = s.lv; });
+  return { RVO2: lv, RTHR: lv, RTMP: lv, RHIL: lv, RLONG: Math.min(10, Math.max(ll, base)) };
+}
+function _runSess(c, code, fEnd = 1, fLong = 1, short = false) {
+  const mm = code.match(/^(ENDR|LONGR|RECR|END|LONG)(\d+)$/), raw = mm ? mm[1] : code, n0 = mm ? +mm[2] : 0;
+  const bikeCode = !_isRunCode(code);
+  const base = bikeCode ? RUN_OF[raw] : raw;
+  const n = bikeCode && n0 ? Math.round(n0 * 0.6 / 5) * 5 : n0;      // a bike slot's minutes as run minutes
+  const RT = c._rt || { pace: null, lthr: _lthr(c) + 5 }, T = RT.pace, L = RT.lthr;
+  const b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
+  const pr = (lo, hi) => T ? `${_paceTxt(T / hi)}–${_paceTxt(T / lo)} /km` : null;
+  const tgt = (lo, hi, hlo, hhi) => ({ pace: T && lo ? { lo: Math.round(T / hi), hi: Math.round(T / lo) } : null, hr: hlo || hhi ? { lo: hlo ? b(hlo) : null, hi: hhi ? b(hhi) : null } : null });
+  const lvOf = fam => Math.max(1, c._lvlRun && c._lvlRun[fam] != null ? c._lvlRun[fam] : 2);
+  const ks = fam => { const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)); return { ...RUN_LADDER[fam][i], wu: short ? 10 : 15, cd: short ? 5 : 10 }; };
+  const on = k => k.m && T ? Math.round(k.m / 1000 * T / k.p) : k.onS;            // distance reps: time at the target pace
+  const kdur = k => Math.round(k.wu + k.reps * (on(k) + k.offS) / 60 + k.cd);
+  const at = k => k.hill ? 'hard uphill (RPE 8)' : T ? `at ${pr(k.lo, k.hi)}` : `at ${k.p >= 1.02 ? `${b(1.0)}+ bpm by the end of each rep (RPE 8–9)` : k.p >= 0.96 ? `${hb(0.95, 1.00)} (RPE 7)` : `${hb(0.90, 0.94)} (RPE 6)`}`;
+  const what = k => k.sub ? `${k.reps} sets of ${k.sub.n} × (30 s fast, 30 s jog)${T ? ` (fast = ${pr(k.lo, k.hi)})` : ''} with ${_secTxt(k.offS)} jog between sets`
+    : k.hill ? `${k.reps} × ${_secTxt(k.onS)} ${at(k)} on a steady hill, jog back down (${_secTxt(k.offS)})`
+    : k.reps === 1 ? `${_secTxt(k.onS)} continuous ${at(k)}`
+    : `${k.reps} × ${k.m ? `${k.m} m` : _secTxt(k.onS)} ${at(k)} with ${_secTxt(k.offS)} jog`;
+  const kdesc = (k, tail) => `${k.wu} min easy jog with 4 strides, ${what(k)}, ${k.cd} min easy jog.${tail ? ' ' + tail : ''}`;
+  const kst = k => ({ wu: k.wu, reps: k.reps, on: Math.max(1, Math.round(on(k) / 60)), off: Math.round(k.offS / 60), onS: on(k), offS: k.offS, cd: k.cd,
+                      p: k.p, lo: k.lo, hi: k.hi, ...(k.m ? { m: k.m } : {}), ...(k.hill ? { hill: true } : {}), ...(k.sub ? { sub: { ...k.sub } } : {}),
+                      tp: T || null, lthr: L, sport: 'run' });
+  const K = fam => ks(fam);
+  const lib = {
+    RECR: () => ({ name: 'Recovery run', zone: 'Z1', zi: 0, dur: Math.max(20, Math.min(35, n || 30)), ifv: 0.65,
+                   pace: T ? `≥ ${_paceTxt(T / 0.78)} /km` : null, hr: `< ${b(0.85)} bpm`, targets: tgt(0.70, 0.78, null, 0.85),
+                   desc: 'Very easy jog (RPE 1–2), walk breaks are fine. Optional: skip it if your legs are sore.' }),
+    ENDR: () => ({ name: 'Easy run', zone: 'Z2', zi: 1, dur: Math.min(75, Math.max(25, Math.round((n || 40) * fEnd / 5) * 5)), ifv: 0.74,
+                   pace: pr(0.78, 0.88), hr: hb(0.85, 0.89), targets: tgt(0.78, 0.88, 0.85, 0.89),
+                   desc: `Easy, conversational pace (RPE 3–4). Keep heart rate below ${b(0.89)} bpm; slow down on hills instead of pushing.` }),
+    OPENR: () => ({ name: 'Easy run + strides', zone: 'Z2 · Z6', zi: 1, dur: 40, ifv: 0.74, pace: pr(0.78, 0.88), hr: hb(0.85, 0.89), targets: tgt(0.78, 0.88, 0.85, 0.89),
+                    desc: '30–35 min easy, then 6 × 20 s strides (quick and relaxed, not a sprint) with 60 s walk or jog between. Good form, quick feet.' }),
+    PRER: () => ({ name: 'Pre-race shakeout', zone: 'Z2 · Z5', zi: 1, dur: 25, ifv: 0.72, pace: pr(0.78, 0.88), hr: hb(0.85, 0.89), targets: tgt(0.78, 0.88, 0.85, 0.89),
+                   desc: '15–20 min very easy with 4 × 20 s strides at race pace, 60 s jog between. Legs should feel light, not tired.' }),
+    LONGR: () => {
+      const dur = Math.min(150, Math.max(45, Math.round(RUN_LADDER.RLONG[_runIdx('RLONG', lvOf('RLONG'))].dur * fLong / 5) * 5));
+      const st = RUN_LADDER.RLONG[_runIdx('RLONG', lvOf('RLONG'), dur + 10)];
+      const o = { name: 'Long run', zone: 'Z2', zi: 1, dur, ifv: 0.75, pace: pr(0.78, 0.88), hr: hb(0.85, 0.89), targets: tgt(0.78, 0.88, 0.85, 0.89),
+                  level: st.lv, levelText: `Long run level ${_progLvTxt(st.lv)}`,
+                  desc: `Steady and easy (RPE 3–4), heart rate below ${b(0.89)} bpm. Take water; beyond 90 min, 30–60 g carbs per hour.` };
+      if (st.late && !c._noLateRun) {
+        o.late = { reps: 1, on: st.late.min, off: 0, p: st.late.p, lo: st.late.lo, hi: st.late.hi, kind: st.late.kind };
+        const rng = T ? pr(st.late.lo, st.late.hi) : hb(0.90, 0.94);
+        o.desc += st.late.kind === 'fast' ? ` Fast finish: the last ${st.late.min} min at ${rng}.` : ` Progression: build over the last ${st.late.min} min up to ${rng}.`;
+        o.name = st.late.kind === 'fast' ? 'Long run, fast finish' : 'Progression long run';
+      }
+      return o;
+    },
+    RVO2: () => { const k = K('RVO2'); return { name: k.sub ? '30/30 run intervals' : 'VO2max repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.86,
+      pace: pr(k.lo, k.hi), hr: `> ${L} bpm late in each rep`, targets: tgt(k.lo, k.hi, 1.0, null), struct: kst(k), lv: k.lv,
+      desc: kdesc(k, 'Last rep as fast as the first; on a track or a flat loop.') }; },
+    RTHR: () => { const k = K('RTHR'); return { name: 'Cruise intervals', zone: 'Z4', zi: 3, dur: kdur(k), ifv: 0.88,
+      pace: pr(k.lo, k.hi), hr: hb(0.95, 1.00), targets: tgt(k.lo, k.hi, 0.95, 1.00), struct: kst(k), lv: k.lv,
+      desc: kdesc(k, 'Comfortably hard: you could hold it for about an hour. Even pace, relaxed shoulders.') }; },
+    RTMP: () => { const k = K('RTMP'); return { name: 'Tempo run', zone: 'Z3', zi: 2, dur: kdur(k), ifv: 0.85,
+      pace: pr(k.lo, k.hi), hr: hb(0.90, 0.94), targets: tgt(k.lo, k.hi, 0.90, 0.94), struct: kst(k), lv: k.lv,
+      desc: kdesc(k, 'Steady and controlled (RPE 6), a pace you could race for about two hours.') }; },
+    RHIL: () => { const k = K('RHIL'); return { name: 'Hill repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.83,
+      pace: null, hr: 'by feel (RPE 8)', targets: tgt(null, null, null, null), struct: kst(k), lv: k.lv,
+      desc: kdesc(k, 'A 4–8 % hill: drive the arms, quick steps, tall posture. Strength for running with less impact than speed work.') }; },
+  };
+  const s0 = lib[base]();
+  const s = { ...s0, code: base, base, sport: 'run', key: RUN_KEYC.includes(base) };
+  delete s.lv;
+  if (s.key) { s.level = s0.lv; s.levelText = `${RUN_FAM_NAME[base]} level ${_progLvTxt(s0.lv)}`; if (short) { s.short = true; s.name += ' (short)'; } }
+  if (s.levelText) s.desc += ` ${s.levelText}.`;
+  s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
+  return s;
+}
+// After the week is placed (running and both mode): at most `maxDays` run days (the shortest easy runs go first), run
+// minutes at most 10 % above the average of the last 4 weeks (at least 90 min; easy runs shrink first, then the long
+// run), and the long run at most 30 % of the week's run minutes. Returns the notes for the week.
+function _runWeekGuard(c, fin, firstPlan, done, maxDays, capMin) {
+  const notes = [], isR = s => s && s.sport === 'run' && s.dur > 0, doneRunMin = done.min, doneDays = done.days;
+  const tss = s => Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
+  const idx = () => fin.map((s, i) => i >= firstPlan && isR(s) ? i : -1).filter(i => i >= 0);
+  let drop = idx().filter(i => ['ENDR', 'RECR'].includes(fin[i].base)).sort((a, b) => fin[a].dur - fin[b].dur || b - a);
+  let dropped = 0;
+  while (idx().length + doneDays > maxDays && drop.length) { const i = drop.shift(); fin[i] = { ..._sess(c, 'REST'), runDrop: true }; dropped++; }
+  if (dropped) notes.push(`At most ${maxDays} run days a week at your current running fitness: ${dropped === 1 ? 'one easy run becomes a rest day' : `${dropped} easy runs become rest days`} (cycling or swimming instead is fine).`);
+  const cap = capMin;
+  const total = () => doneRunMin + idx().reduce((x, i) => x + fin[i].dur, 0);
+  let cut = false;
+  for (const base of ['ENDR', 'RECR', 'LONGR', 'OPENR']) {
+    for (const i of idx().filter(j => fin[j].base === base).sort((a, b) => fin[b].dur - fin[a].dur)) {
+      const over = total() - cap; if (over <= 0) break;
+      const min = base === 'LONGR' ? 45 : base === 'RECR' ? 20 : 25, d = Math.max(min, Math.floor((fin[i].dur - over) / 5) * 5);
+      if (d < fin[i].dur) { fin[i] = { ...fin[i], dur: d, tss: tss({ ...fin[i], dur: d }) }; cut = true; }
+    }
+  }
+  if (cut) notes.push(`Run volume held at about ${_durTxt(cap)} this week: at most 10 % more than your recent weeks, so bones and tendons keep up.`);
+  const li = idx().find(i => fin[i].base === 'LONGR');
+  if (li !== undefined) {
+    const others = total() - fin[li].dur, mx = Math.max(45, Math.floor(others * 0.3 / 0.7 / 5) * 5);
+    if (fin[li].dur > mx) {
+      fin[li] = { ...fin[li], dur: mx, tss: tss({ ...fin[li], dur: mx }) };
+      if (fin[li].late) { const { late, ...r } = fin[li]; fin[li] = r; }
+      notes.push(`Long run cut to ${_durTxt(mx)}: at most 30 % of the week's running.`);
+    }
+  }
+  return notes;
+}
+// Bricks (both mode): in build and peak weeks before a triathlon or duathlon, the long ride ends with a short easy run.
+function _brick(c, s, ev) {
+  const RT = c._rt, min = ev.sport === 'duathlon' ? 10 : ev.hours >= 4 ? 20 : 15;
+  const rng = RT.pace ? `${_paceTxt(RT.pace / 0.88)}–${_paceTxt(RT.pace / 0.78)} /km` : `below ${Math.round(RT.lthr * 0.89)} bpm`;
+  return { ...s, brick: { run: min, pace: RT.pace ? { lo: Math.round(RT.pace / 0.88), hi: Math.round(RT.pace / 0.78) } : null },
+           name: `${s.name} + brick run`, dur: s.dur + min, tss: s.tss + Math.round(min / 60 * 0.74 * 0.74 * 100),
+           desc: `${s.desc} Brick: straight off the bike, ${min} min easy run (${rng}) to get used to running on tired legs.` };
 }
 
 // ── Public: full view model for a given "today" ───────────────────────────────
@@ -5577,6 +5880,7 @@ function model(c, todayIso, opts) {
 function _outFor(c, out) { return c._lang === 'de' ? _deOut(c, out, c._terms) : _plainFor(c, out); }
 function _model(c, todayIso) {
   const todayD = todayIso || _iso(new Date());
+  _sportPrep(c, todayD);                         // B85: sport mode, run thresholds, run load (before the compliance re-runs copy c)
   const COMP = _compRun(c, todayD);              // before anything else: it runs the plan for earlier days (copies of c)
   if (!c._noComp) c._compHist = COMP.sessions;
   const S = _coachSeries(c, todayD);
@@ -5589,7 +5893,7 @@ function _model(c, todayIso) {
   const EV = _events(c), ctlMon = (S.byDate[_addDays(_mondayOf(S.today), -1)] || S.s[0]).ctl;
   const PH = EV.length ? _phase(EV, S.today, ctlMon) : null;
   c._events = EV; c._phase = PH; _evOut.today = S.today; _evOut.ctl = ctlMon;
-  c._runFocus = !!(PH && PH.ev.sport === 'run' && PH.key !== 'recovery');
+  c._runFocus = c._sport === 'cycling' && !!(PH && RUN_EV.includes(PH.ev.sport) && PH.key !== 'recovery');   // B85: running / both plan runs themselves
   const runHr = c._runFocus && !c._hr;
   if (c._runFocus) c._hr = true;
   let modeNote = PR.pref === 'power' && !c.ftp
@@ -5613,6 +5917,8 @@ function _model(c, todayIso) {
   const d6 = bt6 ? { low: b6[0] / bt6, mid: b6[1] / bt6, high: b6[2] / bt6, unstructured: b6[2] ? hiMixed / b6[2] : 0 }
                  : { low: null, mid: null, high: null, unstructured: 0 };
   c._prog = _progression(c, S, acts, S.today);   // B76: level per family, from history only
+  c._load = _sportLoad(c, S, acts);              // B85: fitness / fatigue per sport
+  c._lvlRun = _runProg(c, acts, S.today, c._load.run.ctl);
   c._durab = _durability(c, S.today);            // B78: before the plan (it orders the gravel sessions)
   c._rhythm = _rhythm(c, S, acts, mon);         // B81: once per model; the season's projected weeks use the same rhythm
   const P = _coachPlan(c, S, acts, weeks, d6);
@@ -5672,10 +5978,12 @@ function _model(c, todayIso) {
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: s.key,
                   dur: s.dur ? _fmtH(s.dur * 60) : null, minutes: s.dur, tss: s.tss, desc: s.desc,
                   pw: s.pw || null, hr: s.hr || null,
-                  alt: P.ranRecently && s.base === 'END' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
+                  alt: P.ranRecently && s.base === 'END' && c._sport === 'cycling' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
                   level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   cadence: s.cadence || undefined,                          // B78: "55–65 rpm" when the session has a cadence target
+                  sport: s.base === 'REST' ? null : s.sport || (s.race ? undefined : 'bike'),   // B85: bike | run (null on rest days)
+                  pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined,
                   workouts: s.workouts && s.workouts.length ? s.workouts : null,
                   fuel: s.fuel || null } : null,
       adj: !s ? p.adj : null,
@@ -5824,6 +6132,20 @@ function _model(c, todayIso) {
                  history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
     scores: SCORES,
     glance,
+    // B85: sport mode, thresholds and load per sport, run zones; what the app shows per sport
+    sport: c._sport, sportOptions: SPORT_PREFS.map(k => ({ key: k, label: SPORT_LABEL[k] })),
+    thresholds: { bike: { ftp: c.ftp ? Math.round(c.ftp) : null, lthr: L },
+                  run: { pace: c._rt.pace, paceText: c._rt.pace ? `${_paceTxt(c._rt.pace)} /km` : null, paceMethod: c._rt.method,
+                         paceSource: c._rt.method ? RUN_PACE_SRC[c._rt.method] : null, paceConfidence: c._rt.confidence, best: c._rt.source,
+                         paceOverride: PR.runPace, lthr: c._rt.lthr, lthrMethod: c._rt.lthrMethod, lthrSource: RUN_LTHR_SRC[c._rt.lthrMethod] } },
+    load: c._load, runZones: _runZones(c._rt),
+    runProgression: c._sport === 'cycling' ? undefined : RUN_FAMS.map(f => {
+      const lv = c._lvlRun[f], st = RUN_LADDER[f][_runIdx(f, lv)];
+      return { family: f, name: RUN_FAM_NAME[f], level: +lv.toFixed(1), step: _runLabel(f, st) };
+    }),
+    sportLayout: { power: c._sport !== 'running', bikeZones: c._sport !== 'running', runZones: c._sport !== 'cycling',
+                   note: c._sport === 'running' ? 'Running focus: pace and heart-rate zones; the power tab is for rides only.'
+                       : c._sport === 'both' ? 'Bike and run: power for rides, pace for runs, one load budget for both.' : null },
     focus: PR.focus, terms: PR.terms, layout: LAYOUT, focusOptions: _focusOptions(), rings: _rings(c, PR.focus, S.today, RS, glance, SCORES),
     commuteCount: acts.filter(a => a.kind === 'commute').length,
     trends: TRM,
@@ -6244,7 +6566,7 @@ function _raceDay(c, e, today) {
   const d = _span(today, e.date);
   if (d < 0) return null;
   const S = t => _clip(t, 90), D = t => _clip(t, 160);
-  const hours = e.hours, min = Math.round(hours * 60), run = e.sport === 'run', aRace = e.prio === 'A';
+  const hours = e.hours, min = Math.round(hours * 60), run = RUN_EV.includes(e.sport), aRace = e.prio === 'A';
   const f = c.ftp, L = _lthr(c), usePw = !!f && !c._hr && !run;
   const ph = _rdPhase(e, d), T = aRace ? _taperDays(e) : _miniTaper(e);
   const wx = d <= 6 ? _wxDay(c, e.date, { dur: min }) : null;
