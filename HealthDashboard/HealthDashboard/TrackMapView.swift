@@ -49,7 +49,7 @@ private struct TrackMapScreen: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(.regularMaterial)
-                        .clipShape(Capsule())
+                        .clipShape(RoundedRectangle.chip)
                 }
             }
             .padding(.horizontal, 12)
