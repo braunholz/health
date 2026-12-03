@@ -4752,6 +4752,160 @@
           }
         }
       }
+    },
+    "Training style" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsstil"
+          }
+        }
+      }
+    },
+    "Balanced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewogen"
+          }
+        }
+      }
+    },
+    "Polarised" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polarisiert"
+          }
+        }
+      }
+    },
+    "Sweet spot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sweet Spot"
+          }
+        }
+      }
+    },
+    "Time-crunched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenig Zeit"
+          }
+        }
+      }
+    },
+    "Recovery rhythm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsrhythmus"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        }
+      }
+    },
+    "Rhythm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rhythmus"
+          }
+        }
+      }
+    },
+    "Polarised: hard key sessions, everything else easy. Sweet spot: more sweet spot, fewer VO2max. Time-crunched: shorter rides, more intensity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polarisiert: harte Schlüsseleinheiten, alles andere locker. Sweet Spot: mehr Sweet Spot, weniger VO2max. Wenig Zeit: kürzere Fahrten, mehr Intensität."
+          }
+        }
+      }
+    },
+    "Level %.1f" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stufe %.1f"
+          }
+        }
+      }
+    },
+    "Easy %@ · Z3 %@ · Z4+ %@  (target 80 · 10 · 10)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locker %@ · Z3 %@ · Z4+ %@  (Ziel 80 · 10 · 10)"
+          }
+        }
+      }
+    },
+    "After %lld kJ (%@): " : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach %lld kJ (%@): "
+          }
+        }
+      }
+    },
+    "1 ride" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Fahrt"
+          }
+        }
+      }
+    },
+    "%lld rides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fahrten"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -83,9 +83,9 @@ struct BriefWidgetView: View {
     var body: some View {
         Group {
             if entry.snapshot == nil {
-                message("Open Health Coach to load your plan.")
+                message("Open Pacivo to load your plan.")
             } else if today == nil {
-                message("Plan is out of date. Open Health Coach to refresh.")
+                message("Plan is out of date. Open Pacivo to refresh.")
             } else if family == .systemMedium {
                 HStack(alignment: .top, spacing: 12) {
                     block(heading: "TODAY", day: today, showReadiness: true)
@@ -101,7 +101,7 @@ struct BriefWidgetView: View {
 
     private func message(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Health Coach", systemImage: "figure.outdoor.cycle")
+            Label("Pacivo", systemImage: "figure.outdoor.cycle")
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(LocalizedStringKey(text)).font(.footnote)
             Spacer(minLength: 0)

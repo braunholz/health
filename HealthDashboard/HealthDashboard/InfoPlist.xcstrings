@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Health Coach reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max."
+            "value" : "Pacivo reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Health Coach liest Herzfrequenzvariabilität, Ruhepuls, Schlaf und Schlafphasen, Atemfrequenz, Blutsauerstoff, Handgelenktemperatur im Schlaf, Herzfrequenz, Schritte, VO2max und Körpergewicht, um sie deinem Trainings-Dashboard hinzuzufügen und deine VO2max zu schätzen."
+            "value" : "Pacivo liest Herzfrequenzvariabilität, Ruhepuls, Schlaf und Schlafphasen, Atemfrequenz, Blutsauerstoff, Handgelenktemperatur im Schlaf, Herzfrequenz, Schritte, VO2max und Körpergewicht, um sie deinem Trainings-Dashboard hinzuzufügen und deine VO2max zu schätzen."
           }
         }
       }

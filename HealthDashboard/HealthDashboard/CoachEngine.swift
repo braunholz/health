@@ -138,7 +138,14 @@ final class CoachEngineHost: @unchecked Sendable {
         return entry
     }
 
-    /// `CoachEngine.modelJSON(json, today)` as text. Same checks and errors as the former one-shot runner.
+    /// Language of the engine texts (B26): "de" when the app runs in German, else "en". The same value goes to every engine
+    /// call as `{"lang": …}`; an engine without German support ignores it.
+    static var language: String {
+        (Bundle.main.preferredLocalizations.first ?? Locale.current.language.languageCode?.identifier ?? "en").hasPrefix("de") ? "de" : "en"
+    }
+    static var optionsJSON: String { "{\"lang\":\"\(language)\"}" }
+
+    /// `CoachEngine.modelJSON(json, today, options)` as text. Same checks and errors as the former one-shot runner.
     func callModel(source: String, coachJSON: String, today: String) throws -> String {
         let e = try engine(for: source)
         guard let fn = e.function("modelJSON") else { throw CoachEngineRunner.EngineError.noEngine }
@@ -146,7 +153,7 @@ final class CoachEngineHost: @unchecked Sendable {
         let sp = Perf.begin("Engine modelJSON")
         defer { Perf.end("Engine modelJSON", sp) }
         e.jsError = nil
-        let result = fn.call(withArguments: [coachJSON, today])
+        let result = fn.call(withArguments: [coachJSON, today, Self.optionsJSON])
         if let err = e.jsError { throw CoachEngineRunner.EngineError.scriptError(err) }
         guard let json = result?.toString(), json != "undefined" else { throw CoachEngineRunner.EngineError.noResult }
         return json

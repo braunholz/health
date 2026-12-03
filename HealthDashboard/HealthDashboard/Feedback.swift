@@ -891,8 +891,8 @@ struct TrainingStyleSettingsSection: View {
             Text("Training style")
         } footer: {
             Text([store.coach?.week?.crunchNote,
-                  store.coach?.week?.rhythm?.text.map { "Rhythm \($0)" },
-                  "Polarised: hard key sessions, everything else easy. Sweet spot: more sweet spot, fewer VO2max. Time-crunched: shorter rides, more intensity."]
+                  store.coach?.week?.rhythm?.text.map { String(localized: "Rhythm") + " " + $0 },
+                  String(localized: "Polarised: hard key sessions, everything else easy. Sweet spot: more sweet spot, fewer VO2max. Time-crunched: shorter rides, more intensity.")]
                 .compactMap { $0 }.joined(separator: " "))
         }
     }

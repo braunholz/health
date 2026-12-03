@@ -212,7 +212,7 @@ struct PowerView: View {
                     .accessibilityLabel("Show model curve")
             }
             if let r = result, r.hasData {
-                Text("\(r.window.label) \u{00B7} \(r.rides ?? 0) ride\(r.rides == 1 ? "" : "s") \u{00B7} \(r.sportLabel ?? "")")
+                Text("\(r.window.label) \u{00B7} \(r.rides == 1 ? String(localized: "1 ride") : String(format: String(localized: "%lld rides"), r.rides ?? 0)) \u{00B7} \(r.sportLabel ?? "")")
                     .font(.caption).foregroundColor(.secondary)
             }
         }
@@ -630,7 +630,7 @@ private struct PowerDurabilityView: View {
             } else {
                 chart
                 ForEach(rows) { row in
-                    Text("After \(row.kj) kJ (\(row.n) ride\(row.n == 1 ? "" : "s")): " + summary(row))
+                    Text(String(format: String(localized: "After %lld kJ (%@): "), row.kj, row.n == 1 ? String(localized: "1 ride") : String(format: String(localized: "%lld rides"), row.n)) + summary(row))
                         .font(.caption).foregroundColor(.secondary)
                 }
             }

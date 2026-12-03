@@ -34,35 +34,35 @@
         }
       }
     },
-    "Health Coach" : {
+    "Pacivo" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Health Coach"
+            "value" : "Pacivo"
           }
         }
       }
     },
-    "Open Health Coach to load your plan." : {
+    "Open Pacivo to load your plan." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne Health Coach, um deinen Plan zu laden."
+            "value" : "Öffne Pacivo, um deinen Plan zu laden."
           }
         }
       }
     },
-    "Plan is out of date. Open Health Coach to refresh." : {
+    "Plan is out of date. Open Pacivo to refresh." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Plan ist veraltet. Öffne Health Coach zum Aktualisieren."
+            "value" : "Der Plan ist veraltet. Öffne Pacivo zum Aktualisieren."
           }
         }
       }

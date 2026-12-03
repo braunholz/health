@@ -285,7 +285,7 @@ struct CoachSession: Decodable {
     var cadence: String? = nil            // "55–65 rpm" when the session has a cadence target (B78)
 
     /// "Level 4.5", nil for older engines and sessions without a level
-    var levelLabel: String? { level.map { String(format: "Level %.1f", $0) } }
+    var levelLabel: String? { level.map { String(format: String(localized: "Level %.1f"), locale: Locale.current, $0) } }
 }
 
 /// Late efforts of a long ride (B76): reps × on min at p (fractions of FTP), off min easy between.

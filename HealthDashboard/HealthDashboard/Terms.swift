@@ -2,7 +2,8 @@ import Foundation
 
 /// Plain-language training terms (B65). The Coach engine already words its own texts in plain mode; this helper is
 /// for the labels the app writes itself ("TSS", "Form (TSB)", chart captions). One call, `Terms.t("TSS \(n)")`.
-/// The rules are the same list as `_PLAIN_RULES` in coach_engine.js and the glossary in docs/METHODOLOGY.md; keep them in sync.
+/// The rules are the same list as `_PLAIN_RULES` (English) and `_PLAIN_DE_RULES` (German, B26) in coach_engine.js and the
+/// glossary in docs/METHODOLOGY.md; keep them in sync. German words: Trainingslast, Fitness, Müdigkeit, Frische, Lastanstieg.
 enum Terms {
     static let key = "termsPlain"
 
@@ -23,11 +24,25 @@ enum Terms {
         return r.compactMap { p in (try? NSRegularExpression(pattern: p.0)).map { ($0, p.1) } }
     }()
 
+    /// German plain words (B26), the same list as `_PLAIN_DE_RULES` in coach_engine.js.
+    private static let rulesDE: [(NSRegularExpression, String)] = {
+        let r: [(String, String)] = [
+            ("\\b([fF])itness \\(CTL\\)", "$1itness"), ("\\bForm \\(TSB\\)", "Frische"), ("\\bform \\(TSB\\)", "frische"),
+            ("\\bMüdigkeit \\(ATL\\)", "Müdigkeit"), ("\\bLastverhältnis \\(ACWR\\)", "Lastanstieg"), ("\\bIntensitätsfaktor\\b", "Intensität"),
+            ("\\bIF (\\d)", "Intensität $1"), ("\\bIF ca\\. ", "Intensität ca. "), ("\\bIF\\b", "Intensität"),
+            ("(\\d) TSS\\b", "$1 Lastpunkte"), ("\\bTSS (\\d)", "Last $1"), ("\\bTSS\\b", "Trainingslast"),
+            ("\\bCTL\\b", "Fitness"), ("\\bATL\\b", "Müdigkeit"), ("\\bTSB\\b", "Frische"), ("\\bACWR\\b", "Lastanstieg"),
+            ("\\bNP (\\d)", "gewichtete Leistung $1"), ("\\bVI (\\d)", "Variabilität $1"),
+            ("^Form$", "Frische"), ("^Lastverhältnis$", "Lastanstieg"),
+        ]
+        return r.compactMap { p in (try? NSRegularExpression(pattern: p.0)).map { ($0, p.1) } }
+    }()
+
     /// The text as shown for the current setting: unchanged in Expert mode.
     static func t(_ s: String) -> String { plain ? convert(s) : s }
 
     static func convert(_ s: String) -> String {
-        rules.reduce(s) { acc, rule in
+        (CoachEngineHost.language == "de" ? rulesDE : rules).reduce(s) { acc, rule in
             rule.0.stringByReplacingMatches(in: acc, range: NSRange(acc.startIndex..., in: acc), withTemplate: rule.1)
         }
     }

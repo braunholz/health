@@ -46,7 +46,7 @@
 		<true/>
 	</dict>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Health Coach reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max.</string>
+	<string>Pacivo reads heart rate variability, resting heart rate, sleep and sleep stages, respiratory rate, blood oxygen, sleeping wrist temperature, heart rate, steps, VO2 max and body weight to add them to your training dashboard and estimate your VO2 max.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Centres the map on your area (the position is not stored). If you choose "Use my current location for weather", only a position rounded to about 1 km is saved and sent to your own server for the forecast.</string>
 	<key>NSMicrophoneUsageDescription</key>
