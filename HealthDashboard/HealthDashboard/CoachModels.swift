@@ -43,6 +43,12 @@ struct CoachModel: Decodable {
     var season: SeasonModel? = nil            // season plan (B59, engine v11); absent from older engines
     var raceDay: RaceDayGuide? = nil          // B73 (engine v13): next A/B race within 21 days
     var scores: CoachScores? = nil            // B58: sleep, strain, stress, energy of today; absent from older engines
+    // Focus (B62–B64, engine v16): absent from older engines; the Coach tab then keeps its fixed layout and rings
+    var focus: String? = nil                  // performance | fitness | health
+    var terms: String? = nil                  // expert | plain, as the engine resolved it (own choice, else the focus default)
+    var layout: [CoachModule]? = nil          // Coach-tab modules in display order, with visibility
+    var rings: [CoachRing]? = nil             // the three hero rings
+    var focusOptions: [CoachFocusOption]? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 }
@@ -665,4 +671,44 @@ struct CoachScoreDriver: Decodable, Identifiable {
     var value: String? = nil
     var effect: String? = nil         // positive | negative | neutral
     var text: String? = nil
+}
+
+// MARK: - Focus (B62–B64)
+
+/// One Coach-tab module of `model.layout` (coach_engine.js `_layout`). The app keeps a registry id → view and skips ids it does not know.
+struct CoachModule: Decodable, Identifiable, Hashable {
+    let id: String               // rings | scores | chatPrompt | today | week | insights | season | raceDay | loadChart | fuel | ftp | rides | pastWeeks | trends
+    let label: String
+    let visible: Bool
+    var preset: Bool? = nil      // what the focus preset alone would show
+
+    /// The layout before B62 (older engine): everything, in this order.
+    static let fallback: [CoachModule] = ["rings", "scores", "chatPrompt", "today", "week", "insights", "season", "raceDay",
+                                          "loadChart", "fuel", "ftp", "rides", "pastWeeks", "trends"]
+        .map { CoachModule(id: $0, label: $0, visible: true, preset: true) }
+}
+
+/// One hero ring of `model.rings`. readiness / week / form have their own drawing; any other id is a plain 0–max ring.
+struct CoachRing: Decodable, Identifiable {
+    struct Target: Decodable { let low: Int; let high: Int }
+    let id: String               // readiness | week | form | strain | sleep | healthTrend
+    let label: String
+    var value: Double? = nil
+    var min: Double? = nil
+    var max: Double? = nil
+    var planned: Double? = nil   // week: done plus the planned rest, %
+    var word: String? = nil
+    var caption: String? = nil
+    var level: String? = nil     // g | a | r | n
+    var zone: String? = nil      // form zone
+    var sheet: String? = nil     // readiness | week | form | trends | score:<kind>
+    var target: Target? = nil    // strain: today's range
+}
+
+/// Settings → Focus: one choice with its one-line text and the modules its preset shows.
+struct CoachFocusOption: Decodable, Identifiable {
+    let id: String
+    let label: String
+    let text: String
+    let modules: [String]
 }

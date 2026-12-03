@@ -76,3 +76,28 @@ print(json.dumps(out))`], { input: JSON.stringify(CASES), cwd: ROOT }).toString(
   assert.deepEqual(Object.keys(py).sort(), Object.keys(js).sort());
   for (const k of Object.keys(js)) assert.deepEqual(py[k], js[k], k);
 });
+
+// Focus (B62): 'focus' takes one of three values; 'modules' keeps only {id: boolean}; null resets to the preset.
+const FOCUS_CASES = [
+  { id: 'focus', type: 'focus', created: C, value: 'fitness' },
+  { id: 'f2', type: 'focus', created: C, value: 'wellness' },                                          // dropped
+  { id: 'modules', type: 'modules', created: C, date: '2026-12-01', modules: { loadChart: false, fuel: true, 'x-y': true, today: 'no' } },
+  { id: 'mo2', type: 'modules', created: C, modules: 'fuel' },                                        // dropped
+  { id: 'mo3', type: 'modules', created: C, value: null },
+];
+test('focus settings: cleaned like the Mac inbox, junk dropped', async () => {
+  const d = makeDO();
+  const r = await d.ingestFeedback({ entries: FOCUS_CASES });
+  assert.equal(r.status, 200);
+  const rows = Object.fromEntries(d.db.all('SELECT id, json FROM coach_feedback').map(x => [x.id, JSON.parse(x.json)]));
+  assert.deepEqual(Object.keys(rows).sort(), ['focus', 'mo3', 'modules']);
+  assert.equal(rows.focus.value, 'fitness');
+  assert.deepEqual(rows.modules, { id: 'modules', type: 'modules', created: C, modules: { loadChart: false, fuel: true } });
+  assert.deepEqual(rows.mo3, { id: 'mo3', type: 'modules', created: C, value: null });
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(ROOT)})
+from load_model import valid_setting
+print(json.dumps([e["id"] for e in json.loads(sys.stdin.read()) if valid_setting(e)]))`], { input: JSON.stringify(FOCUS_CASES), cwd: ROOT }).toString());
+  assert.deepEqual(py.sort(), ['focus', 'mo3', 'modules']);
+});

@@ -592,6 +592,18 @@
   .c-side { grid-column: span 5; display: flex; flex-direction: column; gap: 10px; }
   .c-chart { grid-column: span 7; }
   .c-strip, .c-today, .c-hero, .c-chart, .c-details { margin: 0; }
+  /* Focus (B62): modules switched off by model.layout; order comes from the layout (inline style order) */
+  .cm-off-fuel .cfuel, .cm-off-raceDay #cd-race, .cm-off-ftp #cd-ftp, .cm-off-pastWeeks #cd-weeks, .cm-off-rides #cd-acts,
+  .cm-off-loadChart #coach-chart-card, .cm-off-season #coach-events-card, .cm-off-insights #coach-insights,
+  .cm-off-today #coach-today, .cm-off-week #coach-strip-card, .cm-off-rings #coach-hero, .cm-off-scores #coach-scores,
+  .cm-off-scores #coach-score-panel { display: none !important; }
+  .cm-off-loadChart .c-side, .cm-off-rings.cm-off-scores .c-today { grid-column: 1 / -1; }
+  .cm-off-rings.cm-off-scores .c-hero { display: none; }
+  .cm-wide .c-hero, .cm-wide .c-today { grid-column: 1 / -1; }
+  .cfoc { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .cfoc label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+  .cfoc small { display: block; color: var(--muted); }
+  .cmods { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 13px; margin-top: 4px; }
   #coach-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .chero { appearance: none; border: none; background: none; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center;
            gap: 6px; padding: 4px 2px 6px; border-radius: 12px; }
@@ -1710,6 +1722,11 @@
 <li>FTP stays as it is and is explained once: the power you can hold for about an hour.</li>
 </ul>
 <p><strong>Limits.</strong> Plain mode rewrites the words after the plan is made, so it cannot change a decision. Texts typed by you, such as notes and race names, are never changed.</p>
+<h3 class="how-h">Focus</h3>
+<p><strong>What it means.</strong> Settings &gt; "Focus" picks what the Coach tab shows first: Performance (everything, the default), Fitness (scores and the week first, no load chart, plain words) or Health (sleep, stress and energy first, few training modules). "Customise Coach" switches single modules on or off.</p>
+<p><strong>Rings.</strong> The first ring is always readiness. Performance: week and form. Fitness: week and strain against today's target range. Health: last night's sleep score and the sleep score averaged over the last 7 nights (at least 3 nights with a score).</p>
+<p><strong>Terms.</strong> Fitness and Health use plain words unless you chose the terms yourself; your own choice always wins.</p>
+<p><strong>Limits.</strong> The focus only changes what is shown and in which order. The plan, readiness and every number are the same for all three.</p>
 <h3 class="how-h">FTP and its confidence</h3>
 <p><strong>What it means.</strong> FTP is the power you could hold for about an hour. The app estimates it from your best efforts, not from a single test.</p>
 <p><strong>Method.</strong></p>
@@ -2021,6 +2038,7 @@
         <div id="coach-hrset" class="cpop-l"></div>
         <div id="coach-ftpset" class="cpop-l"></div>
         <div id="coach-terms"></div>
+        <div id="coach-focus"></div>
         <div class="cpop-l text-muted">Change threshold HR, coaching mode and races in the iPhone app.</div>
       </div>
     </span>
@@ -3191,6 +3209,7 @@ async function loadCoach() {
       (M.modeNote ? ` · ${M.modeNote}` : '')
     : '';
   document.getElementById('coach-terms').innerHTML = webTermsHtml();
+  document.getElementById('coach-focus').innerHTML = webFocusHtml(M);
   // FTP confidence, new-best note and test prompt (B09)
   document.getElementById('coach-ftpset').textContent = M.ftpInfo
     ? `FTP ${M.ftpInfo.ftp} W, confidence ${M.ftpInfo.label}. ${M.ftpInfo.note || ''}` + (M.ftpInfo.breakthrough ? ` ${M.ftpInfo.breakthrough}` : '') +
@@ -3283,17 +3302,28 @@ function _glance(M) {
     form: t ? { tsb: parseFloat(String(t.value).replace('−', '-')), zone: null, label: t.sub || '', ctl: c ? parseFloat(c.value) : null, ctlDelta7: null } : null,
   };
 }
+// A ring without its own drawing (strain, sleep, health trend): value of max, colour from the level, tap = its sheet
+function _ringHtml(R) {
+  const has = R.value != null, lo = R.min || 0, frac = has ? (R.value - lo) / ((R.max || 100) - lo) : 0;
+  const go = String(R.sheet || '').startsWith('score:') ? `coachScoreOpen('${R.sheet.slice(6)}')` : `coachGo('${escHtml(R.sheet || 'week')}')`;
+  const aria = has ? `${R.label} ${R.value}${R.max ? ` of ${R.max}` : ''}, ${R.word || ''}${R.caption ? ', ' + R.caption : ''}. Shows details.` : `${R.label}: ${R.word || 'no data'}.`;
+  return `<button type="button" class="chero" onclick="${go}" aria-label="${escHtml(aria)}">
+      <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="8"/>` + (has ? _ringArc(frac, _lvlVar(R.level === 'n' ? 'fresh' : R.level)) : ''))}
+        <div class="cg-v"><b>${has ? R.value : '—'}</b>${R.target ? `<small>${R.target.low}–${R.target.high}</small>` : ''}</div></div>
+      <div class="chero-t">${escHtml(R.label)}</div>
+      <div class="chero-s"><b style="color:${has ? _lvlVar(R.level) : 'var(--muted)'}">${escHtml(R.word || '')}</b>${R.caption && !R.target ? ` <span>· ${escHtml(R.caption)}</span>` : ''}</div></button>`;
+}
 function renderCoachHero(M) {
   const RD = M.readiness, G = _glance(M), el = document.getElementById('coach-hero');
   renderCoachScores(M);
-  const parts = [];
+  const parts = [], known = {};
   // Readiness
   {
     const has = RD && RD.score != null, band = RD ? (RD.band && RD.band !== 'n' ? RD.band : RD.level) : 'n';
     const word = RD ? (RD.bandLabel || (RD.hasData ? RD.label : 'No data')) : 'No data';
     const aria = has ? `Readiness ${RD.score} of 100, ${word}${RD.approx ? ', approximate' : ''}${['high', 'medium', 'low'].includes(RD.confidence) ? ', ' + RD.confidence + ' confidence' : ''}. Shows details.`
                      : `Readiness: ${RD && RD.summary ? RD.summary : 'no recent health data'}. Shows details.`;
-    parts.push(`<button type="button" class="chero" onclick="coachGo('readiness')" aria-label="${escHtml(aria)}">
+    known.readiness = (`<button type="button" class="chero" onclick="coachGo('readiness')" aria-label="${escHtml(aria)}">
       <div class="cg">${_readyRing(RD)}<div class="cg-v"><b>${has ? (RD.approx ? '~' : '') + RD.score : '—'}</b></div></div>
       <div class="chero-t">Readiness</div>
       <div class="chero-s" style="color:${has ? _lvlVar(band) : 'var(--muted)'}">${escHtml(has ? word : (RD && RD.hasData ? word : 'Needs health data'))}</div></button>`);
@@ -3302,7 +3332,7 @@ function renderCoachHero(M) {
   if (G.week) {
     const W = G.week, pl = Math.max(W.pct, Math.min(100, W.plannedPct || 0));
     const aria = `Week ${W.pct} percent done, ${W.done} of ${W.target} TSS. Planned sessions bring it to ${Math.round(W.plannedPct || 0)} percent. Shows details.`;
-    parts.push(`<button type="button" class="chero" onclick="coachGo('week')" aria-label="${escHtml(aria)}">
+    known.week = (`<button type="button" class="chero" onclick="coachGo('week')" aria-label="${escHtml(aria)}">
       <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="8"/>` +
           _ringArc(pl / 100, 'var(--c-planned)') + _ringArc(W.pct / 100, 'var(--pv-accent)'))}
         <div class="cg-v"><b>${W.pct}<i>%</i></b><small>${W.done}/${W.target}</small></div></div>
@@ -3313,11 +3343,14 @@ function renderCoachHero(M) {
   if (G.form && isFinite(G.form.tsb)) {
     const F = G.form, zc = F.zone ? _FORM_COL[F.zone] || 'n' : 'n', sg = F.tsb > 0 ? '+' : F.tsb < 0 ? '−' : '';
     const aria = `Form ${sg}${Math.abs(Math.round(F.tsb))}, ${F.label || ''}.${F.ctl != null ? ` Fitness ${Math.round(F.ctl)}${F.ctlDelta7 != null ? `, ${F.ctlDelta7 < 0 ? 'down' : 'up'} ${Math.abs(Math.round(F.ctlDelta7))} in 7 days` : ''}.` : ''} Shows the load chart.`;
-    parts.push(`<button type="button" class="chero" onclick="coachGo('form')" aria-label="${escHtml(aria)}">
+    known.form = (`<button type="button" class="chero" onclick="coachGo('form')" aria-label="${escHtml(aria)}">
       <div class="cg">${_formGauge(F)}<div class="cg-v"><b>${sg}${Math.abs(Math.round(F.tsb))}</b></div></div>
       <div class="chero-t">Form</div>
       <div class="chero-s"><b style="color:${_lvlVar(zc)}">${escHtml(F.label || '')}</b>${F.ctl != null ? ` <span>· fitness ${Math.round(F.ctl)}</span>` : ''}</div></button>`);
   }
+  // B64: the rings come from model.rings (focus); without them (older engine) readiness, week and form
+  if (M.rings) M.rings.forEach(R => parts.push(known[R.id] || _ringHtml(R)));
+  else ['readiness', 'week', 'form'].forEach(k => { if (known[k]) parts.push(known[k]); });
   el.innerHTML = parts.join('');
   el.style.gridTemplateColumns = `repeat(${Math.max(1, parts.length)}, minmax(0, 1fr))`;
 }
@@ -3426,7 +3459,7 @@ function renderCoachToday(M) {
     const fa = (k, t, p) => `<button type="button" class="cbtn${p ? ' primary' : ''}" onclick="downloadWorkout('${d.date}','${k}')" title="${t}" aria-label="Download ${k} workout file">.${k}</button>`;
     btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${fa('zwo', 'Zwift workout')}${fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);
   }
-  if (s && s.fuel) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Fuel</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
+  if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Fuel</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
   if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Workouts · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
   btns.push(`<button type="button" class="cbtn" onclick="coachSelectDay('${d.date}',true)">Day details</button>`);
   h += `<div class="ctd-act">${btns.join('')}</div>`;
@@ -3635,7 +3668,7 @@ function _dayDetailHtml(M, d) {
       else if (s.hr) inner += `<div class="cday-t">HR ${escHtml(s.hr)}</div>`;
       if (s.fuel) {                                                 // fuelling (B15), compact
         const f = s.fuel;
-        inner += `<div class="cday-f"><b>Fuel</b> ${escHtml(f.carbs)}${f.fluid ? ' · ' + escHtml(f.fluid) : ''}<br>` +
+        inner += `<div class="cday-f cfuel"><b>Fuel</b> ${escHtml(f.carbs)}${f.fluid ? ' · ' + escHtml(f.fluid) : ''}<br>` +
           `${escHtml(f.plan)}${f.totalG ? ` About ${f.totalG} g over the ride.` : ''}` +
           `${f.timing ? `<br>${escHtml(f.timing)}` : ''}${f.pre ? `<br>${escHtml(f.pre)}` : ''}` +
           (f.notes || []).map(n => `<br>${escHtml(n)}`).join('') + `</div>`;
@@ -3670,7 +3703,51 @@ function renderCoachPlan(M) {
   renderCoachEvents(M);
   renderCoachDetails(M);
   coachFeelRender(M);
+  applyCoachLayout(M);
 }
+
+// ── Focus (B62): modules from model.layout. Without a layout (older engine) the page keeps its fixed layout. ──
+const _CM_BOX = { rings: 'c-hero', scores: 'c-hero', today: 'c-today', week: 'c-strip', insights: 'c-side', season: 'c-side',
+                  loadChart: 'c-chart', ftp: 'c-details', rides: 'c-details', pastWeeks: 'c-details' };   // race day: a row inside the details
+function applyCoachLayout(M) {
+  const page = document.getElementById('coach-page');
+  page.className = page.className.split(' ').filter(k => !k.startsWith('cm-off-') && k !== 'cm-wide').join(' ');
+  const grid = page.querySelector('.cgrid');
+  if (!M.layout) { grid.querySelectorAll(':scope > *').forEach(el => { el.style.order = ''; }); return; }
+  M.layout.forEach(m => { if (!m.visible) page.classList.add('cm-off-' + m.id); });
+  const first = {};
+  M.layout.forEach((m, i) => { const b = _CM_BOX[m.id]; if (b && m.visible && !(b in first)) first[b] = i; });
+  grid.querySelectorAll(':scope > *').forEach(el => { const b = [...el.classList].find(k => k in first || Object.values(_CM_BOX).includes(k));
+    el.style.order = b && b in first ? first[b] : 99; });
+  // the two-column row (rings next to today) only when today directly follows the rings; otherwise both go full width
+  const seq = Object.entries(first).sort((a, b) => a[1] - b[1]).map(e => e[0]), h = seq.indexOf('c-hero');
+  if (h >= 0 && seq[h + 1] !== 'c-today') page.classList.add('cm-wide');
+  // health puts the daily scores above the rings
+  const ids = M.layout.map(m => m.id), hero = document.getElementById('coach-hero'), sc = document.getElementById('coach-scores');
+  if (ids.indexOf('scores') < ids.indexOf('rings')) hero.before(sc); else sc.before(hero);
+}
+function webFocusNow() { return typeof CoachEngine !== 'undefined' && CoachEngine.focus && _coach ? CoachEngine.focus.prefs(_coach) : null; }
+function webFocusHtml(M) {
+  if (!M.focusOptions || !M.layout) return '';
+  const opts = M.focusOptions.map(o => `<label><input type="radio" name="cfoc" value="${o.id}"${o.id === M.focus ? ' checked' : ''} onchange="webFocusSet('${o.id}')">
+      <span><b>${escHtml(o.label)}</b><small>${escHtml(o.text)}</small><small>${escHtml(o.modules.slice(0, 6).join(' · '))}${o.modules.length > 6 ? ' …' : ''}</small></span></label>`).join('');
+  const mods = M.layout.map(m => `<label><input type="checkbox"${m.visible ? ' checked' : ''} onchange="webModuleSet('${m.id}', this.checked)"> ${escHtml(m.label)}</label>`).join('');
+  return `<div class="cpop-l"><b>Focus</b><div class="cfoc" role="radiogroup" aria-label="Focus">${opts}</div>
+    <details><summary>Customise Coach</summary><div class="cmods">${mods}</div>
+    <button type="button" class="pl-btn" style="margin-top:6px" onclick="webModuleReset()">Use the preset</button></details></div>`;
+}
+async function webSetting(e) {
+  if (webWriteMode() === 'on') await webFbRecord(e);
+  else { e.created = new Date().toISOString(); _webFbLocal = _webFbLocal.filter(x => x.id !== e.id); _webFbLocal.push(e); webFbApply(); webRefreshViews(); }
+  webTermsDom(webTermsPlain());
+}
+function webFocusSet(v) { return webSetting({ id: 'focus', type: 'focus', value: v }); }
+function webModuleSet(id, on) {
+  const cur = { ...((webFocusNow() || {}).modules || {}) }, preset = ((_coachModel && _coachModel.layout) || []).find(m => m.id === id);
+  if (preset && preset.preset === on) delete cur[id]; else cur[id] = on;
+  return webSetting({ id: 'modules', type: 'modules', modules: cur });
+}
+function webModuleReset() { return webSetting({ id: 'modules', type: 'modules', value: null }); }
 
 // B18: the planned core / strength / mobility session as a checklist (name, sets × reps, cue). Ticks are not saved.
 function _exChecklist(x) {
@@ -5950,6 +6027,8 @@ function updateCountryLabelsVisibility() {
 // through ONE helper: Tm() for strings, and a DOM pass for markup (CoachEngine.plain = the same term map as the engine).
 // The "How the numbers are made" page keeps the technical names (it is the glossary).
 function webTermsPlain() {
+  const P = webFocusNow();                      // B62: the engine resolves the terms (an explicit choice, else the focus default)
+  if (P) return P.terms === 'plain' && !!CoachEngine.plain;
   const t = ((_coach && _coach.feedback) || []).filter(f => f && f.type === 'terms' && (f.value === 'plain' || f.value === 'expert'))
     .sort((a, b) => String(a.created || '').localeCompare(String(b.created || ''))).pop();
   return !!t && t.value === 'plain' && typeof CoachEngine !== 'undefined' && !!CoachEngine.plain;

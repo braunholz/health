@@ -370,7 +370,7 @@ export class Exporter {
 
     const since = addDays(today, -90);
     const feedback = db.all(`SELECT json FROM coach_feedback
-        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'long_day', 'hours_week'))
+        WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'long_day', 'hours_week'))
           AND type != 'home_location'
         ORDER BY created`, since).map((r) => JSON.parse(r.json));
 
