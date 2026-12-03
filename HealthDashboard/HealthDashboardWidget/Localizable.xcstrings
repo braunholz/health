@@ -1,0 +1,72 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "No plan yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Plan"
+          }
+        }
+      }
+    },
+    "Today's session" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einheit heute"
+          }
+        }
+      }
+    },
+    "Today's training session with your readiness, and tomorrow's session." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die heutige Trainingseinheit mit deiner Bereitschaft und die Einheit von morgen."
+          }
+        }
+      }
+    },
+    "Health Coach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Health Coach"
+          }
+        }
+      }
+    },
+    "Open Health Coach to load your plan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne Health Coach, um deinen Plan zu laden."
+          }
+        }
+      }
+    },
+    "Plan is out of date. Open Health Coach to refresh." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan ist veraltet. Öffne Health Coach zum Aktualisieren."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

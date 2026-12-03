@@ -79,9 +79,9 @@ struct ChartCard<Content: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline.weight(.semibold))
+                        Text(L(title)).font(.subheadline.weight(.semibold))
                         if let subtitle {
-                            Text(subtitle).font(.caption).foregroundColor(.secondary)
+                            Text(L(subtitle)).font(.caption).foregroundColor(.secondary)
                         }
                     }
                     Spacer()
@@ -120,14 +120,14 @@ struct FullScreenChart<Content: View>: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 6) {
                 if let subtitle {
-                    Text(subtitle).font(.footnote).foregroundColor(.secondary)
+                    Text(L(subtitle)).font(.footnote).foregroundColor(.secondary)
                 }
                 content()
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .background(Palette.background)
-            .navigationTitle(title)
+            .navigationTitle(L(title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -254,7 +254,7 @@ struct CalloutRow: View {
     var body: some View {
         HStack(spacing: 6) {
             if let color { Circle().fill(color).frame(width: 7, height: 7) }
-            Text(label).foregroundColor(.secondary)
+            Text(L(label)).foregroundColor(.secondary)
             Spacer(minLength: 8)
             Text(value).fontWeight(.semibold)
         }
