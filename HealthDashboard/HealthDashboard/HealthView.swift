@@ -25,7 +25,8 @@ struct HealthView: View {
                 if store.isLoading { LoadingStateView() } else {
                     MessageStateView(symbol: "heart.text.square", title: "No health data",
                                      message: store.error ?? "Pull to refresh to load your data.",
-                                     actionTitle: "Refresh", action: { Task { await store.refresh() } })
+                                     actionTitle: "Refresh", action: { Task { await store.refresh() } },
+                                     illustration: store.error == nil ? .empty : .sync)
                 }
             } else {
                 content
@@ -56,7 +57,7 @@ struct HealthView: View {
                 .pickerStyle(.segmented)
 
                 SectionHeader(title: "Training load", subtitle: "Same load model as the Coach tab")
-                ChartCard(title: "Fitness, fatigue and form") { expanded in
+                ChartCard(title: TrainingLoadChart.title(load.points), subtitle: "Fitness, fatigue and form") { expanded in
                     TrainingLoadChart(points: load.points, tss: load.tss, expanded: expanded, domain: window)
                 }
 
@@ -309,7 +310,10 @@ struct TrainingLoadChart: View {
 
     var body: some View {
         if points.isEmpty {
-            Text("No load data in this range").font(.footnote).foregroundColor(.secondary)
+            HStack(spacing: Tokens.Spacing.m) {
+                IllustrationView(kind: .empty, caption: "", size: 40)
+                Text("No load data in this range").font(.footnote).foregroundColor(.secondary)
+            }
         } else if expanded {
             AdaptiveChartLayout {
                 VStack(alignment: .leading, spacing: 8) { header; chart }
@@ -348,9 +352,10 @@ struct TrainingLoadChart: View {
             ForEach(points) { p in
                 LineMark(x: .value("Date", p.date), y: .value("Value", p.value))
                     .foregroundStyle(by: .value("Series", p.series))
+                    .lineStyle(Self.stroke(p.series))
                     .interpolationMethod(.monotone)
             }
-            RuleMark(y: .value("Zero", 0)).foregroundStyle(Color(.systemGray4))
+            RuleMark(y: .value("Zero", 0)).foregroundStyle(ChartStyle.zero).lineStyle(ChartStyle.gridStroke)
             if let d = selDay {
                 RuleMark(x: .value("Date", d)).foregroundStyle(ChartHighlight.rule).lineStyle(ChartHighlight.ruleStyle)
                 ForEach(points.filter { $0.date == d }) { p in
@@ -361,9 +366,27 @@ struct TrainingLoadChart: View {
             }
         }
         .chartForegroundStyleScale(Self.colors)
-        .chartLegend(.hidden)
+        .chartLegend(.hidden)                       // the readouts above name each line with its colour
+        .chartAxesStyle()
         .chartXScale(domain: domain ?? ((points.first?.date ?? Date())...(points.last?.date ?? Date())))
         .chartTapSelection($selected, scrub: expanded, snapTo: days)
+    }
+
+    /// V8: fitness is the solid accent line; fatigue thinner; form dashed, so the three differ without colour too.
+    static func stroke(_ series: String) -> StrokeStyle {
+        switch series {
+        case "Fitness": return StrokeStyle(lineWidth: 2, lineCap: .round)
+        case "Form": return StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 3])
+        default: return StrokeStyle(lineWidth: 1.5, lineCap: .round)
+        }
+    }
+
+    /// V8: the card title states the finding of the last 4 weeks of fitness.
+    static func title(_ points: [Point]) -> String {
+        let fit = points.filter { $0.series == "Fitness" }.sorted { $0.date < $1.date }
+        guard let last = fit.last?.date else { return "Fitness, fatigue and form" }
+        let from = Calendar.current.date(byAdding: .day, value: -28, to: last) ?? last
+        return ChartStyle.fitnessFinding(fit.filter { $0.date >= from }.map(\.value)) ?? "Fitness, fatigue and form"
     }
 
     @ViewBuilder
@@ -480,6 +503,7 @@ struct MetricChart: View {
             }
         }
         .chartYScale(domain: (lo - pad)...(hi + pad))
+        .chartAxesStyle()
         .chartXScale(domain: domain ?? ((points.first?.date ?? Date())...(points.last?.date ?? Date())))
         .chartTapSelection($selected, scrub: expanded, snapTo: points.map(\.date))
     }
@@ -603,6 +627,7 @@ struct VO2Chart: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
+        .chartAxesStyle()
         .chartXScale(domain: domain ?? ((pts.first?.date ?? Date())...(pts.last?.date ?? Date())))
         .chartTapSelection($selected, scrub: expanded, snapTo: pts.map(\.date))
     }

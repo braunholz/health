@@ -66,7 +66,8 @@ struct ActivitiesView: View {
                 if store.isLoading { LoadingStateView() } else {
                     MessageStateView(symbol: "figure.run", title: "No activities",
                                      message: store.error ?? "Pull to refresh to load your activities.",
-                                     actionTitle: "Refresh", action: { Task { await store.refresh() } })
+                                     actionTitle: "Refresh", action: { Task { await store.refresh() } },
+                                     illustration: store.error == nil ? .empty : .sync)
                 }
             } else {
                 list
@@ -336,6 +337,7 @@ struct DistanceChart: View {
             ForEach(data) { b in
                 BarMark(x: .value("Period", b.start, unit: unit), y: .value("km", b.km))
                     .foregroundStyle(by: .value("Sport", sportDisplayName(b.sport)))
+                    .cornerRadius(ChartStyle.barRadius)
                     .opacity(sel == nil || sel == b.start ? 1 : 0.35)
             }
             if let sel, !expanded {
@@ -356,6 +358,7 @@ struct DistanceChart: View {
         .chartForegroundStyleScale(domain: sports.map { sportDisplayName($0) }, range: sports.map { color($0) })
         .chartLegend(position: .bottom, alignment: .leading)
         .chartYAxisLabel("km")
+        .chartAxesStyle()
         .chartTapSelection($selected, scrub: expanded, snap: { raw in
             // the period under the finger, only where a bar is
             bucketStart(raw).flatMap { start in byStart[start] != nil ? start : nil }

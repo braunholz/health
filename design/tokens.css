@@ -20,6 +20,13 @@
   --pv-ease-text: #855C00;
   --pv-recover: #6659DE;
   --pv-recover-text: #4F43C2;
+  --pv-zone1: #EDA382;
+  --pv-zone2: #D78D6B;
+  --pv-zone3: #C07756;
+  --pv-zone4: #AA6240;
+  --pv-zone5: #944D2B;
+  --pv-zone6: #7E3813;
+  --pv-zone7: #692400;
   --pv-font-display-size: 42px; --pv-font-display-weight: 600; --pv-font-display-tracking: -0.03em;
   --pv-font-large-title-size: 30px; --pv-font-large-title-weight: 700; --pv-font-large-title-tracking: -0.025em;
   --pv-font-metric-size: 26px; --pv-font-metric-weight: 600; --pv-font-metric-tracking: -0.02em;
@@ -57,6 +64,13 @@
     --pv-ease-text: #F2BF57;
     --pv-recover: #A099FF;
     --pv-recover-text: #B0AAFF;
+    --pv-zone1: #8C431F;
+    --pv-zone2: #9F5939;
+    --pv-zone3: #B37051;
+    --pv-zone4: #C78669;
+    --pv-zone5: #DB9D82;
+    --pv-zone6: #EFB59B;
+    --pv-zone7: #FFCDB5;
   }
 }
 /* Explicit choice (Settings > Appearance writes <html data-theme>). */
@@ -80,4 +94,11 @@
   --pv-ease-text: #F2BF57;
   --pv-recover: #A099FF;
   --pv-recover-text: #B0AAFF;
+  --pv-zone1: #8C431F;
+  --pv-zone2: #9F5939;
+  --pv-zone3: #B37051;
+  --pv-zone4: #C78669;
+  --pv-zone5: #DB9D82;
+  --pv-zone6: #EFB59B;
+  --pv-zone7: #FFCDB5;
 }

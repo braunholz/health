@@ -265,3 +265,57 @@ struct CalloutRow: View {
 func nearest<T>(_ items: [T], to date: Date, by key: (T) -> Date) -> T? {
     items.min { abs(key($0).timeIntervalSince(date)) < abs(key($1).timeIntervalSince(date)) }
 }
+
+// MARK: - Chart style (V8): token colours, hairline grid, tabular axis labels, rounded bar tops, plain finding titles
+
+/// One look for every Swift Chart, the same values as the web's `plotBase()` in dashboard.html.
+/// One y-axis per chart: two measures on different scales go into two aligned charts, never a second axis.
+enum ChartStyle {
+    /// Gridlines: hairline colour at 0.5 pt, recessive.
+    static var grid: Color { Palette.hairline }
+    static let gridStroke = StrokeStyle(lineWidth: Tokens.Stroke.hairline)
+    /// Zero line of a signed series (form): one step stronger than the grid.
+    static var zero: Color { Tokens.Colors.tertiary }
+    static var label: Color { Tokens.Colors.secondary }
+    static let labelFont = Font.caption2.monospacedDigit()
+    /// Bar tops: 2 pt (Tokens.Radius.bar).
+    static let barRadius: CGFloat = Tokens.Radius.bar
+
+    /// Zone ramp Z1–Z7: one hue, light to dark by intensity (status colours never stand for a zone).
+    static let zones: [Color] = [Tokens.Colors.zone1, Tokens.Colors.zone2, Tokens.Colors.zone3, Tokens.Colors.zone4,
+                                 Tokens.Colors.zone5, Tokens.Colors.zone6, Tokens.Colors.zone7]
+    static func zone(_ index: Int) -> Color { zones[max(0, min(zones.count - 1, index))] }
+    /// Easy / Z3 / Z4+ on the same ramp.
+    static let bands: [Color] = [Tokens.Colors.zone2, Tokens.Colors.zone4, Tokens.Colors.zone6]
+
+    /// Plain chart title that states the finding of a fitness (CTL) series, oldest value first. Same rule as
+    /// `fitnessFinding()` on the web: a change of 3 or more over the series is rising / falling.
+    static func fitnessFinding(_ values: [Double]) -> String? {
+        guard let first = values.first, let last = values.last, values.count >= 2 else { return nil }
+        let d = last - first
+        return d >= 3 ? "Your fitness is rising" : d <= -3 ? "Your fitness is falling" : "Your fitness is holding steady"
+    }
+}
+
+extension View {
+    /// Hairline y gridlines, tabular labels in the secondary ink, axis on the leading side.
+    func chartYAxisStyle(desiredCount: Int = 4) -> some View {
+        chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: desiredCount)) { _ in
+                AxisGridLine(stroke: ChartStyle.gridStroke).foregroundStyle(ChartStyle.grid)
+                AxisValueLabel().font(ChartStyle.labelFont).foregroundStyle(ChartStyle.label)
+            }
+        }
+    }
+
+    /// No vertical gridlines (time reads from the labels), tabular labels.
+    func chartXAxisStyle() -> some View {
+        chartXAxis {
+            AxisMarks { _ in
+                AxisValueLabel().font(ChartStyle.labelFont).foregroundStyle(ChartStyle.label)
+            }
+        }
+    }
+
+    func chartAxesStyle() -> some View { chartXAxisStyle().chartYAxisStyle() }
+}
