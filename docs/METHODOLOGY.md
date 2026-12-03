@@ -255,6 +255,20 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 
 **Validation.** `tests/test_coach_progression.mjs` (ladders, level up, hold, down, decay, illness, starting level, the plan using the level, workout files for every step).
 
+## Gravel and durability
+
+**What it means.** Durability (also called fatigue resistance) is how much of your power you still have after hours of riding. Two riders with the same FTP can finish a long race very differently: the one whose power fades less late in the race does better. Research on professional and trained cyclists shows that power after 2000–3000 kJ of work drops by different amounts in different riders, that this drop is not predicted well by fresh tests, and that it can be trained (Maunder et al., Sports Medicine 2021; Spragg, Leo and Swart, Medicine & Science in Sports & Exercise 2023; Leo et al., European Journal of Applied Physiology 2022).
+
+**Durability number.** From your power data: the best 20 min (and 5 min) you rode after 2000 kJ of work in a ride, as a percentage of your fresh best 20 min (and 5 min) in the same 90 days. It needs at least 3 rides past 2000 kJ with power in 90 days; with fewer, the coach shows how many it has instead of a number. Levels as in the Power tab: 95% or more is good, 88–94% fair, below 88% low. The trend compares with the 90 days before (up or down by 3 points or more). **(Thresholds chosen, may be tuned.)**
+
+**Gravel sessions.** A family of its own in the progression ladders: low-cadence torque (4–5 × 6 min at 85–90% FTP, 55–65 rpm, seated) (1, 4.5), 30/30 surges (sets of 8–10 × 30 s at about 120% FTP, 30 s easy) (2, 6, 10), sweet spot with a 10 s sprint every 2 min (2–3 × 12 min) (3, 7), and tempo blocks with a 20 s surge every 3 min (3 × 15 min) (8.5). They copy what gravel races ask for: repeated accelerations, steep or rough climbs in a big gear, and steady power with short kicks. Workout files carry the cadence target where the format has one (FIT, Zwift .zwo; .mrc has no cadence field). **(chosen.)**
+
+**The plan.** When your A race is a gravel race, or any event of 4 hours or more (not runs or time trials), build and peak weeks put one gravel session in the second key slot instead of the less specific one, and the long ride gets sweet spot efforts in its last hour scaled to the race length: 2 × 10 min under 4 h, 2 × 15 min up to 5 h, 2 × 20 min up to 6 h, 3 × 15 min beyond (only when the long ride is at least 2 h 30; a ride cut shorter to fit your time drops them). With a fair or low durability number the gravel session is placed first and uses the 30/30 surges. Recovery, taper and race weeks, illness, your available time and the hard-day spacing rules work as before. **(chosen.)**
+
+**Limits.** Durability needs long rides with a power meter; indoor and outdoor meters can differ by a few percent. The best effort after 2000 kJ is often not an all-out effort, so a low number can also mean you simply rode easy late in your long rides.
+
+**Validation.** `tests/test_coach_gravel.mjs` (durability gate and levels, gravel race picks the gravel family, late efforts scale with race length, cadence in the workout files, road races unchanged).
+
 ## Season plan
 
 **What it means.** The weeks from this Monday to your last A or B race plus one recovery week (at least 12 weeks, at most 26): the phase, week type, load target, planned hours, key sessions, long ride and races of each week, and a summary per month. Tap a week for its days.
