@@ -10,17 +10,23 @@ import Charts
 struct ActivitiesHost: View {
     enum Mode: String { case list, power }
     @AppStorage("activitiesMode") private var mode = Mode.list.rawValue
+    @EnvironmentObject private var store: DataStore
+
+    /// B85: no Power tab in running mode (sportLayout.power = false): only the list, without a one-item control
+    private var showsPower: Bool { store.coach?.powerVisible ?? true }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: $mode) {
-                Text("Activities").tag(Mode.list.rawValue)
-                Label("Power", systemImage: "bolt.fill").tag(Mode.power.rawValue)
+            if showsPower {
+                Picker("Show", selection: $mode) {
+                    Text("Activities").tag(Mode.list.rawValue)
+                    Label("Power", systemImage: "bolt.fill").tag(Mode.power.rawValue)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            if mode == Mode.power.rawValue {
+            if showsPower && mode == Mode.power.rawValue {
                 PowerView()
             } else {
                 ActivitiesView()

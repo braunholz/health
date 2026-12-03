@@ -117,6 +117,7 @@ struct FocusQuestionView: View {
             Text("What brings you here?").font(.title2.weight(.semibold))
             Text("This sets what the Coach tab shows first. You can change it any time in Settings.")
                 .font(.subheadline).foregroundStyle(.secondary)
+            sportQuestion
             ForEach(options) { o in
                 choice(title: o.label, text: o.text) { await fb.setFocus(o.id, store: store) }
             }
@@ -125,6 +126,23 @@ struct FocusQuestionView: View {
                 if !fb.moduleOverrides.isEmpty { await fb.setModuleOverrides([:], store: store) }
             }
         }
+    }
+
+    /// B85: what do you train? Applies at once (no step forward); the focus choices below finish the card.
+    private var sportQuestion: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("What do you train?").font(.headline)
+            Picker("What do you train?", selection: Binding(
+                get: { fb.sportSetting },
+                set: { v in Task { await fb.setSport(v, store: store) } })) {
+                ForEach(SportCopy.options(store.coach), id: \.self) { Text(SportCopy.label($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(SportCopy.text(fb.sportSetting)).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func choice(title: String, text: String, action: @escaping () async -> Void) -> some View {

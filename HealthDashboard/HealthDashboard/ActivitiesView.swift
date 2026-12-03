@@ -23,12 +23,13 @@ enum TimeRange: Int, CaseIterable, Identifiable {
 
 /// Sport filter: everything, all ride types, or one sport.
 enum SportFilter: Hashable {
-    case all, rides, sport(String)
+    case all, rides, runs, sport(String)
 
     var label: String {
         switch self {
         case .all: return "All sports"
         case .rides: return "All rides"
+        case .runs: return "All runs"
         case .sport(let s): return sportDisplayName(s)
         }
     }
@@ -36,6 +37,7 @@ enum SportFilter: Hashable {
         switch self {
         case .all: return true
         case .rides: return a.isRide
+        case .runs: return a.isRun
         case .sport(let s): return a.sport_type == s
         }
     }
@@ -48,6 +50,9 @@ struct ActivitiesView: View {
     @State private var hideCommutes = false
     @State private var searchText = ""
     @Environment(\.openURL) private var openURL
+
+    private var hasRuns: Bool { store.activities.contains { $0.isRun } }
+    private var hasRides: Bool { store.activities.contains { $0.isRide } }
 
     private var filtered: [Activity] {
         let cutoff = range.cutoff
@@ -169,11 +174,23 @@ struct ActivitiesView: View {
             }
             .pickerStyle(.segmented)
 
+            if hasRuns && hasRides {          // B85: All / Ride / Run at a glance; the menu below has every sport
+                Picker("Sport", selection: Binding(
+                    get: { sport == .rides ? 1 : sport == .runs ? 2 : sport == .all ? 0 : -1 },
+                    set: { sport = $0 == 1 ? .rides : $0 == 2 ? .runs : .all })) {
+                    Text("All").tag(0)
+                    Text("Ride").tag(1)
+                    Text("Run").tag(2)
+                    if sport != .all && sport != .rides && sport != .runs { Text(sport.label).tag(-1) }
+                }
+                .pickerStyle(.segmented)
+            }
             HStack(spacing: 8) {
                 Menu {
                     Picker("Sport", selection: $sport) {
                         Text("All sports").tag(SportFilter.all)
                         Text("All rides").tag(SportFilter.rides)
+                        Text("All runs").tag(SportFilter.runs)
                         ForEach(store.sportsByFrequency, id: \.self) { s in
                             Label(sportDisplayName(s), systemImage: sportSymbol(s)).tag(SportFilter.sport(s))
                         }

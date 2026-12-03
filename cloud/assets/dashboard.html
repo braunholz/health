@@ -687,6 +687,19 @@
   .cd:hover { background: var(--c-fill2); }
   .cd.today { background: var(--c-fill); }
   .cd.sel { box-shadow: 0 0 0 2px var(--c-tint) inset; }
+  .spi { font-size: 13px; line-height: 1; white-space: nowrap; }
+  .cd-sp { height: 18px; font-size: 15px; line-height: 18px; }
+  .cday-parts { margin: 6px 0 2px; padding: 0 0 0 18px; font-size: 12.5px; }
+  .cday-parts li { margin: 2px 0; }
+  .pl-sph { display: block; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 14px; white-space: nowrap; }
+  .pl-sp { margin-left: 4px; }
+  .csp { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .csp label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+  .csp small { display: block; color: var(--muted); }
+  .csp input[type=text] { width: 76px; font: inherit; padding: 3px 6px; }
+  .cth-t { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+  .cth-t th, .cth-t td { text-align: left; padding: 3px 10px 3px 0; border-bottom: .5px solid var(--c-fill); }
+  .sport-quick { display: inline-flex; gap: 4px; margin-left: 8px; }
   .cd-w { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
   .cd-n { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .cd.today .cd-n { font-weight: 700; color: var(--c-tint); }
@@ -1240,9 +1253,15 @@
         <span id="sport-label">All sports</span>
         <span class="arrow">▾</span>
       </button>
+      <span class="sport-quick hidden" id="sport-quick" role="group" aria-label="Sport">
+        <button type="button" class="pl-btn" data-q="all" onclick="setSportQuick('all')">All</button>
+        <button type="button" class="pl-btn" data-q="ride" onclick="setSportQuick('ride')">Ride</button>
+        <button type="button" class="pl-btn" data-q="run" onclick="setSportQuick('run')">Run</button>
+      </span>
       <div class="sport-panel hidden" id="sport-panel">
         <label><input type="checkbox" id="sport-all" checked onchange="onAllSportsChange()"> All sports</label>
         <label><input type="checkbox" id="sport-rides" onchange="onAllRidesChange()"> 🚴 All rides</label>
+        <label><input type="checkbox" id="sport-runs" onchange="onAllRunsChange()"> 🏃 All runs</label>
         <div class="divider"></div>
         <div id="sport-checkboxes"></div>
       </div>
@@ -2170,6 +2189,7 @@
           <div id="coach-terms"></div>
         </details>
         <details class="cpop-g" open><summary>Training</summary>
+          <div id="coach-sport"></div>
           <div id="coach-hrset" class="cpop-l"></div>
           <div id="coach-ftpset" class="cpop-l"></div>
           <div id="coach-style" class="cpop-l"></div>
@@ -2207,7 +2227,7 @@
         </div>
       </div>
       <section class="card c-chart" id="coach-chart-card">
-        <div class="card-title"><span id="coach-chart-title">Weekly load and fitness</span> <span class="text-muted" style="font-weight:400;font-size:12px">weekly load, fitness and form · last 6 weeks and this week</span></div>
+        <div class="card-title"><span id="coach-chart-title">Weekly load and fitness</span> <span class="text-muted" style="font-weight:400;font-size:12px" id="coach-chart-sub">weekly load, fitness and form · last 6 weeks and this week</span></div>
         <div id="chart-coach-weeks" style="height:320px" role="img" aria-label="Weekly load and fitness chart: last 6 weeks and the current week"></div>
       </section>
 
@@ -2216,7 +2236,7 @@
         <details class="cdet" id="cd-week"><summary><span class="cdet-t">This week: why this plan</span><span class="cdet-s" id="cd-week-s"></span></summary><div class="cdet-b" id="cd-week-b"></div></details>
         <details class="cdet" id="cd-race" style="display:none"><summary><span class="cdet-t">Race day</span><span class="cdet-s" id="cd-race-s"></span></summary><div class="cdet-b" id="cd-race-b"></div></details>
         <details class="cdet" id="cd-dur" style="display:none"><summary><span class="cdet-t">Durability</span><span class="cdet-s" id="cd-dur-s"></span></summary><div class="cdet-b" id="cd-dur-b"></div></details>
-        <details class="cdet" id="cd-ftp"><summary><span class="cdet-t">FTP</span><span class="cdet-s" id="cd-ftp-s"></span></summary><div class="cdet-b" id="cd-ftp-b"></div></details>
+        <details class="cdet" id="cd-ftp"><summary><span class="cdet-t" id="cd-ftp-t">FTP</span><span class="cdet-s" id="cd-ftp-s"></span></summary><div class="cdet-b" id="cd-ftp-b"></div></details>
         <details class="cdet" id="cd-weeks"><summary><span class="cdet-t">Past weeks</span><span class="cdet-s" id="cd-weeks-s"></span></summary><div class="cdet-b">
           <div class="tbl-wrap" id="coach-weeks"></div>
           <div class="text-muted" style="font-size:11px;margin-top:8px">
@@ -2454,7 +2474,56 @@ const I18N_DE = {
  "Include again": "Wieder einbeziehen",
  "hidden by rule": "per Regel ausgeblendet",
  "not me": "nicht ich",
- "Saved. Totals, FTP and load update within a minute; an included ride is back in the list after the next refresh.": "Gespeichert. Summen, FTP und Last werden innerhalb einer Minute aktualisiert; eine wieder einbezogene Fahrt erscheint nach dem nächsten Aktualisieren in der Liste."
+ "Saved. Totals, FTP and load update within a minute; an included ride is back in the list after the next refresh.": "Gespeichert. Summen, FTP und Last werden innerhalb einer Minute aktualisiert; eine wieder einbezogene Fahrt erscheint nach dem nächsten Aktualisieren in der Liste.",
+ "Cycling": "Radfahren",
+ "Running": "Laufen",
+ "Bike and run": "Rad und Laufen",
+ "The plan as before: rides, power and FTP.": "Der Plan wie bisher: Ausfahrten, Leistung und FTP.",
+ "Run-only weeks with pace and heart-rate targets.": "Reine Laufwochen mit Pace- und Herzfrequenzzielen.",
+ "Bike and run in one plan with one combined load budget.": "Rad und Laufen in einem Plan mit einem gemeinsamen Lastbudget.",
+ "What do you train?": "Was trainierst du?",
+ "Run threshold pace": "Schwellenpace Laufen",
+ "min:sec per km, empty = automatic": "Min:Sek pro km, leer = automatisch",
+ "Use min:sec between 2:30 and 10:00": "Min:Sek zwischen 2:30 und 10:00 eingeben",
+ "Automatic": "Automatisch",
+ "Automatic: not known yet": "Automatisch: noch nicht bekannt",
+ "Ride": "Fahrt",
+ "Run": "Lauf",
+ "Pace": "Pace",
+ "Part 1: ride": "Teil 1: Radfahrt",
+ "Part 2: brick run": "Teil 2: Koppellauf",
+ "easy, straight off the bike": "locker, direkt nach dem Rad",
+ "Two parts": "Zwei Teile",
+ "brick run": "Koppellauf",
+ "Thresholds": "Schwellen",
+ "Bike": "Rad",
+ "FTP not known yet": "FTP noch nicht bekannt",
+ "confidence": "Sicherheit",
+ "high confidence": "hohe Sicherheit",
+ "medium confidence": "mittlere Sicherheit",
+ "low confidence": "geringe Sicherheit",
+ "threshold pace": "Schwellenpace",
+ "Threshold pace": "Schwellenpace",
+ "run LTHR": "Lauf-LTHR",
+ "Targets by heart rate and feel until a pace is known": "Ziele nach Herzfrequenz und Gefühl, bis eine Pace bekannt ist",
+ "Based on your best effort": "Basiert auf deiner Bestleistung",
+ "Run zones": "Laufzonen",
+ "Zone": "Zone",
+ "Fitness": "Fitness",
+ "combined": "gesamt",
+ "weekly load, fitness and form · last 6 weeks and this week": "Wochenlast, Fitness und Form · letzte 6 Wochen und diese Woche",
+ "Power zones are for rides. Pick All rides or All sports to see them.": "Leistungszonen gelten für Radfahrten. Wähle „Alle Fahrten“ oder „Alle Sportarten“, um sie zu sehen.",
+ "🏃 All runs": "🏃 Alle Läufe",
+ "Half marathon": "Halbmarathon",
+ "Marathon": "Marathon",
+ "5 km": "5 km",
+ "10 km": "10 km",
+ "Sprint": "Sprint",
+ "Olympic": "Olympisch",
+ "70.3": "70.3",
+ "Full distance": "Volldistanz",
+ "Standard": "Standard",
+ "Weekly load by sport and fitness": "Wochenlast nach Sportart und Fitness",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -2785,6 +2854,9 @@ function populateFilters(stats) {
                      ${SPORT_ICONS[s] || '🏅'} ${escHtml(s)}`;
     box.appendChild(lbl);
   });
+  const hasRun = stats.sports.some(isRunType) && stats.sports.some(isRideType);
+  const quick = document.getElementById('sport-quick');
+  if (quick) { quick.classList.toggle('hidden', !hasRun); updateSportLabel(); }
 
   stats.years.forEach(y => {
     const o = document.createElement('option');
@@ -2851,6 +2923,27 @@ function getSelectedSports() {
 // GravelRide, VirtualRide, …), detected from the data so new ride types are included.
 const isRideType = v => /Ride$/.test(v);
 
+const isRunType = v => /Run$/.test(v);
+function runsSelected() {
+  const boxes = [...document.querySelectorAll('#sport-checkboxes input[type=checkbox]')];
+  return boxes.some(b => isRunType(b.value)) && boxes.every(b => b.checked === isRunType(b.value));
+}
+function onAllRunsChange() {
+  const on    = document.getElementById('sport-runs').checked;
+  const boxes = [...document.querySelectorAll('#sport-checkboxes input[type=checkbox]')];
+  boxes.forEach(b => b.checked = on ? isRunType(b.value) : true);
+  document.getElementById('sport-all').checked = !on;
+  updateSportLabel();
+  applyFilters();
+}
+// B85: All / Ride / Run next to the sport menu (shown once the data has runs); the zone and time-in-zone views follow it
+function setSportQuick(q) {
+  const boxes = [...document.querySelectorAll('#sport-checkboxes input[type=checkbox]')];
+  boxes.forEach(b => b.checked = q === 'all' ? true : q === 'ride' ? isRideType(b.value) : isRunType(b.value));
+  document.getElementById('sport-all').checked = q === 'all';
+  updateSportLabel();
+  applyFilters();
+}
 function ridesSelected() {
   const boxes = [...document.querySelectorAll('#sport-checkboxes input[type=checkbox]')];
   return boxes.some(b => isRideType(b.value)) && boxes.every(b => b.checked === isRideType(b.value));
@@ -2871,8 +2964,14 @@ function updateSportLabel() {
   const rides  = ridesSelected();
   const ridesChk = document.getElementById('sport-rides');
   if (ridesChk) ridesChk.checked = rides;
+  const runs = runsSelected(), runsChk = document.getElementById('sport-runs');
+  if (runsChk) runsChk.checked = runs;
+  const q = document.getElementById('sport-quick');
+  if (q) q.querySelectorAll('button').forEach(b => { const on = b.dataset.q === 'all' ? sports[0] === 'all' : b.dataset.q === 'ride' ? rides : runs; b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on); });
   if (rides) {
     label.textContent = '🚴 All rides';
+  } else if (runs) {
+    label.textContent = t('🏃 All runs');
   } else if (sports[0] === 'all') {
     label.textContent = 'All sports';
   } else if (sports.length === 1) {
@@ -3328,12 +3427,12 @@ function _plotMsg(divId, msg) {
   chart.style.display = msg ? 'none' : '';
 }
 
-function _zoneBars(divId, titleId, title, sub, labels, hours, colors, rec) {
+function _zoneBars(divId, titleId, title, sub, labels, hours, colors, rec, emptyMsg) {
   const total = hours.reduce((a, b) => a + b, 0);
   const el = document.getElementById(divId);
   document.getElementById(titleId).innerHTML =
     title + ` <span style="font-size:11px;color:var(--muted);margin-left:6px">${sub}</span>`;
-  if (!total) { _plotMsg(divId, 'No data for this filter'); return; }
+  if (!total) { _plotMsg(divId, t(emptyMsg || 'No data for this filter')); return; }
   _plotMsg(divId, null);
   document.getElementById(divId).style.height = '320px';
   Plotly.react(divId, [{
@@ -3477,7 +3576,7 @@ async function renderZones(an) {
     const secs = [0,0,0,0,0,0,0];
     pz.forEach(a => a.z.forEach((s, i) => secs[i] += s));
     _zoneBars('chart-pzones', 'title-pzones', 'Time in power zones',
-      `FTP ${f} W · ${pz.length} rides with power`, plabels, secs.map(s => s / 3600), ZONE_RAMP, REC_POWER);
+      `FTP ${f} W · ${pz.length} rides with power`, plabels, secs.map(s => s / 3600), ZONE_RAMP, REC_POWER, runsSelected() ? 'Power zones are for rides. Pick All rides or All sports to see them.' : null);
     const hsecs = [0,0,0,0,0];
     state.activities.forEach(a => {
       if (a.average_heartrate > 0 && a.moving_time > 0) hsecs[hzone(a)] += a.moving_time;
@@ -3626,6 +3725,8 @@ async function loadCoach() {
   document.getElementById('coach-terms').innerHTML = webTermsHtml();
   document.getElementById('coach-focus').innerHTML = webFocusHtml(M);
   document.getElementById('coach-style').innerHTML = webStyleHtml(M);
+  document.getElementById('coach-sport').innerHTML = webSportHtml(M);
+  webSportLayout();
   // FTP confidence, new-best note and test prompt (B09)
   document.getElementById('coach-ftpset').textContent = M.ftpInfo
     ? `FTP ${M.ftpInfo.ftp} W, confidence ${M.ftpInfo.label}. ${M.ftpInfo.note || ''}` + (M.ftpInfo.breakthrough ? ` ${M.ftpInfo.breakthrough}` : '') +
@@ -3639,6 +3740,9 @@ async function loadCoach() {
 }
 
 // Races (B08): phase banner and upcoming events. Events are added and edited in the iPhone app.
+const RACE_DIST = { run: { '5k': '5 km', '10k': '10 km', hm: 'Half marathon', m: 'Marathon' }, trail: { '5k': '5 km', '10k': '10 km', hm: 'Half marathon', m: 'Marathon' },
+  triathlon: { sprint: 'Sprint', olympic: 'Olympic', '70.3': '70.3', full: 'Full distance' }, duathlon: { sprint: 'Sprint', standard: 'Standard' } };
+const raceDistLabel = e => (RACE_DIST[e.sport] || {})[e.raceDistance] ? t(RACE_DIST[e.sport][e.raceDistance]) : '';
 function renderCoachEvents(M) {
   const card = document.getElementById('coach-events-card');
   const evs = (M.events || []).filter(e => !e.past);
@@ -3655,7 +3759,7 @@ function renderCoachEvents(M) {
       <span class="cev-p ${e.priority}">${e.priority}</span>
       <span class="cev-n">${escHtml(e.name)}</span>
       <span>${escHtml(e.label)} · ${when(e)}</span>
-      <span class="cev-m">${escHtml(e.sportLabel)} · ${e.estimated ? '≈ ' : ''}${escHtml(e.dur)}${e.distanceKm ? ` · ${Math.round(e.distanceKm)} km` : ''}${e.elevationM ? ` · ${Math.round(e.elevationM)} m` : ''} · ~${e.tss} TSS</span>
+      <span class="cev-m">${escHtml(e.sportLabel)}${raceDistLabel(e) ? ' · ' + escHtml(raceDistLabel(e)) : ''} · ${e.estimated ? '≈ ' : ''}${escHtml(e.dur)}${e.distanceKm ? ` · ${Math.round(e.distanceKm)} km` : ''}${e.elevationM ? ` · ${Math.round(e.elevationM)} m` : ''} · ~${e.tss} TSS</span>
       <span class="cev-m">${e.mode === 'easy' ? `too close to ${escHtml(e.conflictWith)}: ride easy or skip` : e.mode === 'taper' ? `inside the taper for ${escHtml(e.conflictWith)}`
         : e.priority === 'A' ? `taper ${e.taperDays} days, ${e.recoveryDays} easy days after` : e.priority === 'B' ? `mini-taper ${e.taperDays} days, ${e.recoveryDays} easy after` : 'hard training day, no taper'}</span>
       ${e.notes ? `<span class="cev-m" style="flex-basis:100%">${escHtml(e.notes)}</span>` : ''}
@@ -3875,7 +3979,28 @@ function illusSvg(kind, caption, detail, size) {
 function raceCountdown(days) { return days <= 0 ? 'Race day' : days === 1 ? 'Race tomorrow' : `Race in ${days} days`; }
 
 // ── Today card ──
-function _chipHtml(t) { return `<span class="cchip${/^(Power|HR) /.test(t) ? ' t' : ''}">${escHtml(t)}</span>`; }
+function _chipHtml(t) { return `<span class="cchip${/^(Power|HR|Pace) /.test(t) ? ' t' : ''}">${escHtml(t)}</span>`; }
+// ── Sport mode (B85, B17): sport icon, pace targets, bricks. Every model field is optional: an older engine (no M.sport)
+//    gives the cycling UI as before. Icons only outside cycling mode. ──
+const SPORT_EMOJI = { bike: '🚴', run: '🏃', multi: '🚴🏃' };
+const SPORT_WORD = { bike: 'Ride', run: 'Run', multi: 'Bike and run' };
+const RUN_CODE_RE = /^(ENDR|LONGR|RECR|OPENR|PRER|RVO2|RTHR|RTMP|RHIL)\d*$/;
+const sportMode = M => (M && M.sport) || 'cycling';
+const sportShow = M => sportMode(M) !== 'cycling';
+function sessKind(s) { return !s || s.code === 'REST' ? null : s.brick ? 'multi' : s.sport && SPORT_EMOJI[s.sport] ? s.sport : RUN_CODE_RE.test(s.code || '') ? 'run' : 'bike'; }   // season-week sessions carry no sport: by code
+function actKind(a) { return /Run$/.test((a && a.sport) || '') ? 'run' : 'bike'; }
+function sportIco(k) { return k ? `<span class="spi" role="img" aria-label="${escHtml(t(SPORT_WORD[k]))}">${SPORT_EMOJI[k]}</span>` : ''; }
+const _pmm = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
+const paceRange = p => p && p.lo && p.hi ? `${_pmm(p.lo)}–${_pmm(p.hi)} /km` : null;
+function minTxt(m) { m = Math.round(m); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m / 60} h`; }
+// per-sport minutes of a list of days (planned sessions; a brick counts its run part as run)
+function sportMinutes(days) {
+  const out = { bike: 0, run: 0 };
+  (days || []).forEach(d => { const s = d.sess; if (!s || !(s.minutes > 0) || s.code === 'REST') return;
+    if (s.brick) { out.run += s.brick.run; out.bike += s.minutes - s.brick.run; } else if (sessKind(s) === 'run') out.run += s.minutes; else out.bike += s.minutes; });
+  return out;
+}
+function sportSplitTxt(m) { const b = [m.bike > 0 ? `🚴 ${minTxt(m.bike)}` : '', m.run > 0 ? `🏃 ${minTxt(m.run)}` : ''].filter(Boolean); return b.join(' · '); }
 function _sessIcon(s) {
   return `<span class="ctd-ico" style="background:${s ? _zcol(s.zi) : '#B8B8B2'}">${s ? escHtml(s.zone) : 'Off'}</span>`;
 }
@@ -3901,12 +4026,12 @@ function renderCoachToday(M) {
   const headline = T && T.headline ? T.headline : s ? (s.code === 'REST' ? 'Rest day.' : s.name) : 'Today';
   const reason = T && T.reason ? T.reason : s ? (s.why || s.desc) : '';
   let chips = T && Array.isArray(T.chips) ? T.chips : null;
-  if (!chips) { chips = []; if (s && s.pw) chips.push('Power ' + s.pw); if (s && s.hr) chips.push('HR ' + s.hr); if (M.mode === 'hr') chips.reverse(); }
+  if (!chips) { chips = []; if (s && s.sport === 'run' && s.pace) chips.push('Pace ' + s.pace); else if (s && s.pw) chips.push('Power ' + s.pw); if (s && s.hr) chips.push('HR ' + s.hr); if (M.mode === 'hr') chips.reverse(); }
   const isHr = M.mode === 'hr';
   if (isHr) chips = chips.slice().sort((a, b) => (/^HR /.test(b) ? 1 : 0) - (/^HR /.test(a) ? 1 : 0));   // HR mode: heart rate first
   let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
-    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">Today${s.key ? ' · <span class="cstar">★</span> key session' : ''}</div><div class="ctd-name">${escHtml(s.name)}</div>` +
+    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">Today${s.key ? ' · <span class="cstar">★</span> key session' : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>` +
          `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div></div>`;
   } else if (!doneAct) {
     h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">Today</div><div class="ctd-name">${escHtml(s ? s.name : 'Rest day')}</div></div></div>`;
@@ -3930,7 +4055,7 @@ function renderCoachToday(M) {
   const btns = [];
   if (_canSend(M, d)) {
     const fa = (k, t, p) => `<button type="button" class="cbtn${p ? ' primary' : ''}" onclick="downloadWorkout('${d.date}','${k}')" title="${t}" aria-label="Download ${k} workout file">.${k}</button>`;
-    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${fa('zwo', 'Zwift workout')}${fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);
+    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);
   }
   if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Fuel</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
   if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Workouts · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
@@ -3976,10 +4101,11 @@ function renderCoachStrip(M) {
     const dot = _dayDot(d), s = d.sess, a0 = d.done && d.done[0];
     const name = a0 ? a0.type : s && s.minutes > 0 ? s.name : d.extra ? d.extra.name : '';
     const dur = a0 ? a0.dur : s && s.minutes > 0 ? s.dur : '';
-    const aria = `${d.label}${d.isToday ? ', today' : ''}: ${name || 'rest'}, ${dot.t}${dur ? ', ' + dur : ''}`;
+    const kind = sportShow(M) ? (a0 ? actKind(a0) : sessKind(s && s.minutes > 0 ? s : null)) : null;
+    const aria = `${d.label}${d.isToday ? ', today' : ''}: ${kind ? t(SPORT_WORD[kind]) + ', ' : ''}${name || 'rest'}, ${dot.t}${dur ? ', ' + dur : ''}`;
     return `<button type="button" class="cd${d.isToday ? ' today' : ''}${_coachSel === d.date ? ' sel' : ''}" data-date="${d.date}" aria-expanded="${_coachSel === d.date}" aria-controls="coach-dayx" aria-label="${escHtml(aria)}" onclick="coachSelectDay('${d.date}')">
       <span class="cd-w">${d.weekday}</span><span class="cd-n">${d.dayNum}</span>
-      <span class="cdot ${dot.c}"${dot.col ? ` style="border-color:${dot.col}"` : ''}>${dot.sym}</span>
+      <span class="cdot ${dot.c}"${dot.col ? ` style="border-color:${dot.col}"` : ''}>${dot.sym}</span>${sportShow(M) ? `<span class="cd-sp" aria-hidden="true">${kind ? SPORT_EMOJI[kind] : ''}</span>` : ''}
       <span class="cd-nm">${escHtml(name)}</span><span class="cd-du">${escHtml(dur || '')}</span></button>`;
   }).join('');
   renderCoachDayX(M);
@@ -4101,13 +4227,20 @@ function renderCoachDetails(M) {
      <div class="cwk-bar"><div style="width:${Math.min(100, P.pctDone * 100)}%"></div></div>` +
     (M.compliance && M.compliance.keyTotal
       ? `<div class="text-muted" style="font-size:12px;margin-top:6px">Planned vs done, last ${M.compliance.days} days: ${M.compliance.keyCompleted} of ${M.compliance.keyTotal} key session${M.compliance.keyTotal === 1 ? '' : 's'} completed as planned.</div>` : '');
-  const zref = M.mode === 'hr'
+  const zrun = M.runZones && M.runZones.pace && M.runZones.pace.length
+    ? `${t('Run zones')} · ${t('Pace')}: ${M.runZones.pace.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')}` : '';
+  const zref = sportMode(M) === 'running' && zrun ? zrun + ` &nbsp;|&nbsp; HR (${t('run LTHR')} ${M.thresholds.run.lthr} bpm): ${M.runZones.hr.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} bpm`
+    : (zrun && sportMode(M) === 'both' ? zrun + ' &nbsp;|&nbsp; ' : '') + (M.mode === 'hr'
     ? `Zones · HR (threshold HR ${M.lthr} bpm): ${M.zones.hr.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} bpm`
-    : `Zones · Power: ${M.zones.power.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} W &nbsp;|&nbsp; HR: ${M.zones.hr.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} bpm`;
+    : `Zones · Power: ${M.zones.power.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} W &nbsp;|&nbsp; HR: ${M.zones.hr.map(([z, r]) => `${z} ${escHtml(r)}`).join(' · ')} bpm`);
   document.getElementById('cd-week-s').textContent = `${P.doneTss} of ${P.target} TSS`;
   document.getElementById('cd-week-b').innerHTML = `<div class="coach-why">${fbHtml}${P.why.map(t => `<p>${_md(t)}</p>`).join('')}${P.notes.map(t => `<p class="text-muted">${_md(t)}</p>`).join('')}</div>` +
     prog + `<div class="text-muted" style="font-size:11px;margin-top:10px">${zref}</div>`;
 
+  // Thresholds per sport (B85): bike FTP / LTHR, run threshold pace / run LTHR, run zones; absent on older engines (FTP card below)
+  const TH = M.thresholds, SM = sportMode(M);
+  if (SM !== 'cycling' && TH) { renderCoachThresholds(M); } else {
+  document.getElementById('cd-ftp-t').textContent = 'FTP';
   // FTP
   const F = M.ftpInfo, ftpEl = document.getElementById('cd-ftp');
   ftpEl.style.display = F || M.ftp ? '' : 'none';
@@ -4117,6 +4250,7 @@ function renderCoachDetails(M) {
       (F.note ? `<p class="text-muted">${escHtml(F.note)}</p>` : '') + (F.breakthrough ? `<p>${escHtml(F.breakthrough)}</p>` : '') +
       (F.testSuggested ? `<p>A 20-minute FTP test is in this week's plan.${F.testReason ? ' ' + escHtml(F.testReason) : ''}</p>` : '')
     : `<p>FTP ${M.ftp} W.</p>`;
+  }
 
   // Durability (B78): fatigue resistance after 2000 kJ; absent from older engines and without power data
   const D = M.durability, durEl = document.getElementById('cd-dur');
@@ -4128,6 +4262,29 @@ function renderCoachDetails(M) {
       (D.ready ? `<p class="text-muted">${[D.pct20After2000 != null ? `20 min: ${D.pct20After2000} %` : null, D.pct5After2000 != null ? `5 min: ${D.pct5After2000} %` : null,
         (LANG === 'de' ? `${D.rides} Fahrten über 2000 kJ in ${D.window} Tagen` : `${D.rides} rides past 2000 kJ in ${D.window} days`)].filter(Boolean).join(' · ')}${D.trendText ? '. ' + escHtml(D.trendText) : ''}</p>` : '');
   }
+}
+function renderCoachThresholds(M) {
+  const TH = M.thresholds, SM = sportMode(M), B = TH.bike || {}, R = TH.run || {}, ftpEl = document.getElementById('cd-ftp');
+  ftpEl.style.display = '';
+  document.getElementById('cd-ftp-t').textContent = t('Thresholds');
+  const sum = [SM !== 'running' && B.ftp ? `FTP ${B.ftp} W` : null, R.paceText ? `${t('Threshold pace')} ${R.paceText}` : null].filter(Boolean);
+  document.getElementById('cd-ftp-s').textContent = sum.join(' · ');
+  const F = M.ftpInfo;
+  let h = '';
+  if (SM !== 'running') h += `<p><b>${t('Bike')}</b>: ${B.ftp ? `FTP <b>${B.ftp} W</b>${F && F.label ? ` · ${escHtml(F.label)} ${t('confidence')}` : ''}` : escHtml(t('FTP not known yet'))}${B.lthr ? ` · LTHR <b>${B.lthr} bpm</b>` : ''}</p>` +
+    (F && F.note ? `<p class="text-muted">${escHtml(F.note)}</p>` : '');
+  const conf = { high: t('high confidence'), medium: t('medium confidence'), low: t('low confidence') }[R.paceConfidence];
+  h += `<p>${sportIco('run')} <b>${t('Run')}</b>: ${R.paceText ? `${t('threshold pace')} <b>${escHtml(R.paceText)}</b>${R.paceSource ? ' · ' + escHtml(R.paceSource) : ''}${conf ? ' · ' + conf : ''}` : escHtml(t('Targets by heart rate and feel until a pace is known'))}` +
+    `${R.lthr ? ` · ${t('run LTHR')} <b>${R.lthr} bpm</b>${R.lthrSource ? ' · ' + escHtml(R.lthrSource) : ''}` : ''}</p>`;
+  if (R.best && R.best.time) h += `<p class="text-muted">${escHtml(t('Based on your best effort'))}: ${escHtml(String(R.best.dist))} ${escHtml(R.best.time)} (${escHtml(R.best.date)})</p>`;
+  const Z = M.runZones;
+  if (Z && ((Z.pace || []).length || (Z.hr || []).length)) {
+    const hrOf = z => ((Z.hr || []).find(x => x[0] === z) || [])[1];
+    h += `<div class="cgrp-t">${t('Run zones')}</div><table class="cth-t"><thead><tr><th>${t('Zone')}</th><th>${t('Pace')}</th><th>HR (bpm)</th></tr></thead><tbody>` +
+      ((Z.pace || []).length ? Z.pace.map(([z, r, l]) => `<tr><td><b>${z}</b> ${escHtml(l || '')}</td><td>${escHtml(r)}</td><td>${escHtml(hrOf(z) || '')}</td></tr>`)
+                             : (Z.hr || []).map(([z, r]) => `<tr><td><b>${z}</b></td><td>–</td><td>${escHtml(r)}</td></tr>`)).join('') + `</tbody></table>`;
+  }
+  document.getElementById('cd-ftp-b').innerHTML = h;
 }
 function _fmtShort(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
 
@@ -4142,7 +4299,7 @@ function _dayDetailHtml(M, d) {
     if (d.cap != null && !d.isPast) inner += `<div class="cday-cap">${d.cap === 0 ? 'No time' : `${d.cap} min available`}</div>`;
     if (d.rest) inner += `<div class="cday-s"><span class="zpill" style="background:#B8B8B2">Off</span> Rest</div>`;
     d.done.forEach(a => {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${sportColor(a.sport)}">✓</span> ${escHtml(a.type)}</div>
+      inner += `<div class="cday-s"><span class="zpill" style="background:${sportColor(a.sport)}">✓</span> ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.type)}</div>
                 <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a><br>${a.dur} · TSS ${a.tss}${a.if ? ` · IF ${a.if.toFixed(2)}` : ''}</div>${_compHtml(a.compliance)}`;
     });
     if (d.compliance) inner += _compHtml(d.compliance);          // key session planned for this day that nobody rode
@@ -4153,10 +4310,16 @@ function _dayDetailHtml(M, d) {
     });
     const s = d.sess;
     if (s) {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)}">${s.zone}</span> ${escHtml(s.name)}</div>`;
+      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>`;
       if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
-      if (s.pw) inner += `<div class="cday-t">Power ${escHtml(s.pw)}<br>HR ${escHtml(s.hr)}</div>`;
+      if (s.brick) {                                                // B85: a brick is two linked parts, the ride and the run straight after it
+        const bp = paceRange(s.brick.pace);
+        inner += `<ol class="cday-parts" aria-label="${escHtml(t('Two parts'))}"><li>${sportIco('bike')} <b>${t('Part 1: ride')}</b> · ${minTxt(s.minutes - s.brick.run)}</li>` +
+          `<li>${sportIco('run')} <b>${t('Part 2: brick run')}</b> · ${minTxt(s.brick.run)} ${t('easy, straight off the bike')}${bp ? ' · ' + escHtml(bp) : ''}</li></ol>`;
+      }
+      if (s.sport === 'run' && (s.pace || s.hr)) inner += `<div class="cday-t">${s.pace ? `${t('Pace')} ${escHtml(s.pace)}${s.hr ? '<br>' : ''}` : ''}${s.hr ? `HR ${escHtml(s.hr)}` : ''}</div>`;
+      else if (s.pw) inner += `<div class="cday-t">Power ${escHtml(s.pw)}<br>HR ${escHtml(s.hr)}</div>`;
       else if (s.hr) inner += `<div class="cday-t">HR ${escHtml(s.hr)}</div>`;
       if (s.cadence) inner += `<div class="cday-t">Cadence ${escHtml(s.cadence)}</div>`;     // B78
       if (s.fuel) {                                                 // fuelling (B15), compact
@@ -4219,13 +4382,54 @@ function applyCoachLayout(M) {
   const ids = M.layout.map(m => m.id), hero = document.getElementById('coach-hero'), sc = document.getElementById('coach-scores');
   if (ids.indexOf('scores') < ids.indexOf('rings')) hero.before(sc); else sc.before(hero);
 }
+// ── Sport mode (B85, B17): Settings → Training → Sport, the run threshold pace and the tab layout ──
+const SPORT_DESC = { cycling: 'The plan as before: rides, power and FTP.', running: 'Run-only weeks with pace and heart-rate targets.',
+                     both: 'Bike and run in one plan with one combined load budget.' };
+const SPORT_NAME = { cycling: 'Cycling', running: 'Running', both: 'Bike and run' };
+function webSportNow() {                        // the setting itself (also before the model exists): newest 'sport' entry, default cycling
+  const f = ((_coach && _coach.feedback) || []).filter(x => x && x.type === 'sport' && SPORT_NAME[x.value])
+    .sort((a, b) => String(a.created || '').localeCompare(String(b.created || ''))).pop();
+  return f ? f.value : 'cycling';
+}
+function webSportSet(v) { return webSetting({ id: 'sport', type: 'sport', value: v }); }
+function paceParse(txt) {                       // "4:45" -> 285 s/km; empty = automatic (null); out of range = undefined
+  const x = String(txt || '').trim(); if (!x) return null;
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(x); if (!m) return undefined;
+  const sec = +m[1] * 60 + +m[2]; return sec >= 150 && sec <= 600 ? sec : undefined;
+}
+function webRunPaceSet(inp) {
+  const v = paceParse(inp.value);
+  if (v === undefined) { inp.setAttribute('aria-invalid', 'true'); inp.title = t('Use min:sec between 2:30 and 10:00'); return; }
+  inp.removeAttribute('aria-invalid');
+  return webSetting({ id: 'runpace', type: 'runpace', value: v });
+}
+function webSportRadios(M, name, withText) {
+  const opts = (M.sportOptions || Object.keys(SPORT_NAME).map(k => ({ key: k, label: SPORT_NAME[k] })));
+  return opts.map(o => `<label><input type="radio" name="${name}" value="${o.key}"${o.key === M.sport ? ' checked' : ''} onchange="webSportSet('${o.key}')">
+      <span><b>${escHtml(t(SPORT_NAME[o.key] || o.label))}</b>${withText ? `<small>${escHtml(t(SPORT_DESC[o.key] || ''))}</small>` : ''}</span></label>`).join('');
+}
+function webSportHtml(M) {
+  if (!M.sport || !M.sportOptions) return '';   // older engine: no sport mode
+  const R = M.thresholds && M.thresholds.run, ov = R && R.paceOverride ? _pmm(R.paceOverride) : '';
+  const auto = R && R.paceText ? `${t('Automatic')}: ${R.paceText}${R.paceSource ? ' · ' + R.paceSource : ''}` : t('Automatic: not known yet');
+  return `<div class="cpop-l"><b>${t('Sport')}</b><div class="csp" role="radiogroup" aria-label="${t('Sport')}">${webSportRadios(M, 'csport', true)}</div>
+    <label>${t('Run threshold pace')} <input type="text" inputmode="numeric" placeholder="m:ss" value="${ov}" aria-label="${t('Run threshold pace')}, ${t('min:sec per km, empty = automatic')}" onchange="webRunPaceSet(this)"> /km</label>
+    <div class="text-muted">${escHtml(ov ? t('min:sec per km, empty = automatic') : auto)}</div></div>`;
+}
+// the Power tab is for rides: hidden in running mode (model.sportLayout.power = false), back in the other modes
+function webSportLayout() {
+  const hide = webSportNow() === 'running';
+  const b = document.getElementById('tab-power'); if (b) b.classList.toggle('hidden', hide);
+  if (hide && b && b.classList.contains('active')) switchTab('coach');
+}
 function webFocusNow() { return typeof CoachEngine !== 'undefined' && CoachEngine.focus && _coach ? CoachEngine.focus.prefs(_coach) : null; }
 function webFocusHtml(M) {
   if (!M.focusOptions || !M.layout) return '';
   const opts = M.focusOptions.map(o => `<label><input type="radio" name="cfoc" value="${o.id}"${o.id === M.focus ? ' checked' : ''} onchange="webFocusSet('${o.id}')">
       <span><b>${escHtml(o.label)}</b><small>${escHtml(o.text)}</small><small>${escHtml(o.modules.slice(0, 6).join(' · '))}${o.modules.length > 6 ? ' …' : ''}</small></span></label>`).join('');
   const mods = M.layout.map(m => `<label><input type="checkbox"${m.visible ? ' checked' : ''} onchange="webModuleSet('${m.id}', this.checked)"> ${escHtml(m.label)}</label>`).join('');
-  return `<div class="cpop-l"><b>Focus</b><div class="cfoc" role="radiogroup" aria-label="Focus">${opts}</div>
+  const sp = M.sport && M.sportOptions ? `<b>${t('What do you train?')}</b><div class="csp" role="radiogroup" aria-label="${t('What do you train?')}">${webSportRadios(M, 'csport-f', false)}</div>` : '';
+  return `<div class="cpop-l"><b>Focus</b><div class="cfoc" role="radiogroup" aria-label="Focus">${opts}</div>${sp}
     <details><summary>Customise Coach</summary><div class="cmods">${mods}</div>
     <button type="button" class="pl-btn" style="margin-top:6px" onclick="webModuleReset()">Use the preset</button></details></div>`;
 }
@@ -4267,9 +4471,23 @@ function renderCoachWeeks(M) {
   // V8: two aligned panels on one x axis instead of a second y axis: load bars on top, fitness and form below
   document.getElementById('coach-chart-title').textContent = fitnessFinding(M.chart.map(w => w.ctl)) || 'Weekly load and fitness';
   const base = plotBase();
+  // B85: in bike-and-run mode the training bars split by sport (from the week's activities); the fitness line stays combined
+  const split = sportMode(M) === 'both' && M.load && (M.activityWeeks || []).length ? M.chart.map(w => {
+    const aw = M.activityWeeks.find(x => x.mon === w.mon), o = { bike: 0, run: 0 };
+    ((aw && aw.acts) || []).filter(a => a.kind === 'training').forEach(a => { if (/Run$/.test(a.sport || '')) o.run += a.tss || 0; else o.bike += a.tss || 0; });
+    const rest = w.train - o.bike - o.run; if (rest > 0.5) o.bike += rest;          // e.g. core sessions: not lost from the bar
+    return o; }) : null;
+  const trainTraces = split ? [
+    { type: 'bar', name: t('Bike'), x: lbl, y: split.map(o => o.bike), marker: { color: sportColor('Ride') }, hovertemplate: '%{y:.0f} TSS<extra>' + t('Bike') + '</extra>' },
+    { type: 'bar', name: t('Run'), x: lbl, y: split.map(o => o.run), marker: { color: sportColor('Run') }, hovertemplate: '%{y:.0f} rTSS<extra>' + t('Run') + '</extra>' },
+  ] : [{ type: 'bar', name: 'Training', x: lbl, y: M.chart.map(w => w.train), marker: { color: SERIES.training },
+      hovertemplate: '%{y:.0f} TSS<extra>Training</extra>' }];
+  const L = M.load;
+  document.getElementById('coach-chart-sub').textContent = split && L && L.bike && L.run
+    ? `${t('Fitness')}: ${t('Bike')} ${Math.round(L.bike.ctl)} · ${t('Run')} ${Math.round(L.run.ctl)} · ${t('combined')} ${Math.round(L.combined.ctl)}`
+    : t('weekly load, fitness and form · last 6 weeks and this week');
   Plotly.react('chart-coach-weeks', [
-    { type: 'bar', name: 'Training', x: lbl, y: M.chart.map(w => w.train), marker: { color: SERIES.training },
-      hovertemplate: '%{y:.0f} TSS<extra>Training</extra>' },
+    ...trainTraces,
     { type: 'bar', name: 'Commute', x: lbl, y: M.chart.map(w => w.commute), marker: { color: SERIES.commute },
       hovertemplate: '%{y:.0f} TSS<extra>Commute</extra>' },
     { type: 'scatter', mode: 'lines+markers', name: 'Fitness (CTL)', x: lbl, y: M.chart.map(w => w.ctl), xaxis: 'x', yaxis: 'y2',
@@ -4972,6 +5190,7 @@ function renderPower() {
 const TABS = ['coach', 'plan', 'overview', 'power', 'training', 'map', 'gear', 'how'];
 
 function switchTab(tab) {
+  if (tab === 'power' && webSportNow() === 'running') tab = 'coach';        // B85: no power tab in running mode
   TABS.forEach(t => {
     const pageId = t === 'overview' ? 'dashboard' : `${t}-page`;
     const page   = document.getElementById(pageId);
@@ -5089,6 +5308,7 @@ async function webExport() {
   finally { btn.disabled = false; }
 }
 function webRefreshViews() {
+  webSportLayout();
   webExportShow();
   if (_coach && !document.getElementById('coach-page').classList.contains('hidden')) loadCoach();
   if (_coach && !document.getElementById('plan-page').classList.contains('hidden')) renderPlan();
@@ -5162,8 +5382,30 @@ function planRange(a, b) {
 function planSpoken(w) {
   const p = ['Week of ' + w.label, w.current ? 'this week' : null, planWord(w), w.plannedHours != null ? planHours(w.plannedHours) : null,
     w.keySessions.length ? `${w.keySessions.length} key session${w.keySessions.length === 1 ? '' : 's'}` : null,
-    w.races.length ? 'race ' + w.races[0].name : null, w.userAdjusted && w.userAdjusted.blockedDays > 0 ? `${w.userAdjusted.blockedDays} blocked days` : null];
+    w.races.length ? 'race ' + w.races[0].name : null,
+    sportShow(_planM) ? planSports(w, _planM).map(k => t(SPORT_WORD[k])).join(' + ') : null, _planSplit[w.monday] ? _planSplit[w.monday].replace(/🚴/g, t('Ride')).replace(/🏃/g, t('Run')) : null, w.userAdjusted && w.userAdjusted.blockedDays > 0 ? `${w.userAdjusted.blockedDays} blocked days` : null];
   return p.filter(Boolean).join(', ');
+}
+// B85: which sports a week has (from its key sessions, long ride and races) and, loaded in idle time, the planned hours per sport
+let _planM = null; const _planSplit = {};
+function planSports(w, M) {
+  if (sportMode(M) === 'running') return ['run'];
+  const k = new Set((w.keySessions || []).map(x => RUN_CODE_RE.test(x.code) ? 'run' : 'bike'));
+  if (w.longRide) k.add('bike');
+  (w.races || []).forEach(r => k.add(r.sport === 'run' || r.sport === 'trail' ? 'run' : r.sport === 'triathlon' || r.sport === 'duathlon' ? 'multi' : 'bike'));
+  if (k.has('multi')) { k.delete('multi'); k.add('bike'); k.add('run'); }
+  return ['bike', 'run'].filter(x => k.has(x));
+}
+function planSplitFill(c, S, M) {
+  if (!sportShow(M)) return;
+  const todo = S.weeks.filter(w => !(w.monday in _planSplit));
+  const step = () => {
+    const w = todo.shift(); if (!w || _planM !== M) return;
+    try { const D = CoachEngine.seasonWeek(c, w.monday, undefined, { lang: LANG }); _planSplit[w.monday] = sportSplitTxt(sportMinutes((D && D.days) || [])); } catch (e) { _planSplit[w.monday] = ''; }
+    const el = document.querySelector(`.pl-sph[data-split="${w.monday}"]`); if (el) el.textContent = _planSplit[w.monday];
+    setTimeout(step, 30);
+  };
+  setTimeout(step, 60);
 }
 function planRowHtml(w) {
   const ph = w.phaseLabel && w.phaseLabel.toLowerCase() !== planWord(w).toLowerCase() ? `${w.phaseLabel} · ${planWord(w)}` : planWord(w);
@@ -5174,8 +5416,9 @@ function planRowHtml(w) {
     <span><span class="pl-wk">${escHtml(w.label)}</span>${w.current ? '<span class="pl-now">Now</span>' : ''}</span>
     <span><span class="pl-title"><span>${escHtml(ph)}</span>${w.races.length ? `<span class="pl-flag" title="Race">${PLAN_FLAG}</span>` : ''}` +
     w.keySessions.map(k => `<span class="pl-dot${k.done ? ' done' : ''}" aria-hidden="true"></span>`).join('') +
+    (sportShow(_planM) ? `<span class="pl-sp">${planSports(w, _planM).map(sportIco).join('')}</span>` : '') +
     `${tag ? `<span class="pl-tag">${tag}</span>` : ''}</span><span class="pl-bar" aria-hidden="true"><i style="width:${ratio == null ? 0 : (ratio * 100).toFixed(0)}%"></i></span></span>
-    <span class="pl-hrs">${planHours(w.plannedHours)}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
+    <span class="pl-hrs">${planHours(w.plannedHours)}${sportShow(_planM) ? `<span class="pl-sph" data-split="${w.monday}">${escHtml(_planSplit[w.monday] || '')}</span>` : ''}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
 }
 function planGroups(S) {
   const by = Object.fromEntries(S.weeks.map(w => [w.monday, w])), used = new Set(), out = [];
@@ -5217,7 +5460,7 @@ function renderPlan() {
   if (!c || !c.activities || typeof CoachEngine === 'undefined') { body.innerHTML = '<div class="card">Plan data is built by the static export and is not available here.</div>'; return; }
   webFbApply();
   const M = CoachEngine.model(c, undefined, { lang: LANG }), S = M.season;
-  _planToday = M.today;
+  _planToday = M.today; _planM = M;
   if (!S || !S.weeks || !S.weeks.length) {
     body.innerHTML = '<div class="card"><b>No season plan yet.</b><div class="pl-sub">The season plan needs a newer coach engine. It arrives with the next data update.</div></div>';
     webRenderBars(); return;
@@ -5232,11 +5475,13 @@ function renderPlan() {
     g.weeks.map(w => planRowHtml(w) + (_planSel === w.monday ? `<div class="pl-detail" id="plan-week-${w.monday}" role="region" aria-label="Week of ${escHtml(w.label)}" aria-live="polite">${planWeekHtml(c, w, S)}</div>` : '')).join('') + '</div>').join('');
   body.innerHTML = head + groups;
   webRenderBars();
+  planSplitFill(c, S, M);
 }
 function planWeekHtml(c, w0, S) {
   const D = CoachEngine.seasonWeek(c, w0.monday, undefined, { lang: LANG }), w = (D && D.week) || w0, days = (D && D.days) || [], I = S.inputs || {}, mode = webWriteMode();
   const easy = (I.easyWeeks || []).includes(w.monday), hw = (I.hoursWeeks || []).find(x => x.monday === w.monday), canEase = !['taper', 'race', 'break'].includes(w.weekType);
   const line = [planHours(w.plannedHours)];
+  if (sportShow(_planM)) { const sp = sportSplitTxt(sportMinutes(days)); if (sp) line.push(sp); }
   if (w.plannedTss != null) line.push(`${w.plannedTss} of ${w.targetTss != null ? w.targetTss : '–'} TSS`);
   if (w.keySessions.length) line.push(`${w.keySessions.length} key`);
   const notes = (w.notes || []).length ? w.notes : (_planSaved ? ['Saved. The plan has no further changes for this week.'] : []);
@@ -5249,8 +5494,8 @@ function planWeekHtml(c, w0, S) {
   days.forEach(d => {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
     const s = d.sess;
-    let body = s ? `<div>${escHtml(s.name)}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
-        ([s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
+    let body = s ? `<div>${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
+        ([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
       : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
     if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
     d.done.forEach(x => { body += `<div class="pl-ds" style="color:var(--c-gT)">Done: ${escHtml(x.name)}${x.minutes ? ' · ' + x.minutes + ' min' : ''}</div>`; });
@@ -6578,6 +6823,8 @@ function webTermsHtml() {
     `<button type="button" class="pl-btn${on ? '' : ' primary'}" aria-pressed="${!on}" onclick="webTermsSet('expert')">Expert</button> ` +
     `<button type="button" class="pl-btn${on ? ' primary' : ''}" aria-pressed="${on}" onclick="webTermsSet('plain')">Plain</button></span></div>`;
 }
+// B85: the Power tab is hidden in running mode from the first paint on (the setting only, no model needed)
+(async () => { try { if (_coach === undefined) _coach = await apiFetch('/api/coach'); if (_coach) { webFbApply(); webSportLayout(); } } catch (e) {} })();
 </script>
 </body>
 </html>

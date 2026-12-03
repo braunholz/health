@@ -25,6 +25,7 @@ private struct TrackMapScreen: View {
             switch sport {
             case .all: return true
             case .rides: return t.sport.hasSuffix("Ride")
+            case .runs: return t.sport.hasSuffix("Run")
             case .sport(let s): return t.sport == s
             }
         }
@@ -105,6 +106,7 @@ private struct TrackMapScreen: View {
                 Picker("Sport", selection: $sport) {
                     Text("All sports").tag(SportFilter.all)
                     Text("All rides").tag(SportFilter.rides)
+                    Text("All runs").tag(SportFilter.runs)
                     ForEach(store.sportsByFrequency, id: \.self) { s in
                         Label(sportDisplayName(s), systemImage: sportSymbol(s)).tag(SportFilter.sport(s))
                     }

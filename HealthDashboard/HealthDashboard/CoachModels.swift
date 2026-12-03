@@ -51,8 +51,97 @@ struct CoachModel: Decodable {
     var focusOptions: [CoachFocusOption]? = nil
     var durability: CoachDurability? = nil    // B78 (engine v20): fatigue resistance after 2000 kJ; absent without power data
     var week: CoachWeekStyle? = nil           // B80/B81 (engine v21): training style, time-crunched, recovery rhythm, planned zone mix
+    // Sport mode (B85, B17; engine v22): all optional; without them the app shows the cycling UI as before
+    var sport: String? = nil                  // cycling | running | both
+    var sportOptions: [CoachSportOption]? = nil
+    var thresholds: CoachThresholds? = nil    // bike { ftp, lthr } and run { pace, paceText, ... }
+    var load: CoachSportLoad? = nil           // combined / bike / run fitness, fatigue, form
+    var runZones: CoachRunZones? = nil
+    var runProgression: [CoachRunProgression]? = nil
+    var sportLayout: CoachSportLayout? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
+
+    /// "cycling" for an older engine
+    var sportMode: String { sport ?? "cycling" }
+    /// Sport icons on sessions and days only outside cycling mode (cycling mode looks as before)
+    var showsSportIcons: Bool { sportMode != "cycling" }
+    /// sportLayout.power; true without it. The Power tab is hidden in running mode.
+    var powerVisible: Bool { sportLayout?.power ?? true }
+}
+
+struct CoachSportOption: Decodable, Identifiable, Hashable { let key: String; let label: String; var id: String { key } }
+
+struct CoachThresholds: Decodable {
+    struct Bike: Decodable { var ftp: Int? = nil; var lthr: Int? = nil }
+    struct RunBest: Decodable { var date: String? = nil; var dist: String? = nil; var seconds: Double? = nil; var time: String? = nil }
+    struct Run: Decodable {
+        var pace: Double? = nil               // s/km
+        var paceText: String? = nil           // "4:33 /km"
+        var paceMethod: String? = nil         // override | best-efforts | hr-estimate
+        var paceSource: String? = nil
+        var paceConfidence: String? = nil     // high | medium | low
+        var best: RunBest? = nil
+        var paceOverride: Double? = nil
+        var lthr: Int? = nil
+        var lthrMethod: String? = nil
+        var lthrSource: String? = nil
+    }
+    var bike: Bike? = nil
+    var run: Run? = nil
+}
+
+struct CoachLoadValues: Decodable {
+    var ctl: Double? = nil, atl: Double? = nil, tsb: Double? = nil, ramp7: Double? = nil
+    var weekMin: Double? = nil, avgWeekMin: Double? = nil, lastWeekMin: Double? = nil
+}
+struct CoachSportLoad: Decodable {
+    var combined: CoachLoadValues? = nil
+    var bike: CoachLoadValues? = nil
+    var run: CoachLoadValues? = nil
+}
+
+/// Run zones: pace rows [zone, range, label], heart-rate rows [zone, range]
+struct CoachRunZones: Decodable {
+    var pace: [[String]] = []
+    var hr: [[String]] = []
+}
+
+struct CoachRunProgression: Decodable, Identifiable {
+    let family: String, name: String, step: String
+    var level: Double? = nil
+    var id: String { family }
+}
+
+struct CoachSportLayout: Decodable {
+    var power: Bool? = nil
+    var bikeZones: Bool? = nil
+    var runZones: Bool? = nil
+    var note: String? = nil
+}
+
+/// A pace or heart-rate range of a session target (pace in s/km)
+struct CoachRange: Decodable, Hashable { let lo: Double?; let hi: Double? }
+struct CoachTargets: Decodable { var pace: CoachRange? = nil; var hr: CoachRange? = nil }
+/// A brick: the run straight after the ride of the same session
+struct CoachBrick: Decodable { let run: Int; var pace: CoachRange? = nil }
+
+enum RunFmt {
+    /// 285 -> "4:45"
+    static func pace(_ s: Double) -> String { let t = Int(s.rounded()); return String(format: "%d:%02d", t / 60, t % 60) }
+    /// "4:45–5:10 /km"
+    static func range(_ r: CoachRange?) -> String? {
+        guard let r, let lo = r.lo, let hi = r.hi else { return nil }
+        return "\(pace(lo))\u{2013}\(pace(hi)) /km"
+    }
+    /// 125 -> "2 h 05", 40 -> "40 min"
+    static func minutes(_ m: Double) -> String {
+        let t = Int(m.rounded())
+        return t < 60 ? "\(t) min" : t % 60 == 0 ? "\(t / 60) h" : String(format: "%d h %02d", t / 60, t % 60)
+    }
+    static func isRunCode(_ c: String) -> Bool {
+        c.range(of: "^(ENDR|LONGR|RECR|OPENR|PRER|RVO2|RTHR|RTMP|RHIL)[0-9]*$", options: .regularExpression) != nil
+    }
 }
 
 /// model.week (B80, B81). Every field optional: older engines leave the whole block out.
@@ -147,6 +236,7 @@ struct CoachEvent: Decodable, Identifiable, Hashable {
     var mode: String? = nil       // normal | taper (inside an A taper) | easy (too close to an A race)
     var conflictWith: String? = nil
     var fuel: String? = nil
+    var raceDistance: String? = nil       // B85: 5k | 10k | hm | m | sprint | olympic | 70.3 | full | standard
 }
 
 struct CoachPhase: Decodable {
@@ -283,6 +373,13 @@ struct CoachSession: Decodable {
     var levelText: String? = nil          // "Threshold level 4.5" (B76)
     var late: CoachLate? = nil            // long ride: efforts in the last hour (B76)
     var cadence: String? = nil            // "55–65 rpm" when the session has a cadence target (B78)
+    var sport: String? = nil              // B85: bike | run | multi (nil on rest days and from older engines)
+    var pace: String? = nil               // B85: run pace range "5:10–5:50 /km"
+    var targets: CoachTargets? = nil      // B85: pace and heart-rate ranges as numbers
+    var brick: CoachBrick? = nil          // B85: the ride ends with a short run
+
+    /// bike | run | multi; nil on rest days. A brick counts as both.
+    var sportKind: String? { code == "REST" ? nil : brick != nil ? "multi" : (sport ?? "bike") }
 
     /// "Level 4.5", nil for older engines and sessions without a level
     var levelLabel: String? { level.map { String(format: String(localized: "Level %.1f"), locale: Locale.current, $0) } }

@@ -8,6 +8,21 @@ struct PlanView: View {
     @State private var weekSheet: SeasonWeek?
     @State private var showInputs = false
     @State private var chat: CoachChatRequest?
+    /// B85: planned hours per sport of each week ("Bike 5 h · Run 2 h"), filled in one week at a time outside cycling mode
+    @State private var splits: [String: String] = [:]
+
+    private var splitKey: String { "\(store.coach?.sportMode ?? "cycling")|\(store.coach?.generated ?? "")" }
+
+    private func loadSplits() async {
+        splits = [:]
+        guard let model = store.coach, model.showsSportIcons, let weeks = model.season?.weeks else { return }
+        for w in weeks {
+            if Task.isCancelled { return }
+            guard let d = await store.seasonWeek(monday: w.monday) else { continue }
+            let m = d.sportMinutes
+            splits[w.monday] = SportHours.text(bike: m.bike, run: m.run) ?? ""
+        }
+    }
 
     var body: some View {
         Group {
@@ -46,6 +61,7 @@ struct PlanView: View {
             PlanInputsSheet().environmentObject(store)
         }
         .coachComposer(context: CoachChatContext(tab: "plan"), request: $chat)
+        .task(id: splitKey) { await loadSplits() }
     }
 
     private func overview(_ season: SeasonModel) -> some View {
@@ -57,10 +73,14 @@ struct PlanView: View {
             ForEach(Array(season.groups.enumerated()), id: \.offset) { _, group in
                 Section {
                     ForEach(group.weeks) { week in
-                        Button { weekSheet = week } label: { PlanWeekRow(week: week) }
+                        Button { weekSheet = week } label: {
+                            PlanWeekRow(week: week, sportMode: store.coach?.showsSportIcons == true ? store.coach?.sportMode : nil,
+                                        split: splits[week.monday])
+                        }
                             .buttonStyle(.plain)
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(week.spoken)
+                            .accessibilityLabel([week.spoken, store.coach?.showsSportIcons == true ? splits[week.monday] : nil]
+                                .compactMap { $0 }.joined(separator: ", "))
                             .accessibilityHint("Shows the days of this week")
                             .accessibilityAddTraits(.isButton)
                     }
@@ -101,6 +121,8 @@ private struct PlanHeader: View {
 
 private struct PlanWeekRow: View {
     let week: SeasonWeek
+    var sportMode: String? = nil      // nil = cycling mode: no sport icons (as before)
+    var split: String? = nil
 
     private var title: String {
         guard let p = week.phaseLabel, !p.isEmpty, p.caseInsensitiveCompare(week.word) != .orderedSame else { return week.word }
@@ -128,13 +150,23 @@ private struct PlanWeekRow: View {
                             .frame(width: 7, height: 7)
                     }
                     if week.adjusted.blockedDays > 0 || week.isBreak { PlanTag(text: week.isBreak ? "Off" : "Blocked") }
+                    if let mode = sportMode {
+                        HStack(spacing: 2) { ForEach(week.sports(mode: mode), id: \.self) { SportGlyph(kind: $0) } }
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 PlanLoadBar(ratio: week.loadRatio)
             }
 
             Spacer(minLength: 4)
 
-            Text(week.hoursText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(week.hoursText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                if sportMode != nil, let split, !split.isEmpty {
+                    Text(split).font(.caption2).monospacedDigit().foregroundStyle(.tertiary)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
+                }
+            }
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
         }
         .padding(.leading, 6)

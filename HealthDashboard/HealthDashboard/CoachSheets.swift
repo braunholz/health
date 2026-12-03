@@ -414,9 +414,12 @@ struct FormSheet: View {
             legend
             SheetLabel("Load numbers")
             statusGrid
+            if model.sportMode != "cycling", let l = model.load, l.bike != nil || l.run != nil { SportLoadCard(load: l, mode: model.sportMode) }
             if let mix = model.kpis.first(where: { $0.key == "mix" }) { MixTile(kpi: mix) }
             SheetLabel("Last 6 weeks")
-            ChartCard(title: WeeklyLoadChart.title(model.chart), subtitle: "Weekly load, fitness and form · last 6 weeks and this week") { expanded in
+            ChartCard(title: WeeklyLoadChart.title(model.chart),
+                      subtitle: model.sportMode == "both" ? "Weekly load by sport, combined fitness and form · last 6 weeks and this week"
+                                                          : "Weekly load, fitness and form · last 6 weeks and this week") { expanded in
                 WeeklyLoadChart(weeks: model.chart, expanded: expanded)
             }
         }
@@ -709,11 +712,13 @@ struct WorkoutExportBox: View {
                         Label("FIT", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityHint("Workout file for Garmin, Wahoo and Hammerhead")
-                    ShareLink(item: files.zwo, preview: SharePreview(files.zwo.fileName)) {
-                        Label("Zwift (.zwo)", systemImage: "square.and.arrow.up")
-                    }
-                    ShareLink(item: files.mrc, preview: SharePreview(files.mrc.fileName)) {
-                        Label("ERG (.mrc)", systemImage: "square.and.arrow.up")
+                    if session.sport != "run" {        // B85: run workouts are FIT only (a speed or heart-rate range)
+                        ShareLink(item: files.zwo, preview: SharePreview(files.zwo.fileName)) {
+                            Label("Zwift (.zwo)", systemImage: "square.and.arrow.up")
+                        }
+                        ShareLink(item: files.mrc, preview: SharePreview(files.mrc.fileName)) {
+                            Label("ERG (.mrc)", systemImage: "square.and.arrow.up")
+                        }
                     }
                 }
                 .font(.subheadline.weight(.semibold))
@@ -791,8 +796,13 @@ struct FTPSheet: View {
     let model: CoachModel
 
     var body: some View {
-        CoachSheetFrame(title: "FTP and zones") {
-            if let ftp = model.ftpInfo {
+        CoachSheetFrame(title: model.showsSportIcons && model.thresholds != nil ? "Thresholds and zones" : "FTP and zones") {
+            if model.showsSportIcons, let th = model.thresholds {
+                RunThresholdsCard(thresholds: th, zones: model.runZones, showBike: model.sportMode != "running")
+            }
+            if model.sportMode == "running" && model.thresholds != nil {
+                EmptyView()
+            } else if let ftp = model.ftpInfo {
                 FtpInfoCard(info: ftp)
             } else {
                 Card { Text("FTP \(model.ftp) W").font(.headline) }
@@ -800,10 +810,14 @@ struct FTPSheet: View {
             SheetLabel("Settings in use")
             Card {
                 VStack(alignment: .leading, spacing: 10) {
-                    line("FTP", "\(model.ftp) W")
-                    if let l = model.lthr { line("Threshold heart rate", "\(l) bpm", note: model.lthrSource) }
+                    if model.sportMode != "running" { line("FTP", "\(model.ftp) W") }
+                    if model.sportMode != "running", let l = model.lthr { line("Threshold heart rate", "\(l) bpm", note: model.lthrSource) }
+                    if model.showsSportIcons, let r = model.thresholds?.run {
+                        if let p = r.paceText { line("Run threshold pace", p, note: r.paceSource) }
+                        if let l = r.lthr { line("Run threshold heart rate", "\(l) bpm", note: r.lthrSource) }
+                    }
                     line("Max heart rate", "\(model.maxHr) bpm")
-                    line("Targets", model.mode == "hr" ? "Heart rate" : "Power", note: model.modeNote)
+                    if model.sportMode != "running" { line("Targets", model.mode == "hr" ? "Heart rate" : "Power", note: model.modeNote) }
                     Text("Change heart-rate settings in Settings.").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -820,6 +834,131 @@ struct FTPSheet: View {
             if let note, !note.isEmpty {
                 Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// B85: run threshold pace and run zones (pace and heart rate), with the bike numbers above in bike-and-run mode.
+struct RunThresholdsCard: View {
+    let thresholds: CoachThresholds
+    let zones: CoachRunZones?
+    var showBike = true
+
+    private var run: CoachThresholds.Run? { thresholds.run }
+    private var confidence: String? {
+        switch run?.paceConfidence {
+        case "high": return String(localized: "high confidence")
+        case "medium": return String(localized: "medium confidence")
+        case "low": return String(localized: "low confidence")
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if showBike, let b = thresholds.bike, b.ftp != nil || b.lthr != nil {
+                Card {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Bike", systemImage: "bicycle").font(.subheadline.weight(.semibold))
+                        Text([b.ftp.map { "FTP \($0) W" }, b.lthr.map { String(localized: "threshold HR") + " \($0) bpm" }]
+                                .compactMap { $0 }.joined(separator: " \u{00B7} "))
+                            .font(.subheadline).monospacedDigit()
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Run", systemImage: "figure.run").font(.subheadline.weight(.semibold))
+                    if let p = run?.paceText {
+                        Text("Threshold pace \(p)").font(.title3.weight(.semibold)).monospacedDigit()
+                        Text([run?.paceSource.map { $0.prefix(1).uppercased() + $0.dropFirst() }, confidence]
+                                .compactMap { $0 }.joined(separator: " \u{00B7} "))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if let b = run?.best, let d = b.dist, let t = b.time {
+                            Text("Best effort: \(d) in \(t)").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    } else {
+                        Text("Targets go by heart rate and feel until a pace is known.").font(.subheadline)
+                    }
+                    if let l = run?.lthr {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Run threshold heart rate") + Text(" \(l) bpm")
+                            if let src = run?.lthrSource { Text(src) }
+                        }
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let z = zones, !z.pace.isEmpty || !z.hr.isEmpty { RunZonesTable(zones: z) }
+        }
+    }
+}
+
+/// Run zones: Z1 to Z6 with the pace range and, where there is one, the heart-rate range of the same zone.
+struct RunZonesTable: View {
+    let zones: CoachRunZones
+
+    private func hr(_ z: String) -> String? { zones.hr.first { $0.first == z }.flatMap { $0.count > 1 ? $0[1] : nil } }
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Run zones").font(.subheadline.weight(.semibold))
+                if zones.pace.isEmpty {
+                    ForEach(zones.hr, id: \.self) { row in
+                        if row.count > 1 { rowView(row[0], title: "", pace: nil, hr: row[1]) }
+                    }
+                } else {
+                    ForEach(zones.pace, id: \.self) { row in
+                        if row.count > 1 { rowView(row[0], title: row.count > 2 ? row[2] : "", pace: row[1], hr: hr(row[0])) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func rowView(_ zone: String, title: String, pace: String?, hr: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(zone).font(.subheadline.weight(.bold)).frame(width: 28, alignment: .leading)
+            if !title.isEmpty { Text(LocalizedStringKey(title)).font(.footnote).foregroundStyle(.secondary) }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 1) {
+                if let pace { Text(pace).font(.subheadline.weight(.semibold)) }
+                if let hr { Text("\(hr) bpm").font(.caption).foregroundStyle(.secondary) }
+            }
+            .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Fitness, fatigue and form per sport and combined (bike-and-run: the plan uses the combined numbers).
+struct SportLoadCard: View {
+    let load: CoachSportLoad
+    let mode: String
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Fitness by sport").font(.subheadline.weight(.semibold))
+                if let b = load.bike, mode != "running" { row("Bike", "bicycle", b) }
+                if let r = load.run { row("Run", "figure.run", r) }
+                if let c = load.combined, mode == "both" { row("Combined", "sum", c) }
+                Text("The plan uses the combined numbers; each sport's own load shows what it adds.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ v: CoachLoadValues) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).frame(width: 22).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(title).font(.subheadline)
+            Spacer(minLength: 4)
+            Text("\(Terms.t("Fitness")) \(Int((v.ctl ?? 0).rounded())) \u{00B7} \(Terms.t("Form")) \(Fmt.signed(v.tsb ?? 0, decimals: 0))")
+                .font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

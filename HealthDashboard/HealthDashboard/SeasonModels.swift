@@ -25,12 +25,14 @@ struct SeasonRace: Decodable, Hashable {
     var label: String? = nil
     var weeksTo: Int? = nil
     var daysTo: Int? = nil
+    var sport: String? = nil
 
-    enum CodingKeys: String, CodingKey { case id, name, priority, date, weekday, label, weeksTo, daysTo }
+    enum CodingKeys: String, CodingKey { case id, name, priority, date, weekday, label, weeksTo, daysTo, sport }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
         id = c.opt(.id); name = c.opt(.name) ?? ""; priority = c.opt(.priority); date = c.opt(.date)
         weekday = c.opt(.weekday); label = c.opt(.label); weeksTo = c.opt(.weeksTo); daysTo = c.opt(.daysTo)
+        sport = c.opt(.sport)
     }
 }
 
@@ -118,6 +120,16 @@ struct SeasonWeek: Decodable, Identifiable, Hashable {
     }
     var isBreak: Bool { weekType == "break" }
     var hoursText: String { SeasonFmt.hours(plannedHours) }
+    /// Sports of the week from its key sessions, long ride and races (cheap; the exact hours need the week's days)
+    func sports(mode: String) -> [String] {
+        if mode == "running" { return ["run"] }
+        var k = Set(keySessions.map { RunFmt.isRunCode($0.code ?? "") ? "run" : "bike" })
+        for r in races {
+            let s = r.sport ?? ""
+            if s == "run" || s == "trail" { k.insert("run") } else if s == "triathlon" || s == "duathlon" { k.insert("bike"); k.insert("run") } else if !s.isEmpty { k.insert("bike") }
+        }
+        return ["bike", "run"].filter { k.contains($0) }
+    }
     /// planned ÷ target, 0…1 for the bar (nil without both numbers)
     var loadRatio: Double? {
         guard let p = plannedTss, let t = targetTss, t > 0 else { return nil }
@@ -267,8 +279,13 @@ struct SeasonSession: Decodable, Hashable {
     var desc: String? = nil
     var pw: String? = nil
     var hr: String? = nil
+    var sport: String? = nil          // B85: bike | run | multi
+    var pace: String? = nil           // B85: run pace range
+    var brickRun: Int? = nil          // B85: minutes of the run that ends the ride
+    var brickPace: CoachRange? = nil
 
-    enum CodingKeys: String, CodingKey { case code, name, zone, key, race, minutes, dur, tss, desc, pw, hr }
+    enum CodingKeys: String, CodingKey { case code, name, zone, key, race, minutes, dur, tss, desc, pw, hr, sport, pace, brick }
+    private struct Brick: Decodable { var run: Int?; var pace: CoachRange? }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
         code = c.opt(.code); name = c.opt(.name) ?? ""; zone = c.opt(.zone); key = c.opt(.key) ?? false
@@ -277,11 +294,16 @@ struct SeasonSession: Decodable, Hashable {
         dur = c.opt(.dur)
         if let t: Double = c.opt(.tss) { tss = Int(t.rounded()) }
         desc = c.opt(.desc); pw = c.opt(.pw); hr = c.opt(.hr)
+        sport = c.opt(.sport); pace = c.opt(.pace)
+        if let b: Brick = c.opt(.brick) { brickRun = b.run; brickPace = b.pace }
     }
     var targets: String? {
-        let t = [pw, hr].compactMap { $0 }.filter { !$0.isEmpty }
+        let first = kind == "run" ? pace.map { String(localized: "Pace") + " " + $0 } : pw
+        let t = [first, hr].compactMap { $0 }.filter { !$0.isEmpty }
         return t.isEmpty ? nil : t.joined(separator: " · ")
     }
+    /// bike | run | multi; nil for a rest day. A brick counts as both.
+    var kind: String? { code == "REST" || (minutes ?? 0) <= 0 ? nil : brickRun != nil ? "multi" : (sport ?? (RunFmt.isRunCode(code ?? "") ? "run" : "bike")) }       // season-week sessions carry no sport: by code
 }
 
 struct SeasonDone: Decodable, Hashable {
@@ -337,6 +359,16 @@ struct SeasonWeekDetail: Decodable {
     var monday: String = ""
     var week: SeasonWeek? = nil
     var days: [SeasonDay] = []
+
+    /// Planned minutes per sport (a brick counts its run part as run)
+    var sportMinutes: (bike: Int, run: Int) {
+        var b = 0, r = 0
+        for d in days {
+            guard let s = d.sess, let m = s.minutes, m > 0, s.code != "REST" else { continue }
+            if let br = s.brickRun { r += br; b += max(0, m - br) } else if s.kind == "run" { r += m } else { b += m }
+        }
+        return (b, r)
+    }
 
     enum CodingKeys: String, CodingKey { case monday, week, days }
     init(from decoder: Decoder) throws {
