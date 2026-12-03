@@ -544,7 +544,7 @@ struct FeelRow: View {
                 .padding(.vertical, 7)
                 .frame(minHeight: 32)
                 .foregroundStyle(on ? Palette.onTint : Color.primary)
-                .background(on ? Palette.tint : Color(.tertiarySystemFill), in: Capsule())
+                .background(on ? Palette.tint : Color(.tertiarySystemFill), in: RoundedRectangle.chip)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -585,7 +585,7 @@ struct RPEPrompt: View {
                             .padding(.vertical, 7)
                             .frame(minHeight: 32)
                             .foregroundStyle(on ? Palette.onTint : Color.primary)
-                            .background(on ? Palette.tint : Color(.tertiarySystemFill), in: Capsule())
+                            .background(on ? Palette.tint : Color(.tertiarySystemFill), in: RoundedRectangle.chip)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -793,7 +793,7 @@ struct DayTimeMenu: View {
             Label(label, systemImage: "clock.badge")
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(day.cap != nil ? Palette.levelFill("a") : Color(.tertiarySystemFill), in: Capsule())
+                .background(day.cap != nil ? Palette.levelFill("a") : Color(.tertiarySystemFill), in: RoundedRectangle.tag)
         }
         .accessibilityLabel("Time available on \(day.label)")
     }

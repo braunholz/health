@@ -16,7 +16,7 @@ struct GaugeArc: View {
     var sweep: Double = 1
     var lineWidth: CGFloat
     var color: Color
-    var cap: CGLineCap = .round
+    var cap: CGLineCap = .butt          // V5: butt caps, never round
     var dash: [CGFloat] = []
 
     var body: some View {
@@ -30,18 +30,61 @@ struct GaugeArc: View {
     }
 }
 
-/// Hands its content a value that goes from 0 to 1 once, when it appears, so arcs grow into place.
-/// With Reduce Motion on, the value is 1 at once.
+/// Remembers which ring drew in today (in memory: a new launch draws once again). Only touched from `onAppear` (main thread).
+enum RingDraw {
+    private static var drawnOn: [String: String] = [:]
+
+    /// True the first time a ring key is asked on a given day.
+    static func shouldDraw(_ key: String, now: Date = Date()) -> Bool {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let day = f.string(from: now)
+        if drawnOn[key] == day { return false }
+        drawnOn[key] = day
+        return true
+    }
+}
+
+/// Hands its content a value that goes from 0 to 1 once a day per ring (key), when it appears, so arcs grow into place
+/// (0.6 s ease-out, Tokens.Motion.ringDraw). With Reduce Motion on, the value is 1 at once.
 struct Reveal<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: Double = 0
+    var key: String = "ring"
     @ViewBuilder var content: (_ progress: Double) -> Content
 
     var body: some View {
         content(progress)
             .onAppear {
-                if reduceMotion { progress = 1 } else { withAnimation(.easeOut(duration: 0.8)) { progress = 1 } }
+                if reduceMotion || !RingDraw.shouldDraw(key) {
+                    progress = 1
+                } else {
+                    withAnimation(.easeOut(duration: Tokens.Motion.ringDraw)) { progress = 1 }
+                }
             }
+    }
+}
+
+/// A short radial line across a ring's stroke at `frac` (0 = 12 o'clock, clockwise): the ink end mark of the progress
+/// arc, or a tertiary tick at the target. Drawn in the ring's own square, so it lines up with `GaugeArc`.
+struct RingMark: View {
+    let frac: Double
+    let diameter: CGFloat
+    let lineWidth: CGFloat
+    var extra: CGFloat = 0                 // how far the mark reaches beyond the stroke (target tick)
+    var color: Color = Tokens.Colors.ink
+    var width: CGFloat = Tokens.Stroke.endMark
+
+    var body: some View {
+        let angle = Angle.degrees(-90 + min(max(frac, 0), 1) * 360)
+        let r = (diameter - lineWidth) / 2
+        Rectangle()
+            .fill(color)
+            .frame(width: lineWidth + extra * 2, height: width)
+            .rotationEffect(angle)
+            .offset(x: r * CGFloat(cos(angle.radians)), y: r * CGFloat(sin(angle.radians)))
+            .accessibilityHidden(true)
     }
 }
 
@@ -122,18 +165,25 @@ struct ReadinessRing: View {
     let band: String             // g | a | r | n
     var approx = false           // low confidence: dashed ring, "~69"
     var hasData = true
-    var diameter: CGFloat = 92
-    var lineWidth: CGFloat = 8
+    var diameter: CGFloat = Tokens.Size.ring
+    var lineWidth: CGFloat = Tokens.Stroke.ring
+    var drawKey = "readiness"
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var color: Color { hasData ? Palette.level(band) : Color(.tertiaryLabel) }
 
     var body: some View {
-        Reveal { p in
+        Reveal(key: drawKey) { p in
             ZStack {
                 GaugeArc(to: 1, lineWidth: lineWidth, color: Palette.track)
                 if let score, hasData {
-                    GaugeArc(to: Double(min(max(score, 0), 100)) / 100 * p, lineWidth: lineWidth, color: color,
+                    let frac = Double(min(max(score, 0), 100)) / 100
+                    GaugeArc(to: frac * p, lineWidth: lineWidth, color: color,
                              dash: approx ? [diameter * 0.065, diameter * 0.05] : [])
+                    if !approx, p >= 1, frac > 0.02, frac < 0.995 {
+                        RingMark(frac: frac, diameter: diameter, lineWidth: lineWidth)
+                    }
                 } else if hasData {
                     GaugeArc(to: 1, lineWidth: lineWidth * 0.5, color: color.opacity(0.6))
                 }
@@ -148,10 +198,13 @@ struct ReadinessRing: View {
     private var center: some View {
         if let score, hasData {
             Text((approx ? "~" : "") + "\(score)")
-                .font(.system(size: diameter * 0.30, weight: .bold, design: .rounded))
+                .font(.system(size: diameter * 0.30, weight: .semibold))
+                .tracking(-diameter * 0.30 * 0.02)
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : .easeOut(duration: Tokens.Motion.base), value: score)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
                 .padding(.horizontal, lineWidth + 4)
         } else if hasData {
             Image(systemName: readinessSymbol(band))
@@ -159,7 +212,7 @@ struct ReadinessRing: View {
                 .foregroundStyle(color)
         } else {
             Text("—")
-                .font(.system(size: diameter * 0.30, weight: .bold, design: .rounded))
+                .font(.system(size: diameter * 0.30, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
     }
@@ -173,36 +226,48 @@ struct WeekRing: View {
     let done: Double
     let target: Double
     var showsTotals = true
-    var diameter: CGFloat = 92
-    var lineWidth: CGFloat = 8
+    var diameter: CGFloat = Tokens.Size.ring
+    var lineWidth: CGFloat = Tokens.Stroke.ring
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var doneFrac: Double { min(max((pct ?? 0) / 100, 0), 1) }
     private var plannedFrac: Double { min(max((plannedPct ?? 0) / 100, 0), 1) }
 
     var body: some View {
-        Reveal { p in
+        Reveal(key: "week") { p in
             ZStack {
                 GaugeArc(to: 1, lineWidth: lineWidth, color: Palette.track)
                 GaugeArc(to: plannedFrac * p, lineWidth: lineWidth, color: Palette.accent.opacity(0.32))
                 GaugeArc(to: doneFrac * p, lineWidth: lineWidth, color: Palette.accent)
+                // the target (100 %) is the 12 o'clock position: a tertiary tick that reaches past the stroke
+                RingMark(frac: 0, diameter: diameter, lineWidth: lineWidth, extra: 2,
+                         color: Tokens.Colors.tertiary, width: Tokens.Stroke.tickMajor)
+                if p >= 1, doneFrac > 0.02, doneFrac < 0.995 {
+                    RingMark(frac: doneFrac, diameter: diameter, lineWidth: lineWidth)
+                }
                 VStack(spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         Text(pct.map { "\(Int($0.rounded()))" } ?? "—")
-                            .font(.system(size: diameter * 0.28, weight: .bold, design: .rounded))
+                            .font(.system(size: diameter * 0.28, weight: .semibold))
+                            .tracking(-diameter * 0.28 * 0.02)
+                            .contentTransition(.numericText())
                         if pct != nil {
-                            Text("%").font(.system(size: diameter * 0.15, weight: .bold, design: .rounded))
+                            Text("%").font(.system(size: diameter * 0.15, weight: .medium)).foregroundStyle(.secondary)
                         }
                     }
                     .monospacedDigit()
+                    .animation(reduceMotion ? nil : .easeOut(duration: Tokens.Motion.base), value: pct)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
                     if showsTotals, target > 0 {
                         Text("\(Int(done))/\(Int(target))")
                             .font(.system(size: diameter * 0.13, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                            .minimumScaleFactor(0.5)
                     }
                 }
                 .padding(.horizontal, lineWidth + 2)
@@ -218,8 +283,10 @@ struct WeekRing: View {
 struct FormGauge: View {
     let tsb: Double
     let zone: String
-    var diameter: CGFloat = 92
-    var lineWidth: CGFloat = 8
+    var diameter: CGFloat = Tokens.Size.ring
+    var lineWidth: CGFloat = Tokens.Stroke.ring
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let lo = -30.0, hi = 30.0
     private static let sweep = 0.75
@@ -238,7 +305,7 @@ struct FormGauge: View {
     private var activeZone: String { zone == "overreaching" ? "productive" : zone }
 
     var body: some View {
-        Reveal { p in
+        Reveal(key: "form") { p in
             ZStack {
                 GaugeArc(to: 1, sweep: Self.sweep, lineWidth: lineWidth, color: Palette.track)
                 ForEach(0..<Self.segments.count, id: \.self) { i in
@@ -248,10 +315,13 @@ struct FormGauge: View {
                 }
                 marker(progress: p)
                 Text(Fmt.signed(tsb, decimals: 0))
-                    .font(.system(size: diameter * 0.28, weight: .bold, design: .rounded))
+                    .font(.system(size: diameter * 0.28, weight: .semibold))
+                    .tracking(-diameter * 0.28 * 0.02)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .easeOut(duration: Tokens.Motion.base), value: tsb)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
                     .padding(.horizontal, lineWidth + 6)
             }
         }
@@ -259,15 +329,15 @@ struct FormGauge: View {
         .accessibilityHidden(true)
     }
 
+    /// 2 pt ink needle across the stroke (V5), instead of the v1 marker dot.
     private func marker(progress: Double) -> some View {
-        let angle = Angle.degrees(135 + frac(tsb) * progress * 270).radians
+        let angle = Angle.degrees(135 + frac(tsb) * progress * 270)
         let r = (diameter - lineWidth) / 2
-        let size = lineWidth * 1.7
-        return Circle()
-            .fill(Palette.cardBackground)
-            .overlay(Circle().strokeBorder(Color.primary, lineWidth: max(2, lineWidth * 0.3)))
-            .frame(width: size, height: size)
-            .offset(x: r * CGFloat(cos(angle)), y: r * CGFloat(sin(angle)))
+        return Rectangle()
+            .fill(Tokens.Colors.ink)
+            .frame(width: lineWidth + 6, height: Tokens.Stroke.needle)
+            .rotationEffect(angle)
+            .offset(x: r * CGFloat(cos(angle.radians)), y: r * CGFloat(sin(angle.radians)))
     }
 }
 
@@ -286,12 +356,13 @@ struct HeroGaugeRow: View {
     private var ids: [String] { rings?.map(\.id) ?? ["readiness", "week", "form"] }
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title) private var scaled: CGFloat = 92
+    @ScaledMetric(relativeTo: .title) private var scaled: CGFloat = Tokens.Size.ring
+    @State private var taps = 0          // light haptic on every ring tap (not tied to Reduce Motion)
 
     private var wide: Bool { typeSize.isAccessibilitySize }
     /// Three gauges side by side need about 110 pt each on a 390 pt screen: the ring grows with the text, up to that.
     private var diameter: CGFloat { wide ? 84 : min(scaled, 100) }
-    private var line: CGFloat { max(7, diameter * 0.087) }
+    private var line: CGFloat { max(Tokens.Stroke.ring, diameter * Tokens.Stroke.ring / Tokens.Size.ring) }
 
     // MARK: Values
 
@@ -356,6 +427,7 @@ struct HeroGaugeRow: View {
                 }
             }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityElement(children: .contain)
     }
 
@@ -378,7 +450,7 @@ struct HeroGaugeRow: View {
                 tile(title: Terms.t(r.label), word: r.word ?? "No data", wordColor: Palette.levelText(has ? lvl : "n"),
                      sub: r.caption.map { Terms.t($0) }, spoken: spoken(r), action: { onRing(r) }) {
                     // a plain share of the range (every generic ring today is 0–100, so the number shown is the value)
-                    ReadinessRing(score: share(r), band: has ? lvl : "n", hasData: has, diameter: diameter, lineWidth: line)
+                    ReadinessRing(score: share(r), band: has ? lvl : "n", hasData: has, diameter: diameter, lineWidth: line, drawKey: r.id)
                 }
             }
         }
@@ -421,7 +493,7 @@ struct HeroGaugeRow: View {
     /// One gauge with its title, word and optional second line. A single button and a single VoiceOver element.
     private func tile<R: View>(title: String, word: String, wordColor: Color, sub: String?, spoken: String,
                                action: @escaping () -> Void, @ViewBuilder ring: () -> R) -> some View {
-        Button(action: action) {
+        Button(action: { taps += 1; action() }) {
             Group {
                 if wide {
                     HStack(spacing: 16) {

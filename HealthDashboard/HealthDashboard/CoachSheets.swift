@@ -142,7 +142,7 @@ struct ReadinessSheet: View {
         return Card {
             layout {
                 ReadinessRing(score: r.score, band: band, approx: r.approx == true, hasData: r.hasData,
-                              diameter: ring, lineWidth: max(8, ring * 0.07))
+                              diameter: ring, lineWidth: max(Tokens.Stroke.ringLarge, ring * Tokens.Stroke.ringLarge / Tokens.Size.ringLarge))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(r.hasData ? r.label : "Not enough data yet")
                         .font(.title3.weight(.bold))
@@ -167,7 +167,7 @@ struct ReadinessSheet: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Color(.tertiarySystemFill), in: Capsule())
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle.tag)
         )
     }
 
@@ -222,8 +222,8 @@ struct ReadinessSheet: View {
             if let score = c.score {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Palette.track)
-                        Capsule().fill(Palette.level(c.level))
+                        RoundedRectangle.bar.fill(Palette.track)
+                        RoundedRectangle.bar.fill(Palette.level(c.level))
                             .frame(width: max(6, geo.size.width * CGFloat(min(max(score, 0), 100)) / 100))
                     }
                 }
@@ -433,7 +433,7 @@ struct FormSheet: View {
         let spoken = "Form \(tsb >= 0 ? "plus" : "minus") \(abs(tsb)), \(f.label.lowercased()). \(FormZoneStyle.explanation(f.zone)) Fitness \(Int(f.ctl.rounded()))\(delta)"
         return Card {
             layout {
-                FormGauge(tsb: f.tsb, zone: f.zone, diameter: size, lineWidth: max(8, size * 0.07))
+                FormGauge(tsb: f.tsb, zone: f.zone, diameter: size, lineWidth: max(Tokens.Stroke.ringLarge, size * Tokens.Stroke.ringLarge / Tokens.Size.ringLarge))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(f.label).font(.title2.weight(.bold)).foregroundStyle(FormZoneStyle.textColor(f.zone))
                     Text(FormZoneStyle.explanation(f.zone)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -535,9 +535,9 @@ struct WeekSheet: View {
                 }
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Palette.track)
-                        Capsule().fill(Palette.accent.opacity(0.32)).frame(width: geo.size.width * plannedFrac)
-                        Capsule().fill(Palette.accent).frame(width: geo.size.width * doneFrac)
+                        RoundedRectangle.bar.fill(Palette.track)
+                        RoundedRectangle.bar.fill(Palette.accent.opacity(0.32)).frame(width: geo.size.width * plannedFrac)
+                        RoundedRectangle.bar.fill(Palette.accent).frame(width: geo.size.width * doneFrac)
                     }
                 }
                 .frame(height: 10)

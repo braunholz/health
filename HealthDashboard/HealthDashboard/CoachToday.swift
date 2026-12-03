@@ -149,7 +149,7 @@ struct TodayCard: View {
         .monospacedDigit()
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Color(.tertiarySystemFill), in: Capsule())
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle.tag)
     }
 
     /// Only when the outdoor ride is unfit; the normal forecast is in the day sheet.
@@ -259,16 +259,19 @@ enum DayMark: Equatable {
     }
 }
 
-/// The 22 pt symbol of one day.
+/// The 22 pt symbol of one day: done = filled check, planned = outlined ring (zone colour, star for a key session),
+/// missed = neutral dash, rest = moon. Every state has its own shape, so colour is never the only cue.
 struct DayMarkView: View {
     let mark: DayMark
     var size: CGFloat = 22
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             switch mark {
             case .rest:
-                Circle().strokeBorder(Color(.tertiaryLabel), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                glyph("moon", Tokens.Colors.tertiary, weight: .regular)
             case .done:
                 Circle().fill(Palette.level("g"))
                 glyph("checkmark", Palette.onLevel)
@@ -282,7 +285,8 @@ struct DayMarkView: View {
                 Circle().strokeBorder(Palette.level("r"), lineWidth: 2)
                 glyph("arrow.up", Palette.levelText("r"))
             case .missed:
-                Circle().strokeBorder(Color(.tertiaryLabel), lineWidth: 1.5)
+                // neutral, not an error: a quiet dash in the secondary colour on a hairline-weight ring
+                Circle().strokeBorder(Tokens.Colors.tertiary, lineWidth: Tokens.Stroke.hairline * 2)
                 glyph("minus", Color(.secondaryLabel))
             case .race:
                 Circle().fill(Palette.accent)
@@ -294,11 +298,12 @@ struct DayMarkView: View {
         }
         .frame(width: mark.isLong ? size * 1.18 : size, height: mark.isLong ? size * 1.18 : size)
         .frame(width: size * 1.18, height: size * 1.18)
+        .animation(reduceMotion ? nil : .easeOut(duration: Tokens.Motion.base), value: mark)
         .accessibilityHidden(true)
     }
 
-    private func glyph(_ name: String, _ color: Color) -> some View {
-        Image(systemName: name).font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(color)
+    private func glyph(_ name: String, _ color: Color, weight: Font.Weight = .bold) -> some View {
+        Image(systemName: name).font(.system(size: size * (weight == .regular ? 0.7 : 0.5), weight: weight)).foregroundStyle(color)
     }
 }
 

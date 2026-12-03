@@ -171,7 +171,7 @@ struct PowerView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minHeight: 36)
-            .background(Palette.sunken, in: Capsule())
+            .background(Palette.sunken, in: RoundedRectangle.chip)
         }
         .accessibilityLabel(title)
         .accessibilityValue(value)
@@ -507,7 +507,7 @@ private struct PowerCurveChart: View {
 
     private func legendItem(_ color: Color, _ text: String, dashed: Bool) -> some View {
         HStack(spacing: 4) {
-            Capsule().fill(color).frame(width: 14, height: dashed ? 2 : 3)
+            RoundedRectangle.bar.fill(color).frame(width: 14, height: dashed ? 2 : 3)
             Text(text).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
@@ -600,7 +600,7 @@ private struct PowerProfileRow: View {
                             .offset(x: geo.size.width * CGFloat(k) / 8)
                     }
                 }
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle.bar)
             }
             .frame(height: 8)
         }
