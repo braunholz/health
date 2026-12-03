@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Keep activities that are not Christopher's out of every statistic (backlog B30).
+"""Keep activities that are not the athlete's out of every statistic (backlog B30).
 
-His wife sometimes rides Zwift / MyWhoosh on his account. Decision (2026-11):
-virtual rides with an average power below 160 W are hers. Nothing is deleted;
+Another person sometimes rides Zwift / MyWhoosh on the same account. Decision (2026-11, B84 2026-12):
+virtual rides with an average power below 160 W AND a best 20 min below 200 W are not the athlete's. Nothing is deleted;
 excluded ids are written to
 
     activity_excluded(activity_id INTEGER PRIMARY KEY, reason TEXT, rule TEXT, excluded_at TEXT)
@@ -14,12 +14,15 @@ Rules: config key ``exclude_rules`` = JSON list of objects. An activity matches
 a rule when ALL given conditions hold:
     sport          sport_type equals this (string) or is in this (list)
     max_avg_watts  average_watts is known and < this value
+    max_best20_watts  best 20-min power (power_efforts, else power_mmp, else NP) is < this value; with no power data at all this
+                   condition does not decide (B84: strong peaks = the athlete's own interval session)
     min_avg_watts  average_watts is known and >= this value
     device         device_name contains this text (case-insensitive)
     name_contains  activity name contains this text (case-insensitive)
     before / after start_date_local date < before / >= after (YYYY-MM-DD)
-Default (written on first run): [{"sport": "VirtualRide", "max_avg_watts": 160}]
-(MyWhoosh and Zwift rides are both stored as VirtualRide.)
+Default (written on first run): [{"sport": "VirtualRide", "max_avg_watts": 160, "max_best20_watts": 200}]
+(MyWhoosh and Zwift rides are both stored as VirtualRide.) A stored config that is exactly the old default
+[{"sport": "VirtualRide", "max_avg_watts": 160}] is migrated to the new one on the next get_rules().
 
 Manual overrides: ``activity_exclusion_overrides(activity_id PK, action, note, created_at)``,
 action 'exclude' (always hidden) or 'include' (never hidden by a rule). Overrides win.
@@ -32,7 +35,7 @@ suspect_ids() flags virtual rides that look like someone else's (HR missing or e
 only a hint (``suspect`` in activities.json), never an exclusion.
 
 Order on sync: exclusions.apply() BEFORE dedupe.run() -- dedupe never pairs with
-an excluded ride, so a watch recording next to the wife's Zwift ride counts again.
+an excluded ride, so a watch recording next to an excluded Zwift ride counts again.
 
 Usage:
   python3 exclusions.py [strava.db] --list           # excluded rides + near-threshold ones
@@ -41,7 +44,7 @@ Usage:
   python3 exclusions.py [strava.db] --include ID [--note TEXT]
   python3 exclusions.py [strava.db] --reset ID       # drop a manual override
   python3 exclusions.py [strava.db] --mark ID not_mine|exclude_metrics   # B83 (--unmark ID = include again)
-  python3 exclusions.py [strava.db] --rules '[{"sport":"VirtualRide","max_avg_watts":160}]'
+  python3 exclusions.py [strava.db] --rules '[{"sport":"VirtualRide","max_avg_watts":160,"max_best20_watts":200}]'
 """
 import json
 import sqlite3
@@ -51,7 +54,8 @@ from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "strava.db"
 RULES_KEY = "exclude_rules"
-DEFAULT_RULES = [{"sport": "VirtualRide", "max_avg_watts": 160}]
+DEFAULT_RULES = [{"sport": "VirtualRide", "max_avg_watts": 160, "max_best20_watts": 200}]
+OLD_DEFAULT_RULES = [{"sport": "VirtualRide", "max_avg_watts": 160}]      # B84: migrated to DEFAULT_RULES
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity_excluded (
@@ -91,7 +95,12 @@ def get_rules(conn):
         conn.execute("INSERT INTO config(key, value) VALUES (?, ?)", (RULES_KEY, json.dumps(DEFAULT_RULES)))
         conn.commit()
         return list(DEFAULT_RULES)
-    return json.loads(row[0] or "[]")
+    rules = json.loads(row[0] or "[]")
+    if rules == OLD_DEFAULT_RULES:
+        conn.execute("UPDATE config SET value = ? WHERE key = ?", (json.dumps(DEFAULT_RULES), RULES_KEY))
+        conn.commit()
+        return list(DEFAULT_RULES)
+    return rules
 
 
 def set_rules(conn, rules):
@@ -113,6 +122,10 @@ def matches(rule, act):
         return False
     if "min_avg_watts" in rule and (w is None or w < rule["min_avg_watts"]):
         return False
+    if "max_best20_watts" in rule:
+        peak = act.get("best20") if act.get("best20") is not None else act.get("np")
+        if peak is not None and peak >= rule["max_best20_watts"]:
+            return False
     if "device" in rule and rule["device"].lower() not in (act["device"] or "").lower():
         return False
     if "name_contains" in rule and rule["name_contains"].lower() not in (act["name"] or "").lower():
@@ -132,19 +145,31 @@ def _describe(rule):
         parts.append(f"avg < {rule['max_avg_watts']} W")
     if "min_avg_watts" in rule:
         parts.append(f"avg >= {rule['min_avg_watts']} W")
+    if "max_best20_watts" in rule:
+        parts.append(f"best 20 min < {rule['max_best20_watts']} W")
     for k in ("device", "name_contains", "before", "after"):
         if k in rule:
             parts.append(f"{k} {rule[k]}")
     return ", ".join(parts) or "all"
 
 
+def _has(conn, name):
+    return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (name,)).fetchone())
+
+
 def _activities(conn):
-    for r in conn.execute("""
-            SELECT id, sport_type, average_watts, name, substr(start_date_local, 1, 10),
-                   json_extract(raw_json, '$.device_name')
-            FROM activities"""):
+    eff = ("(SELECT watts FROM power_efforts WHERE activity_id = a.id AND duration = 1200)"
+           if _has(conn, "power_efforts") else "NULL")
+    mmp = ("(SELECT watts FROM power_mmp WHERE activity_id = a.id AND after_kj = 0 AND duration = 1200)"
+           if _has(conn, "power_mmp") else "NULL")
+    met = "(SELECT np_watts FROM activity_metrics WHERE activity_id = a.id)" if _has(conn, "activity_metrics") else "NULL"
+    wnp = "a.weighted_avg_watts" if any(r[1] == "weighted_avg_watts" for r in conn.execute("PRAGMA table_info(activities)")) else "NULL"
+    for r in conn.execute(f"""
+            SELECT a.id, a.sport_type, a.average_watts, a.name, substr(a.start_date_local, 1, 10),
+                   json_extract(a.raw_json, '$.device_name'), COALESCE({eff}, {mmp}), COALESCE({met}, {wnp})
+            FROM activities a"""):
         yield {"id": r[0], "sport_type": r[1], "average_watts": r[2], "name": r[3],
-               "date": r[4], "device": r[5]}
+               "date": r[4], "device": r[5], "best20": r[6], "np": r[7]}
 
 
 def evaluate(conn):

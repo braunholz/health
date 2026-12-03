@@ -1301,6 +1301,17 @@ def main():
     exported_at = _utcnow().isoformat()
     print(f"Reading from {DB_PATH.name}…")
 
+    try:        # B84: re-evaluate exclusion rules (peak data may have arrived); duplicates depend on exclusions
+        import exclusions
+        from dedupe import run as dedupe_run
+        _c = sqlite3.connect(DB_PATH)
+        _n, _added, _removed = exclusions.apply(_c)
+        if _added or _removed:
+            dedupe_run(_c)
+        _c.close()
+    except Exception as exc:
+        print(f"  exclusion rules not applied: {exc}", file=sys.stderr)
+
     print("  status…")
     status = fetch_status()
     print(f"  {status['count']} activities")

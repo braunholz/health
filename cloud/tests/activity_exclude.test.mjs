@@ -84,7 +84,7 @@ test('rebuild effect: exclude_metrics keeps list + load, not_mine removes everyt
 
 test('a ride hidden by a rule: include again writes an override that wins; marking replaces it', async () => {
   const d = makeDO(); seedAthlete(d);
-  d.db.run("INSERT INTO config(key, value) VALUES ('exclude_rules', ?)", JSON.stringify([{ sport: 'VirtualRide', max_avg_watts: 160 }]));
+  d.db.run("INSERT INTO config(key, value) VALUES ('exclude_rules', ?)", JSON.stringify([{ sport: 'VirtualRide', max_avg_watts: 160, max_best20_watts: 500 }]));
   const { apply } = await import('../src/model/exclusions.js'); apply(d.db, NOW);
   assert.equal(d.db.one('SELECT COUNT(*) AS n FROM activity_excluded').n, 1);
   assert.equal(excludedList(d.db)[0].reason, 'rule');
