@@ -578,6 +578,8 @@
   .cpop-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
   .cpop-l { margin: 4px 0; }
   .cpop-l:empty { display: none; }
+  .cpop-g { margin: 6px 0; }
+  .cpop-g > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
   .cpop ul { margin: 4px 0 0 16px; }
   .cpop .cpop-it { margin: 6px 0; }
 
@@ -2028,11 +2030,17 @@
       <button class="cinfo-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Settings in use" onclick="coachTogglePop(this)">ⓘ <span>Settings in use</span></button>
       <div class="cpop cpop-right hidden" role="dialog" aria-label="Settings in use">
         <div class="cpop-h">Settings in use</div>
-        <div id="coach-sub" class="cpop-l"></div>
-        <div id="coach-hrset" class="cpop-l"></div>
-        <div id="coach-ftpset" class="cpop-l"></div>
-        <div id="coach-terms"></div>
-        <div id="coach-focus"></div>
+        <details class="cpop-g" open><summary>Coach</summary>
+          <div id="coach-focus"></div>
+          <div id="coach-terms"></div>
+        </details>
+        <details class="cpop-g" open><summary>Training</summary>
+          <div id="coach-hrset" class="cpop-l"></div>
+          <div id="coach-ftpset" class="cpop-l"></div>
+        </details>
+        <details class="cpop-g"><summary>Data</summary>
+          <div id="coach-sub" class="cpop-l"></div>
+        </details>
         <div class="cpop-l text-muted">Change threshold HR, coaching mode and races in the iPhone app.</div>
       </div>
     </span>

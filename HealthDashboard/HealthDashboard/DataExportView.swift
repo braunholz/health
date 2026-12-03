@@ -97,7 +97,8 @@ struct DataExportSettingsSection: View {
         } header: {
             Text("Your data")
         } footer: {
-            Text("One ZIP with your activities, health days, coach notes, settings and the original files you uploaded (CSV and JSON, no passwords or keys). It stays on the server for 7 days; two exports a day. Export first if you plan to delete your account: deleting removes everything for good.")
+            FooterNote(short: "One ZIP with all your data. Export first if you plan to delete your account: deleting removes everything for good.",
+                       more: "It holds your activities, health days, coach notes, settings and the original files you uploaded (CSV and JSON, no passwords or keys). It stays on the server for 7 days; two exports a day.")
         }
     }
 }
