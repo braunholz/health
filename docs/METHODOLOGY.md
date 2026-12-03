@@ -42,6 +42,16 @@ These are training estimates, not medical measurements or advice. Constants mark
 
 **Limits.** Plain mode rewrites the words after the plan is made, so it cannot change a decision. Texts typed by you, such as notes and race names, are never changed.
 
+## Focus
+
+**What it means.** Settings > "Focus" picks what the Coach tab shows first: Performance (everything, the default), Fitness (scores and the week first, no load chart, plain words) or Health (sleep, stress and energy first, few training modules). "Customise Coach" switches single modules on or off.
+
+**Rings.** The first ring is always readiness. Performance: week and form. Fitness: week and strain against today's target range. Health: last night's sleep score and the sleep score averaged over the last 7 nights (at least 3 nights with a score).
+
+**Terms.** Fitness and Health use plain words unless you chose the terms yourself; your own choice always wins.
+
+**Limits.** The focus only changes what is shown and in which order. The plan, readiness and every number are the same for all three.
+
 ## FTP and its confidence
 
 **What it means.** FTP is the power you could hold for about an hour. The app estimates it from your best efforts, not from a single test.

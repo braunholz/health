@@ -14,15 +14,25 @@ export const ACT_MODEL_COLS = `a.sport_type, a.start_date_local, a.moving_time, 
 export const LTHR_RANGE = [120, 210];
 export const MODE_PREFS = ['auto', 'hr', 'power'];
 export const TERMS_PREFS = ['expert', 'plain'];   // B65: engine-only setting
+export const FOCUS_PREFS = ['performance', 'fitness', 'health'];   // B62: engine-only setting
+/** B62 Coach module overrides: {id: boolean}, ids are short words (the engine ignores ids it does not know); null = invalid. */
+export function cleanModules(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(m).slice(0, 40)) if (/^[A-Za-z]{1,24}$/.test(k) && typeof v === 'boolean') out[k] = v;
+  return out;
+}
 
 /** App settings sent as coach feedback: {type:'lthr', value: 120-210 | null} and
- *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'}. Other types are not checked here. */
+ *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'},
+ *  {type:'focus', value:'performance'|'fitness'|'health'}. Other types are not checked here. */
 export function validSetting(e) {
   const t = e.type, v = e.value;
   if (t === 'lthr') return v === null || v === undefined
     || (typeof v === 'number' && v >= LTHR_RANGE[0] && v <= LTHR_RANGE[1]);
   if (t === 'hrmode') return MODE_PREFS.includes(v);
   if (t === 'terms') return TERMS_PREFS.includes(v);
+  if (t === 'focus') return FOCUS_PREFS.includes(v);
   return true;
 }
 

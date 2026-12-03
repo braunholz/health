@@ -13,7 +13,8 @@ enum CoachRoute: Hashable {
 /// Main tab. The first screen answers three questions: how am I (readiness), what do I do today (headline and session),
 /// how is the week going (ring and strip). Everything else is one tap away in a sheet or a pushed list.
 ///
-/// Order: banners, three gauges, today card, week strip, insights (max 3), "more" list, footer.
+/// Order: banners, then the modules of `model.layout` (B62; default: three gauges, scores, review line, today card, week strip,
+/// insights (max 3), "more" list), footer. Without a layout (older engine) the same fixed order.
 struct CoachView: View {
     @EnvironmentObject var store: DataStore
     // No @EnvironmentObject HealthSync here: its sync progress (isSyncing, lastResult…) redrew the whole tab.
@@ -22,6 +23,7 @@ struct CoachView: View {
     @State private var sheet: CoachSheet?
     @State private var chat: CoachChatRequest?
     @ObservedObject private var fb = FeedbackStore.shared
+    @AppStorage("focusAsked") private var focusAsked = false
 
     var body: some View {
         Group {
@@ -80,7 +82,8 @@ struct CoachView: View {
 
     private func content(_ model: CoachModel) -> some View {
         let glance = model.glance ?? CoachGlance.fallback(plan: model.plan, kpis: model.kpis)
-        let insights = Array((model.insights ?? []).prefix(3))
+        let hidden = Set(layout(model).filter { !$0.visible }.map(\.id))
+        let insights = Array((model.insights ?? []).filter { !(hidden.contains("raceDay") && $0.key == "raceday") }.prefix(3))
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -93,32 +96,19 @@ struct CoachView: View {
                     StaleBanner(text: err, symbol: "wifi.exclamationmark")
                 }
 
-                HeroGaugeRow(readiness: model.readiness, glance: glance,
-                             onReadiness: { sheet = .readiness },
-                             onWeek: { sheet = .week },
-                             onForm: { sheet = .form })
-
-                if let scores = model.scores {
-                    ScoreChipRow(scores: scores) { sheet = .score($0) }
+                if !fb.focusChosen && !focusAsked {
+                    Card {
+                        VStack(alignment: .leading, spacing: 8) {
+                            FocusQuestionView { focusAsked = true }
+                            Button("Not now") { focusAsked = true }.font(.footnote)
+                        }
+                    }
                 }
 
-                ReviewLine { chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: Fmt.isoDay(Date()))) }
-
-                TodayCard(model: model, day: model.todayPlan,
-                          onSheet: { sheet = $0 },
-                          onTellCoach: { sheet = .checkIn })
-
-                feelPrompt(model)
-
-                WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next,
-                         onDay: { sheet = .day($0) },
-                         onWeek: { sheet = .week })
-
-                ForEach(insights) { insight in
-                    InsightCard(insight: insight, action: insightAction(insight, model))
+                // B62: modules in the order and with the visibility of model.layout; an older engine keeps the fixed layout
+                ForEach(layout(model).filter(\.visible)) { m in
+                    module(m.id, model: model, glance: glance, insights: insights)
                 }
-
-                CoachMoreList(model: model, onSheet: { sheet = $0 })
 
                 Text(footer(model))
                     .font(.caption)
@@ -130,6 +120,57 @@ struct CoachView: View {
             .padding(.bottom, 24)
         }
         .refreshable { await store.refresh() }
+        .environment(\.coachHiddenModules, hidden)
+    }
+
+    // MARK: - Module registry (B62): id → view. Unknown ids are skipped.
+
+    private func layout(_ model: CoachModel) -> [CoachModule] { model.layout ?? CoachModule.fallback }
+
+    /// Rows of the "More" list; the list sits where the first of them is in the layout.
+    private static let moreIds: Set<String> = ["season", "loadChart", "ftp", "rides", "pastWeeks", "trends"]
+
+    @ViewBuilder
+    private func module(_ id: String, model: CoachModel, glance: CoachGlance, insights: [CoachInsight]) -> some View {
+        switch id {
+        case "rings":
+            HeroGaugeRow(readiness: model.readiness, glance: glance, rings: model.rings,
+                         onReadiness: { sheet = .readiness },
+                         onWeek: { sheet = .week },
+                         onForm: { sheet = .form },
+                         onRing: { r in if let s = ringSheet(r) { sheet = s } })
+        case "scores":
+            if let scores = model.scores {
+                ScoreChipRow(scores: scores) { sheet = .score($0) }
+            }
+        case "chatPrompt":
+            ReviewLine { chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: Fmt.isoDay(Date()))) }
+        case "today":
+            TodayCard(model: model, day: model.todayPlan,
+                      onSheet: { sheet = $0 },
+                      onTellCoach: { sheet = .checkIn })
+            feelPrompt(model)
+        case "week":
+            WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next,
+                     onDay: { sheet = .day($0) },
+                     onWeek: { sheet = .week })
+        case "insights":
+            ForEach(insights) { insight in
+                InsightCard(insight: insight, action: insightAction(insight, model))
+            }
+        default:
+            let visible = Set(layout(model).filter { $0.visible && Self.moreIds.contains($0.id) }.map(\.id))
+            if Self.moreIds.contains(id), id == layout(model).first(where: { $0.visible && Self.moreIds.contains($0.id) })?.id {
+                CoachMoreList(model: model, visible: model.layout == nil ? nil : visible, onSheet: { sheet = $0 })
+            }
+        }
+    }
+
+    /// A ring's `sheet`: readiness | week | form | trends | score:<kind>
+    private func ringSheet(_ r: CoachRing) -> CoachSheet? {
+        guard let s = r.sheet else { return nil }
+        if s.hasPrefix("score:"), let k = ScoreKind(rawValue: String(s.dropFirst(6))) { return .score(k) }
+        return CoachSheet(route: s, today: Fmt.isoDay(Date()))
     }
 
     /// Tapping an insight opens the sheet its `route` names; an unknown route leaves the card without an action.
