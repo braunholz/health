@@ -568,10 +568,10 @@ struct WeekSheet: View {
     }
 }
 
-/// "Recovery spin · 40 min"
+/// "Recovery spin · 40 min", "Threshold intervals · 1 h 05 · Level 4.5" (B76)
 private func sessionTitle(_ s: CoachSession) -> String {
-    guard let d = s.dur else { return s.name }
-    return "\(s.name) · \(Fmt.spokenDuration(d))"
+    let parts = [s.name, s.dur.map { Fmt.spokenDuration($0) }, s.levelLabel].compactMap { $0 }
+    return parts.joined(separator: " · ")
 }
 
 // MARK: - Fuel

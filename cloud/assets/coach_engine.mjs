@@ -160,7 +160,7 @@ const TAGS = { legs: 'have heavy legs', stress: 'are stressed', sleep: 'slept ba
 const TAG_SHORT = { legs: 'heavy legs', stress: 'stressed', sleep: 'slept badly', sore: 'sore' };
 const _lc = n => /^VO2/.test(n) ? n : n.toLowerCase();
 // Short copy (UX 2): plain words for headlines and one-line reasons; the long texts stay for the detail sheets
-const _KEY_SHORT = { VO2: 'VO2max', THR: 'threshold', SST: 'sweet spot' };
+const _KEY_SHORT = { VO2: 'VO2max', THR: 'threshold', SST: 'sweet spot', AN: 'anaerobic' };
 const _clip = (t, n) => {                                    // safety net: cut at a word, never past n characters
   t = String(t == null ? '' : t);
   if (t.length <= n) return t;
@@ -193,10 +193,10 @@ const _isEasy = w => {
   return hard === 0 && (z.end || 0) / tot <= 0.3 && (w.IF || 0) <= 0.6 &&
          !/\b(vo2|ftp|threshold|sprint|anaerobic|over|hiit|ramp|\d+\s*by\s*\d+|\d+x\d+)/i.test(w.name);
 };
-const _WLABEL = { VO2: 'above 106% FTP', THR: 'around FTP', SST: 'at 88–94% FTP', OPEN: 'in short surges' };
+const _WLABEL = { VO2: 'above 106% FTP', THR: 'around FTP', SST: 'at 88–94% FTP', AN: 'well above FTP', OPEN: 'in short surges' };
 function _matches(c, s, cap) {
   if (!s || !s.dur || s.test || ['REST', 'LONG'].includes(s.base)) return [];
-  const fam = { VO2: ['VO2'], THR: ['THR', 'SST'], SST: ['SST', 'THR'], OPEN: ['OPEN', 'END'], END: ['END', 'OPEN'], REC: ['REC'] }[s.base];
+  const fam = { VO2: ['VO2'], AN: ['AN', 'VO2'], THR: ['THR', 'SST'], SST: ['SST', 'THR'], OPEN: ['OPEN', 'END'], END: ['END', 'OPEN'], REC: ['REC'] }[s.base];
   if (!fam) return [];
   const W = s.struct ? s.struct.reps * s.struct.on : s.base === 'OPEN' ? 3 : 0;
   const pool = [...(c.workouts || []).map(w => ({ ...w, src: 'history' })), ...WORKOUT_CATALOG.map(w => ({ ...w, src: 'library' }))];
@@ -1279,28 +1279,201 @@ function _testBlock(c, mon, today, type, wp, ill) {
   return null;
 }
 
+// ── Progression levels (B76) ──────────────────────────────────────────────────
+// A ladder of workouts per energy system, ordered by difficulty and tagged with a level 1.0–10.0. Each step is
+// { lv, reps, onS, offS (seconds), p, lo, hi (fractions of FTP), sub? }: `sub` splits every rep into n × (a s at aP,
+// b s at bP) (30/15s, over-unders, bursts). LONG steps are a duration plus late efforts in the last hour.
+// The athlete's level per family comes from history only (_progression); the plan picks the step at that level.
+const _PS = (lv, reps, on, off, p, lo, hi, sub) => ({ lv, reps, onS: Math.round(on * 60), offS: Math.round(off * 60), p, lo, hi, ...(sub ? { sub } : {}) });
+const _PV = (lv, reps, on, off) => _PS(lv, reps, on, off, 1.12, 1.06, 1.18);
+const _PT = (lv, reps, on, off) => _PS(lv, reps, on, off, 0.98, 0.95, 1.02);
+const _PSS = (lv, reps, on, off) => _PS(lv, reps, on, off, 0.91, 0.88, 0.94);
+const PROG_LADDER = {
+  VO2: [_PV(1, 4, 3, 3), _PV(2, 5, 3, 3), _PV(3, 4, 4, 4), _PV(4, 5, 4, 4), _PV(5, 4, 5, 4), _PV(6, 6, 4, 4), _PV(7, 5, 5, 4),
+        _PS(8.5, 3, 7.5, 4.5, 1.12, 1.06, 1.18, { n: 10, aS: 30, aP: 1.20, bS: 15, bP: 0.50, kind: '3015' }), _PV(10, 6, 5, 4)],
+  THR: [_PT(1, 3, 10, 3), _PT(2, 3, 12, 3), _PT(3, 2, 15, 5), _PT(4.5, 2, 20, 5), _PT(5.5, 3, 15, 5),
+        _PS(7, 3, 12, 5, 0.98, 0.95, 1.05, { n: 4, aS: 120, aP: 0.95, bS: 60, bP: 1.05, kind: 'ou' }), _PT(8, 2, 25, 6), _PT(10, 2, 30, 8)],
+  SST: [_PSS(1, 3, 10, 4), _PSS(2.5, 3, 12, 4), _PSS(4, 3, 15, 4), _PSS(5, 2, 20, 5), _PSS(6.5, 3, 20, 5), _PSS(8, 2, 30, 6),
+        _PS(10, 3, 25, 5, 0.91, 0.88, 0.94, { n: 5, aS: 285, aP: 0.91, bS: 15, bP: 1.30, kind: 'burst' })],
+  AN:  [_PS(1, 8, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(2, 10, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(3, 8, 40 / 60, 200 / 60, 1.40, 1.30, 1.55),
+        _PS(4, 10, 40 / 60, 200 / 60, 1.40, 1.30, 1.55), _PS(5, 6, 1, 4, 1.30, 1.22, 1.40), _PS(6, 8, 1, 4, 1.30, 1.22, 1.40),
+        _PS(7, 5, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(8.5, 6, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(10, 6, 2, 5, 1.20, 1.13, 1.27)],
+  LONG: [[1, 120], [2, 150], [3, 180], [4, 180, 2, 10, 'tempo'], [5, 210, 2, 10, 'tempo'], [6, 210, 2, 15, 'sst'], [7, 240, 3, 10, 'sst'],
+         [8, 240, 2, 20, 'sst'], [9, 270, 3, 15, 'sst'], [10, 300, 3, 20, 'sst']]
+    .map(([lv, dur, reps, on, kind]) => ({ lv, dur, ...(reps ? { late: { reps, on, off: 5, kind, ...(kind === 'tempo' ? { p: 0.80, lo: 0.76, hi: 0.85 } : { p: 0.90, lo: 0.88, hi: 0.93 }) } } : {}) })),
+};
+const PROG_FAMS = ['VO2', 'THR', 'SST', 'AN', 'LONG'];
+const PROG_NAME = { VO2: 'VO2max', THR: 'Threshold', SST: 'Sweet spot', AN: 'Anaerobic', LONG: 'Long ride' };
+// Without a progression (engine called outside the plan): the steps the plan used before B76.
+const PROG_DEFAULT = { VO2: 4, THR: 4.5, SST: 2.5, AN: 1, LONG: 1 };
+const PROG_DAYS = 56;                                     // history window for the level
+const _progLvTxt = v => (Math.round(v * 10) / 10).toFixed(1);
+// "45 s" / "4 min" / "1.5 min"
+const _secTxt = s => s < 60 ? `${s} s` : s % 60 ? `${+(s / 60).toFixed(1)} min` : `${s / 60} min`;
+function _progIdx(fam, level, maxDur) {
+  const L = PROG_LADDER[fam];
+  let i = 0;
+  L.forEach((s, j) => { if (s.lv <= level + 1e-9 && (maxDur == null || s.dur == null || s.dur <= maxDur)) i = j; });
+  return i;
+}
+// Short label of a step: "5 × 4 min", "3 × 10 × 30/15 s", "3 × (4 × 2/1 min) over-unders", "3 h 30 + 2 × 15 min sweet spot"
+function _progLabel(fam, s) {
+  if (fam === 'LONG') return _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.reps} × ${s.late.on} min ${s.late.kind === 'tempo' ? 'tempo' : 'sweet spot'}` : ' Z2');
+  const u = s.sub;
+  if (!u) return `${s.reps} × ${_secTxt(s.onS)}`;
+  if (u.kind === '3015') return `${s.reps} × ${u.n} × 30/15 s`;
+  if (u.kind === 'ou') return `${s.reps} × (${u.n} × ${u.aS / 60}/${u.bS / 60} min) over-unders`;
+  return `${s.reps} × ${_secTxt(s.onS)} with bursts`;
+}
+// Work minutes of a step (for mapping a past ride to the nearest step)
+const _progWork = s => s.dur != null ? s.dur : s.reps * s.onS / 60;
+function _progMap(fam, work) {
+  if (work == null || !(work > 0)) return null;
+  const L = PROG_LADDER[fam];
+  if (fam === 'LONG') { let i = 0; L.forEach((s, j) => { if (!s.late && s.dur <= work + 10) i = j; }); return L[i].lv; }
+  let best = L[0];
+  for (const s of L) if (Math.abs(_progWork(s) - work) < Math.abs(_progWork(best) - work)) best = s;
+  return best.lv;
+}
+// Family and work minutes of a past ride without a compliance record (zones a.z in seconds, Z1…Z7)
+function _progFamOf(a, c) {
+  if (a.kind !== 'training') return null;
+  const k = _classify(a, c), z = a.z;
+  if (k.type === 'Long ride' || (!k.key && _isBike(a) && a.mt >= 150 * 60)) return { fam: 'LONG', work: a.mt / 60 };
+  if (k.type === 'VO2max / intervals') {
+    const an = z ? (z[5] + z[6]) / 60 : 0, v = z ? (z[4] + z[5]) / 60 : null;
+    if (z && an >= 3 && z[5] + z[6] >= 0.8 * z[4]) return { fam: 'AN', work: an };
+    return { fam: 'VO2', work: v };
+  }
+  if (k.type === 'Threshold / sweet spot') {
+    if (z && z[2] > z[3]) return { fam: 'SST', work: 0.8 * (z[2] + z[3]) / 60 };
+    return { fam: 'THR', work: z ? z[3] / 60 : null };
+  }
+  if (k.type === 'Hard ride') return { fam: 'THR', work: null };
+  return null;
+}
+// One step of progress for a session ridden as planned: +1.0 up to level 3, +0.5 from level 8.
+const _progInc = L => L <= 3 ? 1 : L >= 8 ? 0.5 : +(1 - (L - 3) * 0.1).toFixed(2);
+// Conservative starting level from fitness (CTL) when there is no history for a family
+const _progDefault = ctl => ctl < 25 ? 1 : ctl < 40 ? 2 : ctl < 55 ? 3 : ctl < 70 ? 4 : 5;
+// The level per family on `today`, from the last PROG_DAYS days (only data before today). Per session of the family:
+//   completed and rated right (or not rated) → +_progInc; rated easy (1–2) → +1.0; rated very hard (4) or partly
+//   done → hold; failed (rated 5, no work found) or missed → −0.5. A session more than a level below yours does not raise it.
+// Rides without a compliance score or a rating count half a step. The first session of a family sets the starting
+// level: the median of its rides mapped to the nearest ladder step (by work minutes), at most the CTL default + 2. Weeks without the
+// family cost −0.25 (recovery weeks, easy weeks and weeks with illness or a break hold); after 3+ days of illness −1.
+// An amber day keeps the step: the readiness rule cuts its main set by a third instead.
+function _progression(c, S, acts, today) {
+  if (c._progPin) {                                       // tests only: fixed levels (true = the pre-B76 steps)
+    const pin = { ...PROG_DEFAULT, ...(c._progPin === true ? {} : c._progPin) };
+    return Object.fromEntries(PROG_FAMS.map(f => { const st = PROG_LADDER[f][_progIdx(f, pin[f])];
+      return [f, { level: pin[f], trend: 'steady', source: 'pinned', sessions: 0, next: { level: st.lv, name: _progLabel(f, st) } }]; }));
+  }
+  const FB = _feedback(c), from = _addDays(today, -PROG_DAYS);
+  const st0 = S.byDate[_addDays(from, -1)] || S.s[0] || { ctl: 0 };
+  const def = _progDefault(st0.ctl);
+  const P = {}, ago = _addDays(today, -28);
+  PROG_FAMS.forEach(f => { P[f] = { level: def, seeded: false, n: 0, weeks: new Set(), ago: null }; });
+  const comp = {}, ev = [];
+  (c._compHist || []).forEach(r => { if (r.id != null) comp[r.id] = r; });
+  (c._compHist || []).filter(r => r.id == null && r.key && r.status === 'missed' && r.plannedDate >= from && r.plannedDate < today)
+    .forEach(r => { if (P[r.code]) ev.push({ date: r.plannedDate, fam: r.code, missed: true }); });
+  acts.filter(a => a.date >= from && a.date < today).forEach(a => {
+    const r = comp[a.id];
+    if (r && P[r.code] && (r.key || r.code === 'LONG')) {
+      ev.push({ date: a.date, fam: r.code, a, status: r.status, mapped: r.lv != null ? r.lv : null, scored: true });
+    } else if (!r) {
+      const x = _progFamOf(a, c);
+      if (x) ev.push({ date: a.date, fam: x.fam, a, status: 'completed', mapped: _progMap(x.fam, x.work) });
+    }
+  });
+  ev.sort((x, y) => x.date.localeCompare(y.date) || (x.a ? 1 : 0) - (y.a ? 1 : 0));
+  const clamp = v => Math.round(Math.min(10, Math.max(1, v)) * 20) / 20;      // 0.05 steps (decay is 0.25)
+  // starting level: the median step of the family's rides in the window, at most 2 levels above the CTL default
+  const seed = {};
+  PROG_FAMS.forEach(f => {
+    const L = ev.filter(e => e.fam === f && !e.missed && e.mapped != null).map(e => e.mapped).sort((x, y) => x - y);
+    seed[f] = clamp(L.length ? Math.min(def + 2, L[(L.length - 1) >> 1]) : def);
+  });
+  const apply = e => {
+    const p = P[e.fam], rpe = e.a ? FB.rpe[e.a.id] : null;
+    const mapped = e.mapped != null ? e.mapped : p.level;
+    if (!p.seeded && !e.missed) { p.level = seed[e.fam]; p.seeded = true; }
+    p.weeks.add(_mondayOf(e.date));
+    let d;
+    if (e.missed || rpe === 5 || e.status === 'tooeasy' || e.status === 'missed') d = -0.5;
+    else if (e.status === 'partly' || e.status === 'toohard' || rpe === 4) d = 0;
+    else if (rpe === 1 || rpe === 2) d = 1;
+    else d = _progInc(p.level) * (e.scored || rpe != null ? 1 : 0.5);
+    if (!e.missed) p.n++;
+    if (d < 0) p.level = clamp(p.level + d);
+    else if (d > 0 && mapped >= p.level - 1) p.level = clamp(p.level + d);
+  };
+  const illDay = d => ['neck', 'body'].includes(FB.illness(d)) || (FB.blocked(d) && FB.blocked(d).reason === 'illness');
+  let k = 0, illRun = 0;
+  for (let d = from; d < today; d = _addDays(d, 1)) {
+    if (d === ago) PROG_FAMS.forEach(f => { P[f].ago = P[f].level; });
+    if (illDay(d)) illRun++;
+    else { if (illRun >= 3) PROG_FAMS.forEach(f => { P[f].level = clamp(P[f].level - 1); }); illRun = 0; }
+    while (k < ev.length && ev[k].date === d) apply(ev[k++]);
+    const mon = _mondayOf(d);
+    if (_addDays(mon, 6) === d && mon >= from) {               // a full week of the window ends: decay unless it was a hold week
+      let tss = 0, off = 0;
+      for (let i = 0; i < 7; i++) { const x = _addDays(mon, i); tss += (S.byDate[x] || { tss: 0 }).tss; if (illDay(x) || FB.blocked(x)) off++; }
+      const ctl = (S.byDate[_addDays(mon, -1)] || st0).ctl;
+      const hold = FB.easyWeeks.has(mon) || off >= 3 || tss < 0.6 * 7 * ctl;
+      if (!hold) PROG_FAMS.forEach(f => { const p = P[f]; if (p.seeded && !p.weeks.has(mon)) p.level = clamp(p.level - 0.25); });
+    }
+  }
+  while (k < ev.length) apply(ev[k++]);
+  const out = {};
+  PROG_FAMS.forEach(f => {
+    const p = P[f], was = p.ago != null ? p.ago : def, step = PROG_LADDER[f][_progIdx(f, p.level)];
+    out[f] = { level: p.level, trend: p.level - was >= 0.5 ? 'up' : p.level - was <= -0.5 ? 'down' : 'steady',
+               source: p.seeded ? 'history' : 'default', sessions: p.n,
+               next: { level: step.lv, name: _progLabel(f, step) } };
+  });
+  return out;
+}
+const _progOut = P => P ? Object.fromEntries(PROG_FAMS.map(f => [f === 'LONG' ? 'long' : f.toLowerCase(), {
+  level: P[f].level, levelText: `${PROG_NAME[f]} level ${_progLvTxt(P[f].level)}`, trend: P[f].trend, source: P[f].source,
+  sessions: P[f].sessions, next: P[f].next }])) : undefined;
+
 function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
   const f = c.ftp, m = c.max_hr;
   const pw = (lo, hi) => `${Math.round(f * lo)}–${Math.round(f * hi)} W`;
   const hr = (lo, hi) => `${Math.round(m * lo)}–${Math.round(m * hi)} bpm`;
   const mm = code.match(/^(END|LONG)(\d+)$/);
   const base = mm ? mm[1] : code, n = mm ? +mm[2] : 0;
-  // Key sessions as structure (minutes, power as a fraction of FTP). `short` keeps the intensity with
-  // fewer reps; kf nudges the targets after "how did it feel" ratings (see _coachPlan).
+  // Key sessions (B76): the ladder step at this week's level per family (c._lvl, set by _coachPlan; without it the
+  // pre-B76 steps). `short` takes the step below with a shorter warm-up and cool-down (same intensity, less work);
+  // An amber day keeps the step (readiness cuts its main set instead). kf nudges the targets after "how did it feel" ratings.
   const kf = (c._kf && c._kf[base]) || 1;
-  const KS = {
-    VO2: short ? { wu: 10, reps: 4, on: 4, off: 3, cd: 5, lo: 1.06, hi: 1.18, p: 1.12 }
-               : { wu: 15, reps: 5, on: 4, off: 4, cd: 10, lo: 1.06, hi: 1.18, p: 1.12 },
-    THR: short ? { wu: 10, reps: 3, on: 10, off: 3, cd: 6, lo: 0.95, hi: 1.02, p: 0.98 }
-               : { wu: 15, reps: 2, on: 20, off: 5, cd: 10, lo: 0.95, hi: 1.02, p: 0.98 },
-    SST: short ? { wu: 10, reps: 2, on: 15, off: 4, cd: 5, lo: 0.88, hi: 0.94, p: 0.91 }
-               : { wu: 15, reps: 3, on: 12, off: 4, cd: 7, lo: 0.88, hi: 0.94, p: 0.91 },
+  const lvOf = fam => Math.max(1, (c._lvl && c._lvl[fam] != null ? c._lvl[fam] : PROG_DEFAULT[fam]));
+  const KW = { VO2: [15, 10], THR: [15, 10], SST: [15, 7], AN: [15, 10] };
+  const ks = fam => {
+    const i = Math.max(0, _progIdx(fam, lvOf(fam)) - (short ? 1 : 0));
+    return { ...PROG_LADDER[fam][i], wu: short ? 10 : KW[fam][0], cd: short ? 5 : KW[fam][1] };
   };
-  const kdur = k => k.wu + k.reps * (k.on + k.off) + k.cd;
-  const kdesc = (k, tail) => `${k.wu} min warm-up, ${k.reps} × ${k.on} min at ${pw(k.lo * kf, k.hi * kf)} with ${k.off} min easy, ` +
-                             `${k.cd} min cool-down.${tail ? ' ' + tail : ''}`;
-  const kst = k => ({ wu: k.wu, reps: k.reps, on: k.on, off: k.off, cd: k.cd, p: +(k.p * kf).toFixed(3),
-                     lo: +(k.lo * kf).toFixed(3), hi: +(k.hi * kf).toFixed(3) });
+  const KS = { VO2: ks('VO2'), THR: ks('THR'), SST: ks('SST'), AN: ks('AN') };
+  const kdur = k => Math.round(k.wu + k.reps * (k.onS + k.offS) / 60 + k.cd);
+  // the main set in words; at(lo, hi) = the target of the work part, over(lo, hi) = the harder part of a mixed rep
+  const mainTxt = (k, at, over) => {
+    const u = k.sub, rest = `${_secTxt(k.offS)} easy`;
+    if (!u) return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with ${rest}`;
+    if (u.kind === '3015') return `${k.reps} sets of ${u.n} × (30 s ${at(k.lo, k.hi)}, 15 s easy) with ${rest} between sets`;
+    if (u.kind === 'ou') return `${k.reps} × ${_secTxt(k.onS)} over-unders (${u.n} × 2 min ${at(0.93, 0.97)}, 1 min ${over(1.03, 1.07)}) with ${rest}`;
+    return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 15 s burst ${over(1.25, 1.40)} every 5 min, ${rest} between`;
+  };
+  const W = (lo, hi) => `at ${pw(lo * kf, hi * kf)}`;
+  const kdesc = (k, tail) => `${k.wu} min warm-up, ${mainTxt(k, W, W)}, ${k.cd} min cool-down.${tail ? ' ' + tail : ''}`;
+  const kst = k => {
+    const o = { wu: k.wu, reps: k.reps, on: Math.max(1, Math.round(k.onS / 60)), off: Math.round(k.offS / 60), cd: k.cd,
+                p: +(k.p * kf).toFixed(3), lo: +(k.lo * kf).toFixed(3), hi: +(k.hi * kf).toFixed(3) };
+    if (k.onS % 60 || k.offS % 60) { o.onS = k.onS; o.offS = k.offS; }       // seconds when not whole minutes (B76)
+    if (k.sub) { const u = k.sub; o.sub = { n: u.n, aS: u.aS, aP: +(u.aP * kf).toFixed(3), bS: u.bS, bP: +(u.bP * kf).toFixed(3), kind: u.kind }; }
+    return o;
+  };
   const lib = {
     REST: { name: 'Rest day', zone: 'Off', zi: -1, dur: 0, ifv: 0,
             desc: 'No training (commuting is fine). Sleep, eat well, a little mobility.' },
@@ -1314,19 +1487,22 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
             desc: `45 min Z2 with 3 × 1 min at ${pw(1.10, 1.20)}, 3 min easy between. Keeps you sharp without adding fatigue.` },
     PRE:  { name: 'Pre-race opener', zone: 'Z2 · Z5', zi: 1, dur: 40, ifv: 0.65, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
             desc: `30–40 min easy with 4 × 1 min building to race effort (up to ${pw(1.05, 1.15)}) and 2 × 10 s sprints, 2–3 min easy between. Legs should feel snappy, not tired.` },
-    VO2:  { name: 'VO2max intervals', zone: 'Z5', zi: 4, dur: kdur(KS.VO2), ifv: 0.84, pw: pw(1.06 * kf, 1.18 * kf),
+    VO2:  { name: 'VO2max intervals', zone: 'Z5', zi: 4, dur: kdur(KS.VO2), ifv: 0.84, pw: pw(KS.VO2.lo * kf, KS.VO2.hi * kf),
             hr: `> ${Math.round(m * 0.88)} bpm late in each rep`, struct: kst(KS.VO2),
             desc: kdesc(KS.VO2, 'Last rep should match the first.') },
-    THR:  { name: 'Threshold intervals', zone: 'Z4', zi: 3, dur: kdur(KS.THR), ifv: 0.86, pw: pw(0.95 * kf, 1.02 * kf), hr: hr(0.83, 0.90),
+    THR:  { name: 'Threshold intervals', zone: 'Z4', zi: 3, dur: kdur(KS.THR), ifv: 0.86, pw: pw(KS.THR.lo * kf, KS.THR.hi * kf), hr: hr(0.83, 0.90),
             struct: kst(KS.THR), desc: kdesc(KS.THR, 'Smooth, seated, 85–95 rpm.') },
-    SST:  { name: 'Sweet spot', zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pw(0.88 * kf, 0.94 * kf), hr: hr(0.80, 0.87),
+    SST:  { name: 'Sweet spot', zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pw(KS.SST.lo * kf, KS.SST.hi * kf), hr: hr(0.80, 0.87),
             struct: kst(KS.SST), desc: kdesc(KS.SST, '') },
+    AN:   { name: 'Anaerobic intervals', zone: 'Z6', zi: 4, dur: kdur(KS.AN), ifv: 0.80, pw: pw(KS.AN.lo * kf, KS.AN.hi * kf),
+            hr: 'by feel: heart rate lags on efforts this short', struct: kst(KS.AN),
+            desc: kdesc(KS.AN, 'Short, hard efforts like an attack or a short climb. Recover fully; every rep as strong as the first.') },
   };
   if (c._hr) {
     // HR mode: targets in bpm from threshold HR, effort by feel. `struct` keeps its %FTP values:
     // a .zwo file is relative to the FTP set in Zwift, so it still works on a smart trainer.
     const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
-    const kd = (k, what, tail) => `${k.wu} min warm-up, ${k.reps} × ${k.on} min ${what} with ${k.off} min easy, ` +
+    const kd = (k, what, tail) => `${k.wu} min warm-up, ${mainTxt(k, () => what, () => 'a little harder (RPE 8)')}, ` +
                                   `${k.cd} min cool-down. ${tail}`;
     const kh = (k, lo, hi) => ({ ...kst(k), hrLo: lo ? b(lo) : null, hrHi: hi ? b(hi) : null });
     const H = {
@@ -1342,6 +1518,8 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
               desc: kd(KS.THR, `at ${hb(0.95, 1.00)} (RPE 7, comfortably hard)`, 'Build into the range over the first 2–3 min of each rep instead of starting hard. Smooth, seated, 85–95 rpm.') },
       SST:  { hr: hb(0.90, 0.95), struct: kh(KS.SST, 0.90, 0.95),
               desc: kd(KS.SST, `at ${hb(0.90, 0.95)} (RPE 6)`, 'Let heart rate settle into the range over the first few minutes.') },
+      AN:   { hr: 'by feel (RPE 9)', struct: kh(KS.AN, null, null),
+              desc: kd(KS.AN, 'very hard (RPE 9)', "Go by feel: heart rate can't catch up in efforts this short. Recover fully; every rep as strong as the first.") },
     };
     for (const k in H) lib[k] = { ...lib[k], pw: null, ...H[k] };
   } else {
@@ -1349,7 +1527,7 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
     // (Z1 < 81 %, Z2 81–89 %, Z3 89–95 %, Z4 95–100 %, Z5 > 100 % of threshold HR).
     const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
     const PH = { REC: `< ${b(0.81)} bpm`, END: hb(0.81, 0.89), LONG: hb(0.81, 0.89), OPEN: hb(0.81, 0.89), PRE: hb(0.81, 0.89),
-                 VO2: `> ${L} bpm late in each rep`, THR: hb(0.95, 1.00), SST: hb(0.90, 0.95) };
+                 VO2: `> ${L} bpm late in each rep`, THR: hb(0.95, 1.00), SST: hb(0.90, 0.95), AN: 'by feel: it lags on short efforts' };
     for (const k in PH) lib[k] = { ...lib[k], hr: PH[k] };
   }
   if (base === 'THR' && c._ftpTest) {
@@ -1361,10 +1539,23 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
                       'start steady, empty the tank in the last 5 min. 10 min cool-down. Your new FTP is 95% of the 20-minute average power. ' +
                       'On a smart trainer a ramp test works too (FTP = 75% of your best minute); do either one fresh, after an easy day.' };
   }
-  const s = { ...lib[base], code, base, key: ['VO2', 'THR', 'SST'].includes(base) };
+  const s = { ...lib[base], code, base, key: _KEYC.includes(base) };
   if (s.key && short && !s.test) { s.short = true; s.name = s.name + ' (short)'; }
+  if (s.key && !s.test) { s.level = KS[base].lv; s.levelText = `${PROG_NAME[base]} level ${_progLvTxt(s.level)}`; }
   if (base === 'END') s.dur = Math.min(120, Math.max(45, Math.round(s.dur * fEnd / 15) * 15));
-  if (base === 'LONG') s.dur = Math.max(90, Math.round(s.dur * fLong / 30) * 30);
+  if (base === 'LONG') {
+    s.dur = Math.max(90, Math.round(s.dur * fLong / 30) * 30);
+    // B76: the long-ride step that fits the planned duration; its late efforts unless a race focus sets them
+    const st = PROG_LADDER.LONG[_progIdx('LONG', lvOf('LONG'), s.dur + 30)];
+    s.level = st.lv; s.levelText = `Long ride level ${_progLvTxt(st.lv)}`;
+    const t = st.late;
+    if (t && !c._noLate) {
+      s.late = { reps: t.reps, on: t.on, off: t.off, p: t.p, lo: t.lo, hi: t.hi, kind: t.kind };
+      const L = _lthr(c), rng = c._hr ? `${Math.round(L * (t.kind === 'tempo' ? 0.89 : 0.90))}–${Math.round(L * 0.95)} bpm` : pw(t.lo, t.hi);
+      s.desc += ` In the last hour: ${t.reps} × ${t.on} min at ${t.kind === 'tempo' ? 'tempo' : 'sweet spot'} (${rng}), ${t.off} min easy between.`;
+    }
+  }
+  if (s.levelText) s.desc += ` ${s.levelText}.`;
   s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
   return s;
 }
@@ -1465,7 +1656,7 @@ function _compKey(cx, s, a) {
   const status = done === 0 ? 'tooeasy' : done >= reps && score >= 85 && ivs.every(v => v.dur >= 0.85) ? 'completed' : 'partly';
   const inMin = Math.round(inShare * reps * on), lv = ivs.map(v => v.level);
   let line, short;
-  if (!done) { line = `No sustained effort at target found (looked for ${on} min at about ${Math.round(st.p * ftp)} W).`; short = 'No effort at target power found'; }
+  if (!done) { line = `No sustained effort at target found (looked for ${_secTxt(Math.round(on * 60))} at about ${Math.round(st.p * ftp)} W).`; short = 'No effort at target power found'; }
   else {
     const head = `${done} of ${reps} interval${reps === 1 ? '' : 's'}`;
     const last = ivs[done - 1], others = lv.slice(0, -1), om = _compMean(others);
@@ -1531,7 +1722,13 @@ function _compKeySummary(cx, s, a) {
 
 function _compScore(cx, s, a) {
   if (s.key) {
-    if (a.ps && a.ps.length && s.struct && s.struct.lo != null && cx.ftp) return _compKey(cx, s, a);
+    if (a.ps && a.ps.length && s.struct && s.struct.lo != null && cx.ftp) {
+      // B76: exact seconds where given; a mixed rep (30/15s, over-unders, bursts) is scored on its average power
+      const st = s.struct, u = st.sub, on = st.onS ? st.onS / 60 : st.on;
+      const avg = u ? (u.n * (u.aS * u.aP + u.bS * u.bP)) / (u.n * (u.aS + u.bS)) : null;
+      const k = { ...st, on, ...(avg ? { p: +avg.toFixed(3), lo: +(avg * 0.95).toFixed(3), hi: +(avg * 1.08).toFixed(3) } : {}) };
+      return _compKey(cx, { ...s, struct: k }, a);
+    }
     return _compKeySummary(cx, s, a);
   }
   return _compEasy(cx, s, a);
@@ -1545,7 +1742,7 @@ function _compRun(c, today) {
   c.activities.filter(a => a.kind === 'training' && _isBike(a) && a.mt >= 1200 && a.date >= from && a.date <= today)
     .forEach(a => { (rides[a.date] = rides[a.date] || []).push(a); });
   if (!Object.keys(rides).length) return out;
-  const usable = s => s && !s.test && ['VO2', 'THR', 'SST', 'END', 'LONG', 'REC'].includes(s.code) ? s : null;
+  const usable = s => s && !s.test && ['VO2', 'THR', 'SST', 'AN', 'END', 'LONG', 'REC'].includes(s.code) ? s : null;
   const plan = {}, next = {}, claimed = new Set(), res = [];
   const cname = (s, d) => `${s.name} on ${_fmtDay(d)}`;
   for (let x = from; x <= today; x = _addDays(x, 1)) {
@@ -1578,7 +1775,7 @@ function _compRun(c, today) {
     const pk = picks[0];
     if (pk) {
       claimed.add(pk.d + '|' + pk.s.code);
-      const r = { id: pk.a.id, date: x, plannedDate: pk.d, moved: !!pk.moved, code: pk.s.code, name: pk.s.name, key: !!pk.s.key,
+      const r = { id: pk.a.id, date: x, plannedDate: pk.d, moved: !!pk.moved, code: pk.s.code, name: pk.s.name, key: !!pk.s.key, lv: pk.s.level,
                   status: pk.r.status, label: COMP_LABEL[pk.r.status], level: COMP_LEVEL[pk.r.status], score: pk.r.score,
                   line: (pk.moved ? `Moved from ${_fmtDay(pk.d)}. ` : '') + pk.r.line, method: pk.r.method,
                   short: pk.moved && pk.r.short.length <= 52 ? `Moved · ${pk.r.short}` : pk.r.short,
@@ -1589,7 +1786,7 @@ function _compRun(c, today) {
     const y = prev, py = usable(plan[y]);
     if (x <= _addDays(today, -1) && x > from && py && py.key && !claimed.has(y + '|' + py.code) && !(rides[y] || []).length &&
         !(usable(plan[x]) && plan[x].key && plan[x].code === py.code)) {
-      res.push({ id: null, date: null, plannedDate: y, moved: false, code: py.code, name: py.name, key: true, status: 'missed',
+      res.push({ id: null, date: null, plannedDate: y, moved: false, code: py.code, name: py.name, key: true, lv: py.level, status: 'missed',
                  label: COMP_LABEL.missed, level: 'r', score: 0, method: 'none', dayLabel: _fmtDay(y),
                  line: `No ${_lc(py.name)} ridden on ${_fmtDay(y)} or the day after.`, short: `No ride on ${_fmtDay(y)} or the day after` });
     }
@@ -1654,6 +1851,12 @@ const EV_EMPH = {
   run:       { build: ['THR', 'VO2'], peak: ['VO2', 'THR'], tkey: 'THR', long: false, text: 'threshold and VO2max, by heart rate' },
   other:     { build: null, peak: null, tkey: 'THR', long: false, text: 'a balanced mix' },
 };
+// B76: a short road or MTB race (up to 1 h 30, crit-like) asks for short, punchy efforts: in peak weeks the
+// anaerobic session takes the threshold slot. Everything else keeps EV_EMPH.
+function _emph(e) {
+  const E = EV_EMPH[e.sport];
+  return E && (e.sport === 'road' || e.sport === 'mtb') && e.hours <= 1.5 ? { ...E, peak: ['VO2', 'AN'], text: 'VO2max and short, punchy efforts' } : E;
+}
 const _DNL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const _span = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 const _num = (v, lo, hi) => v != null && v !== '' && isFinite(+v) && +v > lo && +v <= hi ? +v : null;
@@ -1989,7 +2192,7 @@ function _tmpl(T, L) {
   for (let i = 0; i < 7; i++) if (!out[i]) out[i] = rest.shift() || 'REST';
   return out;
 }
-const _KEYC = ['VO2', 'THR', 'SST'];
+const _KEYC = ['VO2', 'THR', 'SST', 'AN'];
 function _coachPlan(c, S, acts, weeks, d6) {
   const today = S.today, mon = _mondayOf(today);
   const days = [...Array(7)].map((_, i) => _addDays(mon, i));
@@ -2070,7 +2273,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const reentryOn = !!reentry && (type === 'build' || type === 'peak');
   if (reentryOn) type = 'maintain';
   const blockedN = days.filter(d => FB.blocked(d)).length;
-  const emph = wp ? EV_EMPH[wp.ev.sport] : null;
+  const emph = wp ? _emph(wp.ev) : null;
   const dayName = d => _DNL[new Date(d + 'T12:00:00').getDay()];
   const evDay = d => (d >= mon && d <= days[6]) ? dayName(d) : (d < mon && d >= _addDays(mon, -7)) ? `last ${dayName(d)}`
                    : (d > days[6] && d <= _addDays(days[6], 7)) ? `next ${dayName(d)}` : _fmtDay(d);
@@ -2227,6 +2430,11 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const slots = days.map((d, i) => i >= firstPlan ? (T[i] === 'K' ? 'END60' : T[i]) : null);
   const adj = {};
   const add = (i, t) => { adj[i] = adj[i] ? `${adj[i]} ${t}` : t; };
+  // Progression levels (B76): this week's level per family from history (c._prog); a fresh week (TSB +5 or more)
+  // goes half a level up. A race-focused long ride keeps its race simulation instead of the ladder's late efforts.
+  const PG = c._prog || null, freshWk = tsb0 >= 5 && ['build', 'maintain', 'peak'].includes(type);
+  c._lvl = PG ? Object.fromEntries(PROG_FAMS.map(f => [f, Math.min(10, PG[f].level + (freshWk && f !== 'LONG' ? 0.5 : 0))])) : null;
+  c._noLate = !!(emph && emph.long && (type === 'peak' || (wp.key === 'build' && type !== 'recovery')));
   // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
   c._kf = {};
   const rated = {};
@@ -2297,7 +2505,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
     }
     else if (ill[i] === 'return') {
       if (/^LONG/.test(slots[i])) slots[i] = 'END90';
-      else if (['VO2', 'THR', 'SST'].includes(slots[i])) { slots[i] = 'END60'; delete rnote[i]; }
+      else if (_KEYC.includes(slots[i])) { slots[i] = 'END60'; delete rnote[i]; }
       add(i, 'Getting back after being ill: keep it easy today.');
     }
     const bl = FB.blocked(days[i]), sk = !bl && FB.skips.has(days[i]);
@@ -2326,7 +2534,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const blockedK = [];
   for (let i = firstPlan; i < 7; i++) if (T[i] === 'K' && !locked[i] && !keyOk(i, 'VO2')) blockedK.push(i);
   const isRace = i => slots[i] === 'RACE' && raceS[i] && raceS[i].zi === 4;
-  const isHard = i => hardIdx.has(i) || ['VO2', 'THR', 'SST'].includes(slots[i]) || isRace(i);
+  const isHard = i => hardIdx.has(i) || _KEYC.includes(slots[i]) || isRace(i);
   const bigIdx = new Set(days.map((d, i) => doneTrain.filter(a => a.date === d).reduce((x, a) => x + a.tss, 0) >= 1.8 * ctl0 ? i : -1));
   const isBig = i => bigIdx.has(i) || /^LONG/.test(slots[i] || '') || isRace(i);
   // Where can key session k go (days in 'order')? An easy day that isn't next to another hard day,
@@ -2440,7 +2648,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // scale endurance volume so the week lands near the target
   const remain = trainTarget - doneTrainTss;
   let planned = 0, endT = 0, longT = 0;
-  const isShort = i => shortDays.has(i) || (type === 'taper' && ['VO2', 'THR', 'SST'].includes(slots[i]));
+  const isShort = i => shortDays.has(i) || (type === 'taper' && _KEYC.includes(slots[i]));
   for (let i = firstPlan; i < 7; i++) {
     if (slots[i] === 'RACE') { planned += raceS[i].tss; continue; }
     const s0 = _sess(c, slots[i], 1, 1, isShort(i));
@@ -2561,7 +2769,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // Today's readiness and how you say you feel adjust today's session (and make tomorrow's key
   // session conditional). Your feeling counts as much as the data; disagreements are spelled out.
   const R = _readiness(c, today);
-  const KEYS = ['VO2', 'THR', 'SST'];
+  const KEYS = _KEYC;
   const fT = FB.feel[today] || null;
   // Low confidence softens the reaction (B10): a red reading acts as amber, an amber one only informs.
   const Rlvl = !R.hasData ? null : R.confidence === 'low' ? { r: 'a', a: 'g', g: 'g' }[R.level] : R.level;
@@ -2646,7 +2854,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const wxOutdoor = (i, s) => !!s && !locked[i] && !ill[i] && slots[i] !== 'RACE' && (s.base === 'END' || s.base === 'LONG') && s.dur >= WX.minRide;
   if (wxOn) {
     const kind = (sl, x) => x < 0 || x > 6 ? 'E' : x < firstPlan ? (hardIdx.has(x) ? 'H' : bigIdx.has(x) ? 'L' : 'E')
-      : sl[x] === 'RACE' ? 'H' : ['VO2', 'THR', 'SST'].includes(sl[x]) ? 'H' : /^LONG/.test(sl[x] || '') ? 'L' : 'E';
+      : sl[x] === 'RACE' ? 'H' : _KEYC.includes(sl[x]) ? 'H' : /^LONG/.test(sl[x] || '') ? 'L' : 'E';
     const viol = (sl, x) => { const a = kind(sl, x), b = kind(sl, x + 1); return x >= 0 && x < 6 && ((b === 'H' && a !== 'E') || (a === 'L' && b === 'L')); };
     const spacingOk = (i, j) => {
       const sl = slots.slice(); [sl[i], sl[j]] = [sl[j], sl[i]];
@@ -3087,7 +3295,7 @@ function _seasonDays(c, Pw) {
       date: p.date, label: _fmtDay(p.date), weekday: _fmtDay(p.date, 'wd'), status: p.status,
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: !!s.key, race: !!s.race,
                   minutes: s.dur, dur: s.dur ? _fmtH(s.dur * 60) : null, tss: s.tss, desc: s.desc, pw: s.pw || null, hr: s.hr || null,
-                  struct: s.struct || null, short: !!s.short } : null,
+                  struct: s.struct || null, short: !!s.short, level: s.level, levelText: s.levelText, late: s.late } : null,
       done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss) })),
       extra: p.extra ? { code: p.extra.code, name: p.extra.name, minutes: p.extra.dur } : null,
       adj: p.adj, off: bl, cap: p.cap, ill: p.ill || null,
@@ -3148,7 +3356,7 @@ function _season(c, S, P, acts, weeks, d6) {
     // the week's summary
     const keySessions = [];
     Pw.plan.forEach(p => {
-      if (p.sess && p.sess.key) keySessions.push({ date: p.date, weekday: _fmtDay(p.date, 'wd'), code: p.sess.base, name: p.sess.name, minutes: p.sess.dur, done: false });
+      if (p.sess && p.sess.key) keySessions.push({ date: p.date, weekday: _fmtDay(p.date, 'wd'), code: p.sess.base, name: p.sess.name, minutes: p.sess.dur, done: false, level: p.sess.level });
       p.done.filter(a => a.kind === 'training' && _classify(a, c).key)
         .forEach(a => keySessions.push({ date: p.date, weekday: _fmtDay(p.date, 'wd'), code: null, name: _classify(a, c).type, minutes: Math.round(a.mt / 60), done: true }));
     });
@@ -3271,6 +3479,7 @@ function _model(c, todayIso) {
   done6.forEach(w => w.tr.forEach(a => { if (/mixed/i.test(_classify(a, c).type)) hiMixed += _bands(a, c)[2]; }));
   const d6 = bt6 ? { low: b6[0] / bt6, mid: b6[1] / bt6, high: b6[2] / bt6, unstructured: b6[2] ? hiMixed / b6[2] : 0 }
                  : { low: null, mid: null, high: null, unstructured: 0 };
+  c._prog = _progression(c, S, acts, S.today);   // B76: level per family, from history only
   const P = _coachPlan(c, S, acts, weeks, d6);
   const TRM = _trends(c, S.today);
   const SEA = c._noComp ? null : _season(c, S, P, acts, weeks, d6);        // B59; not in the compliance re-runs
@@ -3320,6 +3529,7 @@ function _model(c, todayIso) {
                   pw: s.pw || null, hr: s.hr || null,
                   alt: P.ranRecently && s.base === 'END' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
+                  level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   workouts: s.workouts && s.workouts.length ? s.workouts : null,
                   fuel: s.fuel || null } : null,
       adj: !s ? p.adj : null,
@@ -3472,6 +3682,7 @@ function _model(c, todayIso) {
     commuteCount: acts.filter(a => a.kind === 'commute').length,
     trends: TRM,
     power: _powerSummary(c, S.today),   // B77: only when c.power (power.json) is attached
+    progression: _progOut(c._prog),     // B76: level, trend and next step per family
     zones: c._hr ? {
       power: f ? [['Z1', `< ${R(.55)}`], ['Z2', `${R(.55)}–${R(.75)}`], ['Z3', `${R(.75)}–${R(.90)}`], ['Z4', `${R(.90)}–${R(1.05)}`],
                   ['Z5', `${R(1.05)}–${R(1.20)}`], ['Z6', `${R(1.20)}–${R(1.50)}`], ['Z7', `> ${R(1.5)}`]] : [],
@@ -3663,23 +3874,41 @@ function _wkPlan(s, o) {
   const reps = n => red ? Math.max(1, Math.round(n * 2 / 3)) : n;
   const items = [];
   const k = s.struct, code = s.code;
-  if (k && ['VO2', 'THR', 'SST'].includes(code)) {
+  if (k && ['VO2', 'THR', 'SST', 'AN'].includes(code)) {
     const test = !!s.test;
     const lo = k.lo != null ? k.lo : +(k.p * 0.97).toFixed(3), hi = k.hi != null ? k.hi : +(k.p * 1.03).toFixed(3);
-    const hrf = { THR: [0.95, 1.00], SST: [0.90, 0.95], VO2: null }[code];
+    const hrf = { THR: [0.95, 1.00], SST: [0.90, 0.95], VO2: null, AN: null }[code];
     const note = test ? 'Start near target, pace evenly, empty the tank in the last 5 min'
-               : code === 'VO2' ? (L ? `RPE 8-9; HR above ${L} bpm by the end of each rep` : 'Hard (RPE 8-9)') : '';
-    const work = step(test ? 'FTP test' : 'Work', k.on * 60, 'active', test ? [k.p, k.p] : [lo, hi], test ? null : hrf,
+               : code === 'VO2' ? (L ? `RPE 8-9; HR above ${L} bpm by the end of each rep` : 'Hard (RPE 8-9)')
+               : code === 'AN' ? 'Very hard (RPE 9), go by feel' : '';
+    const onS = k.onS || k.on * 60, offS = k.offS != null ? k.offS : k.off * 60;       // seconds (B76), else minutes
+    const work = step(test ? 'FTP test' : 'Work', onS, 'active', test ? [k.p, k.p] : [lo, hi], test ? null : hrf,
                       { p: k.p, open: test, note });
-    const rec = easy(k.off, code === 'VO2' ? 0.50 : 0.55);
+    const rec = easy(offS / 60, code === 'VO2' || code === 'AN' ? 0.50 : 0.55);
     items.push(warm(k.wu));
-    if (k.off > 0) { const n = reps(k.reps); if (n > 1) items.push({ repeat: n, steps: [work, rec] }); else items.push(work, rec); }
+    const u = k.sub;
+    if (u && !test) {
+      // B76: every rep is u.n × (a, b): 30/15s, over-unders, sweet spot with bursts; one repeat block per rep
+      const r = (x, d) => [+(x - d).toFixed(3), +(x + d).toFixed(3)];
+      const A = u.kind === 'burst' ? step('Sweet spot', u.aS, 'active', [lo, hi], hrf, { p: u.aP })
+              : step(u.kind === 'ou' ? 'Under' : 'On', u.aS, u.kind === 'ou' ? 'active' : 'interval', r(u.aP, u.kind === 'ou' ? 0.02 : 0.05), hrf, { p: u.aP, note });
+      const B = u.kind === 'burst' ? step('Burst', u.bS, 'interval', r(u.bP, 0.07), null, { p: u.bP, note: 'Hard burst, then settle' })
+              : u.kind === 'ou' ? step('Over', u.bS, 'active', r(u.bP, 0.02), hrf, { p: u.bP })
+              : step('Off', u.bS, 'recovery', r(u.bP, 0.05), [0.50, 0.81], { p: u.bP });
+      for (let i = reps(k.reps); i > 0; i--) { items.push({ repeat: u.n, steps: [A, B] }); if (offS > 0) items.push(rec); }
+    } else if (offS > 0) { const n = reps(k.reps); if (n > 1) items.push({ repeat: n, steps: [work, rec] }); else items.push(work, rec); }
     else items.push(work);
     items.push(cool(k.cd));
   } else if (code === 'REC') {
     items.push(step('Recovery spin', minutes * 60, 'recovery', [0.40, 0.55], [0.50, 0.81], { p: 0.50 }));
   } else if (code === 'END' || code === 'LONG') {
-    items.push(warm(5), step(code === 'LONG' ? 'Long endurance' : 'Endurance', Math.max(10, minutes - 10) * 60, 'active', Z2[0], Z2[1], { p: 0.68 }), cool(5));
+    // B76: a long ride's late efforts (s.late) come at the end, before the cool-down
+    const lt = code === 'LONG' && s.late && s.late.reps > 0 ? s.late : null, lateMin = lt ? lt.reps * (lt.on + lt.off) : 0;
+    items.push(warm(5), step(code === 'LONG' ? 'Long endurance' : 'Endurance', Math.max(10, minutes - 10 - lateMin) * 60, 'active', Z2[0], Z2[1], { p: 0.68 }));
+    if (lt) items.push({ repeat: lt.reps, steps: [step(lt.kind === 'tempo' ? 'Tempo' : 'Sweet spot', lt.on * 60, 'active', [lt.lo, lt.hi],
+                                                       lt.kind === 'tempo' ? [0.89, 0.95] : [0.90, 0.95], { p: lt.p }),
+                                                  step('Endurance', lt.off * 60, 'active', Z2[0], Z2[1], { p: 0.68 })] });
+    items.push(cool(5));
   } else if (code === 'OPEN' || code === 'PRE') {
     const z2 = m => step('Endurance', Math.round(m * 60), 'active', Z2[0], Z2[1], { p: 0.68 });
     let rest = minutes;
@@ -4276,7 +4505,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 18;   // 16 focus (B62), 17 power tab (B77), 18 = both
+const ENGINE_VERSION = 19;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76)
 const API_COMPAT = 1;
 
 return {
@@ -4315,6 +4544,10 @@ return {
   workout: { plan: _wkPlan, fit: (s, o) => { const p = _wkPlan(s, o); return p ? _wkFit(p, o) : null; },
              zwo: (s, o) => { const p = _wkPlan(s, o); return p ? _wkZwo(p) : null; },
              mrc: (s, o) => { const p = _wkPlan(s, o); return p ? _wkMrc(p) : null; }, export: _wkExport },
+  // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
+  progression: { ladder: PROG_LADDER, label: _progLabel,
+                 session: (c, code, level, opts) => { const o = opts || {}, cc = { ...c, _hr: o.mode === 'hr', _lvl: { [code.replace(/^(END|LONG)\d+$/, '$1')]: level } };
+                   return _sess(cc, code, 1, 1, !!o.short); } },
   workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
 };
 })();

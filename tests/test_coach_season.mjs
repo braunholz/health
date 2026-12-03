@@ -18,13 +18,14 @@ const T0 = '2026-11-20T08:00:00Z';
 const PRINT = process.argv.includes('--print');
 const ev = (id, date, prio, sport, extra = {}) => ({ id, type: 'event', created: T0, date, name: extra.name || `${prio} ${sport}`, priority: prio, value: prio, sport, ...extra });
 const fb = (id, type, extra) => ({ id, type, created: T0, ...extra });
+// progression levels pinned to the pre-B76 steps: these checks are about the season planner (B76 has its own suite)
 const run = (feedback, today = TODAY) => {
-  const c = JSON.parse(FIX); c.feedback = feedback;
+  const c = JSON.parse(FIX); c.feedback = feedback; c._progPin = true;
   const m = JSON.parse(JSON.stringify(E.model(c, today)));
   m._days = JSON.parse(JSON.stringify(c._seasonDays));
   return m;
 };
-const KEY = ['VO2', 'THR', 'SST'];
+const KEY = ['VO2', 'THR', 'SST', 'AN'];
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const show = (name, m) => {
@@ -103,7 +104,7 @@ t('months: weeks grouped by the month of their Thursday', () => {
   assert.equal(M[1].label, 'December 2026');
 });
 t('seasonWeek: the days of a week; null outside the season; JSON entry point', () => {
-  const c = JSON.parse(FIX); c.feedback = [];
+  const c = JSON.parse(FIX); c.feedback = []; c._progPin = true;
   const r = E.seasonWeek(c, '2026-12-16', TODAY);                // any day of the week
   assert.equal(r.monday, '2026-12-14'); assert.equal(r.days.length, 7); assert.equal(r.week.monday, '2026-12-14');
   assert.deepEqual(JSON.parse(JSON.stringify(r.days)), plain._days['2026-12-14']);

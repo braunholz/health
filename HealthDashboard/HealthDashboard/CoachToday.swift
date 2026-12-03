@@ -126,6 +126,7 @@ struct TodayCard: View {
         var parts: [String] = []
         if let d = s.dur { parts.append(Fmt.spokenDuration(d)) }
         parts.append(Terms.t("~\(Int(s.tss.rounded())) TSS"))
+        if let l = s.levelLabel { parts.append(l) }              // B76 progression
         return parts.joined(separator: " · ")
     }
 
