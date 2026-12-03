@@ -1,11 +1,11 @@
 // Debug = DEV build: side-by-side install next to the production app, data from the STAGING Worker.
-// Bundle id com.braunholz.HealthDashboard.dev  ·  name "Health Coach Dev"  ·  never uploads Apple Health data
+// Bundle id com.braunholz.HealthDashboard.dev  ·  name "Pacivo Dev"  ·  never uploads Apple Health data
 // (see AppConfig in DataStore.swift). Secrets for staging go into Config/Local.xcconfig (git-ignored, copy
 // Local.xcconfig.example): STAGING_READ_KEY and DEV_UPLOAD_TOKEN. Their values are in docs/DEVELOPMENT.md (where to find them).
 // NOTE: in xcconfig files "//" starts a comment, so URLs are written as https:/$()/host.
 
 APP_BUNDLE_SUFFIX = .dev
-APP_DISPLAY_NAME = Health Coach Dev
+APP_DISPLAY_NAME = Pacivo Dev
 HC_ENVIRONMENT = dev
 PRODUCT_BUNDLE_IDENTIFIER = com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)
 

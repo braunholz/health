@@ -180,7 +180,7 @@ struct PowerOptions: Equatable, Sendable {
 
     var json: String {
         var o: [String: Any] = ["window": window, "sport": sport, "sex": sex, "today": today,
-                                "terms": plain ? "plain" : "expert"]
+                                "terms": plain ? "plain" : "expert", "lang": CoachEngineHost.language]
         if !compare.isEmpty { o["compare"] = compare }
         if ftp > 0 { o["ftp"] = ftp }
         guard let data = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]),

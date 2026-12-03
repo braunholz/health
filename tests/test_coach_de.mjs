@@ -1,0 +1,182 @@
+// German engine texts (B26): model(), seasonWeek(), raceDay() and power() with { lang: 'de' }. SYNTHETIC data only.
+// Every string of the output must be German (no English sentence left), structure and identifiers stay as in English,
+// English (the default) is unchanged, and terms = plain works on the German text.
+//   TZ=Europe/Berlin node tests/test_coach_de.mjs
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+if ((process.env.TZ || '') !== 'Europe/Berlin') { console.error('run with TZ=Europe/Berlin'); process.exit(2); }
+const ctx = vm.createContext({ console });
+vm.runInContext(fs.readFileSync(here('../coach_engine.js'), 'utf8'), ctx);
+const E = ctx.CoachEngine;
+const FIX = fs.readFileSync(here('fixtures/coach.json'), 'utf8');
+const TODAY = '2026-11-23', T0 = '2026-11-20T08:00:00Z';
+const add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const J = (x) => JSON.parse(JSON.stringify(x));
+let n = 0;
+const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
+
+const fb = (type, value, extra = {}) => ({ id: type + String(value), type, created: T0, value, ...extra });
+const ev = (date, sport, h, prio = 'A', name) => ({ id: 'e-' + date + sport, type: 'event', created: T0, date, name: name || `Test ${sport} race`, priority: prio, value: prio, sport, duration_h: h });
+const mk = (feedback = [], patch = {}) => { const c = JSON.parse(FIX); c.feedback = [...(c.feedback || []), ...feedback]; return Object.assign(c, patch); };
+const durab = (long, pct) => {
+  const rows = [[add(TODAY, -10), 900, 340, 300, null, null]];
+  for (let i = 0; i < long; i++) rows.push([add(TODAY, -15 - 7 * i), 2600, 300, 260, Math.round(340 * pct / 100), Math.round(300 * pct / 100)]);
+  return { v: 1, days: 180, rows: rows.sort((a, b) => a[0].localeCompare(b[0])) };
+};
+
+// ── walking helpers ──
+const strings = (v, path, out) => {
+  if (typeof v === 'string') out.push([path, v]);
+  else if (Array.isArray(v)) v.forEach((x, i) => strings(x, `${path}[${i}]`, out));
+  else if (v && typeof v === 'object') for (const k of Object.keys(v)) strings(v[k], `${path}.${k}`, out);
+  return out;
+};
+const shape = (v) => Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).map(k => [k, shape(v[k])])) : typeof v;
+const ENGLISH = /\b(the|your|you|and|today|tomorrow|yesterday|with|for|is|are|were|from|this|that|week|weeks|easy|hard|day|days|session|sessions|before|after)\b/i;
+// identifiers and user data that stay as they are
+const OK_NAME = /^(Synthetic|Test )|^(Ride|Run|VirtualRide|WeightTraining|Workout|Zwift|MyWhoosh)\b/;
+const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
+let checked = 0, bad = 0;
+const noEnglish = (o, label) => {
+  for (const [p, s] of strings(J(o), label, [])) {
+    if (/\.(name|names)$/.test(p) && OK_NAME.test(s)) continue;
+    if (SKIP_PATH.test(p)) continue;
+    checked++;
+    const rest = s.replace(/Test \w+ race/g, '').replace(/Synthetic [\w ]+/g, '');
+    if (ENGLISH.test(rest)) { bad++; if (bad < 25) console.error('English left:', p, '→', s); }
+  }
+};
+// identifier fields must be equal in en and de
+const ID_KEYS = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'mode', 'terms', 'style', 'rhythm', 'route', 'weekType', 'phases', 'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade']);
+const sameIds = (en, de, p = '') => {
+  if (Array.isArray(en)) return en.forEach((x, i) => sameIds(x, de[i], `${p}[${i}]`));
+  if (en && typeof en === 'object') return Object.keys(en).forEach(k => {
+    if (ID_KEYS.has(k) && typeof en[k] === 'string') assert.equal(de[k], en[k], `${p}.${k} changed`);
+    else sameIds(en[k], de[k], `${p}.${k}`);
+  });
+};
+
+// ── scenarios ──
+const SCEN = {
+  fixture: () => mk(),
+  plain: () => mk([fb('terms', 'plain')]),
+  granfondo: () => mk([ev(add(TODAY, 20), 'granfondo', 5, 'A', 'Test Gran Fondo')]),
+  road10: () => mk([ev(add(TODAY, 10), 'road', 3, 'A', 'Test Classic'), ev(add(TODAY, 3), 'road', 1.5, 'C', 'Test Crit')]),
+  gravel: () => mk([ev(add(TODAY, 8 * 7 - 1), 'gravel', 6, 'A', 'Test Gravel Epic')], { durab: durab(3, 84) }),
+  gravelPeak: () => mk([ev(add(TODAY, 4 * 7 - 1), 'gravel', 6, 'A', 'Test Gravel Epic')], { durab: durab(4, 91) }),
+  run: () => mk([ev(add(TODAY, 30), 'run', 2, 'A', 'Test Half')]),
+  mtb: () => mk([ev(add(TODAY, 60), 'mtb', 2, 'B', 'Test MTB Cup')]),
+  style: () => mk([fb('style', 'polarised'), fb('crunch', 'on'), fb('rhythm', '3+1')]),
+  sweet: () => mk([fb('style', 'sweetspot'), fb('rhythm', '2+1')]),
+  sick: () => mk([{ id: 's', type: 'sick', created: T0, date: TODAY, value: 'body' }]),
+  feel: () => mk([{ id: 'f', type: 'feel', created: T0, date: TODAY, value: 2, tags: ['legs', 'stress'] }]),
+  time: () => mk([{ id: 'a', type: 'avail', created: T0, date: TODAY, minutes: 0 }, { id: 'a2', type: 'avail', created: T0, date: add(TODAY, 2), minutes: 45 },
+    { id: 'b', type: 'block', created: T0, from: add(TODAY, 3), to: add(TODAY, 9), reason: 'holiday' }, { id: 'h', type: 'hours_week', created: T0, hours: 4 }]),
+};
+const DAYS = [0, 2, 5, 9, 14, 21, 35].map(i => add('2026-11-16', i));
+
+for (const [name, mkc] of Object.entries(SCEN)) {
+  t(`${name}: German output on ${DAYS.length} days, no English left, structure and identifiers as in English`, () => {
+    for (const day of DAYS) {
+      const en = J(E.model(mkc(), day)), de = J(E.model(mkc(), day, { lang: 'de' }));
+      assert.deepEqual(shape(de), shape(en), `structure differs (${name} ${day})`);
+      sameIds(en, de, 'model');
+      assert.deepEqual(J(E.model(mkc(), day, { lang: 'en' })), en, `lang en differs from the default (${name} ${day})`);
+      assert.deepEqual(J(E.model({ ...mkc(), lang: 'de' }, day)), de, 'c.lang = de equals the option');
+      noEnglish(de, `model(${name} ${day})`);
+      const wk = en.season && en.season.weeks && en.season.weeks.slice(0, 3);
+      for (const w of wk || []) {
+        const sw = E.seasonWeek(mkc(), w.monday, day, { lang: 'de' });
+        if (sw) { noEnglish(sw, `seasonWeek(${name} ${w.monday})`); sameIds(J(E.seasonWeek(mkc(), w.monday, day)), J(sw), 'week'); }
+      }
+      for (const e of mkc().feedback.filter(f => f.type === 'event')) {
+        const rd = E.raceDay(mkc(), e.id, day, { lang: 'de' });
+        if (rd) noEnglish(rd, `raceDay(${name} ${day})`);
+      }
+    }
+  });
+}
+
+t('dates, weekdays and numbers are localised', () => {
+  const de = J(E.model(mk(), TODAY, { lang: 'de' })), en = J(E.model(mk(), TODAY));
+  assert.ok(strings(en, '', []).some(([, s]) => /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(s)), 'the English output uses English weekdays');
+  assert.ok(!strings(de, '', []).some(([, s]) => /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(s)), 'no English weekday left');
+  assert.ok(strings(de, '', []).some(([, s]) => /\b(Mo|Di|Mi|Do|Fr|Sa|So) \d+\. (Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\b/.test(s)));
+  assert.ok(!strings(de, '', []).some(([p, s]) => /\d\.\d/.test(s) && /text|reason|why|line|sub/.test(p) && !/\d\.\d\.\d/.test(s) && !/https?:/.test(s)), 'German decimal comma');
+  assert.equal(E.de.str('Sat 5 Dec', []), 'Sa 5. Dez');
+  assert.equal(E.de.str('Week of 30 March', []), 'Woche vom 30. März');
+  assert.equal(E.de.str('Sleep was 6.5 h.', []), 'Der Schlaf dauerte 6,5 h.');
+  assert.equal(E.de.str('11,243 steps', []), '11.243 Schritte');
+});
+
+t('weekday lists and event names inside sentences', () => {
+  assert.equal(E.de.str('Fitted to your 5 h: no ride on Wed, Fri and Sun, short key sessions, a shorter long ride.', []),
+    'An deine 5 h angepasst: keine Fahrt am Mi, Fr und So, kurze Schlüsseleinheiten, eine kürzere lange Fahrt.');
+  assert.equal(E.de.str('Test Classic: pacing, fuel plan and checklist are ready.', ['Test Classic']),
+    'Test Classic: Pacing, Verpflegungsplan und Checkliste sind bereit.');
+  assert.equal(E.de.str('Rest day.', []), 'Ruhetag.');
+});
+
+t('terms = plain in German: no TSS / CTL / ATL / TSB / ACWR / IF left, plain words instead', () => {
+  const JARGON = /\b(TSS|CTL|ATL|TSB|ACWR|IF|NP|VI)\b|Intensitätsfaktor/;
+  for (const name of ['plain', 'granfondo']) for (const day of DAYS.slice(0, 4)) {
+    const c = () => { const x = SCEN[name](); x.feedback.push(fb('terms', 'plain')); return x; };
+    const de = J(E.model(c(), day, { lang: 'de' }));
+    for (const [p, s] of strings(de, 'model', [])) if (JARGON.test(s)) assert.fail(`${p}: ${s}`);
+    assert.deepEqual(shape(de), shape(J(E.model(SCEN[name](), day, { lang: 'de' }))), 'plain keeps the structure');
+    assert.ok(de.kpis.some(k => k.label === 'Fitness'));
+    noEnglish(de, `plain(${name} ${day})`);
+  }
+  const ex = J(E.model(mk([fb('terms', 'expert')]), TODAY, { lang: 'de' }));
+  assert.ok(strings(ex, '', []).some(([, s]) => /\b(TSS|CTL|TSB|ACWR)\b/.test(s)), 'expert keeps the terms');
+  assert.equal(E.plain('Fitness (CTL) 64, Form (TSB) +3, 120 TSS', 'de'), 'Fitness 64, Frische +3, 120 Lastpunkte');
+  assert.equal(E.plain('120 TSS'), '120 load points');
+});
+
+t('power(): German texts, plain words, English unchanged', () => {
+  const D = [5, 60, 300, 1200, 3600];
+  const ride = (id, date, p, extra = {}) => ({ id, date, name: `Synthetic ${id}`, sport: 'Ride', indoor: false, kj: 1500, mt: 7200, p, ...extra });
+  const shaped = (s5, s60, s300, s1200) => [Math.round(s5 * 75), Math.round(s60 * 75), Math.round(s300 * 75), Math.round(s1200 * 75), Math.round(s1200 * 75 * 0.95)];
+  const pj = (acts) => ({ v: 1, generated: TODAY, durations: D, activities: acts, kj_levels: [1000, 2000, 3000], kj_durations: [60, 300, 1200],
+    weight: { series: [['2025-01-01', 75]], fallback: null, source: 'health' } });
+  const acts = [ride(1, add(TODAY, -3), shaped(12, 7, 4.3, 3.6), { kj: 2600, k: [null, [null, 280, 250], null] }), ride(2, add(TODAY, -20), shaped(11, 6.8, 4.1, 3.5)),
+    ride(3, add(TODAY, -40), shaped(10, 6.5, 4, 3.4), { kj: 2400, k: [null, [null, 270, 240], null] }), ride(4, add(TODAY, -60), shaped(11, 6, 3.8, 3.3))];
+  const en = J(E.power(pj(acts), { today: TODAY, window: '90d', ftp: 250, compare: 'prev' }));
+  for (const terms of ['expert', 'plain']) {
+    const de = J(E.power(pj(acts), { today: TODAY, window: '90d', ftp: 250, compare: 'prev', lang: 'de', terms }));
+    assert.deepEqual(shape(de), shape(en));
+    noEnglish(de, `power(${terms})`);
+    assert.ok(/Modellierter FTP|Fahrten/.test(de.text), de.text);
+  }
+  const none = J(E.power(pj([]), { today: TODAY, lang: 'de' }));
+  assert.equal(none.text, 'Keine Fahrten mit Leistung in den letzten 90 Tagen.');
+  assert.equal(J(E.power({ ...pj([]), durations: [] }, { today: TODAY, lang: 'de' })).text, 'Noch keine Fahrten mit Leistungsmesser.');
+  assert.deepEqual(J(E.power(pj(acts), { today: TODAY, window: '42d', sport: 'road' })), J(E.power(pj(acts), { today: TODAY, window: '42d', sport: 'road', lang: 'en' })));
+});
+
+t('JSON entry points take the language as an option', () => {
+  const c = JSON.stringify(mk([ev(add(TODAY, 20), 'granfondo', 5, 'A', 'Test Gran Fondo')]));
+  const m = JSON.parse(E.modelJSON(c, TODAY, JSON.stringify({ lang: 'de' })));
+  assert.equal(m.headline ? typeof m.headline : 'string', 'string');
+  assert.deepEqual(JSON.parse(E.modelJSON(c, TODAY)), JSON.parse(E.modelJSON(c, TODAY, '{}')));
+  const wk = m.season.weeks[0];
+  const sw = JSON.parse(E.seasonWeekJSON(c, wk.monday, TODAY, JSON.stringify({ lang: 'de' })));
+  assert.ok(sw && sw.days.length === 7);
+  const id = JSON.parse(c).feedback.find(f => f.type === 'event').id;
+  const rd = JSON.parse(E.raceDayJSON(c, id, TODAY, JSON.stringify({ lang: 'de' })));
+  assert.ok(rd);
+  noEnglish(rd, 'raceDayJSON');
+});
+
+t('nothing left untranslated that the table could know', () => {
+  const miss = E.de.missing().filter(s => !/Synthetic|Test /.test(s) && !/^[a-z][a-z-]*$/.test(s));      // identifiers (auto, fresh, power-calibrated …) stay as they are
+  assert.equal(miss.length, 0, `sentences without a German text: add them to _DE_RAW in coach_engine.js\n${miss.join('\n')}`);
+  assert.ok(E.de.table() > 500);
+});
+
+console.log(`\n${n} tests, ${checked} strings checked`);
+assert.equal(bad, 0, `${bad} English strings in German mode`);

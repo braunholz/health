@@ -5,7 +5,7 @@
 // NOTE: in xcconfig files "//" starts a comment, so URLs are written as https:/$()/host.
 
 APP_BUNDLE_SUFFIX =
-APP_DISPLAY_NAME = Health Coach
+APP_DISPLAY_NAME = Pacivo
 HC_ENVIRONMENT = prod
 PRODUCT_BUNDLE_IDENTIFIER = com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)
 

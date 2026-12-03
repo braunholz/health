@@ -377,7 +377,7 @@ extension CoachEngineRunner {
     /// Uses the shared, already evaluated engine (CoachEngineHost) instead of a fresh JSContext per call. Blocking.
     static func seasonWeek(engineSource: String, coachJSON: String, monday: String, today: String) -> SeasonWeekDetail? {
         guard let json = CoachEngineHost.shared.sync({ host in
-                  host.callText(source: engineSource, function: "seasonWeekJSON", arguments: [coachJSON, monday, today])
+                  host.callText(source: engineSource, function: "seasonWeekJSON", arguments: [coachJSON, monday, today, CoachEngineHost.optionsJSON])
               }) else { return nil }
         return try? JSONDecoder().decode(SeasonWeekDetail.self, from: Data(json.utf8))
     }
