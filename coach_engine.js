@@ -40,6 +40,9 @@ function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
 //   (ftp_info: not feedback; the threshold estimate from the export, see _ftpInfo)
 //   hrmode  {value}                'auto' | 'hr' (always heart rate) | 'power' (prefer power)
 //   terms   {value}                'expert' (default) | 'plain': plain-language terms instead of TSS/CTL/ATL/TSB/ACWR/IF (B65, see _plainify)
+//   style   {value}                'balanced' (default) | 'polarised' | 'sweetspot': training style (B80, see _styleKeys)
+//   crunch  {value}                'on' | 'off' (default): time-crunched mode (B80)
+//   rhythm  {value}                'auto' (default) | '2+1' | '3+1': build and recovery weeks (B81, see _rhythm)
 // Season plan inputs (B59). Same id = same entry (newest wins); the same id with value null removes it:
 //   block      {from, to, reason}  days with no training: reason holiday | travel | illness | other (1–60 days)
 //   week_easy  {monday}            make that week a recovery week (races and taper stay as they are)
@@ -343,10 +346,11 @@ function _mode(c) {
 // (optional, for callers that inject them directly) > the export (c.lthr, c.lthr_method, c.hrOnly).
 // "Automatic" (value null) falls back to c.lthr_auto, the calibrated value without any override.
 const LTHR_MIN = 120, LTHR_MAX = 210, MODE_PREFS = ['auto', 'hr', 'power'], TERMS_PREFS = ['expert', 'plain'];
+const STYLE_PREFS = ['balanced', 'polarised', 'sweetspot'], CRUNCH_PREFS = ['on', 'off'], RHYTHM_PREFS = ['auto', '2+1', '3+1'];   // B80, B81
 const _okLthr = v => v != null && v !== '' && isFinite(+v) && +v >= LTHR_MIN && +v <= LTHR_MAX;
 function _prefs(c) {
-  let lt = null, hm = null, tm = null, fc = null, md = null;
-  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules'].includes(f.type))
+  let lt = null, hm = null, tm = null, fc = null, md = null, sy = null, cr = null, rh = null;
+  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm'].includes(f.type))
     .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
     .forEach(f => {
       if (f.type === 'lthr' && (f.value == null || _okLthr(f.value))) lt = f;       // out-of-range entries are ignored
@@ -354,6 +358,9 @@ function _prefs(c) {
       if (f.type === 'terms' && TERMS_PREFS.includes(f.value)) tm = f;
       if (f.type === 'focus' && FOCUS_PREFS.includes(f.value)) fc = f;                  // B62
       if (f.type === 'modules' && (f.value === null || (f.modules && typeof f.modules === 'object'))) md = f;
+      if (f.type === 'style' && STYLE_PREFS.includes(f.value)) sy = f;                 // B80
+      if (f.type === 'crunch' && CRUNCH_PREFS.includes(f.value)) cr = f;
+      if (f.type === 'rhythm' && RHYTHM_PREFS.includes(f.value)) rh = f;               // B81
     });
   const auto = c.lthr_auto != null ? { v: c.lthr_auto, m: c.lthr_auto_method || null }
              : c.lthr_method !== 'override' && c.lthr ? { v: c.lthr, m: c.lthr_method || null }
@@ -371,7 +378,10 @@ function _prefs(c) {
   // terms: the athlete's own choice wins; without one, the focus sets the default (plain for fitness and health)
   const terms = tm ? tm.value : TERMS_PREFS.includes(c.termsPref) ? c.termsPref : focus === 'performance' ? 'expert' : 'plain';
   const modules = md && md.value !== null ? _cleanModules(md.modules) : {};
-  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m };
+  const style = sy ? sy.value : STYLE_PREFS.includes(c.stylePref) ? c.stylePref : 'balanced';
+  const crunch = cr ? cr.value === 'on' : c.crunchPref === true;
+  const rhythm = rh ? rh.value : RHYTHM_PREFS.includes(c.rhythmPref) ? c.rhythmPref : 'auto';
+  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm };
 }
 function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
 // Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
@@ -2235,6 +2245,127 @@ function _tmpl(T, L) {
   return out;
 }
 const _KEYC = ['VO2', 'THR', 'SST', 'AN', 'GRV'];
+// ── Training style and recovery rhythm (B80, B81) ─────────────────────────────
+// Style (setting 'style'): which key sessions a normal week gets. balanced (default, unchanged): VO2max + threshold,
+// threshold first after a lot of Z4+; polarised (about 80/20): VO2max + threshold, endurance strictly Z1–Z2, no sweet
+// spot or tempo (also no late efforts on the long ride; a race focus keeps its race-specific work, sweet spot becomes
+// threshold); sweetspot: sweet spot + threshold (sweet spot + VO2max after 6 weeks with little Z4+), the long ride
+// keeps its late efforts. Race-focus weeks (B08) keep their race-specific keys.
+// Time-crunched (setting 'crunch', B80): build and maintain weeks only. Build weeks get 3 key sessions (Mon, Wed, Fri)
+// and a long ride of 2 h (at most 2 h 30), maintain weeks 2; endurance rides are not stretched (at most their template
+// length) and there are no recovery spins. The load target, the ramp guard and every safety rule are unchanged; when
+// the shorter week holds less than the target, the target becomes what the week holds. Suggested (not applied) when
+// the last 4 weeks averaged 6 h or less, or your hours setting is 6 h or less.
+const STYLE_LABEL = { balanced: 'Balanced', polarised: 'Polarised', sweetspot: 'Sweet spot' };
+const STYLE_TARGET = { balanced: [0.80, 0.10, 0.10], polarised: [0.80, 0.05, 0.15], sweetspot: [0.70, 0.22, 0.08] };
+const CRUNCH_HOURS = 6;
+function _styleKeys(style, d6) {
+  if (style === 'polarised') return ['VO2', 'THR'];
+  if (style === 'sweetspot') return d6.high != null && d6.high < 0.08 ? ['SST', 'VO2'] : ['SST', 'THR'];
+  return d6.high != null && d6.high > 0.15 ? ['THR', 'VO2'] : ['VO2', 'THR'];
+}
+// Time-crunched build week (B80): the long ride on day L (default Sunday), key days the day before it and every
+// second day back (never Monday, never the day after the long ride), one 45-min endurance ride, rest days otherwise.
+function _crunchT(L) {
+  const T = Array(7).fill('REST'); T[L] = 'LONG120';
+  const K = [];
+  for (const i of [L - 1, L - 3, L - 5, L + 2, L + 4])
+    if (K.length < 3 && i >= 1 && i < 7 && i !== L + 1 && !K.some(k => Math.abs(k - i) < 2)) K.push(i);
+  K.forEach(i => { T[i] = 'K'; });
+  const e = [...Array(7).keys()].find(i => i >= 1 && T[i] === 'REST' && i !== L + 1 && K.some(k => Math.abs(k - i) === 1));
+  if (e !== undefined) T[e] = 'END45';
+  return T;
+}
+function _styleLine(style, crunch, keysN) {
+  const s = style === 'polarised'
+    ? 'Polarised style: the key sessions are VO2max and threshold, every other ride stays strictly in Z1–Z2 (no sweet spot or tempo).'
+    : style === 'sweetspot' ? 'Sweet spot style: more sweet spot and threshold, fewer VO2max sessions; a good fit for low volume.' : '';
+  const t = crunch ? `Time-crunched: ${keysN} key session${keysN === 1 ? '' : 's'}, shorter endurance rides and no junk miles; load and ramp limits unchanged.` : '';
+  return [s, t].filter(Boolean).join(' ');
+}
+// Planned intensity distribution of a week (model.week.dist): minutes in low (Z1–Z2), mid (Z3, sweet spot, tempo) and
+// high (Z4+). Ridden sessions by their zones (_bands); planned ones by their structure: the work part of the key
+// sessions (sweet spot and torque or surge gravel sessions mid, the rest high), the long ride's late efforts mid,
+// openers high, races mid; everything else low.
+function _dist(c, fin, firstPlan, doneTrain, style) {
+  const m = [0, 0, 0];
+  doneTrain.forEach(a => _bands(a, c).forEach((v, i) => { m[i] += v / 60; }));
+  fin.forEach((s, i) => {
+    if (i < firstPlan || !s || !s.dur) return;
+    let hi = 0, mid = 0;
+    if (s.race) mid = s.dur;
+    else if (s.key && s.struct) {
+      const w = Math.min(s.dur, s.struct.reps * (s.struct.onS != null ? s.struct.onS / 60 : s.struct.on));
+      if (s.base === 'SST' || (s.base === 'GRV' && !/^Z5/.test(s.zone || ''))) mid = w; else hi = w;
+    } else if (s.base === 'OPEN') hi = 3;
+    else if (s.base === 'PRE') hi = 4;
+    if (s.late) mid += s.late.reps * s.late.on;
+    m[0] += Math.max(0, s.dur - hi - mid); m[1] += mid; m[2] += hi;
+  });
+  const T = m[0] + m[1] + m[2], tg = STYLE_TARGET[style] || STYLE_TARGET.balanced;
+  const sh = x => T ? +(x / T).toFixed(2) : null;
+  return { low: sh(m[0]), mid: sh(m[1]), high: sh(m[2]), minutes: { low: Math.round(m[0]), mid: Math.round(m[1]), high: Math.round(m[2]) },
+           target: { low: tg[0], mid: tg[1], high: tg[2] }, style };
+}
+// Recovery rhythm (B81): how many build weeks before a recovery week. Setting 'rhythm': auto (default), 2+1 or 3+1.
+// Auto looks at the build blocks (2 or more weeks in a row with fitness +2 or more) that started in the last 12 weeks,
+// from the load series and Apple Health, and compares week 2 (and week 3) of each block with its week 1:
+//   HRV (weekly mean) down more than 5 % · resting HR up 3 bpm or more · sleep down 0.5 h or more
+//   · RPE of the key sessions up 1 step or more · share of completed key sessions down by half or more (2+ scored a week)
+// A block counts when at least one of these has data in both weeks; the last 3 such blocks decide.
+//   fewer than 2 blocks                                          → 3+1 (default: too little data)
+//   2 or more blocks with a signal in week 2                     → 2+1
+//   no signal, fitness (CTL) 70+, 2 blocks clean through week 3  → 4+1
+//   otherwise                                                    → 3+1
+// Only the length of the build streak changes: deep fatigue (TSB), load spikes (ACWR), illness, red readiness and
+// trend warnings still make a week easier whatever the rhythm.
+const RHY = { days: 84, hrv: 0.05, rhr: 3, sleep: 0.5, rpe: 1, comp: 0.5, minBlocks: 2, ctl4: 70 };
+const RHY_TXT = { hrv: 'your HRV dropped', rhr: 'your resting heart rate rose', sleep: 'your sleep got shorter',
+                  rpe: 'your key sessions felt harder', comp: 'you completed fewer key sessions' };
+function _rhythm(c, S, acts, mon) {
+  const pref = c._rhythmPref || 'auto';
+  if (pref !== 'auto') return { n: pref === '2+1' ? 2 : 3, label: pref, source: 'manual', why: 'set in your settings', blocks: null, strained: null };
+  const FB = _feedback(c), H = _healthIndex(c), ctl0 = (S.byDate[_addDays(mon, -1)] || S.s[0]).ctl;
+  const W = [];
+  for (let k = Math.round(RHY.days / 7); k >= 1; k--) {
+    const m = _addDays(mon, -7 * k), p = S.byDate[_addDays(m, -1)], e = S.byDate[_addDays(m, 6)];
+    const days = [...Array(7)].map((_, i) => _addDays(m, i));
+    const avg = key => { const v = days.map(d => H[d] && H[d][key]).filter(x => x != null && x > 0); return v.length >= 3 ? _mean(v) : null; };
+    const rp = acts.filter(a => a.kind === 'training' && a.date >= m && a.date <= days[6] && FB.rpe[a.id] != null && _classify(a, c).key).map(a => FB.rpe[a.id]);
+    const cs = (c._compHist || []).filter(r => r.key && (r.date || r.plannedDate) >= m && (r.date || r.plannedDate) <= days[6]);
+    W.push({ mon: m, dCtl: p && e ? e.ctl - p.ctl : null, hrv: avg('hrv'), rhr: avg('rhr'), sleep: avg('sleep'),
+             rpe: rp.length ? _mean(rp) : null, comp: cs.length >= 2 ? cs.filter(r => r.status === 'completed').length / cs.length : null });
+  }
+  const runs = []; let cur = [];
+  for (const w of W) { if (w.dCtl != null && w.dCtl >= 2) cur.push(w); else { if (cur.length) runs.push(cur); cur = []; } }
+  if (cur.length) runs.push(cur);
+  const sig = (a, b) => {
+    const out = [], ok = k => a[k] != null && b[k] != null;
+    const have = ['hrv', 'rhr', 'sleep', 'rpe', 'comp'].some(ok);
+    if (ok('hrv') && (a.hrv - b.hrv) / a.hrv > RHY.hrv) out.push('hrv');
+    if (ok('rhr') && b.rhr - a.rhr >= RHY.rhr) out.push('rhr');
+    if (ok('sleep') && a.sleep - b.sleep >= RHY.sleep) out.push('sleep');
+    if (ok('rpe') && b.rpe - a.rpe >= RHY.rpe) out.push('rpe');
+    if (ok('comp') && a.comp - b.comp >= RHY.comp) out.push('comp');
+    return have ? out : null;
+  };
+  const B = runs.filter(r => r.length >= 2).map(r => ({ s2: sig(r[0], r[1]), s3: r[2] ? sig(r[0], r[2]) : null })).filter(b => b.s2).slice(-3);
+  const n = B.length, str = B.filter(b => b.s2.length);
+  const lastN = x => x === n ? (n === 2 ? 'the last two' : `the last ${n}`) : `${x} of the last ${n}`;
+  if (n < RHY.minBlocks)
+    return { n: 3, label: '3+1', source: 'default', why: 'the default until there are two build blocks with readiness or RPE data', blocks: n, strained: str.length };
+  if (str.length >= 2) {
+    const cnt = {}; str.forEach(b => b.s2.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; }));
+    const top = Object.keys(RHY_TXT).filter(k => cnt[k]).sort((a, b) => cnt[b] - cnt[a])[0];
+    return { n: 2, label: '2+1', source: 'auto', why: `${RHY_TXT[top]} in week 2 of ${lastN(str.length)} build blocks`, blocks: n, strained: str.length };
+  }
+  const clean3 = B.filter(b => b.s3 && !b.s3.length).length;
+  if (!str.length && ctl0 >= RHY.ctl4 && clean3 >= 2)
+    return { n: 4, label: '4+1', source: 'auto', why: `fitness ${ctl0.toFixed(0)} and no drop in readiness or RPE through week 3 of ${lastN(clean3)} build blocks`, blocks: n, strained: 0 };
+  return { n: 3, label: '3+1', source: 'auto', why: str.length ? `only 1 of the last ${n === 2 ? 'two' : n} build blocks showed a drop in week 2`
+                                                          : `your readiness and RPE held through week 2 of the last ${n === 2 ? 'two' : n} build blocks`, blocks: n, strained: str.length };
+}
+
 function _coachPlan(c, S, acts, weeks, d6) {
   const today = S.today, mon = _mondayOf(today);
   const days = [...Array(7)].map((_, i) => _addDays(mon, i));
@@ -2256,9 +2387,11 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const acwr0 = nB >= 3 ? (28 - nB >= 7 && a28 > 0 ? a7 / (a28 / (28 - nB) * 7) : 1) : a28 > 0 ? a7 / (a28 / 4) : 1;
   const past = weeks.filter(w => w.mon < mon).sort((a, b) => b.mon.localeCompare(a.mon));
   let builds = 0; for (const w of past) { if (w.dCtl != null && w.dCtl >= 2) builds++; else break; }
+  // B81: the recovery rhythm (2+1, 3+1 or 4+1), chosen once per model from history (_rhythm); 3+1 without it
+  const RH = c._rhythm || { n: 3, label: '3+1', source: 'default', why: 'the default' };
 
   let type;
-  if (tsb0 < -25 || acwr0 > 1.5 || builds >= 3) type = 'recovery';
+  if (tsb0 < -25 || acwr0 > 1.5 || builds >= RH.n) type = 'recovery';
   // A projected week (B59) carries the planned fatigue of the build block, so the build goes on down to TSB −20 (the
   // Coach tab: −12, which also catches fatigue nobody planned), and up to ACWR 1.5: the ramp guard below holds its
   // load so the ratio stays in the safe band, instead of flipping the week to maintain.
@@ -2324,7 +2457,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
            (builds ? `, ${builds} build week${builds > 1 ? 's' : ''} in a row.` : '.'));
   if (type === 'recovery') {
     const r = [];
-    if (builds >= 3) r.push(`${builds} build weeks in a row: time to absorb the work`);
+    if (builds >= RH.n) r.push(`${builds} build weeks in a row: time to absorb the work (${RH.label} rhythm: ${RH.why})`);
     if (tsb0 < -25) r.push(`form is deep (TSB ${tsb0.toFixed(0)})`);
     if (acwr0 > 1.5) r.push(`last week's load spiked (ACWR ${acwr0.toFixed(2)})`);
     if (userEasy && !illDowngrade) {
@@ -2347,7 +2480,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   } else if (type === 'build') {
     why.push(`**Build week**: you start fresh enough and the recent load is in the safe band, so this week adds about +3 fitness points.`);
   } else if (type === 'peak') {
-    why.push(`**Peak week**: race-like quality for ${wp.ev.name} (${emph.text}) at a steady load (about +1 fitness point)${builds >= 3 ? `; no extra recovery week after ${builds} build weeks, because the taper starting ${_fmtDay(_addDays(wp.ev.date, -_taperDays(wp.ev)))} does that job` : ''}.`);
+    why.push(`**Peak week**: race-like quality for ${wp.ev.name} (${emph.text}) at a steady load (about +1 fitness point)${builds >= RH.n ? `; no extra recovery week after ${builds} build weeks, because the taper starting ${_fmtDay(_addDays(wp.ev.date, -_taperDays(wp.ev)))} does that job` : ''}.`);
   } else if (type === 'taper') {
     why.push(wp.key === 'race'
       ? `**Race week**: ${wp.ev.name} on ${evDay(wp.ev.date)}. Volume down by about half while the intensity stays: one short, sharp session, a rest day two days before and an opener the day before.`
@@ -2407,13 +2540,22 @@ function _coachPlan(c, S, acts, weeks, d6) {
   }
   let trainTarget = Math.max(0, target - commuteWk);
 
-  let keys = type === 'recovery' ? [] : (d6.high != null && d6.high > 0.15 ? ['THR', 'VO2'] : ['VO2', 'THR']);
+  // Training style (B80, _styleKeys): balanced is the pre-B80 rule
+  const STY = c._style || 'balanced';
+  let keys = type === 'recovery' ? [] : _styleKeys(STY, d6);
   const evKeys = !!(emph && type !== 'recovery' && ['build', 'peak', 'taper', 'race'].includes(wp.key) && (type !== 'maintain' || wp.key === 'build'));
   if (evKeys) {
     const k = emph[wp.key === 'build' ? 'build' : 'peak'] || keys;
     keys = wp.key === 'race' ? [k[1]] : [...k];
+    if (STY === 'polarised') keys = keys.map((x, i) => x !== 'SST' ? x : keys.includes('THR') || keys.slice(0, i).includes('THR') ? 'VO2' : 'THR');
   }
   if (reentryOn) keys = [keys.includes('SST') ? 'SST' : 'THR'];      // re-entry: one key session, no VO2max yet
+  // Time-crunched (B80): build and maintain weeks (not a re-entry week); a build week gets a third key session
+  const crunchOn = !!c._crunch && (type === 'build' || type === 'maintain') && !reentryOn;
+  if (crunchOn && type === 'build' && keys.length === 2) {
+    const third = (STY === 'polarised' ? ['AN'] : STY === 'sweetspot' ? ['THR', 'VO2'] : ['SST', 'THR']).find(k => !keys.includes(k));
+    if (third) keys.push(third);
+  }
   // Gravel and durability (B78): an A race on gravel, or any event of 4 h or more, puts one gravel session in the second
   // key slot of build and peak weeks, and the long ride gets late efforts scaled to the race length. With weak fatigue
   // resistance (durability a / r) the gravel slot comes first and takes the 30/30 surges.
@@ -2431,16 +2573,20 @@ function _coachPlan(c, S, acts, weeks, d6) {
              (weak ? ` Your fatigue resistance is ${DU.level === 'r' ? 'low' : 'fair'} (after 2000 kJ you hold ${DU.pct20After2000 != null ? DU.pct20After2000 : DU.pct5After2000}% of your best ${DU.pct20After2000 != null ? '20' : '5'}-min power), so the 30/30s and the long ride's late efforts come first.` : ''));
   }
   if (d6.low != null) {
-    const mix = `Your last 6 weeks: ${_pct(d6.low)} easy, ${_pct(d6.mid)} Z3, ${_pct(d6.high)} Z4+ (target about 80 / 10 / 10).`;
+    const tg = STYLE_TARGET[STY].map(x => Math.round(x * 100));
+    const mix = `Your last 6 weeks: ${_pct(d6.low)} easy, ${_pct(d6.mid)} Z3, ${_pct(d6.high)} Z4+ (target about ${tg.join(' / ')}).`;
     const cap = c._hr ? `${Math.round(_lthr(c) * 0.89)} bpm` : `${Math.round(c.ftp * 0.75)} W / ${Math.round(_lthr(c) * 0.89)} bpm`;
     const unstr = d6.unstructured > 0.35
       ? ` ${_pct(d6.unstructured)} of your Z4+ time came from unstructured outdoor riding (surges, climbs, group pace), not from planned intervals.` : '';
-    if (d6.mid > 0.20) why.push(`${mix} That is a lot of grey-zone riding. Keep endurance days strictly below ${cap} and put the intensity into the key sessions.${unstr}`);
+    if (d6.mid > (STY === 'sweetspot' ? 0.30 : 0.20)) why.push(`${mix} That is a lot of grey-zone riding. Keep endurance days strictly below ${cap} and put the intensity into the key sessions.${unstr}`);
     else if (d6.high > 0.15 && d6.low < 0.75) why.push(`${mix} Too much hard riding for the volume.${unstr} The weekend ride is planned as true Z2: stay below ${cap}, even on climbs and in a group.`);
     else if (d6.high < 0.08) why.push(`${mix} Little high-intensity work, so this week includes ${evKeys && !keys.includes('VO2') ? 'race-specific intervals' : 'a VO2max session'}.`);
     else if (d6.low >= 0.75) why.push(`${mix} Good balance; keep it.`);
     else why.push(`${mix} The easy share is a little low: keep endurance days below ${cap}.`);
   }
+
+  const styleTxt = keys.length && ['build', 'maintain', 'peak'].includes(type) ? _styleLine(STY, crunchOn, keys.length) : '';
+  if (styleTxt) why.push(styleTxt);
 
   const wk = acts.filter(a => a.date >= mon && a.date <= days[6]);
   const doneTrain = wk.filter(a => a.kind === 'training');
@@ -2482,7 +2628,10 @@ function _coachPlan(c, S, acts, weeks, d6) {
     const h = wp.ev.hours, simLong = emph.long && h >= 3;
     T = ['REST', 'K', 'END75', 'K', 'REC', simLong ? `LONG${Math.min(300, Math.max(180, Math.round(h * 60 * 0.8 / 30) * 30))}` : wp.ev.sport === 'tt' ? 'LONG150' : 'LONG180', 'END60'];
   } else if (type === 'build' && wp && wp.key === 'build' && emph.long && wp.ev.hours >= 4) T = ['REST', 'K', 'END75', 'K', 'REC', 'LONG210', 'END90'];
-  if (FB.longDay != null) T = _tmpl(T, FB.longDay - 1);       // your long-ride day (B59)
+  // time-crunched (B80): a 2 h long ride, no recovery spins; a build week puts its three key days around the long ride
+  if (crunchOn && type === 'maintain') T = ['REST', 'K', 'END60', 'K', 'REST', 'LONG120', 'REST'];
+  if (crunchOn && type === 'build') T = _crunchT(FB.longDay != null ? FB.longDay - 1 : 6);
+  else if (FB.longDay != null) T = _tmpl(T, FB.longDay - 1);  // your long-ride day (B59)
   const todayIdx = days.indexOf(today);
   const firstPlan = doneTrain.some(a => a.date === today) ? todayIdx + 1 : todayIdx;
   const slots = days.map((d, i) => i >= firstPlan ? (T[i] === 'K' ? 'END60' : T[i]) : null);
@@ -2492,7 +2641,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // goes half a level up. A race-focused long ride keeps its race simulation instead of the ladder's late efforts.
   const PG = c._prog || null, freshWk = tsb0 >= 5 && ['build', 'maintain', 'peak'].includes(type);
   c._lvl = PG ? Object.fromEntries(PROG_FAMS.map(f => [f, Math.min(10, PG[f].level + (freshWk && f !== 'LONG' ? 0.5 : 0))])) : null;
-  c._noLate = !!(emph && emph.long && (type === 'peak' || (wp.key === 'build' && type !== 'recovery')));
+  c._noLate = !!(emph && emph.long && (type === 'peak' || (wp.key === 'build' && type !== 'recovery'))) || STY === 'polarised';   // B80: polarised = no tempo
   // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
   c._kf = {};
   const rated = {};
@@ -2716,7 +2865,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
     if (/^END/.test(slots[i])) endT += s0.tss; if (/^LONG/.test(slots[i])) longT += s0.tss;
   }
   const delta = remain - planned;
-  let fEnd = endT > 0 ? Math.min(1.3, Math.max(0.6, 1 + delta / endT)) : 1;
+  let fEnd = endT > 0 ? Math.min(crunchOn ? 1 : 1.3, Math.max(0.6, 1 + delta / endT)) : 1;     // time-crunched: no longer endurance
   const delta2 = delta - endT * (fEnd - 1);
   let fLong = longT > 0 ? Math.min(1.0, Math.max(0.75, 1 + delta2 / longT)) : 1;
   if (delta2 > 40 && firstPlan > 0)
@@ -2813,7 +2962,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
       if (Math.abs(est() - remain) > e1 || est() > 1.1 * remain) last[2](); else fitTo.down.pop();
     }
     if (c._proj && hoursCap == null && !ill.some(Boolean) && type !== 'taper') {
-      while (est() < 0.9 * remain && fEnd < 1.5) { fEnd = +(fEnd + 0.05).toFixed(2); fitTo.up = true; }
+      while (est() < 0.9 * remain && fEnd < (crunchOn ? 1 : 1.5)) { fEnd = +(fEnd + 0.05).toFixed(2); fitTo.up = true; }
       while (est() < 0.9 * remain && fLong < 1.25) { fLong = +(fLong + 0.05).toFixed(2); fitTo.up = true; }
     }
     // a projected week with days fixed by a race (taper, opener, race, the easy days after) or days you blocked or
@@ -3078,7 +3227,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
     if (!(ER.R[i].m && ER.R[i].m.mode === 'easy')) notes.push(`Fuelling for ${e.name}: ${_fuel(e)}`);
   }
   const plannedTss = plan.reduce((x, p) => x + (p.sess ? p.sess.tss : 0), 0);
-  if (hoursCut && doneTrainTss + plannedTss + commuteWk < target) {     // the ring stays reachable within your hours
+  if ((hoursCut || crunchOn) && doneTrainTss + plannedTss + commuteWk < target) {     // the ring stays reachable within your hours (or the time-crunched week)
     target = doneTrainTss + plannedTss + commuteWk; trainTarget = Math.max(0, target - commuteWk);
   }
   const short = _shortCopy({ c, days, todayIdx, firstPlan, fin, ill, cap, role, ER, adj, rx, condIdx, R, lvl, src, fT, tagTxt, softened, CR, plan, dayName, offTxt });
@@ -3090,7 +3239,9 @@ function _coachPlan(c, S, acts, weeks, d6) {
     coreTarget: FB.coreTarget, coreDone: coreDone.size, corePlanned: coreDays.size,
     pattern: FB.pattern,
   };
+  const dist = _dist(c, fin, firstPlan, doneTrain, STY);        // B80: planned intensity distribution
   return { type, why, notes, target, trainTarget, commuteWk, doneTss, doneTrainTss, plannedTss, plan, ranRecently, readiness: R,
+           dist, style: STY, crunch: crunchOn, rhythm: RH,
            changes, feedback, raceWeek: wp && wp.key === 'race', ftpTest: testPlaced, short,
            // season plan (B59): what shaped this week, for model.season
            wpKey: wp ? wp.key : null, wpEv: wp ? wp.ev : null, keysLeft: keys.slice(),
@@ -3341,7 +3492,7 @@ function _glance(c, S, P, COMP, expected, tsb, ctlDelta7, ctl) {
 // most 26 weeks. Week 0 is the Coach tab's week (the same _coachPlan result). Every later week is the same
 // _coachPlan run on its Monday, on a projected load series: the days before it carry the planned load of the weeks
 // before it (sessions + your usual commuting, none on blocked days), as if you ride the plan. So week types,
-// recovery weeks (after three build weeks), phases, taper, race weeks, ramp limits and your inputs (blocks, easy
+// recovery weeks (after the build streak of your rhythm, B81), phases, taper, race weeks, ramp limits and your inputs (blocks, easy
 // weeks, hours, long-ride day, moves, skips) follow exactly the rules of the current week. What a projection cannot
 // know (readiness, how you feel, illness not reported yet, the weather, an FTP test) is left out of future weeks.
 const SEASON_MIN = 12, SEASON_MAX = 26;
@@ -3452,7 +3603,7 @@ function _season(c, S, P, acts, weeks, d6) {
       keySessions, longRide: L ? { date: L.date, weekday: _fmtDay(L.date, 'wd'), minutes: L.sess.dur } : null,
       races, race: rw || null, recovery: Pw.type === 'recovery',
       ctl: +end.ctl.toFixed(1), tsb: +(end.ctl - end.atl).toFixed(1), acwr: acwr != null ? +acwr.toFixed(2) : null,
-      dCtl: +(end.ctl - prev.ctl).toFixed(1),
+      dCtl: +(end.ctl - prev.ctl).toFixed(1), dist: Pw.dist ? { low: Pw.dist.low, mid: Pw.dist.mid, high: Pw.dist.high } : null,
       notes: notes.map(t => _clip(t, 160)),
       userAdjusted: { easy: !!U.easy, reentry: !!U.reentry, blockedDays: U.blocked, hours: FB.hoursWeek(mon), hoursCut: !!U.hours,
                       longDay: U.longDay != null, moved: U.moves.filter(m => m.ok).length, moveRejected: U.moves.filter(m => !m.ok).length,
@@ -3477,13 +3628,14 @@ function _season(c, S, P, acts, weeks, d6) {
                  'Readiness, illness, the weather and FTP tests only change a week when it comes.'];
   if (wellBy) notes.push(`Assumes you're well again by ${_fmtDay(wellBy)}. Tell the app when you are, and the weeks ahead update.`);
   if (beyond) notes.push(`Races more than ${SEASON_MAX} weeks out are not shown yet.`);
-  if (!lastR) notes.push(`No A or B race planned: the next ${SEASON_MIN} weeks follow the usual build and recovery rhythm.`);
+  if (!lastR) notes.push(`No A or B race planned: the next ${SEASON_MIN} weeks follow your build and recovery rhythm (${P.rhythm.label}).`);
   return {
     season: {
       from: mon0, to: _addDays(mon0, 7 * n - 1), horizonWeeks: n, basis: lastR ? 'race' : 'default',
       race: lastR ? _evOut({ e: lastR, m: _evMode(lastR, EV, (S.byDate[_addDays(mon0, -1)] || S.s[0]).ctl) }) : null,
       recent: { weekTss: recentTss != null ? Math.round(recentTss) : null, weekHours: recentH != null ? +recentH.toFixed(1) : null, weeks: recent.length },
       weeks: out, months, notes,
+      rhythm: { n: P.rhythm.n, label: P.rhythm.label, source: P.rhythm.source, why: P.rhythm.why, text: `${P.rhythm.label} rhythm: ${P.rhythm.why}.` },
       inputs: { longDay: FB.longDay, hoursDefault: FB.hoursDefault,
                 hoursWeeks: Object.keys(FB.hoursByWeek).filter(m => m >= mon0).sort().map(m => ({ monday: m, hours: FB.hoursByWeek[m] })),
                 blocks: FB.blocks.filter(b => b.to >= mon0).map(b => ({ ...b })), easyWeeks: [...FB.easyWeeks].filter(m => m >= mon0).sort(),
@@ -3512,6 +3664,7 @@ function _model(c, todayIso) {
   const S = _coachSeries(c, todayD);
   const PR = _prefs(c);
   c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms; c._focus = PR.focus;
+  c._style = PR.style; c._crunch = PR.crunch; c._rhythmPref = PR.rhythm;          // B80, B81
   c._hr = _mode(c) === 'hr';
   c._ftpInfo = _ftpInfo(c, S.today);
   // Races (B08): season phase from the next A race; a run as the A race switches the plan to heart rate.
@@ -3543,8 +3696,18 @@ function _model(c, todayIso) {
                  : { low: null, mid: null, high: null, unstructured: 0 };
   c._prog = _progression(c, S, acts, S.today);   // B76: level per family, from history only
   c._durab = _durability(c, S.today);            // B78: before the plan (it orders the gravel sessions)
+  c._rhythm = _rhythm(c, S, acts, mon);         // B81: once per model; the season's projected weeks use the same rhythm
   const P = _coachPlan(c, S, acts, weeks, d6);
-  const grvOn = c._grvOn;                        // the Coach week's value (the season re-runs the planner)
+  const grvOn = c._grvOn;
+  // B80: time-crunched is suggested (never switched on) at 6 h a week or less: the last 4 weeks, or your hours setting
+  const rec4 = done6.slice(-4), hDef = _feedback(c).hoursDefault;
+  const recentH = rec4.length ? rec4.reduce((x, w) => x + w.hTrain, 0) / rec4.length : null;
+  const crunchSuggested = (hDef != null ? hDef <= CRUNCH_HOURS : recentH != null && recentH <= CRUNCH_HOURS) && !PR.crunch;
+  const week = { style: PR.style, styleLabel: STYLE_LABEL[PR.style], styleOptions: STYLE_PREFS.map(k => ({ key: k, label: STYLE_LABEL[k] })),
+                 timeCrunched: PR.crunch, crunchApplied: P.crunch, crunchSuggested,
+                 crunchNote: crunchSuggested ? `You train about ${_durTxt(Math.round((hDef != null ? hDef : recentH) * 60))} a week: time-crunched mode may suit you (Settings → Training).` : null,
+                 rhythm: { ...P.rhythm, setting: PR.rhythm, text: `${P.rhythm.label}: ${P.rhythm.why}.` },
+                 dist: P.dist };                        // the Coach week's value (the season re-runs the planner)
   const TRM = _trends(c, S.today);
   const SEA = c._noComp ? null : _season(c, S, P, acts, weeks, d6);        // B59; not in the compliance re-runs
   if (SEA) c._seasonDays = SEA.days;
@@ -3721,7 +3884,7 @@ function _model(c, todayIso) {
     mode: c._hr ? 'hr' : 'power', lthr: L, lthrMethod: c._Lm || null,
     lthrAuto: PR.autoL, lthrAutoMethod: PR.autoM,
     lthrSource: _LTHR_SRC[c._Lm] || null, modePref: PR.pref, modeNote,
-    todayCard, insights, raceDay: RD, kpis, plan, season: SEA ? SEA.season : undefined, weeks: weekRows, chart, activityWeeks: actWeeks,
+    todayCard, insights, raceDay: RD, kpis, plan, week, season: SEA ? SEA.season : undefined, weeks: weekRows, chart, activityWeeks: actWeeks,
     compliance: COMP.sessions.length ? { days: COMP.days, sessions: COMP.sessions.map(_compOut),
                                          keyTotal: COMP.sessions.filter(r => r.key).length,
                                          keyCompleted: COMP.sessions.filter(r => r.key && r.status === 'completed').length } : undefined,
@@ -4639,7 +4802,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 20;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78)
+const ENGINE_VERSION = 21;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81)
 const API_COMPAT = 1;
 
 return {

@@ -580,6 +580,54 @@
    "pattern": null
   }
  },
+ "week": {
+  "style": "balanced",
+  "styleLabel": "Balanced",
+  "styleOptions": [
+   {
+    "key": "balanced",
+    "label": "Balanced"
+   },
+   {
+    "key": "polarised",
+    "label": "Polarised"
+   },
+   {
+    "key": "sweetspot",
+    "label": "Sweet spot"
+   }
+  ],
+  "timeCrunched": false,
+  "crunchApplied": false,
+  "crunchSuggested": true,
+  "crunchNote": "You train about 5 h 11 a week: time-crunched mode may suit you (Settings → Training).",
+  "rhythm": {
+   "n": 3,
+   "label": "3+1",
+   "source": "default",
+   "why": "the default until there are two build blocks with readiness or RPE data",
+   "blocks": 0,
+   "strained": 0,
+   "setting": "auto",
+   "text": "3+1: the default until there are two build blocks with readiness or RPE data."
+  },
+  "dist": {
+   "low": 0.66,
+   "mid": 0.14,
+   "high": 0.2,
+   "minutes": {
+    "low": 263,
+    "mid": 55,
+    "high": 80
+   },
+   "target": {
+    "low": 0.8,
+    "mid": 0.1,
+    "high": 0.1
+   },
+   "style": "balanced"
+  }
+ },
  "season": {
   "from": "2026-11-16",
   "to": "2027-02-07",
@@ -640,6 +688,11 @@
     "tsb": -1.8,
     "acwr": 0.98,
     "dCtl": -1.1,
+    "dist": {
+     "low": 0.66,
+     "mid": 0.14,
+     "high": 0.2
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -703,6 +756,11 @@
     "tsb": -8,
     "acwr": 1.25,
     "dCtl": 1.3,
+    "dist": {
+     "low": 0.87,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -766,6 +824,11 @@
     "tsb": -9.6,
     "acwr": 1.16,
     "dCtl": 1.1,
+    "dist": {
+     "low": 0.87,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -792,7 +855,7 @@
     "phaseLabel": null,
     "weekType": "recovery",
     "typeLabel": "Recovery week",
-    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work (3+1 rhythm: the default until there are two build blocks with readiness or RPE data). About 40% less load, no hard intervals, short openers only.",
     "targetTss": 289,
     "plannedTss": 261,
     "plannedHours": 6,
@@ -806,6 +869,11 @@
     "tsb": 6.8,
     "acwr": 0.64,
     "dCtl": -4.2,
+    "dist": {
+     "low": 0.99,
+     "mid": 0,
+     "high": 0.01
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -869,6 +937,11 @@
     "tsb": -6.2,
     "acwr": 1.15,
     "dCtl": 1.8,
+    "dist": {
+     "low": 0.86,
+     "mid": 0.03,
+     "high": 0.1
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -932,6 +1005,11 @@
     "tsb": -12.3,
     "acwr": 1.18,
     "dCtl": 2,
+    "dist": {
+     "low": 0.88,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -995,6 +1073,11 @@
     "tsb": -13.6,
     "acwr": 1.16,
     "dCtl": 1.7,
+    "dist": {
+     "low": 0.88,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1021,7 +1104,7 @@
     "phaseLabel": null,
     "weekType": "recovery",
     "typeLabel": "Recovery week",
-    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work (3+1 rhythm: the default until there are two build blocks with readiness or RPE data). About 40% less load, no hard intervals, short openers only.",
     "targetTss": 299,
     "plannedTss": 283,
     "plannedHours": 6.5,
@@ -1035,6 +1118,11 @@
     "tsb": 4.3,
     "acwr": 0.62,
     "dCtl": -3.9,
+    "dist": {
+     "low": 0.99,
+     "mid": 0,
+     "high": 0.01
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1098,6 +1186,11 @@
     "tsb": -8.5,
     "acwr": 1.13,
     "dCtl": 2.1,
+    "dist": {
+     "low": 0.88,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1161,6 +1254,11 @@
     "tsb": -12.3,
     "acwr": 1.13,
     "dCtl": 1.7,
+    "dist": {
+     "low": 0.88,
+     "mid": 0.03,
+     "high": 0.09
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1224,6 +1322,11 @@
     "tsb": -14.9,
     "acwr": 1.17,
     "dCtl": 2,
+    "dist": {
+     "low": 0.89,
+     "mid": 0.03,
+     "high": 0.08
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1250,7 +1353,7 @@
     "phaseLabel": null,
     "weekType": "recovery",
     "typeLabel": "Recovery week",
-    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work. About 40% less load, no hard intervals, short openers only.",
+    "reason": "Recovery week: 3 build weeks in a row: time to absorb the work (3+1 rhythm: the default until there are two build blocks with readiness or RPE data). About 40% less load, no hard intervals, short openers only.",
     "targetTss": 312,
     "plannedTss": 283,
     "plannedHours": 6.5,
@@ -1264,6 +1367,11 @@
     "tsb": 4.7,
     "acwr": 0.6,
     "dCtl": -4.2,
+    "dist": {
+     "low": 0.99,
+     "mid": 0,
+     "high": 0.01
+    },
     "notes": [],
     "userAdjusted": {
      "easy": false,
@@ -1356,8 +1464,15 @@
   "notes": [
    "This week is the Coach tab. The weeks after it are a projection: they assume you ride the plan and update after every ride.",
    "Readiness, illness, the weather and FTP tests only change a week when it comes.",
-   "No A or B race planned: the next 12 weeks follow the usual build and recovery rhythm."
+   "No A or B race planned: the next 12 weeks follow your build and recovery rhythm (3+1)."
   ],
+  "rhythm": {
+   "n": 3,
+   "label": "3+1",
+   "source": "default",
+   "why": "the default until there are two build blocks with readiness or RPE data",
+   "text": "3+1 rhythm: the default until there are two build blocks with readiness or RPE data."
+  },
   "inputs": {
    "longDay": null,
    "hoursDefault": null,

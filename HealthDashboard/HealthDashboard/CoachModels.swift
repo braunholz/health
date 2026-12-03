@@ -50,8 +50,23 @@ struct CoachModel: Decodable {
     var rings: [CoachRing]? = nil             // the three hero rings
     var focusOptions: [CoachFocusOption]? = nil
     var durability: CoachDurability? = nil    // B78 (engine v20): fatigue resistance after 2000 kJ; absent without power data
+    var week: CoachWeekStyle? = nil           // B80/B81 (engine v21): training style, time-crunched, recovery rhythm, planned zone mix
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
+}
+
+/// model.week (B80, B81). Every field optional: older engines leave the whole block out.
+struct CoachWeekStyle: Decodable {
+    struct Rhythm: Decodable { var n: Int?; var label: String?; var source: String?; var why: String?; var setting: String?; var text: String? }
+    struct Dist: Decodable { var low: Double?; var mid: Double?; var high: Double? }
+    var style: String? = nil
+    var styleLabel: String? = nil
+    var timeCrunched: Bool? = nil
+    var crunchApplied: Bool? = nil
+    var crunchSuggested: Bool? = nil
+    var crunchNote: String? = nil
+    var rhythm: Rhythm? = nil
+    var dist: Dist? = nil
 }
 
 /// How far to trust the FTP in use (coach_engine.js _ftpInfo). A manual FTP is "manual" and never questioned.

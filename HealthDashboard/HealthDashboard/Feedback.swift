@@ -164,6 +164,14 @@ final class FeedbackStore: ObservableObject {
     static let hrModes = ["auto", "hr", "power"]
     static let termsModes = ["expert", "plain"]
     static let focusModes = ["performance", "fitness", "health"]
+    static let styleModes = ["balanced", "polarised", "sweetspot"]   // B80
+    static let rhythmModes = ["auto", "2+1", "3+1"]                  // B81
+    /// "balanced" (default) | "polarised" | "sweetspot" (B80)
+    var styleSetting: String { all.last { $0.type == "style" && Self.styleModes.contains($0.value?.string ?? "") }?.value?.string ?? "balanced" }
+    /// time-crunched mode on or off (B80; default off)
+    var crunchSetting: Bool { all.last { $0.type == "crunch" && ["on", "off"].contains($0.value?.string ?? "") }?.value?.string == "on" }
+    /// "auto" (default) | "2+1" | "3+1" (B81)
+    var rhythmSetting: String { all.last { $0.type == "rhythm" && Self.rhythmModes.contains($0.value?.string ?? "") }?.value?.string ?? "auto" }
     /// Races and events (B08): upcoming and the last 14 days, soonest first
     var events: [FeedbackEntry] {
         let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -14, to: Date()) ?? Date())
@@ -226,6 +234,20 @@ final class FeedbackStore: ObservableObject {
         guard Self.focusModes.contains(focus) else { return }
         await record(FeedbackEntry(id: "focus", type: "focus", created: Self.now, value: .text(focus)), store: store)
         UserDefaults.standard.set(effectiveTerms == "plain", forKey: Terms.key)
+    }
+    /// Training style (B80): which key sessions a week gets.
+    func setStyle(_ style: String, store: DataStore) async {
+        guard Self.styleModes.contains(style) else { return }
+        await record(FeedbackEntry(id: "style", type: "style", created: Self.now, value: .text(style)), store: store)
+    }
+    /// Time-crunched mode (B80): fewer hours, more intensity, same safety rules.
+    func setCrunch(_ on: Bool, store: DataStore) async {
+        await record(FeedbackEntry(id: "crunch", type: "crunch", created: Self.now, value: .text(on ? "on" : "off")), store: store)
+    }
+    /// Recovery rhythm (B81): automatic, or a fixed 2+1 / 3+1.
+    func setRhythm(_ rhythm: String, store: DataStore) async {
+        guard Self.rhythmModes.contains(rhythm) else { return }
+        await record(FeedbackEntry(id: "rhythm", type: "rhythm", created: Self.now, value: .text(rhythm)), store: store)
     }
     /// "Customise Coach": overrides for single modules; an empty map (or reset) goes back to the preset.
     func setModuleOverrides(_ m: [String: Bool], store: DataStore) async {
@@ -836,6 +858,42 @@ struct TrainingSettingsSection: View {
             Text("Training week")
         } footer: {
             Text("Your usual time per day. The coach plans around it; single days can be changed on the Coach tab. Core sessions (20 min) are placed at least 48 h apart, preferably on easy days.")
+        }
+    }
+}
+
+// MARK: - Settings: training style and recovery rhythm (B80, B81)
+
+struct TrainingStyleSettingsSection: View {
+    @EnvironmentObject var store: DataStore
+    @ObservedObject private var fb = FeedbackStore.shared
+
+    var body: some View {
+        Section {
+            Picker("Training style", selection: Binding(
+                get: { fb.styleSetting },
+                set: { v in Task { await fb.setStyle(v, store: store) } })) {
+                Text("Balanced").tag("balanced")
+                Text("Polarised").tag("polarised")
+                Text("Sweet spot").tag("sweetspot")
+            }
+            Toggle("Time-crunched", isOn: Binding(
+                get: { fb.crunchSetting },
+                set: { v in Task { await fb.setCrunch(v, store: store) } }))
+            Picker("Recovery rhythm", selection: Binding(
+                get: { fb.rhythmSetting },
+                set: { v in Task { await fb.setRhythm(v, store: store) } })) {
+                Text("Auto").tag("auto")
+                Text("2+1").tag("2+1")
+                Text("3+1").tag("3+1")
+            }
+        } header: {
+            Text("Training style")
+        } footer: {
+            Text([store.coach?.week?.crunchNote,
+                  store.coach?.week?.rhythm?.text.map { "Rhythm \($0)" },
+                  "Polarised: hard key sessions, everything else easy. Sweet spot: more sweet spot, fewer VO2max. Time-crunched: shorter rides, more intensity."]
+                .compactMap { $0 }.joined(separator: " "))
         }
     }
 }
