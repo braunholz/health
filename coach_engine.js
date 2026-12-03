@@ -347,10 +347,12 @@ function _mode(c) {
 // "Automatic" (value null) falls back to c.lthr_auto, the calibrated value without any override.
 const LTHR_MIN = 120, LTHR_MAX = 210, MODE_PREFS = ['auto', 'hr', 'power'], TERMS_PREFS = ['expert', 'plain'];
 const STYLE_PREFS = ['balanced', 'polarised', 'sweetspot'], CRUNCH_PREFS = ['on', 'off'], RHYTHM_PREFS = ['auto', '2+1', '3+1'];   // B80, B81
+const SPORT_PREFS = ['cycling', 'running', 'both'];                                    // B85: sport mode
+const _okRunPace = v => v != null && v !== '' && isFinite(+v) && +v >= 150 && +v <= 600;   // B85: s/km
 const _okLthr = v => v != null && v !== '' && isFinite(+v) && +v >= LTHR_MIN && +v <= LTHR_MAX;
 function _prefs(c) {
-  let lt = null, hm = null, tm = null, fc = null, md = null, sy = null, cr = null, rh = null;
-  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm'].includes(f.type))
+  let lt = null, hm = null, tm = null, fc = null, md = null, sy = null, cr = null, rh = null, sp = null, rp = null;
+  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace'].includes(f.type))
     .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
     .forEach(f => {
       if (f.type === 'lthr' && (f.value == null || _okLthr(f.value))) lt = f;       // out-of-range entries are ignored
@@ -361,6 +363,8 @@ function _prefs(c) {
       if (f.type === 'style' && STYLE_PREFS.includes(f.value)) sy = f;                 // B80
       if (f.type === 'crunch' && CRUNCH_PREFS.includes(f.value)) cr = f;
       if (f.type === 'rhythm' && RHYTHM_PREFS.includes(f.value)) rh = f;               // B81
+      if (f.type === 'sport' && SPORT_PREFS.includes(f.value)) sp = f;                 // B85
+      if (f.type === 'runpace' && (f.value == null || _okRunPace(f.value))) rp = f;
     });
   const auto = c.lthr_auto != null ? { v: c.lthr_auto, m: c.lthr_auto_method || null }
              : c.lthr_method !== 'override' && c.lthr ? { v: c.lthr, m: c.lthr_method || null }
@@ -381,7 +385,9 @@ function _prefs(c) {
   const style = sy ? sy.value : STYLE_PREFS.includes(c.stylePref) ? c.stylePref : 'balanced';
   const crunch = cr ? cr.value === 'on' : c.crunchPref === true;
   const rhythm = rh ? rh.value : RHYTHM_PREFS.includes(c.rhythmPref) ? c.rhythmPref : 'auto';
-  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm };
+  const sport = sp ? sp.value : SPORT_PREFS.includes(c.sportPref) ? c.sportPref : 'cycling';
+  const runPace = rp ? (rp.value == null ? null : Math.round(+rp.value)) : _okRunPace(c.runPaceOverride) ? Math.round(+c.runPaceOverride) : null;
+  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm, sport, runPace };
 }
 function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
 // Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
