@@ -11,6 +11,7 @@
 // event body is ever stored. Every event just queues "look at activity <id>"; the data comes from Strava with the athlete's own token
 // (a forged id can only cost one API call). A delete event removes the local copy only after Strava answers 404 for that id, and a
 // deauthorization event stops syncing only after Strava rejects the athlete's token (401).
+import { compactBestEfforts } from './model/run_best.js';
 import { safeEqual } from './crypto.js';
 import { RateLimitError, StravaClient, UPSERT_ACTIVITY, activityRow } from './strava.js';
 import { run as dedupeRun } from './model/dedupe.js';
@@ -192,7 +193,9 @@ export function removeActivity(host, id) {
 
 function slim(a) {
   const o = { ...a };
+  const be = compactBestEfforts(a);    // B85: runs keep their 5k / 10k / half / marathon best efforts (compact)
   for (const k of DROP_KEYS) delete o[k];
+  if (be) o.best_efforts = be;
   delete o.calories;            // DetailedActivity only: the sync's rows hold kilojoules in this column (SummaryActivity has no `calories`)
   if (o.map && typeof o.map === 'object') { o.map = { ...o.map }; delete o.map.polyline; }
   return o;

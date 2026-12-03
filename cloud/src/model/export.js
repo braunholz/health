@@ -1,6 +1,7 @@
 // Port of export_static.py's fetch_* functions: builds the web dashboard's static data and the
 // iOS app's JSON files from the athlete's SQLite database. Keep in step with the Python file.
 import { J } from '../db.js';
+import { runBest } from './run_best.js';
 import { addDays, localDate, pyIsoNow, pyRound, utcDate, weekday } from '../util.js';
 import { ACT_MODEL_COLS, BIKE, BIKE_PH, LoadModel, feedbackSettings } from './load_model.js';
 import { computeVo2max } from './vo2max.js';
@@ -385,6 +386,7 @@ export class Exporter {
       ftp_info: m.ftp_info,
       power_rides_60d: powerRides60, hrOnly,
       generated: today, window_start: win, activities: acts, series,
+      runBest: runBest(db, addDays(today, -365), hidden),   // B85: best 5k / 10k / half / marathon efforts
     };
   }
 
