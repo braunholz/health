@@ -4510,7 +4510,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   if (d6.low != null) {
     const tg = STYLE_TARGET[STY].map(x => Math.round(x * 100));
     const mix = `Your last 6 weeks: ${_pct(d6.low)} easy, ${_pct(d6.mid)} Z3, ${_pct(d6.high)} Z4+ (target about ${tg.join(' / ')}).`;
-    const cap = c._hr ? `${Math.round(_lthr(c) * 0.89)} bpm` : `${Math.round(c.ftp * 0.75)} W / ${Math.round(_lthr(c) * 0.89)} bpm`;
+    const cap = c._sport === 'running' && c._rt ? `${Math.round(c._rt.lthr * 0.89)} bpm` : c._hr ? `${Math.round(_lthr(c) * 0.89)} bpm` : `${Math.round(c.ftp * 0.75)} W / ${Math.round(_lthr(c) * 0.89)} bpm`;
     const unstr = d6.unstructured > 0.35
       ? ` ${_pct(d6.unstructured)} of your Z4+ time came from unstructured outdoor riding (surges, climbs, group pace), not from planned intervals.` : '';
     if (d6.mid > (STY === 'sweetspot' ? 0.30 : 0.20)) why.push(`${mix} That is a lot of grey-zone riding. Keep endurance days strictly below ${cap} and put the intensity into the key sessions.${unstr}`);
@@ -4542,11 +4542,23 @@ function _coachPlan(c, S, acts, weeks, d6) {
     keys.splice(j, 1);
   });
 
+  // B85 both mode: the key sessions split between the sports (a run race puts the run first; a third key is a ride)
+  const SP = c._sport || 'cycling', runEvW = !!(wp && RUN_EV.includes(wp.ev.sport));
+  if (SP === 'both' && keys.length) {
+    const ri = keys.length === 1 ? (runEvW ? 0 : -1) : runEvW ? 0 : 1;
+    if (ri >= 0) keys[ri] = RUN_OF[keys[ri]];
+  }
+  if (SP === 'running' && c._load && c._load.run.ctl < 10 && keys.length > 1) {
+    keys = keys.slice(0, 1);
+    why.push('New to running (run fitness under 10): one key run a week until bones and tendons are used to the impact.');
+  }
+  if (SP === 'running') why.push('Running focus: run-only week, two key runs and a long run, easy runs in between. Hard days never back to back.');
+  else if (SP === 'both') why.push('Bike and run: one load budget for both sports, one key session each, and never two hard days in a row, whatever the sport.');
   // FTP test (B09): low confidence in the estimate, and nothing (race, taper, illness) in the way
   const FI = c._ftpInfo;
   c._ftpTest = false;
   let testWhy = null, testSkip = null;
-  if (FI && FI.source === 'auto' && FI.confidence === 'low' && c.ftp) {
+  if (FI && FI.source === 'auto' && FI.confidence === 'low' && c.ftp && SP !== 'running') {
     const blk = _testBlock(c, mon, today, type, wp, ill.concat([illToday]));
     if (blk) testSkip = blk;
     else if (keys.includes('THR')) {
@@ -4563,6 +4575,12 @@ function _coachPlan(c, S, acts, weeks, d6) {
     const h = wp.ev.hours, simLong = emph.long && h >= 3;
     T = ['REST', 'K', 'END75', 'K', 'REC', simLong ? `LONG${Math.min(300, Math.max(180, Math.round(h * 60 * 0.8 / 30) * 30))}` : wp.ev.sport === 'tt' ? 'LONG150' : 'LONG180', 'END60'];
   } else if (type === 'build' && wp && wp.key === 'build' && emph.long && wp.ev.hours >= 4) T = ['REST', 'K', 'END75', 'K', 'REC', 'LONG210', 'END90'];
+  // B85 both mode: an easy run midweek and a long run the day after the long ride (an easy run in recovery and taper weeks)
+  if (SP === 'both') {
+    T = T.slice();
+    if (/^END/.test(T[2])) T[2] = `ENDR${type === 'recovery' ? 30 : 40}`;
+    T[6] = /^LONG/.test(T[5]) ? `LONGR${type === 'maintain' ? 60 : 75}` : 'ENDR40';
+  }
   // time-crunched (B80): a 2 h long ride, no recovery spins; a build week puts its three key days around the long ride
   if (crunchOn && type === 'maintain') T = ['REST', 'K', 'END60', 'K', 'REST', 'LONG120', 'REST'];
   if (crunchOn && type === 'build') T = _crunchT(FB.longDay != null ? FB.longDay - 1 : 6);
@@ -5044,6 +5062,18 @@ function _coachPlan(c, S, acts, weeks, d6) {
   for (const i of Object.keys(rnote)) adj[i] = adj[i] ? `${rnote[i]} ${adj[i]}` : rnote[i];
   // Final sessions, cut to the time available
   const fin = days.map((d, i) => finOf(i));
+  // B85: run days, run volume (at most +10 % a week) and the long run (at most 30 %) in running and both mode; bricks
+  if (SP !== 'cycling' && c._load) {
+    const ra = doneTrain.filter(_isRun), rc = c._load.run.ctl;
+    const maxDays = SP === 'running' ? (rc < 15 ? 3 : rc < 30 ? 4 : rc < 45 ? 5 : 6) : (rc < 20 ? 2 : rc < 40 ? 3 : 4);
+    const ahead = c._proj && c._loadMon ? Math.max(0, Math.round(_span(c._loadMon, mon) / 7)) : 0;
+    const capMin = Math.max(90, Math.round(c._load.run.avgWeekMin * Math.pow(1.10, 1 + ahead)));
+    notes.push(..._runWeekGuard(c, fin, firstPlan, { min: ra.reduce((x, a) => x + (a.mt || 0) / 60, 0), days: new Set(ra.map(a => a.date)).size }, maxDays, capMin));
+    if (SP === 'both' && wp && MULTI_EV.includes(wp.ev.sport) && ['build', 'peak'].includes(wp.key) && ['build', 'peak'].includes(type)) {
+      const bi = fin.findIndex((s, i) => i >= firstPlan && s && s.base === 'LONG');
+      if (bi >= 0) { fin[bi] = _brick(c, fin[bi], wp.ev); why.push(`Brick for ${wp.ev.name}: the long ride ends with a ${fin[bi].brick.run} min easy run.`); }
+    }
+  }
   fin.forEach((s, i) => { if (s && i >= firstPlan) fin[i] = { ...s, workouts: _matches(c, s, cap[i]) }; });
   // Weather (B16): the forecast for each remaining day, the indoor version and a note where the ride is unfit
   const WXI = [];
@@ -5164,6 +5194,13 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const plannedTss = plan.reduce((x, p) => x + (p.sess ? p.sess.tss : 0), 0);
   if ((hoursCut || crunchOn) && doneTrainTss + plannedTss + commuteWk < target) {     // the ring stays reachable within your hours (or the time-crunched week)
     target = doneTrainTss + plannedTss + commuteWk; trainTarget = Math.max(0, target - commuteWk);
+  }
+  if (SP === 'running') {                     // B85: the planner's shared notes in running words
+    const rw = t => typeof t === 'string' ? _runWords(t) : t;
+    for (let i = 0; i < why.length; i++) why[i] = rw(why[i]);
+    for (let i = 0; i < notes.length; i++) notes[i] = rw(notes[i]);
+    for (let i = 0; i < changes.length; i++) changes[i] = rw(changes[i]);
+    for (const k of Object.keys(adj)) adj[k] = rw(adj[k]);
   }
   const short = _shortCopy({ c, days, todayIdx, firstPlan, fin, ill, cap, role, ER, adj, rx, condIdx, R, lvl, src, fT, tagTxt, softened, CR, plan, dayName, offTxt });
   const feedback = {
@@ -5415,6 +5452,8 @@ const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
 const _isRun = a => RUN_TYPES.includes(a.sport_type);
 const RUN_KM = { '5k': 5, '10k': 10, hm: 21.0975, m: 42.195 };
 const _riegel60 = (km, s) => 3600 / (km * Math.pow(3600 / s, 1 / 1.06));        // s/km you could hold for 60 min
+const _clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`; };
 const _paceTxt = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const RUN_PACE_SRC = { override: 'set manually', 'best-efforts': 'from your best efforts', 'hr-estimate': 'estimated from heart rate' };
 const RUN_LTHR_SRC = { runs: 'from your hardest runs', 'from-bike': 'bike threshold HR + 5' };
@@ -5432,7 +5471,7 @@ function _runThr(c, today, P) {
     if (rb.length) {
       const b = rb[0];
       [pace, method, confidence] = [Math.round(b.p), 'best-efforts', b.date >= _addDays(today, -60) ? 'high' : 'medium'];
-      source = { date: b.date, dist: b.dist, seconds: b.seconds, time: _fmtH(b.seconds) };
+      source = { date: b.date, dist: b.dist, seconds: b.seconds, time: _clock(b.seconds) };
     } else {
       const est = runs.filter(a => a.hr && a.dist >= 3 && a.mt >= 900 && a.sport_type !== 'TrailRun').map(a => {
         const f = (a.hr - rest) / Math.max(1, lthr - rest);
@@ -5648,12 +5687,25 @@ function _runWeekGuard(c, fin, firstPlan, done, maxDays, capMin) {
   const cap = capMin;
   const total = () => doneRunMin + idx().reduce((x, i) => x + fin[i].dur, 0);
   let cut = false;
-  for (const base of ['ENDR', 'RECR', 'LONGR', 'OPENR']) {
+  for (const base of ['ENDR', 'RECR', 'KEY', 'LONGR', 'OPENR']) {
+    if (base === 'KEY') {                    // then the key runs in their short version (same pace, fewer reps)
+      for (const i of idx().filter(j => fin[j].key && !fin[j].short)) {
+        if (total() <= cap) break;
+        const sh = _sess(c, fin[i].base, 1, 1, true);
+        if (sh.dur < fin[i].dur) { fin[i] = { ...sh, workouts: fin[i].workouts }; cut = true; }
+      }
+      continue;
+    }
     for (const i of idx().filter(j => fin[j].base === base).sort((a, b) => fin[b].dur - fin[a].dur)) {
       const over = total() - cap; if (over <= 0) break;
       const min = base === 'LONGR' ? 45 : base === 'RECR' ? 20 : 25, d = Math.max(min, Math.floor((fin[i].dur - over) / 5) * 5);
       if (d < fin[i].dur) { fin[i] = { ...fin[i], dur: d, tss: tss({ ...fin[i], dur: d }) }; cut = true; }
     }
+  }
+  // still over at the shortest lengths: the shortest easy runs become rest days
+  for (const i of idx().filter(j => ['ENDR', 'RECR'].includes(fin[j].base)).sort((a, b) => fin[a].dur - fin[b].dur)) {
+    if (total() <= cap) break;
+    fin[i] = { ..._sess(c, 'REST'), runDrop: true }; cut = true;
   }
   if (cut) notes.push(`Run volume held at about ${_durTxt(cap)} this week: at most 10 % more than your recent weeks, so bones and tendons keep up.`);
   const li = idx().find(i => fin[i].base === 'LONGR');
@@ -5667,6 +5719,11 @@ function _runWeekGuard(c, fin, firstPlan, done, maxDays, capMin) {
   }
   return notes;
 }
+// running mode: the planner's shared notes speak of runs, not rides
+const _RUN_WORDS = [[/\bLong endurance ride\b/g, 'Long run'], [/\blong endurance ride\b/g, 'long run'], [/\bLong ride\b/g, 'Long run'], [/\blong ride\b/g, 'long run'],
+  [/\bEasy spin\b/g, 'Easy jog'], [/\beasy spin\b/g, 'easy jog'], [/\bspin\b/g, 'jog'], [/\briding\b/g, 'running'], [/\bRide\b/g, 'Run'], [/\bride\b/g, 'run'],
+  [/\brides\b/g, 'runs'], [/\bridden\b/g, 'run']];
+const _runWords = t => _RUN_WORDS.reduce((s, [re, to]) => s.replace(re, to), t);
 // Bricks (both mode): in build and peak weeks before a triathlon or duathlon, the long ride ends with a short easy run.
 function _brick(c, s, ev) {
   const RT = c._rt, min = ev.sport === 'duathlon' ? 10 : ev.hours >= 4 ? 20 : 15;
@@ -5917,7 +5974,7 @@ function _model(c, todayIso) {
   const d6 = bt6 ? { low: b6[0] / bt6, mid: b6[1] / bt6, high: b6[2] / bt6, unstructured: b6[2] ? hiMixed / b6[2] : 0 }
                  : { low: null, mid: null, high: null, unstructured: 0 };
   c._prog = _progression(c, S, acts, S.today);   // B76: level per family, from history only
-  c._load = _sportLoad(c, S, acts);              // B85: fitness / fatigue per sport
+  c._load = _sportLoad(c, S, acts); c._loadMon = mon;   // B85: fitness / fatigue per sport
   c._lvlRun = _runProg(c, acts, S.today, c._load.run.ctl);
   c._durab = _durability(c, S.today);            // B78: before the plan (it orders the gravel sessions)
   c._rhythm = _rhythm(c, S, acts, mon);         // B81: once per model; the season's projected weeks use the same rhythm
