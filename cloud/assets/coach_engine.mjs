@@ -1272,6 +1272,7 @@ const _progDefault = ctl => ctl < 25 ? 1 : ctl < 40 ? 2 : ctl < 55 ? 3 : ctl < 7
 // Rides without a compliance score or a rating count half a step. The first session of a family sets the starting
 // level: the median of its rides mapped to the nearest ladder step (by work minutes), at most the CTL default + 2. Weeks without the
 // family cost −0.25 (recovery weeks, easy weeks and weeks with illness or a break hold); after 3+ days of illness −1.
+// An amber day keeps the step: the readiness rule cuts its main set by a third instead.
 function _progression(c, S, acts, today) {
   if (c._progPin) {                                       // tests only: fixed levels (true = the pre-B76 steps)
     const pin = { ...PROG_DEFAULT, ...(c._progPin === true ? {} : c._progPin) };
@@ -1348,7 +1349,7 @@ const _progOut = P => P ? Object.fromEntries(PROG_FAMS.map(f => [f === 'LONG' ? 
   level: P[f].level, levelText: `${PROG_NAME[f]} level ${_progLvTxt(P[f].level)}`, trend: P[f].trend, source: P[f].source,
   sessions: P[f].sessions, next: P[f].next }])) : undefined;
 
-function _sess(c, code, fEnd = 1, fLong = 1, short = false, lvOff = 0) {
+function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
   const f = c.ftp, m = c.max_hr;
   const pw = (lo, hi) => `${Math.round(f * lo)}–${Math.round(f * hi)} W`;
   const hr = (lo, hi) => `${Math.round(m * lo)}–${Math.round(m * hi)} bpm`;
@@ -1356,9 +1357,9 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, lvOff = 0) {
   const base = mm ? mm[1] : code, n = mm ? +mm[2] : 0;
   // Key sessions (B76): the ladder step at this week's level per family (c._lvl, set by _coachPlan; without it the
   // pre-B76 steps). `short` takes the step below with a shorter warm-up and cool-down (same intensity, less work);
-  // lvOff lowers the level for one day (amber readiness). kf nudges the targets after "how did it feel" ratings.
+  // An amber day keeps the step (readiness cuts its main set instead). kf nudges the targets after "how did it feel" ratings.
   const kf = (c._kf && c._kf[base]) || 1;
-  const lvOf = fam => Math.max(1, (c._lvl && c._lvl[fam] != null ? c._lvl[fam] : PROG_DEFAULT[fam]) + lvOff);
+  const lvOf = fam => Math.max(1, (c._lvl && c._lvl[fam] != null ? c._lvl[fam] : PROG_DEFAULT[fam]));
   const KW = { VO2: [15, 10], THR: [15, 10], SST: [15, 7], AN: [15, 10] };
   const ks = fam => {
     const i = Math.max(0, _progIdx(fam, lvOf(fam)) - (short ? 1 : 0));
@@ -1451,7 +1452,6 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, lvOff = 0) {
   const s = { ...lib[base], code, base, key: _KEYC.includes(base) };
   if (s.key && short && !s.test) { s.short = true; s.name = s.name + ' (short)'; }
   if (s.key && !s.test) { s.level = KS[base].lv; s.levelText = `${PROG_NAME[base]} level ${_progLvTxt(s.level)}`; }
-  if (lvOff) s.lvOff = lvOff;
   if (base === 'END') s.dur = Math.min(120, Math.max(45, Math.round(s.dur * fEnd / 15) * 15));
   if (base === 'LONG') {
     s.dur = Math.max(90, Math.round(s.dur * fLong / 30) * 30);
@@ -1476,7 +1476,7 @@ function _fit(c, s, cap, fEnd, fLong) {
   if (cap == null || !s || !s.dur || s.dur <= cap) return s;
   const tss = (dur, ifv) => Math.round(dur / 60 * ifv * ifv * 100);
   if (s.key) {
-    const sh = _sess(c, s.base, fEnd, fLong, true, s.lvOff || 0);
+    const sh = _sess(c, s.base, fEnd, fLong, true);
     if (sh.dur <= cap) return { ...sh, capNote: `Short version to fit your ${cap} min: same intensity, fewer reps.` };
     if (cap >= 30) {
       const e = _sess(c, 'END'), dur = Math.floor(cap / 5) * 5;
@@ -2756,10 +2756,9 @@ function _coachPlan(c, S, acts, weeks, d6) {
   }
 
   // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
-  const lvOff = i => i === todayIdx && lvl === 'a' && !ill[i] ? -1 : 0;     // B76: one level lower on an amber day
   const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
-    : locked[i] ? _fit(c, _sess(c, slots[i], 1, 1, isShort(i), lvOff(i)), cap[i], 1, 1)
-    : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i), lvOff(i)), cap[i], fEnd, fLong);
+    : locked[i] ? _fit(c, _sess(c, slots[i], 1, 1, isShort(i)), cap[i], 1, 1)
+    : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong);
   const wxOn = !!c.weather && c.weather.v === 1 && c.weather.local_date >= _addDays(today, -1);
   const wxNoted = new Set(), wxNoSwap = new Set(), wxMoved = {};
   const wxOutdoor = (i, s) => !!s && !locked[i] && !ill[i] && slots[i] !== 'RACE' && (s.base === 'END' || s.base === 'LONG') && s.dur >= WX.minRide;

@@ -239,7 +239,7 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 - Each full week without the family: −0.25. Recovery weeks (weekly load below 60% of 7 × CTL), weeks you marked easy and weeks with 3 or more ill or blocked days hold. After 3 or more days ill: −1 for every family.
 - Trend: the change over the last 28 days (up or down by 0.5 or more).
 
-**The plan.** Each key slot takes the workout at your level; on a fresh week (TSB +5 or more) half a level higher, on a day with reduced (amber) readiness one level lower. Which families the week uses is unchanged, except that a short road or MTB race (up to 1 h 30) puts the anaerobic session in place of threshold in its peak weeks. **(chosen.)**
+**The plan.** Each key slot takes the workout at your level; on a fresh week (TSB +5 or more) half a level higher. A day with reduced (amber) readiness keeps the workout and cuts its main set by a third (see Readiness). Which families the week uses is unchanged, except that a short road or MTB race (up to 1 h 30) puts the anaerobic session in place of threshold in its peak weeks. **(chosen.)**
 
 **Limits.** The mapping from past rides uses time in zones, not the exact intervals, so the starting level is an estimate; it settles after a few planned sessions are scored and rated.
 
