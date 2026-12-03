@@ -2048,6 +2048,7 @@
           <div id="coach-sub" class="cpop-l"></div>
         </details>
         <div class="cpop-l text-muted">Change threshold HR, coaching mode and races in the iPhone app.</div>
+        <div class="cpop-l appearance-toggle" role="group" aria-label="Language"><button class="appearance-btn" data-lang="en" onclick="setLang('en')">English</button><button class="appearance-btn" data-lang="de" onclick="setLang('de')">Deutsch</button></div>
       </div>
     </span>
   </div>
@@ -2102,6 +2103,229 @@
 
 <script>/*__COACH_ENGINE__*/</script>
 <script>
+// ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
+const I18N_DE = {
+ "Coach": "Coach",
+ "Plan": "Plan",
+ "Activities": "Aktivitäten",
+ "Power": "Leistung",
+ "Health": "Gesundheit",
+ "Map": "Karte",
+ "Gear": "Material",
+ "How it works": "So funktioniert es",
+ "Appearance": "Darstellung",
+ "System": "System",
+ "Light": "Hell",
+ "Dark": "Dunkel",
+ "Sync new": "Neue laden",
+ "Full sync": "Vollständiger Sync",
+ "Connect": "Verbinden",
+ "Authorize once to pull all your activities into a local database.": "Autorisiere einmal, um alle deine Aktivitäten in eine lokale Datenbank zu laden.",
+ "No activities yet": "Noch keine Aktivitäten",
+ "Run a full sync to import all your activities.": "Starte einen vollständigen Sync, um alle Aktivitäten zu importieren.",
+ "Full sync now": "Jetzt vollständig synchronisieren",
+ "Sport": "Sportart",
+ "All sports": "Alle Sportarten",
+ "🚴 All rides": "🚴 Alle Fahrten",
+ "Year": "Jahr",
+ "All years": "Alle Jahre",
+ "Rolling time window": "Gleitendes Zeitfenster",
+ "All": "Alle",
+ "This month": "Dieser Monat",
+ "Weekly": "Wöchentlich",
+ "Monthly": "Monatlich",
+ "Yearly": "Jährlich",
+ "Distance": "Distanz",
+ "km total": "km gesamt",
+ "Moving time": "Bewegungszeit",
+ "hours": "Stunden",
+ "Elevation": "Höhenmeter",
+ "metres climbed": "Höhenmeter bergauf",
+ "Kudos": "Kudos",
+ "total received": "insgesamt erhalten",
+ "Moving time (hours)": "Bewegungszeit (Stunden)",
+ "Sport breakdown": "Aufteilung nach Sportart",
+ "Distance (km)": "Distanz (km)",
+ "Elevation gain": "Höhengewinn",
+ "Activity count": "Anzahl Aktivitäten",
+ "Heart rate": "Herzfrequenz",
+ "Combined": "Gesamt",
+ "By sport": "Nach Sportart",
+ "Recompute": "Neu berechnen",
+ "Fetch power streams": "Leistungsdaten laden",
+ "Mean maximal power curve — best W per duration, by year": "Leistungskurve (Mean Maximal Power) – beste Watt pro Dauer, nach Jahr",
+ "Recompute efforts from cached streams (no API calls)": "Bestwerte aus gespeicherten Daten neu berechnen (keine API-Aufrufe)",
+ "Fetches per-second watts for each power activity (~1 API call each).": "Lädt Watt pro Sekunde für jede Aktivität mit Leistung (ca. 1 API-Aufruf je Aktivität).",
+ "Best 1 / 3 / 5 min power by year": "Beste 1-/3-/5-min-Leistung nach Jahr",
+ "Efficiency factor (NP / avg HR)": "Effizienzfaktor (NP / mittlere HF)",
+ "Zones:": "Zonen:",
+ "Total": "Gesamt",
+ "3-year comparison": "3-Jahres-Vergleich",
+ "Time in power zones": "Zeit in Leistungszonen",
+ "Time in heart-rate zones": "Zeit in Herzfrequenzzonen",
+ "Avg heart rate over time": "Mittlere Herzfrequenz im Zeitverlauf",
+ "Avg power over time": "Mittlere Leistung im Zeitverlauf",
+ "Search name…": "Name suchen …",
+ "Showing": "Zeige",
+ "of": "von",
+ "Date": "Datum",
+ "Name": "Name",
+ "Dist": "Dist.",
+ "Time": "Zeit",
+ "Pace / Speed": "Pace / Tempo",
+ "Elev": "Hm",
+ "Avg HR": "Mittl. HF",
+ "Avg W": "Mittl. W",
+ "TSS": "TSS",
+ "Mark": "Markieren",
+ "Performance Management": "Leistungsmanagement",
+ "FTP (W)": "FTP (W)",
+ "auto": "automatisch",
+ "Fitness (CTL)": "Fitness (CTL)",
+ "42-day load": "42-Tage-Belastung",
+ "Fatigue (ATL)": "Ermüdung (ATL)",
+ "7-day load": "7-Tage-Belastung",
+ "Form (TSB)": "Form (TSB)",
+ "today": "heute",
+ "Weekly TSS": "TSS pro Woche",
+ "last 7 days": "letzte 7 Tage",
+ "Ramp rate": "Anstiegsrate",
+ "CTL / week": "CTL / Woche",
+ "Peak CTL": "Höchste CTL",
+ "all-time": "gesamt",
+ "Avg TSS/day": "Mittlere TSS/Tag",
+ "in range": "im Zeitraum",
+ "Recommendations": "Empfehlungen",
+ "CTL · ATL · TSB — daily": "CTL · ATL · TSB – täglich",
+ "CTL=42d fitness · ATL=7d fatigue · TSB=CTL−ATL": "CTL = 42-Tage-Fitness · ATL = 7-Tage-Ermüdung · TSB = CTL − ATL",
+ "Daily Training Stress Score (TSS)": "Tägliche Trainingsbelastung (TSS)",
+ "Apple Health": "Apple Health",
+ "HRV (today)": "HRV (heute)",
+ "ms SDNN": "ms SDNN",
+ "Resting HR": "Ruhepuls",
+ "bpm today": "bpm heute",
+ "Sleep": "Schlaf",
+ "hours last night": "Stunden letzte Nacht",
+ "Readiness": "Bereitschaft",
+ "HRV + sleep score": "HRV- und Schlafwert",
+ "HRV — Heart Rate Variability (ms SDNN)": "HRV – Herzfrequenzvariabilität (ms SDNN)",
+ "Resting Heart Rate (bpm)": "Ruhepuls (bpm)",
+ "Readiness Score (0–100)": "Bereitschaftswert (0–100)",
+ "HRV vs 30d baseline (60%) + sleep (40%)": "HRV gegen 30-Tage-Basis (60 %) + Schlaf (40 %)",
+ "Sleep duration": "Schlafdauer",
+ "VO2max: cycling estimate merged with Apple Watch": "VO2max: Rad-Schätzung zusammengeführt mit Apple Watch",
+ "Metric Correlations": "Zusammenhänge der Kennzahlen",
+ "Connect Apple Health": "Apple Health verbinden",
+ "No health data yet. Set up the iOS Shortcut below to automatically sync HRV, resting heart rate, and sleep every morning.": "Noch keine Gesundheitsdaten. Richte unten den iOS-Kurzbefehl ein, um HRV, Ruhepuls und Schlaf jeden Morgen automatisch zu synchronisieren.",
+ "iOS Shortcut setup instructions": "Anleitung für den iOS-Kurzbefehl",
+ "Activity map": "Aktivitätskarte",
+ "Basemap style": "Kartenstil",
+ "Equipment": "Ausrüstung",
+ "Active": "Aktiv",
+ "Retired": "Ausgemustert",
+ "Sync gear": "Material synchronisieren",
+ "Bikes": "Räder",
+ "Shoes": "Schuhe",
+ "Cumulative distance over time": "Summierte Distanz im Zeitverlauf",
+ "Monthly distance per gear": "Monatliche Distanz pro Material",
+ "How the numbers are made": "Wie die Zahlen entstehen",
+ "Sleep detail": "Schlafdetails",
+ "Power curve options": "Optionen der Leistungskurve",
+ "Window": "Zeitfenster",
+ "From": "Von",
+ "to": "bis",
+ "Compare": "Vergleichen",
+ "All time": "Gesamte Zeit",
+ "Previous period": "Vorheriger Zeitraum",
+ "A year earlier": "Ein Jahr früher",
+ "Last year": "Letztes Jahr",
+ "None": "Keine",
+ "Unit": "Einheit",
+ "Model curve": "Modellkurve",
+ "Power curve": "Leistungskurve",
+ "What am I looking at?": "Was sehe ich hier?",
+ "Rating table": "Bewertungstabelle",
+ "Men": "Männer",
+ "Women": "Frauen",
+ "How is this rated?": "Wie wird das bewertet?",
+ "Durability": "Ermüdungsresistenz",
+ "Why it matters": "Warum das wichtig ist",
+ "New bests": "Neue Bestwerte",
+ "New all-time bests in the last 90 days.": "Neue Bestwerte aller Zeiten in den letzten 90 Tagen.",
+ "Month by month": "Monat für Monat",
+ "Best 1, 5, 20 and 60 min of each month.": "Beste 1, 5, 20 und 60 min jedes Monats.",
+ "Loading the plan…": "Plan wird geladen …",
+ "Export my data": "Meine Daten exportieren",
+ "Connect Polar": "Polar verbinden",
+ "Your coach": "Dein Coach",
+ "Clear": "Löschen",
+ "Done": "Fertig",
+ "Message your coach": "Nachricht an deinen Coach",
+ "Send": "Senden",
+ "Settings in use": "Verwendete Einstellungen",
+ "Training": "Training",
+ "Data": "Daten",
+ "Change threshold HR, coaching mode and races in the iPhone app.": "Ändere Schwellen-HF, Coaching-Modus und Rennen in der iPhone-App.",
+ "Today at a glance": "Heute auf einen Blick",
+ "Today": "Heute",
+ "This week": "Diese Woche",
+ "Days of this week": "Tage dieser Woche",
+ "Season and races": "Saison und Rennen",
+ "Weekly load and fitness": "Wochenbelastung und Fitness",
+ "last 6 weeks and this week": "letzte 6 Wochen und diese Woche",
+ "Weekly load and fitness chart: last 6 weeks and the current week": "Diagramm Wochenbelastung und Fitness: letzte 6 Wochen und aktuelle Woche",
+ "Details": "Details",
+ "This week: why this plan": "Diese Woche: warum dieser Plan",
+ "FTP": "FTP",
+ "Past weeks": "Vergangene Wochen",
+ "Activity assessment": "Einschätzung der Aktivität",
+ "Show commutes": "Arbeitswege zeigen",
+ "Your message and a short training summary are sent to Anthropic to write the reply. No GPS, no names.": "Deine Nachricht und eine kurze Trainingszusammenfassung gehen an Anthropic, um die Antwort zu schreiben. Kein GPS, keine Namen.",
+ "Applied": "Übernommen",
+ "Apply": "Übernehmen",
+ "Not now": "Jetzt nicht",
+ "Proposal: ": "Vorschlag: ",
+ "Apply: ": "Übernehmen: ",
+ "Not now: ": "Jetzt nicht: ",
+ "You: ": "Du: ",
+ "Coach: ": "Coach: ",
+ "Yes": "Ja",
+ "No": "Nein",
+ "Coach is writing…": "Coach schreibt …",
+ "Tell your coach how you feel, what is coming up, or ask about the plan.": "Sag deinem Coach, wie du dich fühlst, was ansteht, oder frag nach dem Plan.",
+ "Coach chat is switched off right now.": "Der Coach-Chat ist gerade ausgeschaltet.",
+ "That is all the coach can answer for today.": "Mehr kann der Coach heute nicht beantworten.",
+ "The coach can't answer right now.": "Der Coach kann gerade nicht antworten.",
+ "You seem to be offline.": "Du scheinst offline zu sein.",
+ "Could not apply that. ": "Das konnte nicht übernommen werden. ",
+ "Your message is saved as a note for your coach.": "Deine Nachricht wird als Notiz für deinen Coach gespeichert.",
+ "Choose 1 to 60 days.": "Wähle 1 bis 60 Tage.",
+ "Modelled FTP": "Modellierte FTP",
+ "Critical power": "Kritische Leistung",
+ "W′": "W′",
+ "FTP per kg": "FTP pro kg",
+ "Rider type": "Fahrertyp",
+ "Language": "Sprache"
+};
+const LANG = (function () {
+  try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
+  return /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+})();
+function t(s) { return LANG === 'de' && Object.prototype.hasOwnProperty.call(I18N_DE, s) ? I18N_DE[s] : s; }
+function setLang(l) { try { localStorage.setItem('hcLang', l); } catch (e) {} location.reload(); }
+// Static markup: exact-match text nodes and aria-label / placeholder / title / alt attributes (once, at load).
+function applyI18n(root) {
+  if (LANG !== 'de') return;
+  document.documentElement.lang = 'de';
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n =>
+    /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName) || !n.data.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n => { const k = n.data.replace(/\s+/g, ' ').trim(), v = t(k); if (v !== k) n.data = n.data.replace(k, v); });
+  root.querySelectorAll('[aria-label],[placeholder],[title],[alt]').forEach(el => ['aria-label', 'placeholder', 'title', 'alt'].forEach(a => {
+    const k = el.getAttribute(a); if (k && t(k) !== k) el.setAttribute(a, t(k)); }));
+}
+document.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('active', b.dataset.lang === LANG); b.setAttribute('aria-pressed', b.dataset.lang === LANG); });
+applyI18n(document.body);
 // ── Constants ─────────────────────────────────────────────────────────────────
 const SPORT_ICONS = {
   Run:'🏃', Ride:'🚴', VirtualRide:'🖥️', Swim:'🏊', Walk:'🚶',
@@ -2184,7 +2408,7 @@ function savedAppearance() {
 function applyAppearance(pref) {
   const dark = pref === 'dark' || (pref === 'system' && !!(_darkQuery && _darkQuery.matches));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelectorAll('.appearance-btn').forEach(b => b.classList.toggle('active', b.dataset.appearance === pref));
+  document.querySelectorAll('.appearance-btn[data-appearance]').forEach(b => b.classList.toggle('active', b.dataset.appearance === pref));
   document.querySelectorAll('.js-plotly-plot').forEach(el => {
     Plotly.relayout(el, plotThemeRelayout()).catch(() => {});
   });
@@ -4382,7 +4606,7 @@ function renderPower() {
   body.hidden = false;
 
   // header cards
-  const kpi = (k, v, unit, s) => `<div class="pw-kpi"><div class="k">${pwEsc(pwT(k))}</div><div class="v">${v == null ? '—' : v}${v != null && unit ? `<small>${unit}</small>` : ''}</div><div class="s">${s || ''}</div></div>`;
+  const kpi = (k, v, unit, s) => `<div class="pw-kpi"><div class="k">${pwEsc(t(pwT(k)))}</div><div class="v">${v == null ? '—' : v}${v != null && unit ? `<small>${unit}</small>` : ''}</div><div class="s">${s || ''}</div></div>`;
   const F = R.ftp, ph = R.profile && R.profile.phenotype;
   document.getElementById('pw-cards').innerHTML = [
     kpi('Modelled FTP', M && M.ftp, 'W', F && F.current ? `plan ${F.current} W · ${F.diffPct > 0 ? '+' : F.diffPct < 0 ? '−' : '±'}${Math.abs(F.diffPct)}%` : ''),
@@ -4803,7 +5027,7 @@ function planHandle(t, ev) {
 function planBlockSubmit(form) {
   const v = Object.fromEntries(new FormData(form)), days = Math.round((Date.parse(v.to) - Date.parse(v.from)) / 864e5) + 1;
   const st = form.querySelector('[role=status]');
-  if (!(days >= 1 && days <= 60)) { st.textContent = 'Choose 1 to 60 days.'; return; }
+  if (!(days >= 1 && days <= 60)) { st.textContent = t('Choose 1 to 60 days.'); return; }
   const id = _planBlockForm.id || 'block-' + webRand();
   _planBlockForm = null; _planSaved = true;
   webFbRecord({ id, type: 'block', date: v.to, from: v.from, to: v.to, reason: PLAN_REASONS.some(r => r[0] === v.reason) ? v.reason : 'other' });
@@ -4815,7 +5039,7 @@ async function loadPlan() {
 
 // ── Coach chat on the web (B75): bar in Coach and Plan, conversation panel, proposals ──
 let _cc = { msgs: [], followup: null, sending: false, loaded: false, ctx: { tab: 'coach' }, offerNote: false };
-const CC_ERR = { chat_off: 'Coach chat is switched off right now.', limit: 'That is all the coach can answer for today.', unavailable: "The coach can't answer right now.", offline: 'You seem to be offline.' };
+const CC_ERR = { get chat_off() { return t('Coach chat is switched off right now.'); }, get limit() { return t('That is all the coach can answer for today.'); }, get unavailable() { return t("The coach can't answer right now."); }, get offline() { return t('You seem to be offline.'); } };
 async function coachChatApi(method, path, body, query) {
   let r, j;
   try {
@@ -4834,8 +5058,8 @@ function webRenderBars() {
     if (mode === 'off') { el.innerHTML = ''; return; }
     if (mode === 'locked') { if (!el.querySelector('.cc-lock')) el.innerHTML = webUnlockHtml(); return; }
     if (el.querySelector('form.cc-form')) return;   // keep what is being typed
-    el.innerHTML = `<form class="cc-form" data-cc="bar" data-tab="${tab}" role="search" aria-label="Message your coach"><label class="sr" for="cc-in-${tab}">Message your coach</label>
-      <input id="cc-in-${tab}" type="text" maxlength="1000" placeholder="Message your coach" autocomplete="off"><button class="cc-send" type="submit" aria-label="Send">↑</button></form>`;
+    el.innerHTML = `<form class="cc-form" data-cc="bar" data-tab="${tab}" role="search" aria-label="${t('Message your coach')}"><label class="sr" for="cc-in-${tab}">${t('Message your coach')}</label>
+      <input id="cc-in-${tab}" type="text" maxlength="1000" placeholder="${t('Message your coach')}" autocomplete="off"><button class="cc-send" type="submit" aria-label="${t('Send')}">↑</button></form>`;
   });
 }
 function coachChatOpen(ctx, prefill, send) {
@@ -4853,23 +5077,23 @@ function coachChatRender() {
   const T = document.getElementById('cc-thread'); if (!T) return;
   const card = (p, m) => {
     const ap = m.applied.includes(p.id), ds = m.dismissed.includes(p.id), key = m.id + p.id;
-    return `<div class="cc-card" role="group" aria-label="Proposal: ${escHtml(p.label)}"><b>${escHtml(p.label)}</b>${p.detail ? `<p>${escHtml(p.detail)}</p>` : ''}` +
-      (ap ? `<div class="acts">${_cb('g', 'Applied')}</div>${m.engineNote ? `<p>${escHtml(m.engineNote)}</p>` : ''}`
-       : ds ? '<p>Not now</p>'
-       : `<div class="acts"><button type="button" class="pl-btn primary" data-cc="apply" data-msg="${escHtml(m.id)}" data-p="${escHtml(p.id)}" aria-label="Apply: ${escHtml(p.label)}"${_cc.busy === key ? ' disabled' : ''}>Apply</button>
-          <button type="button" class="pl-btn" data-cc="dismiss" data-msg="${escHtml(m.id)}" data-p="${escHtml(p.id)}" aria-label="Not now: ${escHtml(p.label)}">Not now</button></div>`) + '</div>';
+    return `<div class="cc-card" role="group" aria-label="${t('Proposal: ')}${escHtml(p.label)}"><b>${escHtml(p.label)}</b>${p.detail ? `<p>${escHtml(p.detail)}</p>` : ''}` +
+      (ap ? `<div class="acts">${_cb('g', t('Applied'))}</div>${m.engineNote ? `<p>${escHtml(m.engineNote)}</p>` : ''}`
+       : ds ? `<p>${t('Not now')}</p>`
+       : `<div class="acts"><button type="button" class="pl-btn primary" data-cc="apply" data-msg="${escHtml(m.id)}" data-p="${escHtml(p.id)}" aria-label="${t('Apply: ')}${escHtml(p.label)}"${_cc.busy === key ? ' disabled' : ''}>${t('Apply')}</button>
+          <button type="button" class="pl-btn" data-cc="dismiss" data-msg="${escHtml(m.id)}" data-p="${escHtml(p.id)}" aria-label="${t('Not now: ')}${escHtml(p.label)}">${t('Not now')}</button></div>`) + '</div>';
   };
   let h = '';
-  if (!_cc.msgs.length && !_cc.sending) h += '<div class="cc-note">Tell your coach how you feel, what is coming up, or ask about the plan.</div>';
+  if (!_cc.msgs.length && !_cc.sending) h += `<div class="cc-note">${t('Tell your coach how you feel, what is coming up, or ask about the plan.')}</div>`;
   _cc.msgs.forEach(m => {
-    if (m.role === 'me') h += `<div class="cc-me"><span class="sr">You: </span>${escHtml(m.text)}</div>`;
+    if (m.role === 'me') h += `<div class="cc-me"><span class="sr">${t('You: ')}</span>${escHtml(m.text)}</div>`;
     else if (m.role === 'note') h += `<div class="cc-note">${escHtml(m.text)}</div>`;
-    else h += `<div class="cc-coach"><div class="cc-t"><span class="sr">Coach: </span>${escHtml(m.text)}</div>${(m.proposals || []).map(p => card(p, m)).join('')}</div>`;
+    else h += `<div class="cc-coach"><div class="cc-t"><span class="sr">${t('Coach: ')}</span>${escHtml(m.text)}</div>${(m.proposals || []).map(p => card(p, m)).join('')}</div>`;
   });
   const q = _cc.followup;
   if (q) h += `<div class="cc-coach"><div class="cc-t">${escHtml(q)}</div>${/^\s*(should|do|does|did|is|are|can|could|want|would|will|shall|have|has)\b/i.test(q) && /\?\s*$/.test(q)
-      ? '<div class="acts" style="display:flex;gap:6px"><button type="button" class="pl-chip" data-cc="chip" data-text="Yes">Yes</button><button type="button" class="pl-chip" data-cc="chip" data-text="No">No</button></div>' : ''}</div>`;
-  if (_cc.sending) h += '<div class="cc-note" role="status">Coach is writing…</div>';
+      ? `<div class="acts" style="display:flex;gap:6px"><button type="button" class="pl-chip" data-cc="chip" data-text="Yes">${t('Yes')}</button><button type="button" class="pl-chip" data-cc="chip" data-text="No">${t('No')}</button></div>` : ''}</div>`;
+  if (_cc.sending) h += `<div class="cc-note" role="status">${t('Coach is writing…')}</div>`;
   T.innerHTML = h; T.scrollTop = T.scrollHeight;
 }
 async function coachChatSend(raw) {
@@ -4882,7 +5106,7 @@ async function coachChatSend(raw) {
     _cc.followup = (j.followup || '').trim() || null;
   } catch (e) {
     await webFbRecord({ id: 'note-' + webRand(), type: 'note', date: _cc.ctx.date || webToday(), text: text.slice(0, 280) });
-    _cc.msgs.push({ id: 'note-' + webRand(), role: 'note', text: `${CC_ERR[e.code] || CC_ERR.unavailable} Your message is saved as a note for your coach.` });
+    _cc.msgs.push({ id: 'note-' + webRand(), role: 'note', text: `${CC_ERR[e.code] || CC_ERR.unavailable} ${t('Your message is saved as a note for your coach.')}` });
   }
   _cc.sending = false; coachChatRender();
 }
@@ -4893,7 +5117,7 @@ async function coachChatApply(msgId, pid) {
     const j = await coachChatApi('POST', 'coach_chat/apply', { msg_id: msgId, proposal_ids: [pid] });
     m.applied.push(pid); m.engineNote = j.note || null; _cc.busy = null; coachChatRender(); webReloadCoach();
   } catch (e) {
-    _cc.busy = null; _cc.msgs.push({ id: 'note-' + webRand(), role: 'note', text: `Could not apply that. ${CC_ERR[e.code] || CC_ERR.unavailable}` }); coachChatRender();
+    _cc.busy = null; _cc.msgs.push({ id: 'note-' + webRand(), role: 'note', text: `${t('Could not apply that. ')}${CC_ERR[e.code] || CC_ERR.unavailable}` }); coachChatRender();
   }
 }
 async function coachChatClear() { try { await coachChatApi('DELETE', 'coach_chat'); } catch (e) {} _cc.msgs = []; _cc.followup = null; coachChatRender(); }

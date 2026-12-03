@@ -103,7 +103,7 @@ struct BriefWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Health Coach", systemImage: "figure.outdoor.cycle")
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text(text).font(.footnote)
+            Text(LocalizedStringKey(text)).font(.footnote)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
