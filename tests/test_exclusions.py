@@ -18,7 +18,7 @@ db = tmp / "strava.db"
 subprocess.run([sys.executable, str(ROOT / "scripts" / "synth_data.py"), str(db), "--end", "2026-11-20"], check=True, capture_output=True)
 conn = sqlite3.connect(db)
 conn.row_factory = sqlite3.Row
-X.set_rules(conn, [])                                   # no household rule: only the athlete's marks count here
+X.set_rules(conn, [])                                   # no automatic rule: only the athlete's marks count here
 
 # a foreign ride: a huge 20-min effort on the newest bike day
 new = conn.execute("""SELECT a.id, a.start_date_local FROM activities a JOIN power_efforts pe ON pe.activity_id = a.id
@@ -53,6 +53,7 @@ except ValueError:
 
 # a rule-hidden ride: include again writes an override that wins; a mark replaces it
 conn.execute("UPDATE activities SET sport_type = 'VirtualRide', average_watts = 120 WHERE id = ?", (fid,))
+conn.execute("UPDATE power_efforts SET watts = 120 WHERE activity_id = ?", (fid,))        # low peaks too (B84 rule)
 X.set_rules(conn, [{"sport": "VirtualRide", "max_avg_watts": 160}]); X.apply(conn)
 assert fid in hidden_ids(conn) and X.excluded_list(conn)[0]["reason"] == "rule"
 X.set_mark(conn, fid, None)
@@ -60,6 +61,26 @@ assert fid not in hidden_ids(conn)
 assert conn.execute("SELECT action FROM activity_exclusion_overrides WHERE activity_id = ?", (fid,)).fetchone()[0] == "include"
 X.set_mark(conn, fid, "not_mine")
 assert fid in hidden_ids(conn) and conn.execute("SELECT COUNT(*) FROM activity_exclusion_overrides").fetchone()[0] == 0
+
+# B84: old default migrated; strong peaks keep an indoor interval ride in (mirrors cloud/tests/exclusion_rules.test.mjs)
+conn.execute("DELETE FROM activity_exclusion_overrides")
+conn.execute("DELETE FROM activity_marks")
+conn.execute("UPDATE activities SET sport_type = 'Ride' WHERE id = ?", (fid,))
+iid = conn.execute("SELECT id FROM activities WHERE id != ? AND sport_type = 'Ride' ORDER BY id LIMIT 1", (fid,)).fetchone()[0]
+conn.execute("UPDATE activities SET sport_type = 'VirtualRide', average_watts = 150 WHERE id = ?", (iid,))
+conn.execute("INSERT OR REPLACE INTO power_efforts VALUES (?, 1200, 300)", (iid,))
+conn.execute("UPDATE activities SET sport_type = 'VirtualRide', average_watts = 140 WHERE id = ?", (fid,))
+conn.execute("INSERT OR REPLACE INTO power_efforts VALUES (?, 1200, 150)", (fid,))
+conn.execute("INSERT OR REPLACE INTO config(key, value) VALUES ('exclude_rules', ?)", ('[{"sport": "VirtualRide", "max_avg_watts": 160}]',))
+conn.commit()
+assert X.get_rules(conn) == X.DEFAULT_RULES and "max_best20_watts" in X.DEFAULT_RULES[0]   # migrated
+X.apply(conn)
+ex = {r[0] for r in conn.execute("SELECT activity_id FROM activity_excluded")}
+assert fid in ex and iid not in ex, (fid, iid, ex)      # low peaks excluded, interval session kept
+assert X.matches({"sport": "VirtualRide", "max_avg_watts": 160}, {"sport_type": "VirtualRide", "average_watts": 150, "best20": 300})
+assert not X.matches(X.DEFAULT_RULES[0], {"sport_type": "VirtualRide", "average_watts": 150, "best20": None, "np": 210})   # NP fallback
+assert X.matches(X.DEFAULT_RULES[0], {"sport_type": "VirtualRide", "average_watts": 150, "best20": None, "np": None})
+X.set_rules(conn, []); X.apply(conn)
 
 # suspect hint (same cases as the JS test)
 def row(i, d, sport, w, hr):

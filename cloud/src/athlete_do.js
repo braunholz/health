@@ -310,6 +310,10 @@ export class AthleteDO extends DurableObject {
 
   async rebuild({ now = new Date(), force = false } = {}) {
     const t0 = Date.now(), r0 = this.db.read, w0 = this.db.written;
+    try {          // B84: rules may have changed (or new peak data arrived): re-evaluate; duplicates depend on exclusions
+      const [, added, removed] = applyExclusions(this.db, now);
+      if (added || removed) dedupeRun(this.db, null, now);
+    } catch (e) { console.warn('exclusions not applied', String(e)); }
     const pages = await this.sitemapPages();
     const weather = (await this.weather(now)).data;       // cached ~3 h; null without a home location (B16)
     const ex = new Exporter(this.db, { now, tz: this.env.TIMEZONE || 'Europe/Berlin', pages, weather,

@@ -32,7 +32,7 @@ import (equal quality: keep the Strava row) > longer.
 Power / HR only count for a recording with >= 75 % of the group's longest
 moving time, so a 20-min watch fragment never hides the 80-min Edge ride.
 
-Excluded activities (exclusions.py, e.g. the wife's Zwift rides) are never paired:
+Excluded activities (exclusions.py, e.g. another person's Zwift rides) are never paired:
 run() first re-applies the exclusion rules, and _load() skips ids in
 activity_excluded (activity_filters.hidden_ids_sql(duplicates=False)). Members of
 one merge group (merge_activities.py) are never paired with each other.

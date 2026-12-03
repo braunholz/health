@@ -40,8 +40,12 @@ Cron "7 * * * *" ──> each athlete's DO: sync when due, rebuild when the data
 
 Hidden activities: one rule, `activity_filters.py`. Every reader uses the SQL view `hidden_activities` =
 `activity_duplicates` ∪ `activity_excluded`. Ported modules:
-- `exclusions.py` → `src/model/exclusions.js`: config `exclude_rules` plus `activity_exclusion_overrides`. The rule
-  re-applies before every dedupe. New athletes start with **no** rule; Christopher's "VirtualRide < 160 W" rule comes with his migrated config.
+- `exclusions.py` → `src/model/exclusions.js`: config `exclude_rules` plus `activity_exclusion_overrides`. The rules
+  re-apply before every dedupe and on every build. New athletes start with **no** rule. The seeded default (carried by a migrated config) is
+  `[{"sport":"VirtualRide","max_avg_watts":160,"max_best20_watts":200}]`: a virtual ride is excluded only when its average is below
+  160 W **and** its best 20 min (power_efforts, else power_mmp, else NP; no power data: not decided) is below 200 W, so the athlete's own indoor
+  interval sessions with a low average stay in (B84). A stored config that is exactly the old default (without `max_best20_watts`) is migrated
+  to the new one on the next apply. Manual marks and overrides always win. FTP, LTHR calibration, curve and zones skip only duplicates, rule / `not_mine` exclusions and `exclude_metrics` marks.
 - `merge_activities.py` → `src/model/merge.js`: `activity_merges`. The parts are shown once under the parent: summed or weighted
   values, a joined track, a concatenated power stream for the workout library, and zone seconds added together. Load is the sum of the parts.
 - `dedupe.py` → `src/model/dedupe.js`: FIT-aware pairing, excluded rides never paired, members of one merge group never paired.
@@ -577,7 +581,7 @@ Each athlete sees only their own data. No Strava data goes to an LLM: the coach 
 - A "Connect Strava" flow: a short guide to creating a Strava API app (callback domain = Worker host), a form for
   client id/secret, then ASWebAuthenticationSession.
 - Account-scoped base URL (`/me/…`), per-device upload token, HealthKit upload tied to the account, account
-  deletion, and TestFlight first (his wife as the first tester, with her own Strava app and Apple Health).
+  deletion, and TestFlight first (a family member as the first tester, with their own Strava app and Apple Health).
 
 **Security**
 - Sessions and device tokens are stored only as hashes. Strava credentials are encrypted with AES-GCM.
