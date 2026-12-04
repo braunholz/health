@@ -68,6 +68,8 @@ enum Orientation {
 struct ChartCard<Content: View>: View {
     let title: String
     var subtitle: String? = nil
+    /// Replaces the plain title, e.g. a Menu that switches the chart's metric.
+    var titleMenu: AnyView? = nil
     @ViewBuilder var content: (_ expanded: Bool) -> Content
 
     @EnvironmentObject private var store: DataStore
@@ -79,7 +81,9 @@ struct ChartCard<Content: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L(title)).font(.subheadline.weight(.semibold))
+                        if let titleMenu { titleMenu } else {
+                            Text(L(title)).font(.subheadline.weight(.semibold))
+                        }
                         if let subtitle {
                             Text(L(subtitle)).font(.caption).foregroundColor(.secondary)
                         }
