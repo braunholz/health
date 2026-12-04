@@ -807,6 +807,46 @@ struct CoachScore: Decodable {
     var drivers: [CoachScoreDriver]? = nil
     var text: String? = nil
     var target: CoachStrainTarget? = nil   // strain only
+    var history: [CoachScoreRow]? = nil    // B86: last 30 days, oldest first, today last
+}
+
+/// One day of a score's history (B86): `score` is nil on a day without data. `values` holds the day's raw driver values
+/// by field name (hours, need, debt, tss, hrv, start, ...); a field the day does not have is simply absent, never 0.
+struct CoachScoreRow: Decodable, Identifiable {
+    var id: String { date }
+    let date: String
+    let score: Int?
+    let values: [String: Double]
+
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        date = try c.decode(String.self, forKey: AnyKey(stringValue: "date")!)
+        score = try c.decodeIfPresent(Int.self, forKey: AnyKey(stringValue: "score")!)
+        var v: [String: Double] = [:]
+        for k in c.allKeys where k.stringValue != "date" && k.stringValue != "score" {
+            if let x = try? c.decode(Double.self, forKey: k) { v[k.stringValue] = x }
+        }
+        values = v
+    }
+}
+
+/// How a driver is drawn (B86): `keys` = row fields to plot, `ref` = row field of a reference line, `fmt` = value format.
+struct CoachScorePlot: Decodable {
+    var keys: [String] = []
+    var labels: [String]? = nil
+    var ref: String? = nil
+    var refLabel: String? = nil
+    var band: [String]? = nil         // [low, high] row fields of a shaded band (today's strain target)
+    var bandLabel: String? = nil
+    var fmt: String? = nil            // h | min | pct | clock | tss | num | ms | bpm
+    var kind: String? = nil           // bar | line
 }
 
 struct CoachStrainTarget: Decodable {
@@ -821,6 +861,9 @@ struct CoachScoreDriver: Decodable, Identifiable {
     var value: String? = nil
     var effect: String? = nil         // positive | negative | neutral
     var text: String? = nil
+    var key: String? = nil            // B86: identifier of the driver inside its score
+    var explain: String? = nil        // B86: one plain sentence about the last 30 days
+    var plot: CoachScorePlot? = nil   // B86
 }
 
 // MARK: - Focus (B62–B64)

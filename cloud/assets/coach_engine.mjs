@@ -443,7 +443,7 @@ const _DE_MNL = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
 const _DE_MK = { '#': '\uE000', '§': '\uE001', '¶': '\uE002', 'µ': '\uE003', '¦': '\uE004', '¤': '\uE005', '‡': '\uE006' };
 const _DE_MARKS = '\uE000\uE001\uE002\uE003\uE004\uE005\uE006';
 const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'state',
-  'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
+  'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
   'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
   'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);   // B85
 const _DE_RAW = {};
@@ -502,6 +502,11 @@ Object.assign(_DE_RAW, {
   "# min Z# with # × # min hard (RPE #), # min easy between": "# min Z# mit # × # min hart (RPE #), dazwischen # min locker",
   "# min awake": "# min wach",
   "# min awake, # wake-ups": "# min wach, # Mal aufgewacht",
+  "# min awake, # wake-up": "# min wach, # Mal aufgewacht",
+  "# min awake, # wake-up: a quiet night": "# min wach, # Mal aufgewacht: eine ruhige Nacht",
+  "# min awake, # wake-up: a restless night": "# min wach, # Mal aufgewacht: eine unruhige Nacht",
+  "# wake-up": "# Mal aufgewacht",
+  "# wake-ups": "# Mal aufgewacht",
   "# min awake, # wake-ups: a quiet night": "# min wach, # Mal aufgewacht: eine ruhige Nacht",
   "# min awake, # wake-ups: a restless night": "# min wach, # Mal aufgewacht: eine unruhige Nacht",
   "# min awake: a quiet night": "# min wach: eine ruhige Nacht",
@@ -1176,6 +1181,28 @@ Object.assign(_DE_RAW, {
   "No room left for the VO#max intervals and Sweet spot without stacking hard days": "Kein Platz mehr für die VO#max-Intervalle und den Sweet Spot, ohne harte Tage zu stapeln",
   "No room left for the VO#max intervals without stacking hard days": "Kein Platz mehr für die VO#max-Intervalle, ohne harte Tage zu stapeln",
   "No sleep debt this week": "Keine Schlafschuld diese Woche",
+  "# of the last # nights reached your need": "# von deinen letzten # Nächten erreichten deinen Bedarf",
+  "Sleep debt peaked at # h in the last # days": "Die Schlafschuld lag in den letzten {#2} Tagen höchstens bei {#1} h",
+  "No sleep debt in the last # days": "Keine Schlafschuld in den letzten # Tagen",
+  "Deep + REM averaged #% over the last # nights": "Tief- + REM-Schlaf lag in den letzten {#2} Nächten im Schnitt bei {#1}%",
+  "# of the last # nights had under # min awake": "# von den letzten # Nächten hatten unter # min Wachzeit",
+  "Bed and wake times varied by about # min over the last # nights": "Zubettgeh- und Aufwachzeiten schwankten in den letzten {#2} Nächten um etwa {#1} min",
+  "You trained on # of the last # days": "An # der letzten # Tage hast du trainiert",
+  "Steps were above your usual on # of the last # days": "An # der letzten # Tage lagen deine Schritte über dem Üblichen",
+  "Daytime HRV was below your usual on # of the last # days": "An # der letzten # Tage lag deine HRV tagsüber unter dem Üblichen",
+  "Daytime heart rate was above your usual on # of the last # days": "An # der letzten # Tage lag deine Herzfrequenz tagsüber über dem Üblichen",
+  "Recovery averaged # over the last # days": "Die Erholung lag in den letzten {#2} Tagen im Schnitt bei {#1}",
+  "Each waking hour costs # points": "Jede Wachstunde kostet # Punkte",
+  "Strain took # points a day on average over the last # days": "Die Belastung hat in den letzten {#2} Tagen im Schnitt {#1} Punkte pro Tag gekostet",
+  "Stress took # points a day on average over the last # days": "Der Stress hat in den letzten {#2} Tagen im Schnitt {#1} Punkte pro Tag gekostet",
+  "Asleep": "Geschlafen",
+  "Target range today": "Zielbereich heute",
+  "Your need": "Dein Bedarf",
+  "Your usual": "Dein Normalwert",
+  "Awake": "Wach",
+  "Bed": "Zubettgehen",
+  "Wake": "Aufwachen",
+  "Steps": "Schritte",
   "No sleep recorded for last night": "Für letzte Nacht ist kein Schlaf aufgezeichnet",
   "No surges; ease off on climbs instead of pushing into tempo": "Keine Antritte; nimm an Anstiegen raus, statt ins Tempo zu drücken",
   "No sustained effort at target found (looked for # min at about # W)": "Keine anhaltende Belastung am Ziel gefunden (gesucht: # min bei etwa # W)",
@@ -2423,7 +2450,7 @@ Object.assign(_DE_RAW, {
   "≥ #:# /km": "≥ #:# /km",
 });
 // DE_TABLE>>
-const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/[#§¶µ¦¤‡]/g, ch => _DE_MK[ch]);
+const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
 const _DE_MISS = new Set();
 const _DE_RX = new RegExp('\\b[ABC]\\b(?= (?:race\\b|MTB race|gran fondo|gravel race|road race|run\\b|time trial|crit\\b|trail run\\b|triathlon\\b|duathlon\\b))|(\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\\b'
@@ -2989,9 +3016,15 @@ function _readinessHistory(c, today, Rtoday) {
 // The readiness (above) does not use these: it stays the source of truth for the plan.
 const _SC_LBL = (s, t) => s == null ? null : t.find(([lo]) => s >= lo)[1];
 const _SC_EFF = s => s >= 80 ? 'positive' : s < 60 ? 'negative' : 'neutral';
+// Effect labels (B58, fix B86). A driver "helps" only when it adds to the score and "weighs" only when it takes from it:
+// - benefit drivers (duration, stages, interruptions, consistency, recovery): by sub-score, _SC_EFF.
+// - cost drivers (sleep debt, stress signals) never help just because the number is small: sleep debt helps only
+//   under 0.5 h, weighs above 2.5 h; the stress signals (a high sub-score = more stress) weigh from 60, help up to 30.
+const _SC_EFF_DEBT = h => h < 0.5 ? 'positive' : h <= 2.5 ? 'neutral' : 'negative';
+const _SC_EFF_STRESS = s => s >= 60 ? 'negative' : s <= 30 ? 'positive' : 'neutral';
 const _SC_CONF = ['low', 'medium', 'high'];
 const _SC_NONE = (text) => ({ score: null, label: null, confidence: 'none', drivers: [], text });
-const _scDrv = (name, value, sub, text) => ({ name, value, effect: _SC_EFF(sub), text: _clip(text, 90), score: Math.round(sub) });
+const _scDrv = (name, value, sub, text, key, eff) => ({ name, key, value, effect: eff || _SC_EFF(sub), text: _clip(text, 90), score: Math.round(sub) });
 function _scWeighted(subs, W) {
   const ks = Object.keys(W).filter(k => subs[k] != null), w = ks.reduce((x, k) => x + W[k], 0);
   return ks.length ? ks.reduce((x, k) => x + W[k] * subs[k], 0) / w : null;
@@ -3028,19 +3061,20 @@ function _sleepNeed(c, day) {
 function _sleepScore(c, day) {
   const H = _healthIndex(c), h = H[day];
   if (!h || !(h.sleep > 0)) return _SC_NONE('No sleep recorded for last night.');
-  const N = _sleepNeed(c, day), sub = {}, drv = [];
+  const N = _sleepNeed(c, day), sub = {}, drv = [], raw = { hours: +h.sleep.toFixed(2), need: +N.need.toFixed(2) };
   const nights = _healthWindow(c, day, 30, 0, 'sleep').length;
   // duration
   sub.dur = _rsCurve(h.sleep / N.need, _SL_CURVE.dur);
   drv.push(_scDrv('Duration', `${h.sleep.toFixed(1)} h`, sub.dur,
-    `${h.sleep.toFixed(1)} h of your ${N.need.toFixed(1)} h need` + (N.add > 0 ? ' (more after yesterday\'s training).' : '.')));
+    `${h.sleep.toFixed(1)} h of your ${N.need.toFixed(1)} h need` + (N.add > 0 ? ' (more after yesterday\'s training).' : '.'), 'dur'));
   // debt: shortfall vs the base need over the last 7 nights, a long night pays back at most 1 h
   const s7 = _healthWindow(c, day, 6, 0, 'sleep');
   if (s7.length >= 3) {
     const debt = Math.max(0, s7.reduce((x, s) => x + Math.max(-1, N.base - s), 0) * 7 / s7.length);
     sub.debt = _rsCurve(debt, _SL_CURVE.debt);
+    raw.debt = +debt.toFixed(2);
     drv.push(_scDrv('Sleep debt', `${debt.toFixed(1)} h`, sub.debt,
-      debt < 0.5 ? 'No sleep debt this week.' : `${debt.toFixed(1)} h short of your need over the last 7 nights.`));
+      debt < 0.5 ? 'No sleep debt this week.' : `${debt.toFixed(1)} h short of your need over the last 7 nights.`, 'debt', _SC_EFF_DEBT(debt)));
   }
   // stages, only when the night has them
   const sh = _stageShares(h);
@@ -3050,16 +3084,18 @@ function _sleepScore(c, day) {
     stagesOwn = hist.length >= 7;
     const dm = stagesOwn ? _mean(hist) : null;
     sub.stages = stagesOwn ? _rsCurve(sh.dr - dm, _SL_CURVE.stages) : _rsCurve(sh.dr, _SL_CURVE.stAbs);
+    raw.deepRem = Math.round(sh.dr * 100); if (stagesOwn) raw.usual = Math.round(dm * 100);
     drv.push(_scDrv('Deep + REM', `${Math.round(sh.dr * 100)}%`, sub.stages,
       stagesOwn ? `${Math.round(sh.dr * 100)}% deep + REM sleep, your usual is ${Math.round(dm * 100)}%.`
-                : `${Math.round(sh.dr * 100)}% deep + REM sleep; your own usual needs a week of nights.`));
+                : `${Math.round(sh.dr * 100)}% deep + REM sleep; your own usual needs a week of nights.`, 'stages'));
   }
   // interruptions
   const aw = h.awake != null ? h.awake : null, wk = h.wakes != null ? h.wakes : null;
   if (aw != null || wk != null) {
     sub.wake = Math.min(aw != null ? _rsCurve(aw, _SL_CURVE.awake) : 100, wk != null ? _rsCurve(wk, _SL_CURVE.wakes) : 100);
     const v = [aw != null ? `${Math.round(aw)} min awake` : null, wk != null ? `${wk} wake-up${wk === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
-    drv.push(_scDrv('Interruptions', v, sub.wake, sub.wake >= 80 ? `${v}: a quiet night.` : `${v}: a restless night.`));
+    if (aw != null) raw.awake = Math.round(aw); if (wk != null) raw.wakes = wk;
+    drv.push(_scDrv('Interruptions', v, sub.wake, sub.wake >= 80 ? `${v}: a quiet night.` : `${v}: a restless night.`, 'wake'));
   }
   // consistency: spread of bed and wake times over the last 7 nights
   const on = [], wa = [];
@@ -3067,9 +3103,11 @@ function _sleepScore(c, day) {
   if (on.length >= 4) {
     const spread = (_sd(on) + _sd(wa)) / 2;
     sub.cons = _rsCurve(spread, _SL_CURVE.cons);
+    raw.spread = Math.round(spread);
     drv.push(_scDrv('Consistency', `±${Math.round(spread)} min`, sub.cons,
-      spread <= 30 ? 'Regular bed and wake times this week.' : `Bed and wake times vary by about ${Math.round(spread)} min this week.`));
+      spread <= 30 ? 'Regular bed and wake times this week.' : `Bed and wake times vary by about ${Math.round(spread)} min this week.`, 'cons'));
   }
+  if (h.onset != null) raw.bed = Math.round(h.onset); if (h.wake != null) raw.wake = Math.round(h.wake);
   const w = _scWeighted(sub, _SL_W), score = Math.round(Math.max(0, Math.min(100, Math.min(w, sub.dur + 25))));
   let conf = 2; const why = [];
   if (!sh) { conf--; why.push('no sleep stages'); }
@@ -3079,7 +3117,7 @@ function _sleepScore(c, day) {
   const worst = drv.filter(d => d.effect === 'negative').sort((a, b) => a.score - b.score)[0];
   const text = worst ? `${label}: ${worst.text.charAt(0).toLowerCase()}${worst.text.slice(1)}` : `${label}: ${drv[0].text}`;
   return { score, label, confidence: _SC_CONF[conf], confidenceNote: why.length ? why.join('; ') : undefined, drivers: drv,
-           text: _clip(text, 90), need: +N.need.toFixed(1), hours: h.sleep };
+           text: _clip(text, 90), need: +N.need.toFixed(1), hours: h.sleep, raw };
 }
 
 // Strain: today's load on a log-like 0-100 scale, strain = 100 x ln(1 + L/30) / ln(1 + 400/30)
@@ -3095,12 +3133,14 @@ function _strainScore(c, day, plan) {
   const tss = _scDayTss(c, day), H = _healthIndex(c), h = H[day], drv = [];
   const stHist = _healthWindow(c, day, 30, 1, 'steps');
   let extra = 0, conf = 2;
-  drv.push({ name: 'Training', value: `${Math.round(tss)} TSS`, effect: tss > 0 ? 'negative' : 'neutral',
+  const raw = { tss: Math.round(tss) };
+  drv.push({ name: 'Training', key: 'tss', value: `${Math.round(tss)} TSS`, effect: tss > 0 ? 'negative' : 'neutral',
              text: tss > 0 ? `Training load today: ${Math.round(tss)} TSS.` : 'No training recorded today.', score: _strainOf(tss) });
   if (h && h.steps > 0 && stHist.length >= 7) {
     const base = _median(stHist), over = h.steps - 1.25 * base;
     extra = Math.max(0, Math.min(40, over / 1000 * 2));
-    drv.push({ name: 'Untracked activity', value: `${Math.round(h.steps).toLocaleString('en-US')} steps`, effect: extra > 0 ? 'negative' : 'neutral',
+    raw.steps = Math.round(h.steps); raw.stepsUsual = Math.round(base);
+    drv.push({ name: 'Untracked activity', key: 'steps', value: `${Math.round(h.steps).toLocaleString('en-US')} steps`, effect: extra > 0 ? 'negative' : 'neutral',
                text: extra > 0 ? `More on your feet than usual (about ${Math.round(base).toLocaleString('en-US')} steps a day).`
                                : `Steps close to your usual ${Math.round(base).toLocaleString('en-US')} a day.`, score: _strainOf(extra) });
   } else conf--;
@@ -3118,7 +3158,8 @@ function _strainScore(c, day, plan) {
     : score > target.high ? (target.why === 'rest day' ? 'Above the rest-day range: keep the rest of the day easy.' : 'Above today\'s target range.')
     : target.why === 'rest day' ? 'In the rest-day range.'
     : score >= target.low ? 'In today\'s target range.' : `Target for today: ${target.low}–${target.high}.`;
-  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, target, load: Math.round(tss + extra) };
+  raw.strain = score;
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, target, load: Math.round(tss + extra), raw };
 }
 
 // Stress (daytime): HRV from Apple's daytime readings vs your 60-day baseline (z of ln HRV), and the daytime
@@ -3130,13 +3171,14 @@ const _SR_CURVE = {
 };
 const _SR_LABEL = [[60, 'High'], [35, 'Medium'], [0, 'Low']];
 function _stressScore(c, day) {
-  const H = _healthIndex(c), h = H[day], sub = {}, drv = [];
+  const H = _healthIndex(c), h = H[day], sub = {}, drv = [], raw = {};
   let conf = 2;
   const hb = _healthWindow(c, day, 60, 1, 'hrv');
   if (h && h.hrv > 0 && hb.length >= 14) {
     const L = hb.map(Math.log), mu = _mean(L), sd = Math.max(0.05, _sd(L)), z = (Math.log(h.hrv) - mu) / sd;
     sub.hrv = _rsCurve(z, _SR_CURVE.hrv);
-    drv.push({ name: 'Daytime HRV', value: `${Math.round(h.hrv)} ms`, effect: sub.hrv >= 50 ? 'negative' : 'positive', score: Math.round(sub.hrv),
+    raw.hrv = Math.round(h.hrv); raw.hrvUsual = Math.round(Math.exp(mu));
+    drv.push({ name: 'Daytime HRV', key: 'hrv', value: `${Math.round(h.hrv)} ms`, effect: _SC_EFF_STRESS(sub.hrv), score: Math.round(sub.hrv),
                text: z < -1 ? `Below your usual ${Math.round(Math.exp(mu))} ms.` : z > 1 ? `Above your usual ${Math.round(Math.exp(mu))} ms.`
                             : `Close to your usual ${Math.round(Math.exp(mu))} ms.` });
     if (hb.length < 30) conf--;
@@ -3147,7 +3189,8 @@ function _stressScore(c, day) {
     if (rest && gaps.length >= 7) {
       const g = _median(gaps), d = (h.hrday - rest) - g;
       sub.hr = _rsCurve(d, _SR_CURVE.hr);
-      drv.push({ name: 'Daytime heart rate', value: `${Math.round(h.hrday)} bpm`, effect: sub.hr >= 50 ? 'negative' : 'positive', score: Math.round(sub.hr),
+      raw.hrday = Math.round(h.hrday); raw.hrUsual = Math.round(rest + g);
+      drv.push({ name: 'Daytime heart rate', key: 'hr', value: `${Math.round(h.hrday)} bpm`, effect: _SC_EFF_STRESS(sub.hr), score: Math.round(sub.hr),
                  text: d >= 5 ? `${Math.round(d)} bpm higher above resting than usual.` : 'Usual for you, given your resting rate.' });
     }
   }
@@ -3159,7 +3202,7 @@ function _stressScore(c, day) {
   const score = Math.round(_mean(ks.map(k => sub[k]))), label = _SC_LBL(score, _SR_LABEL);
   const trained = _scDayTss(c, day) >= 40;
   const text = score >= 60 ? 'Your body shows signs of a demanding day.' : score >= 35 ? 'A fairly normal day for your body.' : 'Your body looks calm today.';
-  return { score, label, confidence: _SC_CONF[conf], drivers: drv,
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv, raw,
            text: _clip(trained && score >= 35 ? `${text} Training adds to it.` : text, 90) };
 }
 
@@ -3177,26 +3220,110 @@ function _energyScore(c, day, now, RS, SL, ST, SR) {
   const dStress = SR && SR.score != null ? 0.25 * Math.max(0, SR.score - 35) * dayShare : 0;
   const score = Math.round(Math.max(0, Math.min(100, start - dIdle - dStrain - dStress)));
   const drv = [
-    { name: 'Recovery', value: `${Math.round(start)}`, effect: _SC_EFF(start), score: Math.round(start),
+    { name: 'Recovery', key: 'start', value: `${Math.round(start)}`, effect: _SC_EFF(start), score: Math.round(start),
       text: `Started the day at ${Math.round(start)} from readiness and sleep.` },
-    { name: 'Day so far', value: `−${Math.round(dIdle)}`, effect: 'neutral', score: Math.round(dIdle),
+    { name: 'Day so far', key: 'idle', value: `−${Math.round(dIdle)}`, effect: 'neutral', score: Math.round(dIdle),
       text: `${awakeH.toFixed(1)} h awake since ${_hm(wakeMin)}.` },
   ];
-  if (dStrain >= 1) drv.push({ name: 'Strain', value: `−${Math.round(dStrain)}`, effect: 'negative', score: Math.round(dStrain), text: `Today's strain of ${ST.score} uses energy.` });
-  if (dStress >= 1) drv.push({ name: 'Stress', value: `−${Math.round(dStress)}`, effect: 'negative', score: Math.round(dStress), text: 'A demanding day for your body uses energy too.' });
+  if (dStrain >= 1) drv.push({ name: 'Strain', key: 'dStrain', value: `−${Math.round(dStrain)}`, effect: 'negative', score: Math.round(dStrain), text: `Today's strain of ${ST.score} uses energy.` });
+  if (dStress >= 1) drv.push({ name: 'Stress', key: 'dStress', value: `−${Math.round(dStress)}`, effect: 'negative', score: Math.round(dStress), text: 'A demanding day for your body uses energy too.' });
   const confs = [RS && RS.score != null ? RS.conf : null, SL && SL.score != null ? SL.confidence : null].filter(Boolean);
   const conf = Math.min(...confs.map(x => Math.max(0, _SC_CONF.indexOf(x))));
   const label = _SC_LBL(score, _EN_LABEL);
   const text = score >= 70 ? 'Plenty of energy left for today.' : score >= 40 ? 'Enough left; pace the rest of the day.'
              : score >= 20 ? 'Running low: keep the rest of the day easy.' : 'Little left: rest and sleep early.';
-  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, at: _hm(t) };
+  return { score, label, confidence: _SC_CONF[conf], drivers: drv, text, at: _hm(t),
+           raw: { start: Math.round(start), idle: Math.round(dIdle), dStrain: Math.round(dStrain), dStress: Math.round(dStress) } };
 }
 // All four for a day. plan = { tss, rest, level } of today (model passes the planned session), now = Date.
-function _scores(c, day, R, RSc, plan, now) {
+// hist = true adds `history` (last 30 days, B86) to each score and `explain` + `plot` to each driver.
+function _scores(c, day, R, RSc, plan, now, hist) {
   const RS = RSc && RSc.score != null ? { score: RSc.score, conf: R && R.confidence } : null;
   const sleep = _sleepScore(c, day), strain = _strainScore(c, day, plan), stress = _stressScore(c, day);
   const energy = _energyScore(c, day, now, RS, sleep, strain, stress);
-  return { sleep, strain, stress, energy };
+  const out = { sleep, strain, stress, energy };
+  if (hist) _scHistory(c, day, out);
+  for (const k in out) delete out[k].raw;
+  return out;
+}
+// Drill-down (B86): the last 30 days of each score and of every driver's raw value, one row per day:
+// { date, score, ...raw }. A day without data is { date, score: null } (a gap, never a zero). Past days come from the same
+// per-day functions as today (readiness included, for the energy bank at 21:00), cached per day on c.
+// Sleep rows: hours, need, debt (shortfall over the 7 nights up to that day), deepRem and usual (%), awake (min), wakes,
+// bed and wake (minutes after midnight, bed can be negative), spread (min). Strain: tss, steps, stepsUsual, strain (+ tlow,
+// thigh on today: past targets are not stored). Stress: hrv, hrvUsual, hrday, hrUsual. Energy: start, idle, dStrain, dStress.
+const _SC_HIST_DAYS = 30;
+// how a client plots a driver: keys = row fields, ref = row field of a reference line, band = row fields [low, high] of a
+// shaded band (only the days that have them: today's strain target), fmt = h | min | pct | clock | tss | num | ms | bpm
+const _SC_PLOT = {
+  sleep: {
+    dur: { keys: ['hours'], labels: ['Asleep'], ref: 'need', refLabel: 'Your need', fmt: 'h', kind: 'bar' },
+    debt: { keys: ['debt'], labels: ['Sleep debt'], fmt: 'h', kind: 'line' },
+    stages: { keys: ['deepRem'], labels: ['Deep + REM'], ref: 'usual', refLabel: 'Your usual', fmt: 'pct', kind: 'line' },
+    wake: { keys: ['awake'], labels: ['Awake'], fmt: 'min', kind: 'bar' },
+    cons: { keys: ['bed', 'wake'], labels: ['Bed', 'Wake'], fmt: 'clock', kind: 'line' } },
+  strain: {
+    tss: { keys: ['strain'], labels: ['Strain'], band: ['tlow', 'thigh'], bandLabel: 'Target range today', fmt: 'num', kind: 'bar' },
+    steps: { keys: ['steps'], labels: ['Steps'], ref: 'stepsUsual', refLabel: 'Your usual', fmt: 'num', kind: 'bar' } },
+  stress: {
+    hrv: { keys: ['hrv'], labels: ['Daytime HRV'], ref: 'hrvUsual', refLabel: 'Your usual', fmt: 'ms', kind: 'line' },
+    hr: { keys: ['hrday'], labels: ['Daytime heart rate'], ref: 'hrUsual', refLabel: 'Your usual', fmt: 'bpm', kind: 'line' } },
+  energy: {
+    start: { keys: ['start'], labels: ['Recovery'], fmt: 'num', kind: 'line' },
+    idle: { keys: ['idle'], labels: ['Day so far'], fmt: 'num', kind: 'line' },
+    dStrain: { keys: ['dStrain'], labels: ['Strain'], fmt: 'num', kind: 'bar' },
+    dStress: { keys: ['dStress'], labels: ['Stress'], fmt: 'num', kind: 'bar' } },
+};
+function _scPastDay(c, d) {
+  const cache = c._scHC || (c._scHC = {});
+  if (cache[d]) return cache[d];
+  const R = _readiness(c, d), RSc = _readinessScore(c, d, R);
+  const RS = RSc && RSc.score != null ? { score: RSc.score, conf: R.confidence } : null;
+  const sl = _sleepScore(c, d), sr = _stressScore(c, d);
+  const st = c.series && c.series.length && c.series[0].date <= d ? _strainScore(c, d, null) : _SC_NONE('');
+  return (cache[d] = { sleep: sl, strain: st, stress: sr, energy: _energyScore(c, d, new Date(`${d}T21:00:00`), RS, sl, st, sr) });
+}
+const _isNum = x => typeof x === 'number' && isFinite(x);
+function _scExplain(k, key, rows) {
+  const v = f => rows.map(r => r[f]).filter(_isNum), cnt = (f, fn) => rows.filter(r => _isNum(r[f]) && fn(r)).length;
+  const avg = a => Math.round(_mean(a)), days = rows.length;
+  const key2 = `${k}.${key}`;
+  const n = f => v(f).length;
+  switch (key2) {
+    case 'sleep.dur': return n('hours') >= 3 ? `${cnt('hours', r => r.hours >= r.need)} of the last ${n('hours')} nights reached your need.` : null;
+    case 'sleep.debt': return n('debt') >= 3 ? (Math.max(...v('debt')) >= 0.5 ? `Sleep debt peaked at ${Math.max(...v('debt')).toFixed(1)} h in the last ${days} days.` : `No sleep debt in the last ${days} days.`) : null;
+    case 'sleep.stages': return n('deepRem') >= 3 ? `Deep + REM averaged ${avg(v('deepRem'))}% over the last ${n('deepRem')} nights.` : null;
+    case 'sleep.wake': return n('awake') >= 3 ? `${cnt('awake', r => r.awake < 30)} of the last ${n('awake')} nights had under 30 min awake.` : null;
+    case 'sleep.cons': return n('spread') >= 3 ? `Bed and wake times varied by about ${avg(v('spread'))} min over the last ${n('spread')} nights.` : null;
+    case 'strain.tss': return n('tss') >= 3 ? `You trained on ${cnt('tss', r => r.tss > 0)} of the last ${n('tss')} days.` : null;
+    case 'strain.steps': return n('steps') >= 3 ? `Steps were above your usual on ${cnt('steps', r => r.steps > 1.25 * r.stepsUsual)} of the last ${n('steps')} days.` : null;
+    case 'stress.hrv': return n('hrv') >= 3 ? `Daytime HRV was below your usual on ${cnt('hrv', r => r.hrv < r.hrvUsual)} of the last ${n('hrv')} days.` : null;
+    case 'stress.hr': return n('hrday') >= 3 ? `Daytime heart rate was above your usual on ${cnt('hrday', r => r.hrday > r.hrUsual)} of the last ${n('hrday')} days.` : null;
+    case 'energy.start': return n('start') >= 3 ? `Recovery averaged ${avg(v('start'))} over the last ${n('start')} days.` : null;
+    case 'energy.idle': return 'Each waking hour costs 2.5 points.';
+    case 'energy.dStrain': return n('dStrain') >= 3 ? `Strain took ${avg(v('dStrain'))} points a day on average over the last ${n('dStrain')} days.` : null;
+    case 'energy.dStress': return n('dStress') >= 3 ? `Stress took ${avg(v('dStress'))} points a day on average over the last ${n('dStress')} days.` : null;
+  }
+  return null;
+}
+function _scHistory(c, day, out) {
+  const dates = []; for (let i = _SC_HIST_DAYS - 1; i >= 0; i--) dates.push(_addDays(day, -i));
+  for (const k of ['sleep', 'strain', 'stress', 'energy']) {
+    const rows = dates.map(d => {
+      const S = d === day ? out[k] : _scPastDay(c, d)[k];
+      return S && S.score != null ? { date: d, score: S.score, ...S.raw } : { date: d, score: null };
+    });
+    const t = out[k].target, last = rows[rows.length - 1];
+    if (t && last.score != null) { last.tlow = t.low; last.thigh = t.high; }
+    out[k].history = rows;
+    for (const d of out[k].drivers) {
+      const p = _SC_PLOT[k][d.key];
+      if (!p) continue;
+      d.plot = p;
+      const e = _scExplain(k, d.key, rows);
+      if (e) d.explain = e;
+    }
+  }
 }
 // today's planned session from planWeek's result, for the strain target
 function _scPlan(P, day) {
@@ -6481,7 +6608,7 @@ function _model(c, todayIso) {
   if (insights.length > 3) insights.length = 3;
   const f = c.ftp, R = x => Math.round(f * x);
   const L = _lthr(c), LH = x => Math.round(L * x);
-  const SCORES = _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today));
+  const SCORES = _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today), !c._noComp);
   const LAYOUT = _layout(PR.focus, PR.modules);
   if (todayCard && LAYOUT.some(m => m.id === 'fuel' && !m.visible)) todayCard.chips = todayCard.chips.filter(t => !/^Fuel:/.test(t));   // B62
   return {
@@ -7476,7 +7603,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 23;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info
+const ENGINE_VERSION = 24;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86)
 const API_COMPAT = 1;
 
 return {
@@ -7496,7 +7623,7 @@ return {
   // UX PR 1: readiness level + 0-100 score for one day, without the plan (tests, previews)
   // B58: daily scores without the plan (tests, previews). opts = { now (ISO time), plan: { tss, rest, level } }
   scores: (c, todayIso, opts) => { const d = todayIso || _iso(new Date()), o = opts || {}, R = _readiness(c, d);
-    return _scores(c, d, R, _readinessScore(c, d, R), o.plan || null, o.now ? new Date(o.now) : _scNow(c, d)); },
+    return _scores(c, d, R, _readinessScore(c, d, R), o.plan || null, o.now ? new Date(o.now) : _scNow(c, d), !!o.history); },
   readiness: (c, todayIso) => { const d = todayIso || _iso(new Date()), R = _readiness(c, d);
     return { level: R.level, label: R.label, confidence: R.confidence, hasData: R.hasData, ..._readinessScore(c, d, R) }; },
   // Focus (B62): the resolved settings without running the model (web terms switch, previews), and the presets

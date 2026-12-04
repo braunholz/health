@@ -114,7 +114,17 @@ struct ScoreSheet: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(drivers.enumerated()), id: \.element.id) { i, d in
                             if i > 0 { Divider().padding(.vertical, 8) }
-                            driverRow(d)
+                            if d.plot != nil, let rows = score?.history, !rows.isEmpty {
+                                NavigationLink {
+                                    ScoreDriverDetail(kind: kind, driver: d, rows: rows)
+                                } label: {
+                                    driverRow(d, tappable: true)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Shows the last 30 days")
+                            } else {
+                                driverRow(d)
+                            }
                         }
                     }
                 }
@@ -168,8 +178,8 @@ struct ScoreSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func driverRow(_ d: CoachScoreDriver) -> some View {
-        let (word, level, symbol) = effect(d.effect)
+    private func driverRow(_ d: CoachScoreDriver, tappable: Bool = false) -> some View {
+        let (word, level, symbol) = Self.effect(d.effect)
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(d.name).font(.subheadline.weight(.semibold))
@@ -180,6 +190,12 @@ struct ScoreSheet: View {
                 Label(word, systemImage: symbol)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Palette.levelText(level))
+                if tappable {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             if let t = d.text, !t.isEmpty {
                 Text(t).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -189,11 +205,11 @@ struct ScoreSheet: View {
     }
 
     /// positive = helps this score, negative = weighs on it; the arrow and the word carry the meaning, not only the colour.
-    private func effect(_ e: String?) -> (String, String, String) {
+    static func effect(_ e: String?) -> (String, String, String) {
         switch e {
-        case "positive": return ("Helps", "g", "arrow.up")
-        case "negative": return ("Weighs", "r", "arrow.down")
-        default: return ("Neutral", "n", "minus")
+        case "positive": return (L("Helps"), "g", "arrow.up")
+        case "negative": return (L("Weighs"), "r", "arrow.down")
+        default: return (L("Neutral"), "n", "minus")
         }
     }
 }

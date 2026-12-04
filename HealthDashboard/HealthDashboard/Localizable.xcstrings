@@ -5566,6 +5566,105 @@
           }
         }
       }
+    },
+    "Helps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilft"
+          }
+        }
+      }
+    },
+    "Weighs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastet"
+          }
+        }
+      }
+    },
+    "Shows the last 30 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die letzten 30 Tage"
+          }
+        }
+      }
+    },
+    "Days without data are left out, not counted as zero." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage ohne Daten werden weggelassen, nicht als null gezählt."
+          }
+        }
+      }
+    },
+    "Not enough data for a chart yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht genug Daten für ein Diagramm."
+          }
+        }
+      }
+    },
+    "Tap the chart for a day." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe ins Diagramm für einen Tag."
+          }
+        }
+      }
+    },
+    "Last %lld days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte %lld Tage"
+          }
+        }
+      }
+    },
+    "Last %lld days, %lld with data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte %lld Tage, %lld mit Daten."
+          }
+        }
+      }
+    },
+    "Latest %@, lowest %@, highest %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt %@, niedrigster Wert %@, höchster Wert %@."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

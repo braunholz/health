@@ -645,6 +645,15 @@
   .csc-dr .n { font-weight: 600; }
   .csc-dr .e { font-weight: 600; font-size: 12px; text-align: right; }
   .csc-dr .t { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .csc-dr li.csc-r { display: block; padding: 0; }
+  .csc-rb { appearance: none; border: none; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; width: 100%;
+            display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 6px 0; align-items: baseline; }
+  .csc-rb .t { grid-column: 1 / -2; }
+  .csc-rb .chev { color: var(--muted); font-size: 11px; }
+  .csc-rb:focus-visible { outline: 2px solid var(--c-tint); outline-offset: 2px; }
+  .csc-det { padding: 2px 0 8px; }
+  .csc-det p { margin: 0 0 4px; font-size: 13px; }
+  .csc-chart { width: 100%; height: 190px; }
   .csc-foot { font-size: 12px; color: var(--muted); }
   .csc-foot a { color: var(--c-tint); font-weight: 600; cursor: pointer; }
   .cg-track { stroke: var(--c-track); }
@@ -1952,6 +1961,8 @@
 <li>Strain: today's load in TSS plus activity the training log does not have. Steps above 1.25 times your usual daily count add 2 TSS per 1000 steps, at most 40, so only a clearly busier day on foot counts. The total goes on a log-like scale (50 TSS is about 37, 100 about 55, 200 about 76, 300 about 90): the first hour of effort adds more than the fifth. The target range is 70–125% of today's planned session, which already reflects your readiness; on a rest day it is 0–20.</li>
 <li>Stress (daytime): today's daytime HRV readings against your last 60 days, and daytime heart rate above your resting rate against your usual gap, when the data has it. Lower HRV and a higher heart rate read as more stress. Bands: below 35 Low, 35–59 Medium, 60 and up High. Training raises both, so the text says so on a training day.</li>
 <li>Energy bank: starts at wake-up from recovery (the mean of the readiness and sleep scores) and drains through the day: 2.5 points per waking hour, 0.35 times today's strain, and a share of the stress above 35. It is computed for the current time; a past day is shown as of 21:00.</li>
+<li>Effect labels on a driver: "Helps" / "Weighs" / "Neutral". Benefit drivers (duration, deep + REM, interruptions, consistency, recovery) follow their sub-score: 80 and up helps, under 60 weighs. A cost never helps just because its number is small: sleep debt helps only under 0.5 h, is neutral up to 2.5 h and weighs above; the stress signals weigh from a sub-score of 60 and help up to 30. The score itself is unchanged by the labels.</li>
+<li>Drill-down: every driver opens its last 30 days (one value per day, a day without data is a gap, never a zero) with one plain sentence: sleep duration against the need line, sleep debt over the 7 nights up to each day, deep + REM against your usual, awake time, bed and wake times; daily strain with today's target range (earlier targets are not stored); stress signals against your usual; the energy parts. The days are the same per-day numbers as today's score, so the history agrees with the sheet.</li>
 </ul>
 <p><strong>Confidence.</strong> Sleep: lower without sleep stages or with under 2 weeks of nights, low with 7 nights or fewer. Strain: lower without a steps baseline. Stress: medium on HRV readings alone (they are noisy), high with both signals. Energy takes the lower confidence of its inputs. Without the data a score is empty and says what it needs.</p>
 <p><strong>Data.</strong> Apple Health sleep (hours, stages, awake time, wake-ups, bed and wake times), daytime HRV, resting and daytime heart rate, steps; TSS from the training log.</p>
@@ -2299,6 +2310,12 @@
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
+ "Helps": "Hilft",
+ "Weighs": "Belastet",
+ "Neutral": "Neutral",
+ "Shows the last 30 days": "Zeigt die letzten 30 Tage",
+ "Hides the last 30 days": "Blendet die letzten 30 Tage aus",
+ "Days without data are left out, not counted as zero.": "Tage ohne Daten werden weggelassen, nicht als null gezählt.",
  "Coach": "Coach",
  "Plan": "Plan",
  "Activities": "Aktivitäten",
@@ -3955,7 +3972,7 @@ function renderCoachHero(M) {
 
 // ── Daily scores (B58): four chips under the rings, tap = detail panel; numbers and words come from M.scores ──
 const _SC_DEF = [['sleep', 'Sleep'], ['strain', 'Strain'], ['stress', 'Stress'], ['energy', 'Energy']];
-let _scOpen = null, _scModel = null;
+let _scOpen = null, _scModel = null, _scDrill = null;   // _scDrill = { k, key }: the driver whose 30-day chart is open (B86)
 function _scLevel(k, S) {   // status colour: g good, a middling, r poor, n none
   if (!S || S.score == null) return 'n';
   const v = S.score;
@@ -3988,11 +4005,17 @@ function coachScoreOpen(k, keep) {
   if (!keep && _scOpen === k) { _scOpen = null; pn.classList.add('hidden'); document.querySelectorAll('.csc-chip').forEach(b => b.setAttribute('aria-expanded', 'false')); return; }
   _scOpen = k;
   const S = M.scores[k], name = _SC_DEF.find(d => d[0] === k)[1], none = S.score == null, lv = _scLevel(k, S);
-  const eff = { positive: ['↑ Helps', 'g'], negative: ['↓ Weighs', 'r'], neutral: ['– Neutral', 'n'] };
+  const eff = { positive: ['↑ ' + t('Helps'), 'g'], negative: ['↓ ' + t('Weighs'), 'r'], neutral: ['– ' + t('Neutral'), 'n'] };
+  if (_scDrill && _scDrill.k !== k) _scDrill = null;
   const conf = ['high', 'medium', 'low'].includes(S.confidence) ? `${S.confidence[0].toUpperCase()}${S.confidence.slice(1)} confidence` : '';
   const rows = (S.drivers || []).map(d => {
     const e = eff[d.effect] || eff.neutral;
-    return `<li><span class="n">${escHtml(d.name)} <span class="text-muted">${escHtml(d.value || '')}</span></span><span class="e" style="color:${_lvlText(e[1])}">${e[0]}</span>${d.text ? `<span class="t">${escHtml(d.text)}</span>` : ''}</li>`;
+    const inner = `<span class="n">${escHtml(d.name)} <span class="text-muted">${escHtml(d.value || '')}</span></span><span class="e" style="color:${_lvlText(e[1])}">${e[0]}</span>${d.text ? `<span class="t">${escHtml(d.text)}</span>` : ''}`;
+    if (!(d.plot && d.key && S.history && S.history.length)) return `<li>${inner}</li>`;
+    const on = !!_scDrill && _scDrill.key === d.key;
+    const det = on ? `<div class="csc-det">${d.explain ? `<p>${escHtml(d.explain)}</p>` : ''}<div id="csc-det-ch" class="csc-chart" role="img" aria-label="${escHtml(_scDrillAria(S, d))}"></div>
+      <div class="csc-foot">${escHtml(t('Days without data are left out, not counted as zero.'))}</div></div>` : '';
+    return `<li class="csc-r"><button type="button" class="csc-rb" aria-expanded="${on}" aria-label="${escHtml(d.name + ' ' + (d.value || '') + ', ' + e[0].slice(2) + '. ' + t(on ? 'Hides the last 30 days' : 'Shows the last 30 days'))}" onclick="coachScoreDrill('${k}','${d.key}')">${inner}<span class="chev" aria-hidden="true">${on ? '▾' : '▸'}</span></button>${det}</li>`;
   }).join('');
   pn.innerHTML = `<div class="csc-h"><b style="color:${_lvlText(lv)}">${none ? '—' : S.score}</b><span>${escHtml(name)}${S.label ? ' · ' + escHtml(S.label) : ''}</span>
       ${k === 'strain' && S.target ? `<em>target ${S.target.low}–${S.target.high} (${escHtml(S.target.why)})</em>` : ''}${conf ? `<em>${conf}</em>` : ''}
@@ -4001,6 +4024,56 @@ function coachScoreOpen(k, keep) {
     <div class="csc-foot">A rough guide from your Apple Health data and training log. <a onclick="coachScoreHow()">How it works</a></div>`;
   pn.classList.remove('hidden');
   document.querySelectorAll('.csc-chip').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.k === k)));
+  if (_scDrill) { const d = (S.drivers || []).find(x => x.key === _scDrill.key); if (d) _scDrillDraw(S, d); else _scDrill = null; }
+}
+// ── Score drill-down (B86): last 30 days of one driver. Rows come from S.history ({ date, score, ...raw }, a day without data
+//    has no values and plots as a gap), d.plot says what to draw. Same rules as ScoreDriverDetail.swift. ──
+function coachScoreDrill(k, key) {
+  _scDrill = _scDrill && _scDrill.key === key ? null : { k, key };
+  coachScoreOpen(k, true);
+}
+const _scFmt = (v, f) => v == null ? '—' : f === 'h' ? (() => { const m = Math.round(v * 60), h = Math.floor(m / 60); return h === 0 ? `${m} min` : m % 60 ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${h} h`; })()
+  : f === 'clock' ? (() => { const m = ((Math.round(v) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; })()
+  : f === 'pct' ? `${Math.round(v)}%` : f === 'min' ? `${Math.round(v)} min` : f === 'ms' ? `${Math.round(v)} ms` : f === 'bpm' ? `${Math.round(v)} bpm` : String(Math.round(v * 10) / 10);
+function _scDrillAria(S, d) {
+  const k = d.plot.keys[0], v = S.history.map(r => r[k]).filter(x => x != null);
+  if (!v.length) return d.name;
+  const f = d.plot.fmt, lo = Math.min(...v), hi = Math.max(...v);
+  const last = _scFmt(v[v.length - 1], f), a = _scFmt(lo, f), b = _scFmt(hi, f);
+  return LANG === 'de' ? `${d.name}, letzte ${S.history.length} Tage, ${v.length} mit Daten. Zuletzt ${last}, niedrigster Wert ${a}, höchster Wert ${b}. ${d.explain || ''}`
+                       : `${d.name}, last ${S.history.length} days, ${v.length} with data. Latest ${last}, lowest ${a}, highest ${b}. ${d.explain || ''}`;
+}
+function _scDrillDraw(S, d) {
+  const el = document.getElementById('csc-det-ch');
+  if (!el || typeof Plotly === 'undefined') return;
+  const P = d.plot, f = P.fmt, H = S.history, x = H.map(r => r.date), multi = P.keys.length > 1;
+  const SER = ['pv:accent', 'pv:secondary'];
+  const data = [], shapes = [];
+  if (P.ref) data.push({ type: 'scatter', mode: 'lines', x, y: H.map(r => r[P.ref] == null ? null : r[P.ref]), connectgaps: false, name: P.refLabel || P.ref,
+    line: { color: 'pv:tertiary', width: 1.5, dash: 'dash' }, hoverinfo: 'skip' });
+  P.keys.forEach((key, i) => {
+    const y = H.map(r => r[key] == null ? null : r[key]), txt = y.map(v => _scFmt(v, f)), name = (P.labels && P.labels[i]) || d.name;
+    data.push(P.kind === 'bar'
+      ? { type: 'bar', x, y, text: txt, name, marker: { color: SER[i % 2] }, hovertemplate: '%{x|%d %b}: %{text}<extra></extra>', textposition: 'none' }
+      : { type: 'scatter', mode: 'lines+markers', x, y, text: txt, name, connectgaps: false, line: { color: SER[i % 2], width: 2 }, marker: { size: 4 },
+          hovertemplate: '%{x|%d %b}: %{text}<extra></extra>' });
+  });
+  if (P.band) {                                 // shaded band on the days that have it (today's strain target)
+    const r = [...H].reverse().find(q => q[P.band[0]] != null && q[P.band[1]] != null);
+    if (r) { const d0 = new Date(r.date + 'T00:00:00Z'), a = new Date(d0 - 43200000).toISOString(), b = new Date(+d0 + 43200000).toISOString();
+      shapes.push({ type: 'rect', xref: 'x', yref: 'y', x0: a, x1: b, y0: r[P.band[0]], y1: r[P.band[1]], fillcolor: 'pv:tertiary@0.3', line: { width: 0 }, layer: 'below' }); }
+  }
+  const L = plotBase();
+  L.margin = { t: 6, b: multi ? 52 : 30, l: 46, r: 8 };
+  L.showlegend = multi || !!P.ref;
+  L.shapes = shapes; L.height = 190; L.hovermode = 'x unified'; L.bargap = 0.25;
+  L.xaxis.tickformat = '%d %b'; L.xaxis.nticks = 6;
+  if (f === 'clock') {
+    const vs = P.keys.flatMap(k => H.map(r => r[k])).filter(v => v != null);
+    if (vs.length) { const lo = Math.floor(Math.min(...vs) / 60) * 60, hi = Math.ceil(Math.max(...vs) / 60) * 60, tv = [];
+      for (let m = lo; m <= hi; m += 60) tv.push(m); L.yaxis.tickvals = tv; L.yaxis.ticktext = tv.map(m => _scFmt(m, 'clock')); }
+  } else L.yaxis.ticksuffix = { h: ' h', pct: '%', min: ' min', ms: ' ms', bpm: ' bpm' }[f] || '';
+  Plotly.react(el, data, L, PLOTLY_CONFIG);
 }
 function coachScoreHow() {
   switchTab('how');

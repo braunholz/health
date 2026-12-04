@@ -76,8 +76,15 @@ const sameIds = (en, de, p = '') => {
 };
 
 // ── scenarios ──
+// B86: the score drill-down texts need stages, wake-ups, bed times, daytime heart rate: synthetic nights on top of the fixture
+const fullHealth = (c) => {
+  c.health = c.health.map((h, i) => ({ ...h, core: 250 + (i % 5) * 4, deep: 70 + (i % 4) * 3, rem: 95 + (i % 3) * 5, awake: 15 + (i % 6) * 6, wakes: 1 + (i % 4),
+    onset: -60 + (i % 5) * 12, wake: 420 + (i % 4) * 9, hrday: 70 + (i % 7), rhr: h.rhr || 50, steps: h.steps || 8000 + (i % 9) * 900 }));
+  return c;
+};
 const SCEN = {
   fixture: () => mk(),
+  scoresFull: () => fullHealth(mk()),
   plain: () => mk([fb('terms', 'plain')]),
   granfondo: () => mk([ev(add(TODAY, 20), 'granfondo', 5, 'A', 'Test Gran Fondo')]),
   road10: () => mk([ev(add(TODAY, 10), 'road', 3, 'A', 'Test Classic'), ev(add(TODAY, 3), 'road', 1.5, 'C', 'Test Crit')]),
@@ -190,6 +197,25 @@ t('JSON entry points take the language as an option', () => {
   const rd = JSON.parse(E.raceDayJSON(c, id, TODAY, JSON.stringify({ lang: 'de' })));
   assert.ok(rd);
   noEnglish(rd, 'raceDayJSON');
+});
+
+t('score drill-down (B86): every explain sentence and chart label is German, numbers localised', () => {
+  const day = '2026-11-20', en = J(E.model(fullHealth(mk()), day)), de = J(E.model(fullHealth(mk()), day, { lang: 'de' }));
+  let seen = 0;
+  for (const k of ['sleep', 'strain', 'stress', 'energy']) {
+    assert.equal(de.scores[k].history.length, 30);
+    assert.deepEqual(de.scores[k].history, en.scores[k].history, 'history rows are numbers and dates: unchanged');
+    de.scores[k].drivers.forEach((d, i) => {
+      const e = en.scores[k].drivers[i];
+      assert.deepEqual(d.plot.keys, e.plot.keys); assert.equal(d.plot.fmt, e.plot.fmt);
+      if (e.explain) { seen++; assert.notEqual(d.explain, e.explain, `${k}/${e.name} explain not translated`); }
+      d.plot.labels.forEach((l, j) => assert.notEqual(l, e.plot.labels[j] === 'Training' || e.plot.labels[j] === 'Stress' || e.plot.labels[j] === 'Strain' ? 'x' : e.plot.labels[j], `${k} label ${l}`));
+      if (e.plot.refLabel) assert.notEqual(d.plot.refLabel, e.plot.refLabel);
+    });
+  }
+  assert.ok(seen >= 8, `${seen} explain sentences covered`);
+  assert.match(de.scores.sleep.drivers[0].explain, /Nächten/);
+  assert.match(de.scores.sleep.drivers.find(d => d.name === 'Schlafschuld').effect, /^(positive|neutral|negative)$/);
 });
 
 t('nothing left untranslated that the table could know', () => {
