@@ -47,7 +47,9 @@ tests/track_samples/
 _to_delete/
 _review/
 Claude outputs/
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 xcuserdata/
 *.xcuserstate
 

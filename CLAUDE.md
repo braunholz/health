@@ -29,7 +29,7 @@ Training coach for endurance athletes (cycling first). Data from Strava (API + w
 ```
 TZ=Europe/Berlin node tests/test_coach_<area>.mjs          # engine suites; --update only for intended golden changes
 cd cloud && node --no-warnings --test tests/*.test.mjs      # Worker
-python3 tests/test_ftp_estimate.py; python3 tests/test_watts30.py; python3 tests/test_exclusions.py
+python3 tests/test_ftp_estimate.py; python3 tests/test_watts30.py; python3 tests/test_exclusions.py; python3 tests/test_read_guard.py
 bash scripts/ci_smoke.sh                                    # Python export + Worker parity, tokens, contrast, methodology
 python3 cloud/scripts/sync_assets.py . && git status        # must be clean after commit
 python3 -c "import yaml,glob;[yaml.safe_load(open(f)) for f in glob.glob('.github/workflows/*.yml')]"
@@ -51,6 +51,7 @@ iOS cannot be built outside macOS: CI (`ci.yml`, iOS Debug + Release, only when 
 
 ## Working with agents (token budget)
 - Brief with exact files/sections; agents read this file instead of exploring.
+- A hook (`.claude/hooks/read_guard.py`, registered in `.claude/settings.json`) blocks whole-file reads over 350 lines (`PACIVO_MAX_READ_LINES`): grep the section, then Read with offset/limit; questions across many files go to an Explore agent on Haiku. Idea from spotify/portal-ai-plugins `shunt`, without its AiKA backend.
 - One agent per file area at a time (`coach_engine.js` conflicts are the main cost).
 - Haiku for mechanical sweeps, Sonnet by default, Opus for design decisions and tricky engine logic.
 - Reports ≤ 15 lines. Screenshots ≤ 4, after the final change.

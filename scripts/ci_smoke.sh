@@ -32,6 +32,7 @@ assert len(ids) >= 12
 X.set_mark(c, ids[3], "not_mine"); X.set_mark(c, ids[8], "exclude_metrics")
 PY
 python3 tests/test_exclusions.py
+python3 tests/test_read_guard.py
 cp strava.db "$WORK/work.db"
 
 # FTP_* are dummies only so config import succeeds; --local never opens a connection
