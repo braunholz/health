@@ -2155,19 +2155,21 @@
 <main id="power-page" class="hidden">
   <div class="chead"><h2>Power</h2><span id="pw-sub" class="chead-date"></span>
     <span class="chead-info"><button class="cinfo-btn" type="button" onclick="pwHow()">ⓘ <span>How it works</span></button></span></div>
-  <div class="pw-controls" role="group" aria-label="Power curve options">
+  <div class="pw-controls" role="group" aria-label="Power options">
     <label>Window <select id="pw-win" onchange="pwSet('window', this.value)"></select></label>
     <label id="pw-custom" style="display:none">From <input type="date" id="pw-from" onchange="pwSet('from', this.value)"> to <input type="date" id="pw-to" onchange="pwSet('to', this.value)"></label>
-    <label>Compare <select id="pw-cmp" onchange="pwSet('compare', this.value)">
-      <option value="">All time</option><option value="prev">Previous period</option><option value="sameago">A year earlier</option><option value="lastyear">Last year</option><option value="none">None</option></select></label>
     <div class="pw-seg" id="pw-sport" role="group" aria-label="Sport"></div>
-    <div class="pw-seg" id="pw-unit" role="group" aria-label="Unit"><button data-v="w" onclick="pwSet('unit','w')">W</button><button data-v="wkg" onclick="pwSet('unit','wkg')">W/kg</button></div>
-    <label><input type="checkbox" id="pw-model" checked onchange="pwSet('model', this.checked)"> Model curve</label>
   </div>
   <div id="pw-body">
     <div id="pw-cards" class="pw-cards"></div>
     <section class="pw-card">
       <h3>Power curve</h3>
+      <div class="pw-controls pw-chart-controls" role="group" aria-label="Power curve options">
+    <label>Compare <select id="pw-cmp" onchange="pwSet('compare', this.value)">
+      <option value="">All time</option><option value="prev">Previous period</option><option value="sameago">A year earlier</option><option value="lastyear">Last year</option><option value="none">None</option></select></label>
+    <div class="pw-seg" id="pw-unit" role="group" aria-label="Unit"><button data-v="w" onclick="pwSet('unit','w')">W</button><button data-v="wkg" onclick="pwSet('unit','wkg')">W/kg</button></div>
+    <label><input type="checkbox" id="pw-model" checked onchange="pwSet('model', this.checked)"> Model curve</label>
+      </div>
       <div id="pw-chart" style="height:340px"></div>
       <div id="pw-readout" class="pw-readout" aria-live="polite"></div>
       <details class="pw-why"><summary>What am I looking at?</summary>
@@ -2443,6 +2445,7 @@ const I18N_DE = {
  "How the numbers are made": "Wie die Zahlen entstehen",
  "Sleep detail": "Schlafdetails",
  "Power curve options": "Optionen der Leistungskurve",
+ "Power options": "Optionen für Power",
  "Window": "Zeitfenster",
  "From": "Von",
  "to": "bis",

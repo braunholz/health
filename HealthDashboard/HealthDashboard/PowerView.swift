@@ -193,11 +193,6 @@ struct PowerView: View {
                             ForEach(windowOptions, id: \.key) { Text($0.label).tag($0.key) }
                         }
                     }
-                    chip("Compare with", "vs " + (Self.compareOptions.first { $0.0 == compare }?.1.lowercased() ?? "all time")) {
-                        Picker("Compare with", selection: $compare) {
-                            ForEach(Self.compareOptions, id: \.0) { Text($0.1).tag($0.0) }
-                        }
-                    }
                     chip("Sport", sportOptions.first { $0.key == sport }?.label ?? "All bike") {
                         Picker("Sport", selection: $sport) {
                             ForEach(sportOptions, id: \.key) { Text($0.label).tag($0.key) }
@@ -205,23 +200,36 @@ struct PowerView: View {
                     }
                 }
             }
+            if let r = result, r.hasData {
+                Text("\(r.window.label) \u{00B7} \(r.rides == 1 ? String(localized: "1 ride") : String(format: String(localized: "%lld rides"), r.rides ?? 0)) \u{00B7} \(r.sportLabel ?? "")")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    /// Options that only change the power curve sit in its card, directly above the chart (the strip at the top of the
+    /// screen keeps window and sport, which change every number on the tab).
+    private var chartControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
+                chip("Compare with", "vs " + (Self.compareOptions.first { $0.0 == compare }?.1.lowercased() ?? "all time")) {
+                    Picker("Compare with", selection: $compare) {
+                        ForEach(Self.compareOptions, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                }
+                Spacer(minLength: 0)
                 Picker("Unit", selection: Binding(get: { wkg ? "wkg" : "w" }, set: { unit = $0 })) {
                     Text("W").tag("w")
                     Text("W/kg").tag("wkg")
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 170)
+                .frame(maxWidth: 150)
                 .disabled(!hasWeight)
-                Toggle("Model", isOn: $showModel)
-                    .font(.footnote.weight(.semibold))
-                    .tint(Palette.tint)
-                    .accessibilityLabel("Show model curve")
             }
-            if let r = result, r.hasData {
-                Text("\(r.window.label) \u{00B7} \(r.rides == 1 ? String(localized: "1 ride") : String(format: String(localized: "%lld rides"), r.rides ?? 0)) \u{00B7} \(r.sportLabel ?? "")")
-                    .font(.caption).foregroundColor(.secondary)
-            }
+            Toggle("Model", isOn: $showModel)
+                .font(.footnote.weight(.semibold))
+                .tint(Palette.tint)
+                .accessibilityLabel("Show model curve")
         }
     }
 
@@ -248,7 +256,10 @@ struct PowerView: View {
         VStack(alignment: .leading, spacing: 12) {
             PowerCards(r: r)
             ChartCard(title: "Power curve", subtitle: wkg ? "Best W/kg per duration" : "Best watts per duration") { expanded in
-                PowerCurveChart(r: r, wkg: wkg, showModel: showModel, expanded: expanded)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !expanded { chartControls }
+                    PowerCurveChart(r: r, wkg: wkg, showModel: showModel, expanded: expanded)
+                }
             }
             if let f = r.ftp?.text ?? r.model?.note {
                 Text([f, r.ftp != nil ? r.model?.note : nil].compactMap { $0 }.joined(separator: " "))
