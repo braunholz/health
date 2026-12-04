@@ -5240,7 +5240,7 @@ function renderPower() {
   const kpi = (k, v, unit, s) => `<div class="pw-kpi"><div class="k">${pwEsc(t(pwT(k)))}</div><div class="v">${v == null ? '—' : v}${v != null && unit ? `<small>${unit}</small>` : ''}</div><div class="s">${s || ''}</div></div>`;
   const F = R.ftp, ph = R.profile && R.profile.phenotype;
   document.getElementById('pw-cards').innerHTML = [
-    kpi('Modelled FTP', M && M.ftp, 'W', F && F.current ? `plan ${F.current} W · ${F.diffPct > 0 ? '+' : F.diffPct < 0 ? '−' : '±'}${Math.abs(F.diffPct)}%` : ''),
+    kpi('Modelled FTP', M && M.ftp, 'W', [F && F.current ? `plan ${F.current} W · ${F.diffPct > 0 ? '+' : F.diffPct < 0 ? '−' : '±'}${Math.abs(F.diffPct)}%` : '', M && M.ftpDetail ? pwEsc(M.ftpDetail) : ''].filter(Boolean).join('<br>')),
     kpi('Critical power', M && M.cp, 'W', M && M.cp2 ? `2-parameter: ${M.cp2.cp} W` : ''),
     kpi('W′', M && M.wPrime != null ? (M.wPrime / 1000).toFixed(1) : null, 'kJ', M && M.pmax ? `peak ${M.pmax} W` : ''),
     kpi('FTP per kg', M && M.ftp && R.weight ? (M.ftp / R.weight).toFixed(2) : null, 'W/kg', R.weight ? `at ${R.weight} kg` : 'no weight yet'),

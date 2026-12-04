@@ -330,7 +330,7 @@ private struct PowerKPI: View {
                     Text(value ?? "\u{2013}").font(.title2.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                     if value != nil && !unit.isEmpty { Text(unit).font(.caption).foregroundColor(.secondary) }
                 }
-                Text(sub.isEmpty ? " " : sub).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+                Text(sub.isEmpty ? " " : sub).font(.caption2).foregroundColor(.secondary).lineLimit(4)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -344,9 +344,13 @@ private struct PowerCards: View {
     private func whole(_ v: Double?) -> String? { v.map { String(Int($0.rounded())) } }
 
     private var ftpSub: String {
-        guard let f = r.ftp, let cur = f.current, let diff = f.diffPct else { return "" }
-        let sign = diff > 0 ? "+" : diff < 0 ? "\u{2212}" : "\u{00B1}"
-        return "plan \(Int(cur)) W \u{00B7} \(sign)\(Int(abs(diff)))%"
+        var lines: [String] = []
+        if let f = r.ftp, let cur = f.current, let diff = f.diffPct {
+            let sign = diff > 0 ? "+" : diff < 0 ? "\u{2212}" : "\u{00B1}"
+            lines.append("plan \(Int(cur)) W \u{00B7} \(sign)\(Int(abs(diff)))%")
+        }
+        if let d = r.model?.ftpDetail, !d.isEmpty { lines.append(d) }   // what the FTP rests on (engine text)
+        return lines.joined(separator: "\n")
     }
 
     var body: some View {
