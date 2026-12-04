@@ -48,6 +48,7 @@ struct ActivitiesView: View {
     @State private var range: TimeRange = .year
     @State private var sport: SportFilter = .all
     @State private var hideCommutes = false
+    @AppStorage("activities.chartMetric") private var metricRaw = ActivityMetric.distance.rawValue
     @State private var searchText = ""
     @Environment(\.openURL) private var openURL
 
@@ -82,14 +83,36 @@ struct ActivitiesView: View {
         .navigationTitle("Activities")
     }
 
+    private var metric: ActivityMetric { ActivityMetric(rawValue: metricRaw) ?? .distance }
+
+    /// The card title doubles as the metric picker (HIG: a chart's title is where its metric switches).
+    private var metricMenu: some View {
+        Menu {
+            Picker("Chart shows", selection: $metricRaw) {
+                ForEach(ActivityMetric.allCases) { m in
+                    Label(L(m.label), systemImage: m.symbol).tag(m.rawValue)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(L(DistanceChart.title(for: range, metric: metric))).font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+            }
+            .foregroundColor(.primary)
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint(Text("Choose what the chart shows"))
+    }
+
     private var list: some View {
         let items = filtered
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
                 Section {
                     summaryTiles(items)
-                    ChartCard(title: DistanceChart.title(for: range), subtitle: "\(sport.label)\(hideCommutes ? ", no commutes" : "")") { expanded in
-                        DistanceChart(activities: items, range: range, expanded: expanded)
+                    ChartCard(title: DistanceChart.title(for: range, metric: metric), subtitle: "\(sport.label)\(hideCommutes ? ", no commutes" : "")",
+                              titleMenu: AnyView(metricMenu)) { expanded in
+                        DistanceChart(activities: items, range: range, metric: metric, expanded: expanded)
                     }
                     HStack {
                         Text("\(items.count) activities")
@@ -245,9 +268,63 @@ struct ActivitiesView: View {
 // MARK: - Distance chart: bucketed by week, month or year, stacked by sport.
 // Tap a bar for the per-sport breakdown; full screen lists the activities behind it.
 
+/// What the activities bar chart adds up per period.
+enum ActivityMetric: String, CaseIterable, Identifiable {
+    case distance, duration, elevation, count
+    var id: String { rawValue }
+
+    /// Menu entry and VoiceOver name (English key, localised by L).
+    var label: String {
+        switch self {
+        case .distance: return "Distance"
+        case .duration: return "Time"
+        case .elevation: return "Climbing"
+        case .count: return "Activities"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .distance: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .duration: return "clock"
+        case .elevation: return "mountain.2"
+        case .count: return "number"
+        }
+    }
+    /// One activity's contribution; missing fields count as 0.
+    func value(_ a: Activity) -> Double {
+        switch self {
+        case .distance: return (a.distance ?? 0) / 1000
+        case .duration: return Double(a.moving_time ?? 0) / 3600
+        case .elevation: return max(a.total_elevation_gain ?? 0, 0)
+        case .count: return 1
+        }
+    }
+    var axisLabel: String {
+        switch self {
+        case .distance: return "km"
+        case .duration: return "h"
+        case .elevation: return "m"
+        case .count: return ""
+        }
+    }
+    /// Label and tooltip text: "42 km", "1 h 05", "850 m", "3".
+    func format(_ v: Double) -> String {
+        switch self {
+        case .distance: return String(format: "%.0f km", v)
+        case .duration: return SeasonFmt.hours(v)
+        case .elevation: return String(format: "%.0f m", v)
+        case .count: return String(format: "%.0f", v)
+        }
+    }
+    var emptyText: String {
+        self == .distance ? "No distance in this range" : "Nothing to show in this range"
+    }
+}
+
 struct DistanceChart: View {
     let activities: [Activity]
     let range: TimeRange
+    var metric: ActivityMetric = .distance
     var expanded = false
 
     @State private var selected: Date?
@@ -256,7 +333,7 @@ struct DistanceChart: View {
     private struct Bucket: Identifiable {
         let start: Date
         let sport: String
-        let km: Double
+        let value: Double
         /// Stable across redraws (was a fresh UUID each time, so Charts re-diffed every bar on every tap).
         var id: String { "\(start.timeIntervalSince1970)-\(sport)" }
     }
@@ -268,14 +345,15 @@ struct DistanceChart: View {
     private let sports: [String]
     private let byStart: [Date: [Activity]]
 
-    init(activities: [Activity], range: TimeRange, expanded: Bool = false) {
+    init(activities: [Activity], range: TimeRange, metric: ActivityMetric = .distance, expanded: Bool = false) {
         self.activities = activities
         self.range = range
+        self.metric = metric
         self.expanded = expanded
         let unit = Self.unit(for: range)
         self.unit = unit
         var total = [String: Double]()
-        for a in activities { total[a.sport_type ?? "Other", default: 0] += a.distance ?? 0 }
+        for a in activities { total[a.sport_type ?? "Other", default: 0] += metric.value(a) }
         let main = Set(total.sorted { $0.value > $1.value }.prefix(5).map(\.key))
         mainSports = main
         var sums = [Date: [String: Double]]()
@@ -283,10 +361,10 @@ struct DistanceChart: View {
         for a in activities {
             guard let d = a.date, let start = Calendar.current.dateInterval(of: unit, for: d)?.start else { continue }
             let s = a.sport_type ?? "Other"
-            sums[start, default: [:]][main.contains(s) ? s : "Other", default: 0] += (a.distance ?? 0) / 1000
+            sums[start, default: [:]][main.contains(s) ? s : "Other", default: 0] += metric.value(a)
             groups[start, default: []].append(a)
         }
-        let b = sums.flatMap { start, bySport in bySport.map { Bucket(start: start, sport: $0.key, km: $0.value) } }
+        let b = sums.flatMap { start, bySport in bySport.map { Bucket(start: start, sport: $0.key, value: $0.value) } }
             .sorted { $0.start < $1.start }
         buckets = b
         sports = Array(Set(b.map(\.sport))).sorted()
@@ -301,11 +379,18 @@ struct DistanceChart: View {
         }
     }
 
-    static func title(for range: TimeRange) -> String {
+    static func title(for range: TimeRange, metric: ActivityMetric = .distance) -> String {
+        let per: String
         switch unit(for: range) {
-        case .weekOfYear: return "Distance per week"
-        case .month: return "Distance per month"
-        default: return "Distance per year"
+        case .weekOfYear: per = "week"
+        case .month: per = "month"
+        default: per = "year"
+        }
+        switch metric {
+        case .distance: return "Distance per \(per)"
+        case .duration: return "Time per \(per)"
+        case .elevation: return "Climbing per \(per)"
+        case .count: return "Activities per \(per)"
         }
     }
 
@@ -334,8 +419,8 @@ struct DistanceChart: View {
 
     var body: some View {
         let data = buckets
-        if data.isEmpty {
-            Text("No distance in this range").font(.footnote).foregroundColor(.secondary)
+        if data.isEmpty || data.allSatisfy({ $0.value <= 0 }) {
+            Text(L(metric.emptyText)).font(.footnote).foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else if expanded {
             AdaptiveChartLayout {
@@ -352,7 +437,7 @@ struct DistanceChart: View {
         let sel = selectedStart
         return Chart {
             ForEach(data) { b in
-                BarMark(x: .value("Period", b.start, unit: unit), y: .value("km", b.km))
+                BarMark(x: .value("Period", b.start, unit: unit), y: .value(metric.axisLabel, b.value))
                     .foregroundStyle(by: .value("Sport", sportDisplayName(b.sport)))
                     .cornerRadius(ChartStyle.barRadius)
                     .opacity(sel == nil || sel == b.start ? 1 : 0.35)
@@ -365,16 +450,17 @@ struct DistanceChart: View {
                         ChartCallout {
                             Text(periodLabel(sel)).fontWeight(.semibold)
                             ForEach(breakdown(sports), id: \.0) { row in
-                                CalloutRow(color: color(row.0), label: sportDisplayName(row.0), value: String(format: "%.0f km", row.1))
+                                CalloutRow(color: color(row.0), label: sportDisplayName(row.0), value: metric.format(row.1))
                             }
-                            CalloutRow(color: nil, label: "Total", value: String(format: "%.0f km", breakdown(sports).map(\.1).reduce(0, +)))
+                            CalloutRow(color: nil, label: "Total", value: metric.format(breakdown(sports).map(\.1).reduce(0, +)))
                         }
                     }
             }
         }
         .chartForegroundStyleScale(domain: sports.map { sportDisplayName($0) }, range: sports.map { color($0) })
         .chartLegend(position: .bottom, alignment: .leading)
-        .chartYAxisLabel("km")
+        .chartYAxisLabel(metric.axisLabel)
+        .accessibilityLabel(Text("\(L(Self.title(for: range, metric: metric))), \(sports.count) sports"))
         .chartAxesStyle()
         .chartTapSelection($selected, scrub: expanded, snap: { raw in
             // the period under the finger, only where a bar is
@@ -388,7 +474,7 @@ struct DistanceChart: View {
     private func breakdown(_ sports: [String]) -> [(String, Double)] {
         let main = mainSports
         var km = [String: Double]()
-        for a in selectedActivities { km[group(a, main), default: 0] += (a.distance ?? 0) / 1000 }
+        for a in selectedActivities { km[group(a, main), default: 0] += metric.value(a) }
         return km.filter { $0.value > 0 }.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
     }
 
@@ -400,7 +486,7 @@ struct DistanceChart: View {
                 Text(periodLabel(start)).font(.headline)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     StatTile(title: "Distance", value: String(format: "%.0f km", acts.compactMap(\.distance).reduce(0, +) / 1000), sub: "\(acts.count) activities")
-                    StatTile(title: "Time", value: Fmt.hours(Double(acts.compactMap(\.moving_time).reduce(0, +))),
+                    StatTile(title: "Time", value: SeasonFmt.hours(Double(acts.compactMap(\.moving_time).reduce(0, +)) / 3600),
                              sub: Terms.t("TSS \(Int(acts.compactMap(\.tss).reduce(0, +)))"))
                     StatTile(title: "Elevation", value: String(format: "%.0f m", acts.compactMap(\.total_elevation_gain).reduce(0, +)))
                     StatTile(title: "Longest", value: String(format: "%.0f km", (acts.compactMap(\.distance).max() ?? 0) / 1000))
@@ -410,7 +496,7 @@ struct DistanceChart: View {
                         Circle().fill(color(row.0)).frame(width: 8, height: 8)
                         Text(sportDisplayName(row.0)).font(.subheadline)
                         Spacer()
-                        Text(String(format: "%.0f km", row.1)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                        Text(metric.format(row.1)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     }
                 }
                 Divider()
