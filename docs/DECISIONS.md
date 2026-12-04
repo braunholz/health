@@ -2,6 +2,7 @@
 
 One line per decision, newest first: date · decision · why · where it is documented. Change a decision by adding a new line, not by editing the old one.
 
+- 2026-12-04 · iOS Activities bar chart: the card title is a Menu (Distance / Time / Climbing / Activities), choice kept in `@AppStorage`; no extra control row, web keeps its separate per-metric cards · screen already has three segmented controls, the title is where a chart's metric switches (HIG) · `ActivitiesView.swift` `ActivityMetric`
 - 2026-12-04 · iOS build-time string extraction off (`SWIFT_EMIT_LOC_STRINGS = NO`) and shared schemes committed · local Xcode builds rewrote the String Catalogs and blocked git pull (B88) · DEVELOPMENT §localisation.
 - 2026-12-04 · Score drivers: a cost never reads "Helps" (sleep debt helps only under 0.5 h, weighs above 2.5 h; stress signals weigh from 60, help up to 30), and every driver opens a 30-day chart (`scores.<name>.history`, gaps not zeros) · a debt of 1.7 h was labelled "Helps" because the label followed the sub-score; scores unchanged · `docs/METHODOLOGY.md` §Daily scores (B86)
 - 2026-12-04 · Read guard hook for agents: whole-file reads over 350 lines are blocked and redirected to grep + offset/limit or a Haiku Explore agent · saves context tokens; adapted from spotify/portal-ai-plugins `shunt` without AiKA (needs a Spotify Portal instance) · CLAUDE.md §Working with agents.

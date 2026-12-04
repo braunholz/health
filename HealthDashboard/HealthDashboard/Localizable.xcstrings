@@ -5665,6 +5665,182 @@
           }
         }
       }
+    },
+    "Time per week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit pro Woche"
+          }
+        }
+      }
+    },
+    "Time per month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit pro Monat"
+          }
+        }
+      }
+    },
+    "Time per year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit pro Jahr"
+          }
+        }
+      }
+    },
+    "Distance per week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz pro Woche"
+          }
+        }
+      }
+    },
+    "Distance per month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz pro Monat"
+          }
+        }
+      }
+    },
+    "Distance per year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distanz pro Jahr"
+          }
+        }
+      }
+    },
+    "Climbing per week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenmeter pro Woche"
+          }
+        }
+      }
+    },
+    "Climbing per month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenmeter pro Monat"
+          }
+        }
+      }
+    },
+    "Climbing per year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenmeter pro Jahr"
+          }
+        }
+      }
+    },
+    "Activities per week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitäten pro Woche"
+          }
+        }
+      }
+    },
+    "Activities per month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitäten pro Monat"
+          }
+        }
+      }
+    },
+    "Activities per year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitäten pro Jahr"
+          }
+        }
+      }
+    },
+    "Nothing to show in this range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts anzuzeigen in diesem Zeitraum"
+          }
+        }
+      }
+    },
+    "Chart shows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagramm zeigt"
+          }
+        }
+      }
+    },
+    "Choose what the chart shows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl, was das Diagramm zeigt"
+          }
+        }
+      }
+    },
+    "%@, %lld sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %lld Sportarten"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
