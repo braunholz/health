@@ -372,7 +372,9 @@
     .cols-3-7 { grid-template-columns: 1fr; }
     .cols-1-1 { grid-template-columns: 1fr; }
 
-    .filters { gap: 6px; padding: 8px 10px; }
+    .filters { gap: 6px; padding: 8px 10px; align-items: center; }
+    .sport-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sport-quick { margin-left: 0; }
     .search-box { width: 100%; }
     .filters-spacer { display: none; }
 
@@ -984,6 +986,7 @@
     --bg: var(--pv-bg); --card: var(--pv-card); --border: var(--pv-hairline); --text: var(--pv-ink); --muted: var(--pv-secondary);
     --radius: var(--pv-radius-card); --shadow: none;
     --c-g: var(--pv-ready); --c-a: var(--pv-ease); --c-r: var(--pv-recover); --c-n: var(--pv-tertiary);
+    --c-freshT: var(--pv-ready-text);
     --c-gT: var(--pv-ready-text); --c-aT: var(--pv-ease-text); --c-rT: var(--pv-recover-text); --c-nT: var(--pv-secondary);
     --c-fresh: var(--pv-ready); --c-tint: var(--pv-accent-text); --c-key: var(--pv-accent);
     --c-track: var(--pv-track); --c-planned: color-mix(in srgb, var(--pv-accent) 32%, transparent);
@@ -1000,6 +1003,17 @@
   .app-logo { box-shadow: none; }
   .tab-btn.active, .granularity-toggle button.active, .pmc-range-btn.active, .appearance-btn.active, #zone-toggle .pmc-range-btn.active { box-shadow: none; }
   .tab-btn.active, :root[data-theme="dark"] .tab-btn.active { background: var(--pv-card); color: var(--pv-accent-text); box-shadow: 0 0 0 .5px var(--pv-hairline) inset; }
+  /* V9: long German labels never wrap or push the page wider; the tab strip scrolls instead */
+  .chart-row > * { min-width: 0; }
+  @media (max-width: 640px) { .pmc-status-row { grid-template-columns: minmax(0, 1fr) !important; } }
+  #pw-records { overflow-x: auto; }
+  .tab-btn, .athlete-chip, .sync-info { white-space: nowrap; }
+  .tab-nav { flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
+  .header-right { min-width: 0; }
+  .tab-nav::-webkit-scrollbar { display: none; }
+  .tab-btn { flex: 0 0 auto; }
+  .sync-info { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  @media (max-width: 700px) { .tab-nav { flex: 1 1 100%; min-width: 0; } .tab-btn { flex: 1 0 auto; padding: 6px 7px; } }
   :root[data-theme="dark"] .granularity-toggle button.active, :root[data-theme="dark"] .pmc-range-btn.active,
   :root[data-theme="dark"] .appearance-btn.active { background: var(--pv-card); color: var(--pv-ink); }
   .btn-primary, .connect-btn, .page-btn.active, .cbtn.primary, :root[data-theme="dark"] .cbtn.primary { background: var(--pv-button); color: var(--pv-on-button); border-color: var(--pv-button); }
@@ -1484,7 +1498,7 @@
       <div style="display:flex;align-items:center;gap:6px">
         <label style="font-size:12px;color:var(--muted)">FTP (W)</label>
         <input type="number" id="pmc-ftp-input" min="1" max="600" step="1"
-               style="width:72px;border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:13px;background:var(--bg)"
+               style="width:96px;border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:13px;background:var(--bg)"
                placeholder="auto" onchange="loadPMC()">
         <span id="pmc-ftp-label" style="font-size:12px;color:var(--muted)"></span>
       </div>
@@ -1540,7 +1554,7 @@
   </div>
 
   <!-- Status + recommendations row -->
-  <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:14px">
+  <div class="pmc-status-row" style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:14px">
     <!-- Training state badge -->
     <div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:20px">
       <div id="pmc-state-icon" style="font-size:36px">—</div>
@@ -2524,11 +2538,21 @@ const I18N_DE = {
  "Full distance": "Volldistanz",
  "Standard": "Standard",
  "Weekly load by sport and fitness": "Wochenlast nach Sportart und Fitness",
+ "Strava synced": "Strava synchronisiert",
+ "Strava disconnected": "Strava getrennt",
+ "activities": "Aktivitäten",
+ "weeks": "Wochen",
+ "sessions": "Einheiten",
+ "key session": "Schlüsseleinheit",
+ "Recover": "Erholen",
+ "Ease off": "Etwas ruhiger",
+ "Ready": "Bereit",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
   return /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
 })();
+const LOCALE = LANG === 'de' ? 'de-DE' : 'en-GB';
 function t(s) { return LANG === 'de' && Object.prototype.hasOwnProperty.call(I18N_DE, s) ? I18N_DE[s] : s; }
 function setLang(l) { try { localStorage.setItem('hcLang', l); } catch (e) {} location.reload(); }
 // Static markup: exact-match text nodes and aria-label / placeholder / title / alt attributes (once, at load).
@@ -2762,14 +2786,14 @@ function updateSyncLabel(s) {
   const el = document.getElementById('sync-status');
   const h = s.source_health || null;                 // B11: per-source sync health (absent on older outputs)
   const parts = [];
-  if (h && h.strava && h.strava.deauthorized) parts.push('Strava disconnected');
+  if (h && h.strava && h.strava.deauthorized) parts.push(t('Strava disconnected'));
   else if (s.last_sync) {
     // last_sync is already a full ISO timestamp with UTC offset — don't append 'Z'
-    parts.push(`Strava synced ${timeAgo(new Date(s.last_sync))}`);
+    parts.push(`${t('Strava synced')} ${timeAgo(new Date(s.last_sync))}`);
   }
   _polarSrc = (h && h.sources) || null; webExportShow();     // B40: "Connect Polar" only when the Worker has the Polar app configured
   if (h && h.apple_health && h.apple_health.last_day) parts.push(`Apple Health data until ${h.apple_health.last_day}`);
-  if (s.count) parts.push(`${s.count.toLocaleString()} activities`);
+  if (s.count) parts.push(`${s.count.toLocaleString(LOCALE)} ${t('activities')}`);
   el.textContent = parts.join(' · ');
   renderSourceBanners(h);
 }
@@ -3620,9 +3644,9 @@ const BAND_COLORS = ['var(--pv-zone2)', 'var(--pv-zone4)', 'var(--pv-zone6)'];  
 const ZONE_RAMP_CSS = [1, 2, 3, 4, 5, 6, 7].map(i => `var(--pv-zone${i})`);
 // Status system (V3): colour + symbol + word. The accent colour is never a status.
 const STATUS = {
-  g: { word: 'Ready', svg: '<path d="M13.5 2 4.5 13.5H11L10 22l9-11.5h-6.5z" fill="currentColor"/>' },
-  a: { word: 'Ease off', svg: '<path d="M3 17c0-5 3.6-8.5 8-8.5s8 3.5 8 8.5zM19 12.5a2.2 2.2 0 1 1 4.4 0 2.2 2.2 0 0 1-4.4 0zM6 17.5h2.5V20H6zM14 17.5h2.5V20H14z" fill="currentColor"/>' },
-  r: { word: 'Recover', svg: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" fill="currentColor"/>' },
+  g: { word: t('Ready'), svg: '<path d="M13.5 2 4.5 13.5H11L10 22l9-11.5h-6.5z" fill="currentColor"/>' },
+  a: { word: t('Ease off'), svg: '<path d="M3 17c0-5 3.6-8.5 8-8.5s8 3.5 8 8.5zM19 12.5a2.2 2.2 0 1 1 4.4 0 2.2 2.2 0 0 1-4.4 0zM6 17.5h2.5V20H6zM14 17.5h2.5V20H14z" fill="currentColor"/>' },
+  r: { word: t('Recover'), svg: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" fill="currentColor"/>' },
   n: { word: '', svg: '<rect x="5" y="10.5" width="14" height="3" rx="1" fill="currentColor"/>' },
 };
 function _stIcon(level) { return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${(STATUS[level] || STATUS.n).svg}</svg>`; }
@@ -3669,6 +3693,8 @@ function _wxHtml(w) {
 }
 function _compHtml(c) { return c ? `<div class="cday-comp">${_compBadge(c)} <span>${escHtml(c.line)}</span></div>` : ''; }
 function _md(t) { return escHtml(String(t)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+// text colour that reaches 4.5:1 on a zone chip (white on the light zones fails)
+function _onCol(hex) { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)), L = .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; return (1.05 / (L + .05)) >= 4.5 ? '#fff' : '#1A1917'; }
 function _zcol(zi) { return zi < 0 ? '#B8B8B2' : ZONE_COLORS[zi]; }
 function _pctTxt(x) { return x == null ? '—' : Math.round(x * 100) + '%'; }
 function _sgnTxt(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d); }
@@ -3791,6 +3817,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') coachClosePo
 // ── Hero gauges: inline SVG, colours from the engine's band / zone, numbers from M.readiness and M.glance ──
 const _GC = 2 * Math.PI * 34;                 // circumference of the r = 34 ring
 const _ARC = _GC * 0.75;                      // the 270° form gauge
+function _lvlText(l) { const k = ['g', 'a', 'r', 'fresh'].includes(l) ? l : 'n'; return `var(--c-${k}T, var(--c-${k}))`; }
 function _lvlVar(l) { return `var(--c-${['g', 'a', 'r', 'fresh'].includes(l) ? l : 'n'})`; }
 function _gaugeSvg(inner) { return `<svg viewBox="0 0 80 80" aria-hidden="true">${inner}</svg>`; }
 // V5: 5.5 of 80 units = 6 pt on the 88 pt ring; butt caps; the arc draws in once a day (0.6 s), a 1.2 pt ink end mark and a tick at the target
@@ -3852,7 +3879,7 @@ function _ringHtml(R) {
           (R.target && R.max ? [R.target.low, R.target.high].map(t => _ringMark((t - lo) / (R.max - lo), { color: 'var(--pv-tertiary)', sw: .9, extra: 2, cls: '' })).join('') : '') : ''))}
         <div class="cg-v"><b>${has ? R.value : '—'}</b>${R.target ? `<small>${R.target.low}–${R.target.high}</small>` : ''}</div></div>
       <div class="chero-t">${escHtml(R.label)}</div>
-      <div class="chero-s"><b style="color:${has ? _lvlVar(R.level) : 'var(--muted)'}">${escHtml(R.word || '')}</b>${R.caption && !R.target ? ` <span>· ${escHtml(R.caption)}</span>` : ''}</div></button>`;
+      <div class="chero-s"><b style="color:${has ? _lvlText(R.level) : 'var(--muted)'}">${escHtml(R.word || '')}</b>${R.caption && !R.target ? ` <span>· ${escHtml(R.caption)}</span>` : ''}</div></button>`;
 }
 function renderCoachHero(M) {
   const RD = M.readiness, G = _glance(M), el = document.getElementById('coach-hero');
@@ -3868,7 +3895,7 @@ function renderCoachHero(M) {
     known.readiness = (`<button type="button" class="chero" onclick="coachGo('readiness')" aria-label="${escHtml(aria)}">
       <div class="cg">${_readyRing(RD)}<div class="cg-v"><b>${has ? (RD.approx ? '~' : '') + RD.score : '—'}</b></div></div>
       <div class="chero-t">Readiness</div>
-      <div class="chero-s" style="color:${has ? _lvlVar(band) : 'var(--muted)'}">${escHtml(has ? word : (RD && RD.hasData ? word : 'Needs health data'))}</div></button>`);
+      <div class="chero-s" style="color:${has ? _lvlText(band) : 'var(--muted)'}">${escHtml(has ? word : (RD && RD.hasData ? word : 'Needs health data'))}</div></button>`);
   }
   // Week
   if (G.week) {
@@ -3888,7 +3915,7 @@ function renderCoachHero(M) {
     known.form = (`<button type="button" class="chero" onclick="coachGo('form')" aria-label="${escHtml(aria)}">
       <div class="cg">${_formGauge(F)}<div class="cg-v"><b>${sg}${Math.abs(Math.round(F.tsb))}</b></div></div>
       <div class="chero-t">Form</div>
-      <div class="chero-s"><b style="color:${_lvlVar(zc)}">${escHtml(F.label || '')}</b>${F.ctl != null ? ` <span>· fitness ${Math.round(F.ctl)}</span>` : ''}</div></button>`);
+      <div class="chero-s"><b style="color:${_lvlText(zc)}">${escHtml(F.label || '')}</b>${F.ctl != null ? ` <span>· fitness ${Math.round(F.ctl)}</span>` : ''}</div></button>`);
   }
   // B64: the rings come from model.rings (focus); without them (older engine) readiness, week and form
   if (M.rings) M.rings.forEach(R => parts.push(known[R.id] || _ringHtml(R)));
@@ -3923,7 +3950,7 @@ function renderCoachScores(M) {
     const aria = none ? `${name}: no score. ${S.text || ''} Shows why.` : `${name} ${S.score}${k === 'strain' && S.target ? `, target ${S.target.low} to ${S.target.high}` : ''}, ${S.label || ''}. Shows details.`;
     return `<button type="button" class="csc-chip${none ? ' dim' : ''}" data-k="${k}" aria-expanded="${_scOpen === k}" aria-label="${escHtml(aria)}" onclick="coachScoreOpen('${k}')">
       <span class="csc-t">${name}</span><span class="csc-v">${_scValue(k, S)}</span>
-      <span class="csc-w" style="color:${none ? 'var(--muted)' : _lvlVar(_scLevel(k, S))}">${escHtml(none ? 'No data' : S.label || '')}</span></button>`;
+      <span class="csc-w" style="color:${none ? 'var(--muted)' : _lvlText(_scLevel(k, S))}">${escHtml(none ? 'No data' : S.label || '')}</span></button>`;
   }).join('');
   if (_scOpen) coachScoreOpen(_scOpen, true); else pn.classList.add('hidden');
 }
@@ -3937,9 +3964,9 @@ function coachScoreOpen(k, keep) {
   const conf = ['high', 'medium', 'low'].includes(S.confidence) ? `${S.confidence[0].toUpperCase()}${S.confidence.slice(1)} confidence` : '';
   const rows = (S.drivers || []).map(d => {
     const e = eff[d.effect] || eff.neutral;
-    return `<li><span class="n">${escHtml(d.name)} <span class="text-muted">${escHtml(d.value || '')}</span></span><span class="e" style="color:${_lvlVar(e[1])}">${e[0]}</span>${d.text ? `<span class="t">${escHtml(d.text)}</span>` : ''}</li>`;
+    return `<li><span class="n">${escHtml(d.name)} <span class="text-muted">${escHtml(d.value || '')}</span></span><span class="e" style="color:${_lvlText(e[1])}">${e[0]}</span>${d.text ? `<span class="t">${escHtml(d.text)}</span>` : ''}</li>`;
   }).join('');
-  pn.innerHTML = `<div class="csc-h"><b style="color:${_lvlVar(lv)}">${none ? '—' : S.score}</b><span>${escHtml(name)}${S.label ? ' · ' + escHtml(S.label) : ''}</span>
+  pn.innerHTML = `<div class="csc-h"><b style="color:${_lvlText(lv)}">${none ? '—' : S.score}</b><span>${escHtml(name)}${S.label ? ' · ' + escHtml(S.label) : ''}</span>
       ${k === 'strain' && S.target ? `<em>target ${S.target.low}–${S.target.high} (${escHtml(S.target.why)})</em>` : ''}${conf ? `<em>${conf}</em>` : ''}
       <button type="button" class="csc-x" onclick="coachScoreOpen('${k}')">Close</button></div>
     <p style="margin:6px 0 0">${escHtml(S.text || '')}</p>${rows ? `<ul class="csc-dr">${rows}</ul>` : ''}
@@ -4002,7 +4029,7 @@ function sportMinutes(days) {
 }
 function sportSplitTxt(m) { const b = [m.bike > 0 ? `🚴 ${minTxt(m.bike)}` : '', m.run > 0 ? `🏃 ${minTxt(m.run)}` : ''].filter(Boolean); return b.join(' · '); }
 function _sessIcon(s) {
-  return `<span class="ctd-ico" style="background:${s ? _zcol(s.zi) : '#B8B8B2'}">${s ? escHtml(s.zone) : 'Off'}</span>`;
+  return `<span class="ctd-ico" style="background:${s ? _zcol(s.zi) : '#B8B8B2'};color:${_onCol(s ? _zcol(s.zi) : '#B8B8B2')}">${s ? escHtml(s.zone) : 'Off'}</span>`;
 }
 function _fuelPopHtml(f) {
   return `<div class="cpop-h">Fuel</div><div class="cpop-l"><b>${escHtml(f.carbs)}</b>${f.fluid ? ' · ' + escHtml(f.fluid) : ''}</div>` +
@@ -4031,7 +4058,7 @@ function renderCoachToday(M) {
   if (isHr) chips = chips.slice().sort((a, b) => (/^HR /.test(b) ? 1 : 0) - (/^HR /.test(a) ? 1 : 0));   // HR mode: heart rate first
   let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
-    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">Today${s.key ? ' · <span class="cstar">★</span> key session' : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>` +
+    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>` +
          `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div></div>`;
   } else if (!doneAct) {
     h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">Today</div><div class="ctd-name">${escHtml(s ? s.name : 'Rest day')}</div></div></div>`;
@@ -4089,7 +4116,7 @@ function _dayDot(d) {
 function renderCoachStrip(M) {
   const P = M.plan, G = M.glance && M.glance.week;
   document.getElementById('coach-strip-head').innerHTML = `<b>${_cb(P.typeLevel, P.typeLabel)}</b>` +
-    (G && G.keyPlanned != null ? `<span>${G.keyDone} of ${G.keyPlanned} key session${G.keyPlanned === 1 ? '' : 's'} done</span>` : '');
+    (G && G.keyPlanned != null ? `<span>${LANG === 'de' ? `${G.keyDone} von ${G.keyPlanned} Schlüsseleinheit${G.keyPlanned === 1 ? '' : 'en'} erledigt` : `${G.keyDone} of ${G.keyPlanned} key session${G.keyPlanned === 1 ? '' : 's'} done`}</span>` : '');
   // V7: the week-complete moment, once every key session is done
   const wd = document.getElementById('coach-week-done');
   const complete = G && G.keyPlanned > 0 && (G.keyDone || 0) >= G.keyPlanned;
@@ -4189,7 +4216,7 @@ function renderCoachDetails(M) {
     const rows = (RD.contributors && RD.contributors.length ? RD.contributors : RD.items.map(i => ({ ...i, score: null }))).map(i => {
       const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="Show the chart on the Health tab"` : '';
       return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
-        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlVar(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
+        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
         (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)} score ${i.score} of 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
     }).join('');
     const H = (RD.history || []).filter(h => h);
@@ -4200,7 +4227,7 @@ function renderCoachDetails(M) {
       <div class="cspark-l"><span>${escHtml(_fmtShort(H[0].date))}</span><span>Today</span></div>
       <div class="clegend"><span><i style="background:var(--c-g)"></i>70+ ready</span><span><i style="background:var(--c-a)"></i>50–69 ease off</span><span><i style="background:var(--c-r)"></i>under 50 recover</span><span>faded = approximate</span></div>` : '';
     rdB.innerHTML = `<div class="crd-top">${RD.score != null ? `<div class="cg">${_readyRing(RD)}<div class="cg-v"><b>${RD.approx ? '~' : ''}${RD.score}</b><small>of 100</small></div></div>` : ''}
-        <div style="flex:1;min-width:200px"><div class="crd-lvl" style="color:${_lvlVar(band)}">${escHtml(RD.label)}</div><div>${escHtml(RD.summary)}</div>${conf}</div></div>` +
+        <div style="flex:1;min-width:200px"><div class="crd-lvl" style="color:${_lvlText(band)}">${escHtml(RD.label)}</div><div>${escHtml(RD.summary)}</div>${conf}</div></div>` +
       (RD.strain ? `<p class="text-muted">Breathing, temperature or sleep differ from your usual.</p>` : '') +
       (RD.confidenceNote && RD.confidence !== 'low' ? `<p class="text-muted">${escHtml('Confidence is ' + RD.confidence + ' because ' + RD.confidenceNote + '.')}</p>` : '') +
       `<div class="cgrp-t">What goes into it</div>${rows}${hist}` +
@@ -4286,7 +4313,7 @@ function renderCoachThresholds(M) {
   }
   document.getElementById('cd-ftp-b').innerHTML = h;
 }
-function _fmtShort(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+function _fmtShort(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }); }
 
 // The full cell of one day (done rides, compliance, weather, core checklist, session, fuel, files): shown below the strip
 function _dayDetailHtml(M, d) {
@@ -4310,7 +4337,7 @@ function _dayDetailHtml(M, d) {
     });
     const s = d.sess;
     if (s) {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>`;
+      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>`;
       if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
       if (s.brick) {                                                // B85: a brick is two linked parts, the ride and the run straight after it
@@ -4350,7 +4377,7 @@ function _dayDetailHtml(M, d) {
 function renderCoachPlan(M) {
   _coachModel = M;
   if (_coachSel && !M.plan.days.some(d => d.date === _coachSel)) _coachSel = null;
-  document.getElementById('coach-date').textContent = new Date(M.today + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('coach-date').textContent = new Date(M.today + 'T12:00:00').toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   renderCoachHero(M);
   renderCoachToday(M);
   renderCoachStrip(M);
@@ -4518,7 +4545,7 @@ function renderCoachWeeks(M) {
           ? w.chips.map(t => `<span class="cchip">${escHtml(t)}</span>`).join(' ')
           : w.flags.map(f => _cb(f.level, f.badge, f.text)).join('') + `<div class="text-muted" style="margin-top:4px">${escHtml(w.text)}</div>`}</td>
     </tr>`).join('');
-  document.getElementById('cd-weeks-s').textContent = `${M.weeks.length} weeks`;
+  document.getElementById('cd-weeks-s').textContent = `${M.weeks.length} ${t('weeks')}`;
   document.getElementById('coach-weeks').innerHTML = `<table class="cweek-tbl"><thead><tr>
     <th>Week</th><th>Training</th><th>TSS</th><th>Fitness</th><th>Easy · Z3 · Z4+</th><th>Key</th><th>Long</th><th>Rest days</th><th>Monotony</th><th>EF out</th><th>Recovery</th><th>Assessment</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
@@ -4527,7 +4554,7 @@ function renderCoachWeeks(M) {
 function setCoachCommutes(v) { coachShowCommutes = v; loadCoach(); }
 
 function renderCoachActivities(M) {
-  document.getElementById('cd-acts-s').textContent = `${M.activityWeeks.reduce((n, w) => n + w.acts.filter(a => a.kind === 'training').length, 0)} sessions`;
+  document.getElementById('cd-acts-s').textContent = `${M.activityWeeks.reduce((n, w) => n + w.acts.filter(a => a.kind === 'training').length, 0)} ${t('sessions')}`;
   document.getElementById('coach-commute-btn').textContent =
     coachShowCommutes ? `Hide ${M.commuteCount} commutes` : `Show ${M.commuteCount} commutes`;
   document.getElementById('coach-acts').innerHTML = M.activityWeeks.map(w => {
@@ -4990,10 +5017,11 @@ function fmtPace(a) {
 
 function timeAgo(date) {
   const secs = Math.floor((Date.now() - date) / 1000);
-  if (secs < 60)   return `${secs}s ago`;
-  if (secs < 3600) return `${Math.floor(secs/60)}m ago`;
-  if (secs < 86400) return `${Math.floor(secs/3600)} h ago`;
-  return `${Math.floor(secs/86400)}d ago`;
+  const de = LANG === 'de', ago = (n, u) => de ? `vor ${n} ${u}` : `${n}${u === 'Std.' ? ' h' : u === 'Tg.' ? 'd' : u === 'Min.' ? 'm' : 's'} ago`;
+  if (secs < 60)   return ago(secs, 'Sek.');
+  if (secs < 3600) return ago(Math.floor(secs/60), 'Min.');
+  if (secs < 86400) return ago(Math.floor(secs/3600), 'Std.');
+  return ago(Math.floor(secs/86400), 'Tg.');
 }
 
 function escHtml(s) {
@@ -5376,7 +5404,7 @@ function planHours(h) {   // 9.75 -> "9 h 45", 0.5 -> "30 min"
 }
 function planWord(w) { let t = w.typeLabel || (w.weekType ? w.weekType[0].toUpperCase() + w.weekType.slice(1) : ''); t = t.replace(/ week$/i, ''); return t || 'Week'; }
 function planRange(a, b) {
-  const f = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const f = s => new Date(s + 'T12:00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
   return a === b ? f(a) : `${f(a)} – ${f(b)}`;
 }
 function planSpoken(w) {
@@ -5739,7 +5767,7 @@ function renderVO2(days, dates) {
   const W = V.weeks.filter(w => w.mon >= cut);
   const L = V.latest || {};
   const x = W.map(w => w.mon);
-  const fmtD = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const fmtD = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const srcTxt = { cycling: 'cycling estimate', apple: 'Apple Watch, calibrated', apple_raw: 'Apple Watch' };
   const hasEst = W.some(w => w.merged != null);
 
@@ -5791,11 +5819,11 @@ function renderVO2(days, dates) {
 
 // Training state definitions
 const TRAINING_STATES = [
-  { min:  25, max:  999, icon: '😴', label: 'Very Fresh',    color: '#45818e', desc: 'Well rested — fitness may be declining. Time for a training block.' },
-  { min:   5, max:   25, icon: '🟢', label: 'Fresh',         color: '#7A8B4B', desc: 'Ready to perform. Great day for a key session or race.' },
-  { min: -10, max:    5, icon: '🎯', label: 'Optimal',       color: '#3F6B73', desc: 'In the sweet spot — absorbing training and building fitness.' },
-  { min: -25, max:  -10, icon: '🟠', label: 'Tired',         color: '#D08C4A', desc: 'Fatigue accumulating. Prioritise quality sleep and nutrition.' },
-  { min: -999,max: -25, icon: '🔴', label: 'Very Tired',    color: '#B4532A', desc: 'High fatigue. Rest days strongly recommended to avoid overtraining.' },
+  { min:  25, max:  999, icon: '😴', label: 'Very Fresh',    color: 'var(--c-aT)', desc: 'Well rested — fitness may be declining. Time for a training block.' },
+  { min:   5, max:   25, icon: '🟢', label: 'Fresh',         color: 'var(--c-gT)', desc: 'Ready to perform. Great day for a key session or race.' },
+  { min: -10, max:    5, icon: '🎯', label: 'Optimal',       color: 'var(--c-gT)', desc: 'In the sweet spot — absorbing training and building fitness.' },
+  { min: -25, max:  -10, icon: '🟠', label: 'Tired',         color: 'var(--c-aT)', desc: 'Fatigue accumulating. Prioritise quality sleep and nutrition.' },
+  { min: -999,max: -25, icon: '🔴', label: 'Very Tired',    color: 'var(--c-rT)', desc: 'High fatigue. Rest days strongly recommended to avoid overtraining.' },
 ];
 
 function getTrainingState(tsbVal) {
@@ -5842,7 +5870,7 @@ function renderPMC(data) {
 
   const rampEl = document.getElementById('pmc-ramp');
   rampEl.textContent = (rampRate >= 0 ? '+' : '') + rampRate.toFixed(1);
-  rampEl.style.color = rampRate > 8 ? '#B4532A' : rampRate >= 3 ? '#7A8B4B' : rampRate >= 0 ? '#3F6B73' : '#D08C4A';
+  rampEl.style.color = rampRate > 8 ? 'var(--c-rT)' : rampRate >= 3 ? 'var(--c-gT)' : rampRate >= 0 ? 'var(--c-gT)' : 'var(--c-aT)';
 
   // ── Training state card ──
   document.getElementById('pmc-state-icon').textContent  = state.icon;
@@ -6019,7 +6047,7 @@ function renderHealthCharts(data) {
   const readEl = document.getElementById('health-readiness');
   if (lastRead !== undefined && lastRead !== null) {
     readEl.textContent = lastRead.toFixed(0);
-    readEl.style.color = lastRead >= 70 ? '#7A8B4B' : lastRead >= 40 ? '#D08C4A' : '#B4532A';
+    readEl.style.color = lastRead >= 70 ? 'var(--c-gT)' : lastRead >= 40 ? 'var(--c-aT)' : 'var(--c-rT)';
   } else {
     readEl.textContent = '—';
   }
@@ -6083,9 +6111,9 @@ function renderHealthCharts(data) {
     if (!trend || !trend.slope || trend.r2 < 0.08) return '';
     const per30 = (trend.slope * 30).toFixed(1);
     const sign  = trend.slope > 0 ? '+' : '';
-    const color = unit === 'ms' ? (trend.slope > 0 ? '#7A8B4B' : '#cc4444')
-                : unit === 'bpm' ? (trend.slope < 0 ? '#7A8B4B' : '#cc4444')
-                : (trend.slope > 0 ? '#7A8B4B' : '#cc4444');
+    const color = unit === 'ms' ? (trend.slope > 0 ? 'var(--c-gT)' : 'var(--c-rT)')
+                : unit === 'bpm' ? (trend.slope < 0 ? 'var(--c-gT)' : 'var(--c-rT)')
+                : (trend.slope > 0 ? 'var(--c-gT)' : 'var(--c-rT)');
     return ` <span style="font-size:11px;color:${color};margin-left:6px">${sign}${per30}${unit}/30d</span>`;
   }
 

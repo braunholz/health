@@ -408,6 +408,8 @@ struct TargetBox: View {
             Label(title, systemImage: symbol)
                 .font(.caption.weight(.semibold))
                 .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
