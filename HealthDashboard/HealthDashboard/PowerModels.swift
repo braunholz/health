@@ -32,6 +32,10 @@ struct PowerModelFit: Decodable, Sendable {
     let decay: Double?
     let ftp: Double?
     let ftpFrom: String?
+    let ftpModel: Double?          // B89: the model alone at 60 min
+    let ftpSource: String?         // B89: model | test | older
+    let ftpDetail: String?         // B89: what the FTP rests on, worded by the engine
+    let ftpConfidence: String?     // B89: high | medium | low
     let r2: Double?
     let rmsePct: Double?
     let points: Int?
@@ -124,6 +128,13 @@ struct PowerRecord: Decodable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey { case d, label, w, wkg, id_ = "id", date, name, gainPct, within }
 }
 
+/// B89: all-time bests of one sport (road, gravel, mtb, indoor) set in the last 90 days.
+struct PowerSportRecords: Decodable, Sendable {
+    let sport: String
+    let label: String
+    let n: Int
+}
+
 struct PowerTrendSeries: Decodable, Identifiable, Sendable {
     let d: Int
     let label: String
@@ -157,11 +168,14 @@ struct PowerResult: Decodable, Sendable {
     let profile: PowerProfile?
     let durability: PowerDurability?
     let records: [PowerRecord]?
+    let recordsYear: [PowerRecord]?          // B89: bests of the last 12 months set in the last 90 days
+    let recordsSport: [PowerSportRecords]?   // B89: per sport, with the filter on all bike
+    let recordsText: String?                 // B89: the counts in one line, worded by the engine
     let trend: PowerTrend?
 
     enum CodingKeys: String, CodingKey {
         case hasData, text, rides, weight, sportLabel, window, compare, durations, labels, windows, sports
-        case curve, compareCurve, model, ftp, profile, durability, records, trend
+        case curve, compareCurve, model, ftp, profile, durability, records, recordsYear, recordsSport, recordsText, trend
     }
 
     // `window` and `compare` carry {key, label, from, to}; the extra fields are ignored by PowerLabelled.

@@ -444,7 +444,7 @@ const _DE_MK = { '#': '\uE000', '§': '\uE001', '¶': '\uE002', 'µ': '\uE003', 
 const _DE_MARKS = '\uE000\uE001\uE002\uE003\uE004\uE005\uE006';
 const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'state',
   'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
-  'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
+  'sheet', 'confidence', 'ftpSource', 'ftpConfidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
   'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);   // B85
 const _DE_RAW = {};
 // <<DE_TABLE
@@ -1854,6 +1854,27 @@ Object.assign(_DE_RAW, {
   "Modelled FTP # W is #% above the plan's # W. The plan keeps its own estimate": "Modellierter FTP von # W liegt #% über dem Plan-FTP von # W. Der Plan behält seine eigene Schätzung",
   "Modelled FTP # W is #% below the plan's # W. The plan keeps its own estimate": "Modellierter FTP von # W liegt #% unter dem Plan-FTP von # W. Der Plan behält seine eigene Schätzung",
   "Modelled FTP # W": "Modellierter FTP # W",
+  "From the model at # min": "Aus dem Modell bei # min",
+  "From the model at # min, fitted to # of your hardest efforts": "Aus dem Modell bei # min, angepasst an # deiner härtesten Belastungen",
+  "Your # min # W on # µ agrees": "Deine # min mit # W am # µ passen dazu",
+  "Your # h # W on # µ agrees": "Deine # h mit # W am # µ passen dazu",
+  "From your # min # W on # µ (#%)": "Aus deinen # min mit # W am # µ (#%)",
+  "From your # h # W on # µ": "Aus deiner # h mit # W am # µ",
+  "From your # min # W on # µ": "Aus deinen # min mit # W am # µ",
+  "before this window": "vor diesem Zeitraum",
+  "counted at #%": "mit #% gewertet",
+  "The model alone gives # W": "Das Modell allein ergibt # W",
+  "No threshold effort in this window comes within #% of it": "Keine Schwellenbelastung in diesem Zeitraum kommt auf #% an sie heran",
+  "No all-out threshold effort in this window": "In diesem Zeitraum gibt es keine Maximalbelastung an der Schwelle",
+  "# new all-time best in # days": "# neue Allzeit-Bestleistung in # Tagen",
+  "# new all-time bests in # days": "# neue Allzeit-Bestleistungen in # Tagen",
+  "# best of the last # months in # days": "# Bestleistung der letzten # Monate in # Tagen",
+  "# bests of the last # months in # days": "# Bestleistungen der letzten # Monate in # Tagen",
+  "No new bests of the last # months in # days": "Keine neuen Bestleistungen der letzten # Monate in # Tagen",
+  "# best of the last # months": "# Bestleistung der letzten # Monate",
+  "# bests of the last # months": "# Bestleistungen der letzten # Monate",
+  "# new best": "# neue Bestleistung",
+  "# new bests": "# neue Bestleistungen",
   "Modelled FTP # W (# W/kg), sprinter": "Modellierter FTP # W (# W/kg), Sprinter",
   "Modelled FTP # W (# W/kg), pursuiter": "Modellierter FTP # W (# W/kg), Verfolger",
   "Modelled FTP # W (# W/kg), time trialist": "Modellierter FTP # W (# W/kg), Zeitfahrer",
@@ -7297,6 +7318,9 @@ const PW_PHENO = {
 const PW_RECORD_DURS = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 10800, 14400, 18000];
 const PW_TREND_DURS = [60, 300, 1200, 3600];
 const PW_TCP = 1800;                    // OmPD: duration up to which CP is held without decline (Puccio et al.)
+const PW_A_LO = 0.03, PW_A_HI = 0.13, PW_A_DEF = 0.06;   // OmPD decay A as a share of CP: bounds and the typical value (B89)
+const PW_FTP_F = { 1200: 0.95, 1800: 0.98, 3600: 1.0 };  // FTP from a tested effort (the plan's FTP_FACTORS, 20-60 min)
+const PW_LOOK = 182;                    // days: older efforts the FTP may fall back on when the window has no threshold effort
 
 function _pwLabel(d) {
   if (d < 60) return `${d} s`;
@@ -7407,36 +7431,64 @@ function _pwCp2(pts) {
   for (const x of q) { ssr += (x.w - (cp + wp / x.d)) ** 2; sst += (x.w - mean) ** 2; }
   return { cp: Math.round(cp), wPrime: Math.round(wp), r2: sst > 0 ? _r2(Math.max(0, 1 - ssr / sst)) : null, n };
 }
-// OmPD fit to the upper envelope: relative least squares, then points well below the model (sub-maximal) are down-weighted
+// OmPD fit to the upper envelope: relative least squares, then points well below the model (sub-maximal) are down-weighted.
+// The long-duration decay A is bounded to PW_A_LO..PW_A_HI × CP (power at 60 min 91-98% of CP). When no effort of 40 min or
+// more sits on the fitted curve (the long efforts were steady rides, not all-out), A is not fitted at all: it takes the
+// typical PW_A_DEF × CP, so a sub-maximal long ride cannot bend the curve down and drag the FTP with it (B89).
 function _pwFit(pts, cp2) {
   const q = pts.filter(x => x.w > 0);
   if (q.length < 6 || q[0].d > 15 || q[q.length - 1].d < 600) return null;
   const long = q.some(x => x.d > PW_TCP + 600);
   const pAt = d => { const x = q.find(y => y.d >= d); return x ? x.w : q[q.length - 1].w; };
-  const x0 = [Math.log(cp2 ? cp2.cp : 0.9 * pAt(1200)), Math.log(cp2 ? cp2.wPrime : 18000), Math.log(Math.max(pAt(1), 1.05 * pAt(5))), long ? 20 : 0];
+  const a0 = Math.log((PW_A_DEF - PW_A_LO) / (PW_A_HI - PW_A_DEF));
+  const x0 = [Math.log(cp2 ? cp2.cp : 0.9 * pAt(1200)), Math.log(cp2 ? cp2.wPrime : 18000), Math.log(Math.max(pAt(1), 1.05 * pAt(5))), a0];
   let wts = q.map(() => 1), x = x0;
-  const unpack = v => [Math.exp(v[0]), Math.exp(v[1]), Math.exp(v[2]), long ? Math.max(0, v[3]) : 0];
+  const unpack = v => { const cp = Math.exp(v[0]);
+    return [cp, Math.exp(v[1]), Math.exp(v[2]), long ? cp * (PW_A_LO + (PW_A_HI - PW_A_LO) / (1 + Math.exp(-v[3]))) : 0]; };
   for (let round = 0; round < 4; round++) {
     const f = v => {
       const [cp, wp, pm, A] = unpack(v);
       if (pm <= cp * 1.2 || wp < 1000 || wp > 100000) return 1e9;
       let s = 0;
       for (let i = 0; i < q.length; i++) { const r = (_pwOmpd(q[i].d, cp, wp, pm, A) - q[i].w) / q[i].w; s += wts[i] * r * r; }
-      return s + (long && v[3] < 0 ? v[3] * v[3] : 0);
+      return s + (long ? 1e-6 * v[3] * v[3] : 0);
     };
-    x = _pwNM(f, x, [0.1, 0.3, 0.1, long ? 5 : 0]);
+    x = _pwNM(f, x, [0.1, 0.3, 0.1, long ? 1 : 0]);
     const [cp, wp, pm, A] = unpack(x);
     wts = q.map(p => (p.d > 15 && (p.w - _pwOmpd(p.d, cp, wp, pm, A)) / p.w < -0.04 ? 0.05 : 1));   // sprints are always all-out
   }
-  const [cp, wp, pm, A] = unpack(x);
+  let [cp, wp, pm, A] = unpack(x);
+  const longMax = q.some((p, i) => p.d >= 2400 && wts[i] === 1);
+  if (!longMax) A = PW_A_DEF * cp;                     // no all-out effort of 40 min or more: the typical decay
   const env = q.filter((p, i) => wts[i] === 1);
   const res = env.map(p => (p.w - _pwOmpd(p.d, cp, wp, pm, A)) / p.w);
   const rmse = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / Math.max(1, res.length));
   const lw = env.map(p => Math.log(p.w)), lm = lw.reduce((s, v) => s + v, 0) / Math.max(1, lw.length);
   let ssr = 0, sst = 0;
   env.forEach((p, i) => { ssr += (Math.log(_pwOmpd(p.d, cp, wp, pm, A)) - lw[i]) ** 2; sst += (lw[i] - lm) ** 2; });
-  return { cp, wp, pm, A, long, rmse, r2: sst > 0 ? Math.max(0, 1 - ssr / sst) : null, nEnv: env.length, n: q.length, maxD: q[q.length - 1].d,
+  return { cp, wp, pm, A, long, longMax, rmse, r2: sst > 0 ? Math.max(0, 1 - ssr / sst) : null, nEnv: env.length, n: q.length, maxD: q[q.length - 1].d,
            near: q.filter((p, i) => wts[i] === 1 && Math.abs(res[env.indexOf(p)]) <= 0.05).map(p => p.d) };
+}
+// FTP from tested efforts (B89): best power × PW_FTP_F (the plan's FTP_FACTORS for 20-60 min). In the window it counts as
+// it is; older efforts (up to PW_LOOK days before the window's end) count fully for 6 weeks, then lose 1% a week (at most
+// 10%), like the plan's FTP. With an all-out effort of 40 min or more in the window (longMax) the model at 60 min rests on
+// measured long power, so only the window's 60 min counts as a test there. Returns { win, older } = the best candidate of each kind or null.
+function _pwFtpTests(P, acts, W, longMax) {
+  const D = P.durations, out = { win: null, older: null }, lo = _addDays(W.to, -(PW_LOOK - 1));
+  for (const a of acts) {
+    if (a.date > W.to) continue;
+    const inW = _pwIn(a, W);
+    if (!inW && a.date < lo) continue;
+    const k = inW ? 1 : 1 - Math.min(0.10, Math.max(0, _span(a.date, W.to) - 42) * 0.01 / 7);
+    for (const d of Object.keys(PW_FTP_F).map(Number)) {
+      if (inW && longMax && d !== 3600) continue;      // an all-out hour on the curve: only the measured hour is a test
+      const i = D.indexOf(d), w = i >= 0 && a.p ? a.p[i] : null;
+      if (w == null) continue;
+      const v = w * PW_FTP_F[d] * k, slot = inW ? 'win' : 'older';
+      if (!out[slot] || v > out[slot].v) out[slot] = { v, w, d, f: PW_FTP_F[d], k, id: a.id, date: a.date, name: a.name };
+    }
+  }
+  return out;
 }
 function _pwRate(wkg, key, sex) {
   const [top, bot] = PW_TABLE[sex][key];
@@ -7477,16 +7529,31 @@ function _powerEn(src, opts) {
     const dom = [['sprint', 1, 15], ['anaerobic', 30, 120], ['VO2max', 180, 480], ['threshold', 600, 2400]];
     const missing = dom.filter(([, lo, hi]) => !has(lo, hi)).map(x => x[0]);
     const conf = !missing.length && F.rmse <= 0.04 && inW.length >= 6 ? 'high' : missing.length <= 1 && F.rmse <= 0.07 ? 'medium' : 'low';
-    const mftp = F.maxD >= 2400 ? _pwOmpd(3600, F.cp, F.wp, F.pm, F.A) : 0.96 * F.cp;
+    // FTP (B89): the model at 60 min, never more than 3% below a tested 20-60 min effort of the window; with no all-out
+    // threshold effort in the window (none on the curve, or none within 5% of an older one), older tested efforts count, decayed
+    const mftp = _pwOmpd(3600, F.cp, F.wp, F.pm, F.A), T = _pwFtpTests(P, all, W, F.longMax), thr = has(600, 3600);
+    let src = 'model', t = null, est = mftp;
+    if (T.win && mftp < 0.97 * T.win.v) { src = 'test'; t = T.win; est = t.v; }
+    // older efforts count when the window has no hard threshold effort: none on the curve, or none within 5% of the older one
+    if (T.older && T.older.v > est && (!thr || !T.win || T.win.v < 0.95 * T.older.v)) { src = 'older'; t = T.older; est = t.v; }
+    const ef = t ? `${_pwLabel(t.d)} ${t.w} W on ${_fmtDay(t.date, 'dm')}` : '';
+    const detail = src === 'model'
+      ? (T.win && T.win.v >= 0.97 * mftp ? `From the model at 60 min. Your ${_pwLabel(T.win.d)} ${T.win.w} W on ${_fmtDay(T.win.date, 'dm')} agrees.`
+        : `From the model at 60 min, fitted to ${F.nEnv} of your hardest efforts.`)
+      : src === 'test' ? `From your ${ef}${t.f < 1 ? ` (${Math.round(t.f * 100)}%)` : ''}. The model alone gives ${Math.round(mftp)} W.`
+      : `From your ${ef}, before this window, counted at ${Math.round(t.f * t.k * 100)}%. ${thr && T.win ? 'No threshold effort in this window comes within 5% of it.' : 'No all-out threshold effort in this window.'}`;
+    const fconf = src === 'older' ? 'low' : src === 'test' ? (conf === 'low' ? 'low' : 'medium')
+      : thr ? conf : 'low';
     model = { cp: Math.round(F.cp), wPrime: Math.round(F.wp), pmax: Math.round(F.pm), decay: F.long ? _r1(F.A) : null,
-      ftp: Math.round(mftp), ftpFrom: F.maxD >= 2400 ? 'model at 60 min' : '96% of CP (no effort over 40 min)', 
+      ftp: Math.round(est), ftpModel: Math.round(mftp), ftpFrom: 'model at 60 min', ftpSource: src, ftpDetail: detail, ftpConfidence: fconf,
+      ftpEffort: t ? { d: t.d, label: _pwLabel(t.d), w: t.w, date: t.date, id: t.id, pct: Math.round(t.f * t.k * 100) } : null,
       r2: F.r2 != null ? _r2(F.r2) : null, rmsePct: _r1(F.rmse * 100), points: F.nEnv, confidence: conf, missing,
       note: conf === 'high' ? 'Good fit: hard efforts at every duration.'
         : missing.length ? `Less certain: no all-out ${missing.join(', ')} effort in this window.` : 'Less certain: your efforts scatter around the model.',
       curve: D.map(d => (d <= Math.max(F.maxD, 3600) ? Math.round(_pwOmpd(d, F.cp, F.wp, F.pm, F.A)) : null)),
       cp2 };
     const diff = cur ? Math.round((model.ftp - cur) / cur * 100) : null;
-    ftp = { modelled: model.ftp, current: cur, diffPct: diff,
+    ftp = { modelled: model.ftp, current: cur, diffPct: diff, source: src, confidence: fconf, detail,
       text: cur == null ? `Modelled FTP ${model.ftp} W.`
         : Math.abs(diff) <= 3 ? `Modelled FTP ${model.ftp} W matches the plan's ${cur} W.`
         : `Modelled FTP ${model.ftp} W is ${Math.abs(diff)}% ${diff > 0 ? 'above' : 'below'} the plan's ${cur} W. The plan keeps its own estimate.` };
@@ -7547,21 +7614,39 @@ function _powerEn(src, opts) {
     else if (ref.pct[dj] >= 95) profile.strengths.push(`Strength: fatigue resistance. After ${ref.kj} kJ you keep ${ref.pct[dj]}% of your ${_pwLabel(KD[dj])} power.`);
   }
 
-  // ── records: new all-time bests per duration in the last 90 days (sport filter, any window)
-  const r90 = _addDays(today, -89), r28 = _addDays(today, -27), records = [];
-  for (const d of PW_RECORD_DURS) {
-    const i = D.indexOf(d); if (i < 0) continue;
-    let nw = null, old = null;
-    for (const a of all) {
-      const w = a.p && a.p[i]; if (w == null || a.date > today) continue;
-      if (a.date >= r90) { if (!nw || w > nw.w) nw = { w, a }; } else if (!old || w > old.w) old = { w, a };
+  // ── records: new bests per duration in the last 90 days (sport filter, any window): the best of the last 90 days beats
+  // every earlier ride (a first ride is no record). all time (records, as before); 12 months = better than the rest of the last 12 months (B89: one old indoor season or a
+  // record year no longer hides every recent best); per sport = all-time bests within road, gravel, MTB, indoor (sport 'all')
+  const r90 = _addDays(today, -89), r28 = _addDays(today, -27), r365 = _addDays(today, -364);
+  const newBests = (acts, from) => {
+    const list = [];
+    for (const d of PW_RECORD_DURS) {
+      const i = D.indexOf(d); if (i < 0) continue;
+      const q = acts.filter(a => a.p && a.p[i] != null && a.date <= today && (!from || a.date >= from));
+      let nw = null;
+      for (const a of q) if (a.date >= r90 && (!nw || a.p[i] > nw.w)) nw = { w: a.p[i], a };
+      if (!nw) continue;
+      let old = null;                               // the best before the new one's day (a first ride is no record)
+      for (const a of q) if (a.date < nw.a.date && (!old || a.p[i] > old.w)) old = { w: a.p[i], a };
+      if (old && nw.w > old.w) {
+        const kg = wt(nw.a.date);
+        list.push({ d, label: _pwLabel(d), w: nw.w, wkg: kg ? _r2(nw.w / kg) : null, id: nw.a.id, date: nw.a.date, name: nw.a.name,
+          prev: old.w, prevDate: old.a.date, gainPct: _r1((nw.w - old.w) / old.w * 100), within: nw.a.date >= r28 ? 28 : 90 });
+      }
     }
-    if (nw && old && nw.w > old.w) {
-      const kg = wt(nw.a.date);
-      records.push({ d, label: _pwLabel(d), w: nw.w, wkg: kg ? _r2(nw.w / kg) : null, id: nw.a.id, date: nw.a.date, name: nw.a.name,
-        prev: old.w, prevDate: old.a.date, gainPct: _r1((nw.w - old.w) / old.w * 100), within: nw.a.date >= r28 ? 28 : 90 });
-    }
-  }
+    return list;
+  };
+  const records = newBests(all), recordsYear = newBests(all, r365);
+  const recordsSport = sport !== 'all' ? [] : ['road', 'gravel', 'mtb', 'indoor'].map(k => {
+    const l = newBests((P.activities || []).filter(a => _pwSportOk(a, k)));
+    return { sport: k, label: PW_SPORT[k], n: l.length, durations: l.map(r => r.label) };
+  }).filter(x => x.n);
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const recParts = [records.length ? `${pl(records.length, 'new all-time best')} in 90 days.`
+    : recordsYear.length ? `${pl(recordsYear.length, 'best')} of the last 12 months in 90 days.` : 'No new bests of the last 12 months in 90 days.'];
+  if (records.length && recordsYear.length > records.length) recParts.push(`${pl(recordsYear.length, 'best')} of the last 12 months.`);
+  for (const x of recordsSport) recParts.push(`${x.label}: ${pl(x.n, 'new best')}.`);
+  const recText = recParts.join(' ');
 
   // ── seasonal trend: best 1/5/20/60 min per month, last 12 months (sport filter)
   const months = []; { let y = +today.slice(0, 4), m = +today.slice(5, 7); for (let i = 0; i < 12; i++) { months.unshift(`${y}-${String(m).padStart(2, '0')}`); if (--m === 0) { m = 12; y--; } } }
@@ -7576,8 +7661,8 @@ function _powerEn(src, opts) {
   }) };
 
   const ph = profile.phenotype;
-  const res = { ...out, model, ftp, profile, durability: durab, records, trend,
-    text: model && model.ftp ? `Modelled FTP ${model.ftp} W${kgNow ? ` (${_r2(model.ftp / kgNow)} W/kg)` : ''}${ph ? `, ${ph.label.toLowerCase()}` : ''}. ${records.length ? `${records.length} new best${records.length === 1 ? '' : 's'} in 90 days.` : ''}`.trim()
+  const res = { ...out, model, ftp, profile, durability: durab, records, recordsYear, recordsSport, recordsText: recText, trend,
+    text: model && model.ftp ? `Modelled FTP ${model.ftp} W${kgNow ? ` (${_r2(model.ftp / kgNow)} W/kg)` : ''}${ph ? `, ${ph.label.toLowerCase()}` : ''}. ${recordsYear.length || recordsSport.length ? recText : ''}`.trim()
       : `${inW.length} ride${inW.length === 1 ? '' : 's'} with power in ${W.label.toLowerCase()}.` };
   if (o.terms === 'plain') {
     const pl = s => (typeof s === 'string' ? s.replace(/\bW′/g, 'anaerobic reserve').replace(/\bCP\b/g, 'critical power') : s);
@@ -7595,7 +7680,9 @@ function _powerSummary(c, today) {
   return { hasData: true, window: '90d', ftp: m.ftp || null, ftpCurrent: R.ftp ? R.ftp.current : null, ftpDiffPct: R.ftp ? R.ftp.diffPct : null,
     cp: m.cp || null, wPrime: m.wPrime || null, pmax: m.pmax || null, confidence: m.confidence || null,
     wkg: m.ftp && R.weight ? _r2(m.ftp / R.weight) : null, phenotype: R.profile.phenotype ? R.profile.phenotype.label : null,
-    records28: R.records.filter(r => r.within === 28).length, records90: R.records.length, durability: R.durability.text, text: R.text };
+    records28: R.records.filter(r => r.within === 28).length, records90: R.records.length, recordsYear90: R.recordsYear.length,
+    recordsSport: R.recordsSport.map(x => ({ sport: x.sport, label: x.label, n: x.n })), recordsText: R.recordsText,
+    ftpSource: m.ftpSource || null, ftpDetail: m.ftpDetail || null, ftpConfidence: m.ftpConfidence || null, durability: R.durability.text, text: R.text };
 }
 
 // Versioning (see docs/DEVELOPMENT.md, "Coach engine versioning"):
@@ -7603,7 +7690,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 24;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86)
+const ENGINE_VERSION = 25;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89)
 const API_COMPAT = 1;
 
 return {

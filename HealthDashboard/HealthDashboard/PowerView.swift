@@ -272,11 +272,16 @@ struct PowerView: View {
             if let d = r.durability {
                 PowerSection(title: "Durability", summary: d.text, isOpen: binding("durability")) { PowerDurabilityView(d: d) }
             }
+            // B89: all-time bests, then bests of the last 12 months; the engine words the summary (per sport too)
             let recs = r.records ?? []
+            let allDurs = Set(recs.map(\.d))
+            let yearOnly = (r.recordsYear ?? []).filter { !allDurs.contains($0.d) }
             PowerSection(title: "New bests",
-                         summary: recs.isEmpty ? "No new all-time bests in the last 90 days."
-                            : "\(recs.count) new all-time best\(recs.count == 1 ? "" : "s") in the last 90 days.",
-                         isOpen: binding("records")) { PowerRecordsView(records: recs) }
+                         summary: r.recordsText ?? (recs.isEmpty ? "No new all-time bests in the last 90 days."
+                            : "\(recs.count) new all-time best\(recs.count == 1 ? "" : "s") in the last 90 days."),
+                         isOpen: binding("records")) {
+                PowerRecordsView(records: (recs + yearOnly).sorted { $0.d < $1.d }, yearOnly: Set(yearOnly.map(\.d)))
+            }
             if let t = r.trend, !t.series.isEmpty {
                 PowerSection(title: "Month by month", summary: "Best 1, 5, 20 and 60 minute power of the last 12 months.",
                              isOpen: binding("trend")) { PowerTrendView(t: t, wkg: wkg) }
@@ -325,7 +330,7 @@ private struct PowerKPI: View {
                     Text(value ?? "\u{2013}").font(.title2.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                     if value != nil && !unit.isEmpty { Text(unit).font(.caption).foregroundColor(.secondary) }
                 }
-                Text(sub.isEmpty ? " " : sub).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+                Text(sub.isEmpty ? " " : sub).font(.caption2).foregroundColor(.secondary).lineLimit(4)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -339,9 +344,13 @@ private struct PowerCards: View {
     private func whole(_ v: Double?) -> String? { v.map { String(Int($0.rounded())) } }
 
     private var ftpSub: String {
-        guard let f = r.ftp, let cur = f.current, let diff = f.diffPct else { return "" }
-        let sign = diff > 0 ? "+" : diff < 0 ? "\u{2212}" : "\u{00B1}"
-        return "plan \(Int(cur)) W \u{00B7} \(sign)\(Int(abs(diff)))%"
+        var lines: [String] = []
+        if let f = r.ftp, let cur = f.current, let diff = f.diffPct {
+            let sign = diff > 0 ? "+" : diff < 0 ? "\u{2212}" : "\u{00B1}"
+            lines.append("plan \(Int(cur)) W \u{00B7} \(sign)\(Int(abs(diff)))%")
+        }
+        if let d = r.model?.ftpDetail, !d.isEmpty { lines.append(d) }   // what the FTP rests on (engine text)
+        return lines.joined(separator: "\n")
     }
 
     var body: some View {
@@ -697,6 +706,7 @@ private struct PowerDurabilityView: View {
 
 private struct PowerRecordsView: View {
     let records: [PowerRecord]
+    var yearOnly: Set<Int> = []     // B89: durations that are bests of the last 12 months, not of all time
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -728,6 +738,9 @@ private struct PowerRecordsView: View {
                     }
                     Text(powerDate(rec.date) + (rec.name.map { $0.isEmpty ? "" : " \u{00B7} \($0)" } ?? ""))
                         .font(.caption).foregroundColor(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                    if yearOnly.contains(rec.d) {
+                        Text("Best of the last 12 months").font(.caption2).foregroundColor(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
