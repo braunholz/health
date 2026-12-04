@@ -54,6 +54,8 @@ struct ScoreChipRow: View {
                 Text(kind.title)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 value(kind, s)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

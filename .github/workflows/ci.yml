@@ -174,7 +174,9 @@ jobs:
     name: iOS build (simulator, no signing)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: macos-15
+    # Liquid Glass (glassEffect, .glass button styles, tab bar minimise) needs the iOS 26 SDK, i.e. Xcode 26.
+    # macos-26 ships it; the next step pins the newest Xcode 26.x so a later default (Xcode 27) can't change the build.
+    runs-on: macos-26
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -184,6 +186,17 @@ jobs:
         configuration: [Debug]
     steps:
       - uses: actions/checkout@v4
+      - name: "Select Xcode 26 (iOS 26 SDK for Liquid Glass)"
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)
+          if [ -z "$XC" ]; then
+            echo "::error::No Xcode 26 on this runner image. The app uses iOS 26 APIs (Liquid Glass); pick a runner image with Xcode 26."
+            exit 1
+          fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphonesimulator
       - name: Stub Secrets.swift (git-ignored, needed by the project)
         run: python3 scripts/make_ios_secrets.py --placeholder
       - name: xcodebuild

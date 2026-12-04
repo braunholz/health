@@ -813,16 +813,16 @@ struct CheckInConfirmSheet: View {
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
                     Button("Edit") { dismiss(); onEdit() }
-                        .buttonStyle(.bordered)
+                        .floatingButtonStyle()
                     if !proposal.items.isEmpty {
                         Button("Confirm") { let items = proposal.items; dismiss(); onConfirm(items) }
-                            .buttonStyle(.borderedProminent)
+                            .floatingButtonStyle(prominent: true)
                     }
                 }
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(.bar)
+                .floatingBarBackground()
             }
         }
         .presentationDetents([.medium, .large])

@@ -361,6 +361,14 @@ for web and iOS; the engine's model output is unchanged (`ENGINE_VERSION` stays 
 - `python3 scripts/check_contrast.py` fails when a text token is below 4.5:1 or a graphic token below 3:1 on its surfaces (defaults in `contrastDefaults`, per-token `on` lists), in light and dark. Both run in CI (engine job) and in `scripts/ci_smoke.sh`.
 - Not switched on yet: `Palette.source` in `Theme.swift` is `.legacy`; V2 sets it to `.goldenHour` (tint, levels, track, card surface/radius/padding, button radius then read `Tokens`). `dashboard.html` does not include `tokens.css` yet: the page is served as one self-contained file, so V2 inlines the variables when it switches the web over.
 
+### 16.1 Liquid Glass: navigation layer only (iOS 26, web)
+
+- **Glass** only on what floats above content: system tab and navigation bars, the "Message your coach" bar, map controls, bottom action rows in sheets, sheet chrome. **Content stays Golden Hour**: cards, rings, charts and the buttons inside cards keep paper, hairlines and no fills or shadows. Never glass on glass.
+- **iOS**: deployment target stays 17. All glass goes through the helpers in `Theme.swift` (`floatingGlass(in:interactive:fallback:)`, `floatingButtonStyle(prominent:)` with `.glassProminent` only for the one primary action, `sheetSurface()`, `floatingBarBackground()`, `minimizingTabBar()`), each behind `if #available(iOS 26, *)` with today's look as the fallback. Set no `toolbarBackground`, UIAppearance or opaque backgrounds on tab and navigation bars, and no `presentationBackground` on iOS 26 (it hides the sheet glass). Text on glass uses semantic colours (`.primary`, `.secondary`, `Palette.*Text`); Reduce Transparency and Increase Contrast are handled by the system.
+- **Web** (`dashboard.html`, block "Liquid Glass"): the header with the tab strip and the floating chat bar use `color-mix(card, --pv-glass-tint)` + `backdrop-filter: blur() saturate()` and a 0.5 px highlight; solid card without `backdrop-filter` support and with `prefers-reduced-transparency: reduce` or `prefers-contrast: more`. `scripts/check_contrast.py` checks every text token on the glass tint (`GLASS_TINT` = `--pv-glass-tint`).
+- **CI** builds iOS on `macos-26` with Xcode 26 selected explicitly (the glass APIs need the iOS 26 SDK); the step fails with a clear error when the image has no Xcode 26.
+- Headless Chrome (screenshots here) does not draw `backdrop-filter` on `position: sticky`; screenshot scripts set the bars to `position: fixed` for the shot only.
+
 ## 17. Season plan (B59, engine v12)
 
 Engine and data only; the Plan tab (app + web) comes in a later PR. Additive: `API_COMPAT` stays 1, the model without plan inputs is unchanged except the new `season` block.

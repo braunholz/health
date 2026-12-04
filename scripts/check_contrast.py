@@ -8,6 +8,9 @@ Rules (both light and dark):
 * role "text":    >= 4.5:1 (WCAG 1.4.3) on every surface in its "on" list, default card, bg, sunken
 * role "graphic": >= 3:1  (WCAG 1.4.11) on every surface in its "on" list, default card, bg
 Defaults and minimums come from "contrastDefaults" in tokens.json. Surfaces and decorative tokens are not checked.
+* glass (web header, tab strip, chat bar): every text token on the glass tint (card at GLASS_TINT over what scrolls
+  under it): bg, card, sunken and blurred content (50 % ink over bg). Backdrop blur averages text, so a full-ink
+  backdrop is not a realistic case. Keep GLASS_TINT equal to --pv-glass-tint in dashboard.html.
 Standard library only.
 """
 import json
@@ -48,6 +51,34 @@ def pairs(tokens):
     return out
 
 
+GLASS_TINT = 0.80
+
+
+def _rgb(hex_):
+    h = hex_.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def mix(a, b, t):
+    """a at opacity t over b (sRGB, like CSS color-mix / alpha compositing)."""
+    return "#%02X%02X%02X" % tuple(round(t * p + (1 - t) * q) for p, q in zip(_rgb(a), _rgb(b)))
+
+
+def glass_pairs(tokens):
+    """-> (mode, fg, 'glass/<under>', ratio, 4.5) for every text token on the glass tint."""
+    colors, need = tokens["color"], tokens["contrastDefaults"]["text"]["min"]
+    out = []
+    for mode in ("light", "dark"):
+        c = {k: v[mode] for k, v in colors.items()}
+        unders = {"bg": c["bg"], "card": c["card"], "sunken": c["sunken"], "blur": mix(c["ink"], c["bg"], 0.5)}
+        for under, col in unders.items():
+            g = mix(c["card"], col, GLASS_TINT)
+            for name, v in colors.items():
+                if v["role"] == "text" and name != "onButton":   # onButton only sits on the button fill
+                    out.append((mode, name, f"glass/{under}", ratio(c[name], g), need))
+    return out
+
+
 def main(argv):
     # sanity: the formula reproduces the WCAG reference values
     assert abs(ratio("#FFFFFF", "#000000") - 21) < 1e-9
@@ -55,7 +86,7 @@ def main(argv):
     verbose = "-v" in argv
     path = Path(argv[argv.index("--tokens") + 1]) if "--tokens" in argv else SRC
     tokens = json.loads(path.read_text(encoding="utf-8"))
-    result = pairs(tokens)
+    result = pairs(tokens) + glass_pairs(tokens)
     fails = [p for p in result if p[3] < p[4]]
     shown = result if verbose else sorted(result, key=lambda p: p[3] - p[4])[:6]
     print(f"{'mode':5} {'token':12} {'on':11} {'ratio':>6}  min")
