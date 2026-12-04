@@ -5665,6 +5665,17 @@
           }
         }
       }
+    },
+    "Best of the last 12 months" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestwert der letzten 12 Monate"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

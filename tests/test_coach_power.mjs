@@ -151,4 +151,74 @@ t('no data, and model.power only when the coach object carries power.json', () =
   assert.equal(JSON.parse(E.powerJSON(JSON.stringify(pj([ride(1, add(TODAY, -3), p)])), JSON.stringify({ today: TODAY }))).rides, 1);
 });
 
+// B89: a synthetic athlete whose recent window has one all-out 20 min (indoor, short ride), a steady gravel hour and an easy
+// indoor hour; an older all-out road hour; years-old indoor bests above everything. Rounded, made-up numbers.
+function keyed(pts, base, len) {
+  pts = [[1, pts[0][1] * 1.9], [5, pts[0][1] * 1.6], ...pts];
+  return D.filter(d => d <= len).map(d => {
+    const L = pts[pts.length - 1];
+    if (d >= L[0]) return Math.round((L[1] * L[0] + base * (d - L[0])) / d);
+    let i = 0; while (d > pts[i + 1][0]) i++;
+    const [d0, a0] = pts[i], [d1, a1] = pts[i + 1], f = (Math.log(d) - Math.log(d0)) / (Math.log(d1) - Math.log(d0));
+    return Math.round(Math.exp(Math.log(a0) + f * (Math.log(a1) - Math.log(a0))));
+  });
+}
+const B89 = pj([
+  ride(1, add(TODAY, -100), keyed([[60, 600], [300, 380], [1200, 350], [1800, 340], [3600, 320]], 200, 10800)),
+  ride(2, add(TODAY, -70), keyed([[60, 500], [180, 420], [300, 390], [600, 320], [1200, 290]], 200, 10800)),
+  ride(3, add(TODAY, -40), keyed([[60, 420], [300, 340], [600, 320], [1200, 320]], 150, 1500), { sport: 'VirtualRide', indoor: true }),
+  ride(4, add(TODAY, -25), keyed([[60, 460], [180, 380], [300, 340], [600, 310], [1200, 270], [1800, 250], [3600, 230]], 190, 10800), { sport: 'GravelRide' }),
+  ride(5, add(TODAY, -10), keyed([[60, 470], [180, 370], [300, 330], [600, 300]], 190, 10800), { sport: 'GravelRide' }),
+  ride(7, add(TODAY, -15), keyed([[60, 400], [300, 330], [600, 280]], 170, 3600), { sport: 'VirtualRide', indoor: true }),
+  ride(6, '2018-03-01', keyed([[60, 620], [300, 420], [1200, 370], [3600, 330]], 230, 5400), { sport: 'VirtualRide', indoor: true }),
+]);
+
+t('B89: a steady hour and short indoor rides do not drag the modelled FTP down', () => {
+  // engine v24 gave 273 W (all bike) and 185 W (indoor) here: the free decay A bent the curve to the steady hours
+  const R = E.power(B89, { today: TODAY, window: '90d', ftp: 310 });
+  assert.ok(R.model.ftp >= 295 && R.model.ftp <= 310, `ftp ${R.model.ftp}`);
+  assert.ok(R.model.decay <= 0.13 * R.model.cp + 0.5, `A ${R.model.decay}`);
+  assert.equal(R.model.ftpSource, 'test');
+  assert.equal(R.model.ftp, Math.round(0.95 * 320));
+  assert.match(R.model.ftpDetail, /^From your 20 min 320 W on \d+ \w{3} \(95%\)\. The model alone gives \d+ W\.$/);
+  assert.equal(R.model.ftpEffort.id, 3);
+  const I = E.power(B89, { today: TODAY, window: '90d', sport: 'indoor' });
+  assert.ok(I.model.ftp >= 290, `indoor ftp ${I.model.ftp}`);
+});
+
+t('B89: an all-out hour on the curve is the test; the model agrees or is lifted to it', () => {
+  const Y = E.power(B89, { today: TODAY, window: 'year' });
+  assert.equal(Y.model.ftp, 320);
+  assert.equal(Y.model.ftpEffort.d, 3600);
+  const cp = 260, wp = 21000, pm = 1100, A = 28;
+  const R = E.power(pj([ride(1, add(TODAY, -10), D.map(d => Math.round(ompd(d, cp, wp, pm, A))))]), { today: TODAY });
+  assert.equal(R.model.ftpSource, 'model');
+  assert.match(R.model.ftpDetail, /^From the model at 60 min\. Your 1 h \d+ W on \d+ \w{3} agrees\.$/);
+});
+
+t('B89: no hard threshold effort in the window: older tested efforts count, decayed, with low confidence', () => {
+  const R = E.power(B89, { today: TODAY, window: 'season' });          // from 1 Nov: a gravel ride and an easy indoor hour
+  assert.equal(R.model.ftpSource, 'older');
+  assert.equal(R.model.ftpConfidence, 'low');
+  assert.ok(R.model.ftp > R.model.ftpModel + 20, `${R.model.ftp} vs model ${R.model.ftpModel}`);
+  assert.ok(R.model.ftpEffort.pct < 98 && R.model.ftpEffort.pct >= 88, JSON.stringify(R.model.ftpEffort));
+  assert.match(R.model.ftpDetail, /before this window, counted at \d+%/);
+});
+
+t('B89: bests of the last 12 months and per sport; old indoor bests keep blocking only all-time records', () => {
+  const R = E.power(B89, { today: TODAY, window: '90d' });
+  assert.equal(R.records.length, 0);
+  assert.deepEqual(R.recordsYear.map(r => [r.d, r.w, r.prev, r.id]), [[300, 390, 380, 2]]);
+  assert.deepEqual(R.recordsSport.map(x => [x.sport, x.n]), [['road', 1], ['gravel', 4]]);
+  assert.equal(R.recordsText, '1 best of the last 12 months in 90 days. Road: 1 new best. Gravel: 4 new bests.');
+  assert.match(R.text, /1 best of the last 12 months in 90 days\./);
+  const G = E.power(B89, { today: TODAY, window: '90d', sport: 'gravel' });
+  assert.equal(G.recordsSport.length, 0);
+  assert.equal(G.recordsText, '4 new all-time bests in 90 days.');
+  assert.equal(E.power({ power: B89 }, { today: TODAY }).recordsYear.length, 1);
+  const de = E.power(B89, { today: TODAY, window: 'season', lang: 'de' });
+  assert.match(de.model.ftpDetail, /vor diesem Zeitraum, mit \d+% gewertet/);
+  assert.match(E.power(B89, { today: TODAY, window: '90d', lang: 'de' }).recordsText, /^1 Bestleistung der letzten 12 Monate in 90 Tagen\. Straße: 1 neue Bestleistung\. Gravel: 4 neue Bestleistungen\.$/);
+});
+
 console.log(`power profile: ${n} tests passed (engine v${E.engineVersion})`);
