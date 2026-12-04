@@ -67,7 +67,7 @@ struct CoachSheetFrame<Content: View>: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
             }
-            .background(Palette.background)
+            .sheetSurface()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

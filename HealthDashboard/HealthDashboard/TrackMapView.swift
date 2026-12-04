@@ -49,8 +49,9 @@ private struct TrackMapScreen: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(.regularMaterial)
-                        .clipShape(RoundedRectangle.chip)
+                        .floatingGlass(in: RoundedRectangle.chip) {
+                            $0.background(.regularMaterial).clipShape(RoundedRectangle.chip)
+                        }
                 }
             }
             .padding(.horizontal, 12)
@@ -63,8 +64,9 @@ private struct TrackMapScreen: View {
                 Image(systemName: "location.fill")
                     .font(.title3)
                     .padding(12)
-                    .background(.regularMaterial)
-                    .clipShape(Circle())
+                    .floatingGlass(in: Circle(), interactive: true) {
+                        $0.background(.regularMaterial).clipShape(Circle())
+                    }
             }
             .accessibilityLabel("Go to my location")
             .padding(.trailing, 16)
@@ -119,8 +121,9 @@ private struct TrackMapScreen: View {
             .accessibilityLabel("Sport filter: \(sport.label)")
         }
         .padding(8)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous)) {
+            $0.background(.regularMaterial).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
     }
 }
 
