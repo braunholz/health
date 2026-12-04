@@ -2049,7 +2049,7 @@
 <li>new to running (running fitness under 10): one key run a week.</li>
 </ul>
 <p><strong>Races.</strong> Run and trail races take a standard distance (5k, 10k, half, marathon); without a duration, the time comes from your threshold pace (Riegel). The taper is 7 days, 10 for a half marathon, 14 for a marathon: volume down, intensity kept. In Running mode a half marathon or longer focuses on tempo, threshold and the long run.</p>
-<p><strong>Limits.</strong> Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. Planned-versus-done scoring covers rides only for now.</p>
+<p><strong>Limits.</strong> Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. A run has no stream, so planned-versus-done scoring uses duration plus the average pace (or average heart rate): interval detail inside a run is not checked.</p>
 <p><strong>Validation.</strong> <code>tests/test_coach_running.mjs</code>: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode.</p>
 <h3 class="how-h">Both sports</h3>
 <p><strong>What it means.</strong> Bike and run in one plan: one weekly load budget for both sports (the combined fitness), one key session per sport, the long ride and a long run (the day after the long ride), an easy run midweek. Hard sessions are never on consecutive days, whatever the sport. The same run-day and run-volume limits as in Running mode apply, with fewer run days (2 below running fitness 20, 3 below 40, otherwise 4).</p>
@@ -2084,7 +2084,7 @@
 <p><strong>Method.</strong></p>
 <ul>
 <li>The planned session is what the plan said that morning, rebuilt from only the data known then.</li>
-<li>Matching: a training ride of 20 minutes or more is scored against the planned session for its day. A key session from the day before or the day after can be used instead when the ride shows that work. Rest days, races, openers, FTP tests and runs are not scored.</li>
+<li>Matching: a training ride of 20 minutes or more is scored against the planned session for its day. A key session from the day before or the day after can be used instead when the ride shows that work. Rest days, races, openers and FTP tests are not scored. Runs are scored against planned runs only (and rides against planned rides): a key run from the whole run's average graded pace against the average the session needs (warm-up and cool-down easy, work blocks at the target, jogs between) and its duration, an easy or long run from its duration and whether the average pace stayed slower than the fastest easy pace (heart rate against run threshold when there is no pace). A completed key run raises its run level like a completed key ride, a run without the work or a missed key run lowers it by half a level. A brick is scored per part: the ride against the long ride without the run minutes, the short run as an easy run. In Bike-and-run mode a run replaced by illness, low readiness or fewer hours becomes an easy run or a rest day, not a bike session, unless you have not run in the last 6 weeks.</li>
 <li>Key sessions: a work interval is a run at 88% of target power or more, with gaps of up to 60 s allowed, lasting at least 65% of the planned minutes. Score = 75% interval quality (97% of target = full, 80% = none, times the share of planned duration) + 25% time in the target range. <strong>(all thresholds: chosen, may be tuned.)</strong></li>
 <li>Endurance, long and recovery sessions: duration plus an intensity cap (75% of FTP for endurance, 55% for recovery, plus 5%). Too hard when more than 20% of the ride is above the cap (30% for long rides).</li>
 <li>Status: completed, partly done, missed, or too hard.</li>
@@ -2295,6 +2295,7 @@
 </main>
 
 <script>/*__COACH_ENGINE__*/</script>
+<!-- STATIC_DATA -->
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
@@ -3754,7 +3755,7 @@ function _workoutLinks(M, d) {
   if (!s || d.isPast || !(s.minutes > 0) || typeof CoachEngine === 'undefined' || !CoachEngine.workout) return '';
   if (!CoachEngine.workout.plan(s, _workoutOpts(M, d, s))) return '';
   const a = (k, t) => `<a href="#" onclick="downloadWorkout('${d.date}','${k}');return false" title="${t}">.${k}</a>`;
-  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')} ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}</div>`;
+  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs: FIT only
 }
 
 async function loadCoach() {
@@ -5438,12 +5439,15 @@ function planSpoken(w) {
   const p = ['Week of ' + w.label, w.current ? 'this week' : null, planWord(w), w.plannedHours != null ? planHours(w.plannedHours) : null,
     w.keySessions.length ? `${w.keySessions.length} key session${w.keySessions.length === 1 ? '' : 's'}` : null,
     w.races.length ? 'race ' + w.races[0].name : null,
-    sportShow(_planM) ? planSports(w, _planM).map(k => t(SPORT_WORD[k])).join(' + ') : null, _planSplit[w.monday] ? _planSplit[w.monday].replace(/🚴/g, t('Ride')).replace(/🏃/g, t('Run')) : null, w.userAdjusted && w.userAdjusted.blockedDays > 0 ? `${w.userAdjusted.blockedDays} blocked days` : null];
+    sportShow(_planM) ? planSports(w, _planM).map(k => t(SPORT_WORD[k])).join(' + ') : null, planSplitOf(w) ? planSplitOf(w).replace(/🚴/g, t('Ride')).replace(/🏃/g, t('Run')) : null, w.userAdjusted && w.userAdjusted.blockedDays > 0 ? `${w.userAdjusted.blockedDays} blocked days` : null];
   return p.filter(Boolean).join(', ');
 }
 // B85: which sports a week has (from its key sessions, long ride and races) and, loaded in idle time, the planned hours per sport
 let _planM = null; const _planSplit = {};
+// planned hours per sport: the week summary's hoursBySport (engine 23+), else filled in idle time from the week's days (older engine)
+function planSplitOf(w) { const h = w.hoursBySport; return h ? sportSplitTxt({ bike: Math.round(h.bike * 60), run: Math.round(h.run * 60) }) : (_planSplit[w.monday] || ''); }
 function planSports(w, M) {
+  if (w.hoursBySport) return ['bike', 'run'].filter(k => w.hoursBySport[k] > 0);
   if (sportMode(M) === 'running') return ['run'];
   const k = new Set((w.keySessions || []).map(x => RUN_CODE_RE.test(x.code) ? 'run' : 'bike'));
   if (w.longRide) k.add('bike');
@@ -5453,7 +5457,7 @@ function planSports(w, M) {
 }
 function planSplitFill(c, S, M) {
   if (!sportShow(M)) return;
-  const todo = S.weeks.filter(w => !(w.monday in _planSplit));
+  const todo = S.weeks.filter(w => !w.hoursBySport && !(w.monday in _planSplit));
   const step = () => {
     const w = todo.shift(); if (!w || _planM !== M) return;
     try { const D = CoachEngine.seasonWeek(c, w.monday, undefined, { lang: LANG }); _planSplit[w.monday] = sportSplitTxt(sportMinutes((D && D.days) || [])); } catch (e) { _planSplit[w.monday] = ''; }
@@ -5473,7 +5477,7 @@ function planRowHtml(w) {
     w.keySessions.map(k => `<span class="pl-dot${k.done ? ' done' : ''}" aria-hidden="true"></span>`).join('') +
     (sportShow(_planM) ? `<span class="pl-sp">${planSports(w, _planM).map(sportIco).join('')}</span>` : '') +
     `${tag ? `<span class="pl-tag">${tag}</span>` : ''}</span><span class="pl-bar" aria-hidden="true"><i style="width:${ratio == null ? 0 : (ratio * 100).toFixed(0)}%"></i></span></span>
-    <span class="pl-hrs">${planHours(w.plannedHours)}${sportShow(_planM) ? `<span class="pl-sph" data-split="${w.monday}">${escHtml(_planSplit[w.monday] || '')}</span>` : ''}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
+    <span class="pl-hrs">${planHours(w.plannedHours)}${sportShow(_planM) ? `<span class="pl-sph" data-split="${w.monday}">${escHtml(planSplitOf(w))}</span>` : ''}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
 }
 function planGroups(S) {
   const by = Object.fromEntries(S.weeks.map(w => [w.monday, w])), used = new Set(), out = [];
@@ -5536,7 +5540,7 @@ function planWeekHtml(c, w0, S) {
   const D = CoachEngine.seasonWeek(c, w0.monday, undefined, { lang: LANG }), w = (D && D.week) || w0, days = (D && D.days) || [], I = S.inputs || {}, mode = webWriteMode();
   const easy = (I.easyWeeks || []).includes(w.monday), hw = (I.hoursWeeks || []).find(x => x.monday === w.monday), canEase = !['taper', 'race', 'break'].includes(w.weekType);
   const line = [planHours(w.plannedHours)];
-  if (sportShow(_planM)) { const sp = sportSplitTxt(sportMinutes(days)); if (sp) line.push(sp); }
+  if (sportShow(_planM)) { const sp = w.hoursBySport ? planSplitOf(w) : sportSplitTxt(sportMinutes(days)); if (sp) line.push(sp); }
   if (w.plannedTss != null) line.push(`${w.plannedTss} of ${w.targetTss != null ? w.targetTss : '–'} TSS`);
   if (w.keySessions.length) line.push(`${w.keySessions.length} key`);
   const notes = (w.notes || []).length ? w.notes : (_planSaved ? ['Saved. The plan has no further changes for this week.'] : []);

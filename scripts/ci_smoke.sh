@@ -39,6 +39,15 @@ export FTP_HOST=invalid.invalid FTP_USER=none FTP_PASS=none TZ=Europe/Berlin
 python3 export_static.py --local > "$WORK/export.log"
 tail -3 "$WORK/export.log"
 test -s health_export.html
+# the static page must carry its data (the injection marker once went missing and the page was empty)
+python3 - <<'PY'
+h = open("health_export.html", encoding="utf-8").read()
+assert "<!-- STATIC_DATA -->" not in h, "static page: marker left in place (data not injected)"
+i = h.index("window._STATIC = ")
+assert h.index("// ── Language (B26)") > i, "static page: data must come before the dashboard script"
+assert '"activities"' in h[i:i + 400000] and "window._apiFetch" in h, "static page: no data / _apiFetch override"
+print("static page ok")
+PY
 for f in summary.json activities.json coach.json tracks.json power.json coach_engine.js; do test -s "app_export/$f" || { echo "missing $f"; exit 1; }; done
 python3 - <<'PY'
 import json

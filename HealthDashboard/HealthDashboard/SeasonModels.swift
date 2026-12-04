@@ -70,6 +70,17 @@ struct SeasonAdjusted: Decodable, Hashable {
     }
 }
 
+/// Planned hours per sport of a week (engine 23+: `hoursBySport`; older engines: derive from the week's days)
+struct SportHoursSplit: Decodable, Hashable {
+    var bike: Double = 0
+    var run: Double = 0
+    enum CodingKeys: String, CodingKey { case bike, run }
+    init(from decoder: Decoder) throws {
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
+        bike = c.opt(.bike) ?? 0; run = c.opt(.run) ?? 0
+    }
+}
+
 struct SeasonWeek: Decodable, Identifiable, Hashable {
     var monday: String = ""
     var sunday: String = ""
@@ -86,6 +97,7 @@ struct SeasonWeek: Decodable, Identifiable, Hashable {
     var targetTss: Double? = nil
     var plannedTss: Double? = nil
     var plannedHours: Double? = nil
+    var hoursBySport: SportHoursSplit? = nil
     var keySessions: [SeasonKeySession] = []
     var races: [SeasonRace] = []
     var recovery = false
@@ -96,7 +108,7 @@ struct SeasonWeek: Decodable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case monday, sunday, label, short, index, current, projected, phase, phaseLabel, weekType, typeLabel, reason
-        case targetTss, plannedTss, plannedHours, keySessions, races, recovery, notes, userAdjusted
+        case targetTss, plannedTss, plannedHours, hoursBySport, keySessions, races, recovery, notes, userAdjusted
     }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
@@ -104,7 +116,7 @@ struct SeasonWeek: Decodable, Identifiable, Hashable {
         index = c.opt(.index) ?? 0; current = c.opt(.current) ?? false; projected = c.opt(.projected) ?? false
         phase = c.opt(.phase); phaseLabel = c.opt(.phaseLabel); weekType = c.opt(.weekType) ?? ""
         typeLabel = c.opt(.typeLabel); reason = c.opt(.reason)
-        targetTss = c.opt(.targetTss); plannedTss = c.opt(.plannedTss); plannedHours = c.opt(.plannedHours)
+        targetTss = c.opt(.targetTss); plannedTss = c.opt(.plannedTss); plannedHours = c.opt(.plannedHours); hoursBySport = c.opt(.hoursBySport)
         keySessions = c.opt(.keySessions) ?? []; races = c.opt(.races) ?? []
         recovery = c.opt(.recovery) ?? false; notes = c.opt(.notes) ?? []
         adjusted = c.opt(.userAdjusted) ?? SeasonAdjusted()
@@ -122,6 +134,7 @@ struct SeasonWeek: Decodable, Identifiable, Hashable {
     var hoursText: String { SeasonFmt.hours(plannedHours) }
     /// Sports of the week from its key sessions, long ride and races (cheap; the exact hours need the week's days)
     func sports(mode: String) -> [String] {
+        if let h = hoursBySport { return ["bike", "run"].filter { ($0 == "bike" ? h.bike : h.run) > 0 } }
         if mode == "running" { return ["run"] }
         var k = Set(keySessions.map { RunFmt.isRunCode($0.code ?? "") ? "run" : "bike" })
         for r in races {

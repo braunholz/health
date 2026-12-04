@@ -39,6 +39,7 @@ DB_PATH  = HERE / "strava.db"
 if not DB_PATH.exists() or DB_PATH.stat().st_size == 0:
     DB_PATH = HERE / "health.db"
 HTML_IN  = HERE / "dashboard.html"
+STATIC_MARKER = "<!-- STATIC_DATA -->"   # where the static data + _apiFetch override go (also used by cloud/src/model/html.js)
 HTML_OUT = HERE / "health_export.html"
 ENGINE_JS = HERE / "coach_engine.js"       # shared coaching logic (web + iOS app)
 APP_OUT  = HERE / "app_export"             # JSON files the iOS app reads
@@ -1150,16 +1151,14 @@ def generate_html(activities, status, power_curve, gear, pmc_ranges, tracks,
     html = html.replace("<script>/*__COACH_ENGINE__*/</script>",
                         "<script>\n" + ENGINE_JS.read_text(encoding="utf-8") + "\n</script>", 1)
 
-    # Inject static data + window._apiFetch just before the dashboard's <script> block
+    # Inject static data + window._apiFetch at the marker, ahead of the dashboard's main <script> block
     injection = JS_OVERRIDE.replace(
         "__STATIC_DATA__",
         json.dumps(static_data, separators=(",", ":"), ensure_ascii=False),
     )
-    html = html.replace(
-        "<script>\n// ── Constants",
-        injection + "<script>\n// ── Constants",
-        1,
-    )
+    # Stable marker in dashboard.html (before the main script); the Worker's generateHtml uses the same one
+    assert STATIC_MARKER in html, f"{STATIC_MARKER} missing in {HTML_IN}"
+    html = html.replace(STATIC_MARKER, injection, 1)
 
     # Replace the original apiFetch definition so it defers to our static version.
     # This ensures our window._apiFetch wins regardless of script-block order.

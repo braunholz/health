@@ -18,6 +18,7 @@ struct PlanView: View {
         guard let model = store.coach, model.showsSportIcons, let weeks = model.season?.weeks else { return }
         for w in weeks {
             if Task.isCancelled { return }
+            if let h = w.hoursBySport { splits[w.monday] = SportHours.text(h) ?? ""; continue }     // engine 23+: no per-week call
             guard let d = await store.seasonWeek(monday: w.monday) else { continue }
             let m = d.sportMinutes
             splits[w.monday] = SportHours.text(bike: m.bike, run: m.run) ?? ""
