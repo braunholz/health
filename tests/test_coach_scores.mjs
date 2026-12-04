@@ -160,6 +160,87 @@ test('model.scores on the fixture day carries all four and the plan-based strain
   assert.equal(m.readiness.score, r1.score);                 // readiness unchanged by the scores
 });
 
+// ── effect labels (B86): a cost never "helps" because its number is small ──
+const withSleep = (f) => series((i, r) => { const o = full(i, r); o.sleep = f(i); return o; });
+const debtOf = (s) => parseFloat(s.sleep.drivers.find((d) => d.name === 'Sleep debt').value);
+const effOf = (s, k, name) => s[k].drivers.find((d) => d.name === name).effect;
+
+test('sleep debt: under 0.5 h helps, up to 2.5 h neutral (1.7 h is not "Helps"), above weighs', () => {
+  const near = SC(withSleep((i) => (i < 7 ? 7.57 : 7.6))), some = SC(withSleep((i) => (i < 7 ? 7.36 : 7.6))), big = SC(withSleep((i) => (i < 7 ? 7.0 : 7.6)));
+  assert.ok(debtOf(near) < 0.5, `debt ${debtOf(near)}`);
+  assert.equal(effOf(near, 'sleep', 'Sleep debt'), 'positive');
+  assert.ok(Math.abs(debtOf(some) - 1.7) < 0.2, `debt ${debtOf(some)}`);
+  assert.equal(effOf(some, 'sleep', 'Sleep debt'), 'neutral');
+  assert.ok(debtOf(big) > 2.5, `debt ${debtOf(big)}`);
+  assert.equal(effOf(big, 'sleep', 'Sleep debt'), 'negative');
+  assert.ok(Math.abs(debtOf(big) - 4.2) < 0.3, `debt ${debtOf(big)}`);
+});
+
+test('stress drivers: usual reads neutral, calm helps, a demanding day weighs', () => {
+  const eff = (patch) => SC(withToday(H0, patch)).stress.drivers.map((d) => d.effect);
+  const usual = SC(withToday(H0, { hrv: 66, hrday: 68, rhr: 50 }));
+  assert.deepEqual(usual.stress.drivers.map((d) => d.effect), ['neutral', 'neutral']);
+  assert.ok(eff({ hrv: 110, hrday: 60 }).every((e) => e === 'positive'));
+  assert.ok(eff({ hrv: 30, hrday: 95 }).every((e) => e === 'negative'));
+});
+
+test('benefit drivers keep the sub-score labels: a great night helps, a short one weighs', () => {
+  assert.equal(effOf(SC(H0), 'sleep', 'Duration'), 'positive');
+  assert.equal(effOf(SC(withToday(H0, { sleep: 5 })), 'sleep', 'Duration'), 'negative');
+});
+
+// ── history (B86) ──
+const HS = (health, opts = {}) => J(E.scores({ health: health.map((h) => ({ ...h })), series: load(0) }, TODAY, { now: NOON, history: true, ...opts }));
+
+test('history: 30 consecutive days ending today, raw values per driver, today equals the score', () => {
+  const s = HS(H0);
+  for (const k of ['sleep', 'strain', 'stress', 'energy']) {
+    const h = s[k].history;
+    assert.equal(h.length, 30, k);
+    assert.equal(h[29].date, TODAY);
+    for (let i = 0; i < 30; i++) assert.equal(h[i].date, add(TODAY, i - 29), `${k} date ${i}`);
+    assert.equal(h[29].score, s[k].score, `${k} today`);
+    assert.ok(!('raw' in s[k]), 'raw is internal');
+  }
+  const r = s.sleep.history[29];
+  for (const f of ['hours', 'need', 'debt', 'deepRem', 'usual', 'awake', 'wakes', 'bed', 'wake', 'spread']) assert.ok(typeof r[f] === 'number', `sleep.${f}`);
+  assert.equal(s.stress.history[29].hrv > 0, true);
+  for (const f of ['start', 'idle', 'dStrain', 'dStress']) assert.ok(typeof s.energy.history[29][f] === 'number', `energy.${f}`);
+  for (const k of ['sleep', 'strain', 'stress', 'energy']) for (const d of s[k].drivers) {
+    assert.ok(d.plot && d.plot.keys.length, `${k}/${d.name} plot`);
+    for (const f of d.plot.keys) assert.ok(s[k].history.some((x) => typeof x[f] === 'number'), `${k}.${f} has values`);
+    assert.ok(d.explain && d.explain.length <= 100, `${k}/${d.name} explain: ${d.explain}`);
+  }
+});
+
+test('history: missing days are gaps (score null, no values), never zeros', () => {
+  const gap = (a, b) => H0.filter((h) => h.date < add(TODAY, a) || h.date > add(TODAY, b));
+  const s = HS(gap(-6, -4));
+  for (const n of [4, 5, 6]) {
+    const row = s.sleep.history[29 - n];
+    assert.equal(row.date, add(TODAY, -n));
+    assert.equal(row.score, null);
+    assert.deepEqual(Object.keys(row).sort(), ['date', 'score']);
+    assert.equal(s.stress.history[29 - n].score, null);
+  }
+  assert.notEqual(s.sleep.history[29 - 3].score, null);
+  assert.ok(s.sleep.history.every((x) => x.score === null || x.score > 0));
+  const dur = s.sleep.drivers.find((d) => d.name === 'Duration');
+  assert.match(dur.explain, /^\d+ of the last 27 nights/);       // gaps do not count as nights
+});
+
+test('history is off by default and in the model; the fixture model carries it for all four scores', () => {
+  assert.ok(!('history' in SC(H0).sleep));
+  const FIX = JSON.parse(fs.readFileSync(here('fixtures/coach.json'), 'utf8'));
+  const m = J(E.model(FIX, '2026-11-20'));
+  for (const k of ['sleep', 'strain', 'stress', 'energy']) {
+    assert.equal(m.scores[k].history.length, 30, k);
+    assert.equal(m.scores[k].history[29].date, '2026-11-20');
+  }
+  assert.ok(m.scores.strain.history[29].tlow != null, 'today has the target band');
+  assert.ok(m.scores.strain.history.slice(0, 29).every((x) => !('tlow' in x)));
+});
+
 let fail = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log('ok  ', name); } catch (e) { fail++; console.error('FAIL', name, '\n', e.message); }
