@@ -39,6 +39,7 @@ struct ContentView: View {
                 .tag(AppTab.gear)
         }
         .tint(Palette.accent)                // active tab and system controls: persimmon
+        .minimizingTabBar()                  // iOS 26: system Liquid Glass tab bar, shrinks on scroll down
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(store).environmentObject(health)
         }

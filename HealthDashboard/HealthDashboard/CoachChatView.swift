@@ -16,37 +16,62 @@ struct CoachComposerBar: View {
     var onMic: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button(action: onText) {
+        if #available(iOS 26, *) {
+            // Liquid Glass: two interactive glass pieces that merge inside one container; no paper strip behind them,
+            // so content scrolls under the bar like under the tab bar.
+            GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    Image(systemName: "bubble.left").foregroundStyle(Palette.tintText).accessibilityHidden(true)
-                    Text("Message your coach").foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
+                    textButton
+                        .padding(.leading, 14)
+                        .padding(.trailing, 8)
+                        .glassEffect(.regular.interactive(), in: RoundedRectangle.chip)
+                    micButton
+                        .glassEffect(.regular.interactive(), in: RoundedRectangle.chip)
                 }
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Message your coach")
-            .accessibilityHint("Opens the conversation")
-            Button(action: onMic) {
-                Image(systemName: "mic.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Palette.tintText)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+        } else {
+            HStack(spacing: 8) {
+                textButton
+                micButton
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dictate a message to your coach")
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
+            .background(Palette.sunken, in: RoundedRectangle.chip)
+            .overlay(RoundedRectangle.chip.strokeBorder(Palette.hairline, lineWidth: 0.5))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(Palette.background.opacity(0.94))
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 4)
-        .background(Palette.sunken, in: RoundedRectangle.chip)
-        .overlay(RoundedRectangle.chip.strokeBorder(Palette.hairline, lineWidth: 0.5))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .background(Palette.background.opacity(0.94))
+    }
+
+    private var textButton: some View {
+        Button(action: onText) {
+            HStack(spacing: 8) {
+                Image(systemName: "bubble.left").foregroundStyle(Palette.tintText).accessibilityHidden(true)
+                Text("Message your coach").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Message your coach")
+        .accessibilityHint("Opens the conversation")
+    }
+
+    private var micButton: some View {
+        Button(action: onMic) {
+            Image(systemName: "mic.fill")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Palette.tintText)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dictate a message to your coach")
     }
 }
 
@@ -551,7 +576,9 @@ struct CoachChatView: View {
                 .disabled(!canSend)
                 .accessibilityLabel("Send")
             }
-            .background(Palette.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true) {
+                $0.background(Palette.sunken, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

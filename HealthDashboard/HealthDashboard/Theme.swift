@@ -372,6 +372,68 @@ extension RoundedRectangle {
     static var bar: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.Radius.bar, style: .continuous) }
 }
 
+// MARK: - Liquid Glass (iOS 26): navigation and floating layer only
+//
+// Content stays Golden Hour (paper, hairlines, no shadows or fills): cards, rings, charts and the buttons inside cards
+// never get glass. Glass is for what floats above content: system tab and navigation bars (we set no backgrounds on
+// them), the "Message your coach" bar, map controls, bottom action bars in sheets. Before iOS 26 every helper returns
+// today's look. Reduce Transparency and Increase Contrast are handled by the system glass; text on glass uses
+// semantic colours (.primary / .secondary / Palette.*Text tokens), never fixed hex.
+
+extension View {
+    /// Glass in `shape` on iOS 26 (interactive = reacts to touch); `fallback` builds today's look before iOS 26.
+    @ViewBuilder
+    func floatingGlass<S: Shape, F: View>(in shape: S, interactive: Bool = false,
+                                          @ViewBuilder fallback: (Self) -> F) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: shape)
+        } else {
+            fallback(self)
+        }
+    }
+
+    /// Button on the floating layer: `.glass`, or `.glassProminent` for the one primary action. Before iOS 26:
+    /// `.bordered` / `.borderedProminent` (today's look).
+    @ViewBuilder
+    func floatingButtonStyle(prominent: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            if prominent { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.glass) }
+        } else {
+            if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
+        }
+    }
+
+    /// Sheet surface: iOS 26 leaves the system sheet (glass at partial heights) visible; older iOS keeps the paper.
+    @ViewBuilder
+    func sheetSurface(_ color: Color = Palette.background) -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            self.background(color)
+        }
+    }
+
+    /// Bar behind a bottom action row in a sheet: none on iOS 26 (the glass buttons float), `.bar` before.
+    @ViewBuilder
+    func floatingBarBackground() -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            self.background(.bar)
+        }
+    }
+
+    /// iOS 26: the tab bar shrinks to its active tab while scrolling down. No-op before.
+    @ViewBuilder
+    func minimizingTabBar() -> some View {
+        if #available(iOS 26, *) {
+            self.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+    }
+}
+
 /// Filled call-to-action (Send workout): 10 pt radius, accent fill. Use it for the ONE primary action per screen; every
 /// other button is `SecondaryActionStyle` or plain. Own style because white text on the dark-mode tint would be too faint.
 struct PrimaryActionStyle: ButtonStyle {
