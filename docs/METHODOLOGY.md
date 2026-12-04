@@ -323,7 +323,7 @@ A block counts when at least one of these has data in both weeks; the last three
 
 **Races.** Run and trail races take a standard distance (5k, 10k, half, marathon); without a duration, the time comes from your threshold pace (Riegel). The taper is 7 days, 10 for a half marathon, 14 for a marathon: volume down, intensity kept. In Running mode a half marathon or longer focuses on tempo, threshold and the long run.
 
-**Limits.** Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. Planned-versus-done scoring covers rides only for now.
+**Limits.** Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. A run has no stream, so planned-versus-done scoring uses duration plus the average pace (or average heart rate): interval detail inside a run is not checked.
 
 **Validation.** `tests/test_coach_running.mjs`: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode.
 
@@ -370,7 +370,7 @@ A block counts when at least one of these has data in both weeks; the last three
 
 **Method.**
 - The planned session is what the plan said that morning, rebuilt from only the data known then.
-- Matching: a training ride of 20 minutes or more is scored against the planned session for its day. A key session from the day before or the day after can be used instead when the ride shows that work. Rest days, races, openers, FTP tests and runs are not scored.
+- Matching: a training ride of 20 minutes or more is scored against the planned session for its day. A key session from the day before or the day after can be used instead when the ride shows that work. Rest days, races, openers and FTP tests are not scored. Runs are scored against planned runs only (and rides against planned rides): a key run from the whole run's average graded pace against the average the session needs (warm-up and cool-down easy, work blocks at the target, jogs between) and its duration, an easy or long run from its duration and whether the average pace stayed slower than the fastest easy pace (heart rate against run threshold when there is no pace). A completed key run raises its run level like a completed key ride, a run without the work or a missed key run lowers it by half a level. A brick is scored per part: the ride against the long ride without the run minutes, the short run as an easy run. In Bike-and-run mode a run replaced by illness, low readiness or fewer hours becomes an easy run or a rest day, not a bike session, unless you have not run in the last 6 weeks.
 - Key sessions: a work interval is a run at 88% of target power or more, with gaps of up to 60 s allowed, lasting at least 65% of the planned minutes. Score = 75% interval quality (97% of target = full, 80% = none, times the share of planned duration) + 25% time in the target range. **(all thresholds: chosen, may be tuned.)**
 - Endurance, long and recovery sessions: duration plus an intensity cap (75% of FTP for endurance, 55% for recovery, plus 5%). Too hard when more than 20% of the ride is above the cap (30% for long rides).
 - Status: completed, partly done, missed, or too hard.

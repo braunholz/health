@@ -110,7 +110,10 @@ struct PlanWeekSheet: View {
         var p = [live.hoursText]
         if let t = live.plannedTss { p.append(Terms.t("\(Int(t.rounded())) of \(live.targetTss.map { String(Int($0.rounded())) } ?? "–") TSS")) }
         if !live.keySessions.isEmpty { p.append("\(live.keySessions.count) key") }
-        if store.coach?.showsSportIcons == true, let m = detail?.sportMinutes, let t = SportHours.text(bike: m.bike, run: m.run) { p.append(t) }
+        if store.coach?.showsSportIcons == true {
+            if let h = live.hoursBySport { if let t = SportHours.text(h) { p.append(t) } }
+            else if let m = detail?.sportMinutes, let t = SportHours.text(bike: m.bike, run: m.run) { p.append(t) }
+        }
         return p.joined(separator: " · ")
     }
 
@@ -248,4 +251,6 @@ enum SportHours {
                      run > 0 ? String(localized: "Run") + " " + RunFmt.minutes(Double(run)) : nil].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
+    /// From a week's `hoursBySport` (hours → minutes)
+    static func text(_ h: SportHoursSplit) -> String? { text(bike: Int((h.bike * 60).rounded()), run: Int((h.run * 60).rounded())) }
 }

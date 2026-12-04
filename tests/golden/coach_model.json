@@ -163,7 +163,8 @@
        "key": true,
        "date": "2026-11-17",
        "plannedDate": "2026-11-17",
-       "dayLabel": "Tue 17 Nov"
+       "dayLabel": "Tue 17 Nov",
+       "sport": "bike"
       }
      }
     ],
@@ -227,7 +228,8 @@
        "key": true,
        "date": "2026-11-19",
        "plannedDate": "2026-11-19",
-       "dayLabel": "Thu 19 Nov"
+       "dayLabel": "Thu 19 Nov",
+       "sport": "bike"
       }
      }
     ],
@@ -651,6 +653,10 @@
     "index": 0,
     "projected": false,
     "current": true,
+    "hoursBySport": {
+     "bike": 6.6,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -718,6 +724,10 @@
     "index": 1,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 9.7,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -786,6 +796,10 @@
     "index": 2,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 9.7,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -854,6 +868,10 @@
     "index": 3,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 6,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "recovery",
@@ -899,6 +917,10 @@
     "index": 4,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 9.9,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -967,6 +989,10 @@
     "index": 5,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 10.4,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -1035,6 +1061,10 @@
     "index": 6,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 10.4,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -1103,6 +1133,10 @@
     "index": 7,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 6.5,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "recovery",
@@ -1148,6 +1182,10 @@
     "index": 8,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 10.4,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -1216,6 +1254,10 @@
     "index": 9,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 10.4,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -1284,6 +1326,10 @@
     "index": 10,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 10.9,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "build",
@@ -1352,6 +1398,10 @@
     "index": 11,
     "projected": true,
     "current": false,
+    "hoursBySport": {
+     "bike": 6.5,
+     "run": 0
+    },
     "phase": null,
     "phaseLabel": null,
     "weekType": "recovery",
@@ -2104,7 +2154,8 @@
       "key": true,
       "date": "2026-11-19",
       "plannedDate": "2026-11-19",
-      "dayLabel": "Thu 19 Nov"
+      "dayLabel": "Thu 19 Nov",
+      "sport": "bike"
      },
      "zones": [
       11,
@@ -2152,7 +2203,8 @@
       "key": true,
       "date": "2026-11-17",
       "plannedDate": "2026-11-17",
-      "dayLabel": "Tue 17 Nov"
+      "dayLabel": "Tue 17 Nov",
+      "sport": "bike"
      },
      "zones": [
       104,
@@ -2208,7 +2260,8 @@
       "key": false,
       "date": "2026-11-15",
       "plannedDate": "2026-11-15",
-      "dayLabel": "Sun 15 Nov"
+      "dayLabel": "Sun 15 Nov",
+      "sport": "bike"
      },
      "zones": [
       1,
@@ -2256,7 +2309,8 @@
       "key": true,
       "date": "2026-11-14",
       "plannedDate": "2026-11-14",
-      "dayLabel": "Sat 14 Nov"
+      "dayLabel": "Sat 14 Nov",
+      "sport": "bike"
      },
      "zones": [
       106,
@@ -2881,7 +2935,8 @@
     "key": true,
     "date": "2026-11-19",
     "plannedDate": "2026-11-19",
-    "dayLabel": "Thu 19 Nov"
+    "dayLabel": "Thu 19 Nov",
+    "sport": "bike"
    },
    {
     "id": 9000000213,
@@ -2897,7 +2952,8 @@
     "key": true,
     "date": "2026-11-17",
     "plannedDate": "2026-11-17",
-    "dayLabel": "Tue 17 Nov"
+    "dayLabel": "Tue 17 Nov",
+    "sport": "bike"
    },
    {
     "id": 9000000212,
@@ -2913,7 +2969,8 @@
     "key": false,
     "date": "2026-11-15",
     "plannedDate": "2026-11-15",
-    "dayLabel": "Sun 15 Nov"
+    "dayLabel": "Sun 15 Nov",
+    "sport": "bike"
    },
    {
     "id": 9000000211,
@@ -2929,7 +2986,8 @@
     "key": true,
     "date": "2026-11-14",
     "plannedDate": "2026-11-14",
-    "dayLabel": "Sat 14 Nov"
+    "dayLabel": "Sat 14 Nov",
+    "sport": "bike"
    }
   ],
   "keyTotal": 3,

@@ -239,4 +239,146 @@ t('model fields for the app: sport, thresholds, zones, per-session sport and pac
   assert.equal(de.plan.days.find(d => d.sess && d.sess.code === 'LONGR').sess.name.startsWith('Langer'), true);
 });
 
+// ── follow-ups: run compliance, both-mode fallbacks, season weeks ───────────────
+const rid = (() => { let i = 5000; return () => ++i; })();
+const runAct = (date, o) => ({ id: rid(), name: 'Synthetic run', sport_type: 'Run', start: date + 'T07:00', date, kind: 'training', dist: 0, mt: 3000, et: 3000,
+  elev: 0, hr: null, maxhr: 175, avgw: null, np: null, if: null, vi: null, tss: 50, method: 'hr', kj: null, ef: null, cad: 170, re: null, trainer: false, z: null, ...o });
+const planDay = (m, date) => m.plan.days.find(d => d.date === date);
+// the planned session of `date` as the plan said that morning, and the model a day later with `act` added
+const scored = (mode, date, mkAct, fb = []) => {
+  const c0 = mk([set('sport', mode), ...fb]);
+  const sess = planDay(J(E.model(c0, date)), date).sess, rt = J(E.model(c0, date)).thresholds.run;
+  const act = mkAct(sess, rt);
+  const c1 = mk([set('sport', mode), ...fb]); c1.activities.push(act); c1.activities.sort((a, b) => a.start.localeCompare(b.start));
+  const m = J(E.model(c1, add(date, 1)));
+  const d = planDay(m, date), rec = d && d.done.find(x => x.id === act.id);
+  return { sess, act, m, rec: rec && rec.compliance, c1 };
+};
+// average speed the session needs (warm-up and cool-down at 80 %, work at the target, jog recoveries at 70 % of threshold speed)
+const needPace = (st, T) => { const f = st.sub ? (st.sub.aP * st.sub.aS + st.sub.bP * st.sub.bS) / (st.sub.aS + st.sub.bS) : st.p, wu = (st.wu + st.cd) * 60, w = st.reps * st.onS, o = st.reps * st.offS;
+  return T / ((wu * 0.8 + w * f + o * 0.7) / (wu + w + o)); };
+t('run compliance: key run scored from the average pace against what the work blocks need', () => {
+  const date = '2026-11-24';                                   // planned: threshold run
+  const ok = scored('running', date, (s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / (needPace(s.struct, rt.pace) / 1.03), hr: 160 }));
+  assert.equal(ok.sess.code, 'RTHR');
+  assert.equal(ok.rec.status, 'completed'); assert.equal(ok.rec.method, 'pace'); assert.equal(ok.rec.sport, 'run'); assert.ok(ok.rec.score >= 85, ok.rec.score);
+  assert.match(ok.rec.line, /average pace \d:\d\d \/km \(about \d:\d\d \/km needed for the work blocks\)/);
+  const easy = scored('running', date, (s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / 390, hr: 140 }));
+  assert.equal(easy.rec.status, 'tooeasy'); assert.match(easy.rec.line, /too easy for the work blocks/);
+  const short = scored('running', date, (s, rt) => runAct(date, { mt: 20 * 60, dist: 20 * 60 / (needPace(s.struct, rt.pace) / 1.03), hr: 160 }));
+  assert.equal(short.rec.status, 'partly');
+  // graded pace: the same average pace with a lot of climbing counts as faster
+  const hill = scored('running', date, (s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / (needPace(s.struct, rt.pace) * 1.08), elev: 400, hr: 160 }));
+  assert.equal(hill.rec.status, 'completed');
+  // no pace (no distance): heart rate against run LTHR; no heart rate either: time only
+  const hr = scored('running', date, (s) => runAct(date, { mt: s.minutes * 60, dist: 0, hr: 168 }));
+  assert.deepEqual([hr.rec.method, hr.rec.status], ['hr', 'completed']);
+  const hrEasy = scored('running', date, (s) => runAct(date, { mt: s.minutes * 60, dist: 0, hr: 135 }));
+  assert.equal(hrEasy.rec.status, 'tooeasy');
+  const time = scored('running', date, (s) => runAct(date, { mt: s.minutes * 60, dist: 0, hr: null }));
+  assert.deepEqual([time.rec.method, time.rec.status], ['time', 'completed']);
+});
+t('run compliance: easy and long runs (too hard by pace), a missed key run, rides and runs never mixed up', () => {
+  const date = '2026-11-25';                                   // planned: easy run
+  const ok = scored('running', date, (s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / 330, hr: 140 }), []);
+  assert.equal(ok.sess.code, 'ENDR'); assert.equal(ok.rec.status, 'completed'); assert.match(ok.rec.line, /easy as planned \(average pace/);
+  const fast = scored('running', date, (s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / 255, hr: 170 }));
+  assert.equal(fast.rec.status, 'toohard'); assert.match(fast.rec.line, /easy runs stay slower than \d:\d\d \/km/);
+  // a key run nobody ran: a missed record the day after the next
+  const c = mk([set('sport', 'running')]);
+  const m = J(E.model(c, '2026-11-26'));                       // Tuesday's threshold run was not run
+  const miss = m.plan.days.find(d => d.compliance && d.compliance.code === 'RTHR');
+  assert.ok(miss && miss.compliance.status === 'missed' && miss.compliance.sport === 'run', JSON.stringify(m.plan.days.map(d => d.compliance)));
+  assert.match(miss.compliance.line, /^No key run on /);
+  // cycling mode: a run on a ride day is not scored (as before), a ride is still scored
+  const cy = mk(); cy.activities.push(runAct('2026-11-24', {})); cy.activities.sort((a, b) => a.start.localeCompare(b.start));
+  const cm = J(E.model(cy, '2026-11-25'));
+  assert.ok(planDay(cm, '2026-11-24').done.filter(x => x.sport === 'Run').every(x => !x.compliance));
+});
+t('run compliance feeds the run levels like rides do (completed up, too easy and missed down) and not the ride progression', () => {
+  const date = '2026-11-24', soft = c => { c.activities.forEach(a => { if (a.sport_type === 'Run') a.hr = 140; }); return c; };   // no hard runs: levels start at the CTL default
+  const lvl = (m, f) => m.runProgression.find(r => r.family === f).level;
+  const sc = (mkAct) => { const c0 = soft(mk([set('sport', 'running')])), s0 = planDay(J(E.model(c0, date)), date).sess, rt = J(E.model(c0, date)).thresholds.run;
+    const act = mkAct(s0, rt), c1 = soft(mk([set('sport', 'running')])); c1.activities.push(act); c1.activities.sort((a, b) => a.start.localeCompare(b.start));
+    return J(E.model(c1, add(date, 1))); };
+  const base = J(E.model(soft(mk([set('sport', 'running')])), '2026-11-25'));
+  const ok = sc((s, rt) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / (needPace(s.struct, rt.pace) / 1.03), hr: 160 }));
+  const easy = sc((s) => runAct(date, { mt: s.minutes * 60, dist: s.minutes * 60 / 390, hr: 140 }));
+  assert.ok(lvl(ok, 'RTHR') > lvl(base, 'RTHR'), `completed: ${lvl(ok, 'RTHR')} vs ${lvl(base, 'RTHR')}`);
+  assert.ok(lvl(easy, 'RTHR') < lvl(base, 'RTHR'), `too easy: ${lvl(easy, 'RTHR')} vs ${lvl(base, 'RTHR')}`);
+  for (const f of ['RVO2', 'RTMP', 'RHIL']) assert.equal(lvl(ok, f), lvl(base, f), `${f} follows its own records`);
+  // a key run nobody ran lowers its family
+  const miss = J(E.model(soft(mk([set('sport', 'running')])), '2026-11-26'));
+  assert.ok(lvl(miss, 'RTHR') < lvl(miss, 'RVO2'), `${lvl(miss, 'RTHR')} vs ${lvl(miss, 'RVO2')}`);
+  // the bike progression ignores run records
+  assert.deepEqual(J(ok.progression || null), J(base.progression || null));
+});
+t('bricks are scored per part: the ride against the long ride without the run, the run as a short easy run', () => {
+  const tri = ev(add(TODAY, 7 * 7), 'triathlon', 'olympic', 'A', 'Test Tri');
+  const c0 = mk([set('sport', 'both'), tri]);
+  const day = planDay(J(E.model(c0, TODAY)), '2026-11-28'), s = day.sess;
+  assert.ok(s.brick && s.code === 'LONG'); const rideMin = s.minutes - s.brick.run;
+  const c1 = mk([set('sport', 'both'), tri]);
+  const ride = { ...c1.activities.find(a => /Ride/.test(a.sport_type) && a.mt > 3600), id: rid(), date: '2026-11-28', start: '2026-11-28T08:00', kind: 'training', mt: rideMin * 60, et: rideMin * 60, ps: null, if: 0.62, hr: 125 };
+  const run = runAct('2026-11-28', { start: '2026-11-28T08:00', id: rid(), mt: s.brick.run * 60, dist: s.brick.run * 60 / 345, hr: 140 });
+  c1.activities.push(ride, run); c1.activities.sort((a, b) => a.start.localeCompare(b.start));
+  const m = J(E.model(c1, '2026-11-29')), d = planDay(m, '2026-11-28');
+  const cr = d.done.find(x => x.id === ride.id).compliance, cu = d.done.find(x => x.id === run.id).compliance;
+  assert.equal(cr.code, 'LONG'); assert.match(cr.line, new RegExp(`${rideMin} min|${rideMin} of ${rideMin}`));
+  assert.equal(cr.status, 'completed', 'the ride part is not short of the run minutes');
+  assert.equal(cu.code, 'BRICK'); assert.equal(cu.status, 'completed'); assert.equal(cu.sport, 'run');
+  assert.match(cu.line, new RegExp(`${s.brick.run} min \\(planned ${s.brick.run}\\)|${s.brick.run} of ${s.brick.run} min|${s.brick.run} min`));
+});
+
+// ── both mode: a replaced run stays a run ───────────────────────────────────────
+t('both mode: a run replaced by illness, low readiness or fewer hours becomes an easy run or rest, not a bike session', () => {
+  const sick = { id: 'sk', type: 'sick', created: '2026-11-25T06:00:00Z', date: '2026-11-25', value: 'neck' };
+  const m = J(E.model(mk([set('sport', 'both'), sick]), '2026-11-25'));
+  assert.equal(planDay(m, '2026-11-25').sess.code, 'RECR', 'the planned easy run becomes a recovery run');
+  const k = J(E.model(mk([set('sport', 'both'), { ...sick, id: 'sk2', date: '2026-11-26', created: '2026-11-26T06:00:00Z' }]), '2026-11-26'));
+  const kd = planDay(k, '2026-11-26');
+  assert.ok(['RECR', 'REST'].includes(kd.sess.code), `a key run on a sick day: easy run or rest, got ${kd.sess.code}`);
+  assert.match(planDay(m, '2026-11-25').sess.adj || '', /easy jog at most/);
+  // no run in the last 6 weeks: the bike fallback as before
+  const nr = J(E.model(mk([set('sport', 'both'), sick], { runs: false }), '2026-11-25'));
+  assert.equal(planDay(nr, '2026-11-25').sess.code, 'REC');
+  // a tight hours week and the load target: no run turns into a bike spin
+  const h = J(E.model(mk([set('sport', 'both'), { id: 'hw', type: 'hours_week', created: T0, value: 3, hours: 3 }]), TODAY));
+  assert.ok(h.plan.days.filter(d => d.sess && d.sess.base !== 'REST').length > 0);
+  const lowFeel = { id: 'f1', type: 'feel', created: '2026-11-26T06:00:00Z', date: '2026-11-26', value: 1 };
+  const lfs = planDay(J(E.model(mk([set('sport', 'both'), lowFeel]), '2026-11-26')), '2026-11-26').sess;
+  assert.ok(!(lfs.code === 'REC'), `low feel on a key day: not a bike spin (${lfs.code})`);
+  // cycling mode keeps its bike fallback
+  const cyc = J(E.model(mk([sick]), '2026-11-25'));
+  assert.ok(planDay(cyc, '2026-11-25').sess.code === 'REC' || planDay(cyc, '2026-11-25').sess.code === 'REST');
+});
+
+// ── season weeks carry the sport ────────────────────────────────────────────────
+t('season weeks: sessions carry sport and pace, week summaries carry hoursBySport (same total as plannedHours)', () => {
+  for (const mode of ['running', 'both', 'cycling']) {
+    const c = () => mk([set('sport', mode)]);
+    const m = J(E.model(c(), TODAY));
+    for (const w of m.season.weeks.slice(0, 5)) {
+      assert.ok(w.hoursBySport && w.hoursBySport.bike >= 0 && w.hoursBySport.run >= 0, `${mode} ${w.monday}`);
+      assert.ok(Math.abs(w.hoursBySport.bike + w.hoursBySport.run - w.plannedHours) <= 0.2, `${mode} ${w.monday}: ${JSON.stringify(w.hoursBySport)} vs ${w.plannedHours}`);
+      const sw = J(E.seasonWeek(c(), w.monday, TODAY));
+      assert.deepEqual(sw.week.hoursBySport, w.hoursBySport);
+      for (const d of sw.days.filter(x => x.sess)) {
+        if (d.sess.code === 'REST') { assert.equal(d.sess.sport, null); continue; }
+        assert.ok(['bike', 'run', 'multi'].includes(d.sess.sport), `${d.date} ${d.sess.code}`);
+        if (['RVO2', 'RTHR', 'RTMP', 'RHIL', 'ENDR', 'LONGR', 'RECR'].includes(d.sess.code)) { assert.equal(d.sess.sport, 'run'); if (d.sess.minutes) assert.ok(d.sess.pace !== undefined || m.thresholds.run.pace == null || d.sess.code === 'RHIL', `${d.sess.code} pace`); }
+      }
+    }
+    if (mode === 'running') assert.ok(m.season.weeks[0].hoursBySport.bike === 0 && m.season.weeks[0].hoursBySport.run > 0);
+    if (mode === 'cycling') assert.ok(m.season.weeks.every(w => w.hoursBySport.run === 0));
+    if (mode === 'both') assert.ok(m.season.weeks.some(w => w.hoursBySport.bike > 0 && w.hoursBySport.run > 0));
+  }
+  // the brick week splits the long ride and its run
+  const tri = ev(add(TODAY, 7 * 7), 'triathlon', 'olympic', 'A', 'Test Tri');
+  const sw = J(E.seasonWeek(mk([set('sport', 'both'), tri]), TODAY, TODAY)), b = sw.days.find(d => d.sess && d.sess.brick);
+  assert.ok(b && b.sess.sport === 'bike' && b.sess.brick.run === 15);
+  const de = J(E.seasonWeek(mk([set('sport', 'running')]), TODAY, TODAY, { lang: 'de' }));
+  assert.equal(de.days.find(d => d.sess && d.sess.code === 'LONGR').sess.sport, 'run');
+});
+
 console.log(`\n${n} tests passed`);
