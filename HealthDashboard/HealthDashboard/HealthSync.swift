@@ -70,6 +70,7 @@ final class HealthSync: ObservableObject {
             connected = true
             defaults.set(true, forKey: "healthConnected")
             defaults.set(Self.authVersion, forKey: "healthAuthVersion")
+            BriefTrigger.install()                    // morning brief wake (B14 v2) from the first connection on
             await sync(force: true, serverHealthUntil: serverHealthUntil)
         } catch {
             lastError = error.localizedDescription
@@ -110,8 +111,8 @@ final class HealthSync: ObservableObject {
                 lastResult = "No Health data found. Check that Health Coach may read Heart Rate Variability, Resting Heart Rate, Sleep, Steps, VO2 Max and Weight (Health app → Sharing → Apps). Sleep stages and overnight values need an Apple Watch; without one only sleep totals appear."
                 return 0
             }
+            mergeLocal(days)              // first: the coach on this phone uses the new night even when the upload fails
             try await upload(days)
-            mergeLocal(days)
             defaults.set(Fmt.isoDay(today), forKey: "healthLastDay")
             let now = Date()
             lastSync = now
@@ -209,6 +210,36 @@ final class HealthSync: ObservableObject {
         } catch {
             lastError = describe(error)
         }
+    }
+
+    /// Morning brief (B14 v2): reads the last 3 days from Apple Health into `localDays` only (no upload, no sync stamps),
+    /// so the coach model on this phone can be rebuilt from last night right away. False when nothing could be read
+    /// (not connected, phone locked: Health data is encrypted while the iPhone is locked).
+    @discardableResult
+    func refreshLocal() async -> Bool {
+        guard connected, isAvailable, UIApplication.shared.isProtectedDataAvailable else { return false }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        guard let start = cal.date(byAdding: .day, value: -2, to: today),
+              let days = try? await readDays(from: start, through: today), !days.isEmpty else { return false }
+        mergeLocal(days)
+        return true
+    }
+
+    /// Whether last night looks finished (B14 v2): a sleep sample (asleep or in bed) ended today, the last one at least
+    /// `quietMinutes` ago (so the watch is not still recording), and some time asleep was recorded.
+    func nightComplete(quietMinutes: Double = 20, now: Date = Date()) async -> Bool {
+        guard connected, isAvailable, UIApplication.shared.isProtectedDataAvailable else { return false }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let from = today.addingTimeInterval(-6 * 3600)                  // 18:00 the evening before
+        let query = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: from, end: now))],
+            sortDescriptors: [SortDescriptor(\HKCategorySample.endDate, order: .reverse)])
+        guard let samples = try? await query.result(for: healthStore), let last = samples.first else { return false }
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        guard samples.contains(where: { asleep.contains($0.value) }) else { return false }
+        return last.endDate >= today && now.timeIntervalSince(last.endDate) >= quietMinutes * 60
     }
 
     /// Called by the background refresh task.

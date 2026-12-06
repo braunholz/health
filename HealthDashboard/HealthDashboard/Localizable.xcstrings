@@ -331,17 +331,6 @@
         }
       }
     },
-    "A notification at this time with the day's session and your readiness. It is planned for the next 3 days from the latest coach data, so it updates whenever the app refreshes. Widget: touch and hold the Home Screen, tap +, and add “Health Coach”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Mitteilung zu dieser Uhrzeit mit der Einheit des Tages und deiner Bereitschaft. Sie wird aus den neuesten Coach-Daten für die nächsten 3 Tage geplant und aktualisiert sich, wenn die App neu lädt. Widget: Home-Bildschirm gedrückt halten, auf + tippen und „Health Coach“ hinzufügen."
-          }
-        }
-      }
-    },
     "Tap a bar or point for details" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5849,6 +5838,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bestwert der letzten 12 Monate"
+          }
+        }
+      }
+    },
+    "Not before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht vor"
+          }
+        }
+      }
+    },
+    "At the latest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spätestens"
+          }
+        }
+      }
+    },
+    "No sleep data from last night yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Schlafdaten von letzter Nacht"
+          }
+        }
+      }
+    },
+    "Today: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute: %@"
+          }
+        }
+      }
+    },
+    "Sent once your watch has synced last night's sleep, with your readiness, sleep and the session as the coach adjusted it. Never before “Not before”; without new sleep data by “At the latest” you get the plan with a note. iOS decides when the app may wake: it is often right after you first unlock the iPhone. Widget: touch and hold the Home Screen, tap +, and add “Health Coach”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommt, sobald deine Uhr den Schlaf der letzten Nacht synchronisiert hat: mit Bereitschaft, Schlaf und der Einheit, wie der Coach sie angepasst hat. Nie vor „Nicht vor“; ohne neue Schlafdaten bis „Spätestens“ bekommst du den Plan mit einem Hinweis. Wann die App aufwachen darf, entscheidet iOS: oft direkt nach dem ersten Entsperren des iPhones. Widget: Home-Bildschirm gedrückt halten, auf + tippen und „Health Coach“ hinzufügen."
           }
         }
       }
