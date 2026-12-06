@@ -38,6 +38,7 @@
 		AA000082000000000000000A /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000081000000000000000A /* Feedback.swift */; };
 		AA000103000000000000000A /* SharedBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000101000000000000000A /* SharedBrief.swift */; };
 		AA000104000000000000000A /* BriefScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000102000000000000000A /* BriefScheduler.swift */; };
+		BB0B21EF0000000000000002 /* BriefTrigger.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0B21EF0000000000000001 /* BriefTrigger.swift */; };
 		AA000115000000000000000A /* HealthCoachWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000110000000000000000A /* HealthCoachWidget.swift */; };
 		AA000116000000000000000A /* SharedBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000101000000000000000A /* SharedBrief.swift */; };
 		AA000117000000000000000A /* HealthDashboardWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000113000000000000000A /* HealthDashboardWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -129,6 +130,7 @@
 		AA000081000000000000000A /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		AA000101000000000000000A /* SharedBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedBrief.swift; sourceTree = "<group>"; };
 		AA000102000000000000000A /* BriefScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefScheduler.swift; sourceTree = "<group>"; };
+		BB0B21EF0000000000000001 /* BriefTrigger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefTrigger.swift; sourceTree = "<group>"; };
 		AA000110000000000000000A /* HealthCoachWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthCoachWidget.swift; sourceTree = "<group>"; };
 		AA000111000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA000112000000000000000A /* HealthDashboardWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboardWidget.entitlements; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				AA0002B4000000000000000A /* CheckInInterpreter.swift */,
 				AA000101000000000000000A /* SharedBrief.swift */,
 				AA000102000000000000000A /* BriefScheduler.swift */,
+				BB0B21EF0000000000000001 /* BriefTrigger.swift */,
 				AA000022000000000000000A /* Assets.xcassets */,
 				AA0C2601000000000000000A /* Localizable.xcstrings */,
 				AA0C2603000000000000000A /* InfoPlist.xcstrings */,
@@ -403,6 +406,7 @@
 				AA0002B5000000000000000A /* CheckInInterpreter.swift in Sources */,
 				AA000103000000000000000A /* SharedBrief.swift in Sources */,
 				AA000104000000000000000A /* BriefScheduler.swift in Sources */,
+				BB0B21EF0000000000000002 /* BriefTrigger.swift in Sources */,
 				AA000073000000000000000A /* HealthSync.swift in Sources */,
 				AA000074000000000000000A /* HealthIntents.swift in Sources */,
 				AA000075000000000000000A /* Secrets.swift in Sources */,

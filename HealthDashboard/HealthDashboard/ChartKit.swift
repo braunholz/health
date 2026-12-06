@@ -7,6 +7,15 @@ import UIKit
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var orientationLock: UIInterfaceOrientationMask = .portrait
 
+    /// Also runs on background launches (HealthKit background delivery): the observer queries of the morning brief
+    /// (B14 v2) must be set up here, before HealthKit hands over the new samples.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        BriefConfig.migrate()
+        BriefTrigger.install()
+        return true
+    }
+
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         UIDevice.current.userInterfaceIdiom == .pad ? .all : AppDelegate.orientationLock

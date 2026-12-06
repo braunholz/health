@@ -3,18 +3,48 @@ import UserNotifications
 import BackgroundTasks
 import WidgetKit
 
-// Morning notification and widget snapshot (B14). Both are built from the CoachModel the app already computes:
-// DataStore.coach's didSet calls MorningBrief.publish(_:), which writes the App Group snapshot for the widget,
-// reloads the widget timelines and re-plans the next few local notifications.
+// Morning notification and widget snapshot (B14, data-triggered since B14 v2). Both are built from the CoachModel the
+// app already computes: DataStore.coach's didSet calls MorningBrief.publish(_:), which writes the App Group snapshot
+// for the widget, reloads the widget timelines, sends today's brief when last night's data is in (model.brief.fresh)
+// and keeps one pre-scheduled fallback per day at "At the latest". BriefTrigger wakes the app when Apple Health gets
+// new sleep / HRV data; the BGAppRefreshTask is an extra chance before the deadline.
 
 /// Plain constants (no actor isolation) so background code and the settings view can share them.
 enum BriefConfig {
     static let enabledKey = "briefEnabled"
-    static let minutesKey = "briefMinutes"            // minutes after midnight; default 07:00
-    static let defaultMinutes = 7 * 60
-    static let idPrefix = "brief-"
+    static let minutesKey = "briefMinutes"            // B14: the single fixed time; migrated into latestKey once
+    static let notBeforeKey = "briefNotBefore"        // minutes after midnight; default 06:00
+    static let latestKey = "briefLatest"              // minutes after midnight; default 08:00 (or the old briefMinutes)
+    static let sentDayKey = "briefSentDay"            // yyyy-MM-dd whose fresh brief was sent (or queued for "not before")
+    static let defaultNotBefore = 6 * 60
+    static let defaultLatest = 8 * 60
+    static let idPrefix = "brief-"                    // one request per day: "brief-yyyy-MM-dd" (fresh replaces fallback)
     static let taskID = "healthcoach.morningbrief"    // also listed in Info.plist BGTaskSchedulerPermittedIdentifiers
     static let daysAhead = 3
+
+    /// The old single time becomes "At the latest"; "Not before" never lies after it. Safe to call often.
+    static func migrate() {
+        let d = UserDefaults.standard
+        guard d.object(forKey: latestKey) == nil else { return }
+        let old = d.object(forKey: minutesKey) as? Int
+        let latest = old ?? defaultLatest
+        d.set(latest, forKey: latestKey)
+        if d.object(forKey: notBeforeKey) == nil { d.set(min(defaultNotBefore, latest), forKey: notBeforeKey) }
+    }
+
+    static var notBefore: Int {
+        migrate()
+        return UserDefaults.standard.object(forKey: notBeforeKey) as? Int ?? defaultNotBefore
+    }
+    static var latest: Int {
+        migrate()
+        return max(notBefore, UserDefaults.standard.object(forKey: latestKey) as? Int ?? defaultLatest)
+    }
+
+    /// `minutes` after midnight on the day of `day` (device time zone).
+    static func time(_ minutes: Int, on day: Date) -> Date? {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
+    }
 }
 
 // MARK: - Wording
@@ -64,7 +94,6 @@ enum MorningBrief {
     private static var latest: CoachModel?
 
     static var enabled: Bool { UserDefaults.standard.bool(forKey: BriefConfig.enabledKey) }
-    static var minutes: Int { UserDefaults.standard.object(forKey: BriefConfig.minutesKey) as? Int ?? BriefConfig.defaultMinutes }
 
     /// Called whenever the coach model was rebuilt.
     static func publish(_ model: CoachModel) async {
@@ -95,7 +124,16 @@ enum MorningBrief {
         }
     }
 
-    /// Replaces the pending morning notifications. Calls that overlap are folded into one more pass.
+    /// True while today's fresh brief is still worth building: not sent yet, or queued for "not before" (newer data
+    /// replaces its text), and the deadline has not passed (then the fallback went out: one notification a day).
+    static func wantsFreshBrief(now: Date = Date()) -> Bool {
+        guard enabled, let deadline = BriefConfig.time(BriefConfig.latest, on: now), now <= deadline else { return false }
+        if UserDefaults.standard.string(forKey: BriefConfig.sentDayKey) != Fmt.isoDay(now) { return true }
+        guard let notBefore = BriefConfig.time(BriefConfig.notBefore, on: now) else { return false }
+        return now < notBefore
+    }
+
+    /// Sends today's brief and re-plans the fallbacks. Calls that overlap are folded into one more pass.
     static func reschedule(from model: CoachModel?) async {
         if let model { latest = model }
         if inFlight { again = true; return }
@@ -110,59 +148,92 @@ enum MorningBrief {
     private static func apply(_ model: CoachModel?) async {
         let center = UNUserNotificationCenter.current()
         guard enabled else {
-            await removePending(center)
+            await removePending(center, keeping: [])
             return
         }
         guard let model else { return }
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
-        await removePending(center)
 
-        let cal = Calendar.current
         let now = Date()
-        let hour = minutes / 60, minute = minutes % 60
         let today = Fmt.isoDay(now)
+        await sendFresh(model, center: center, now: now)
+        let sentToday = UserDefaults.standard.string(forKey: BriefConfig.sentDayKey) == today
+        await removePending(center, keeping: sentToday ? [BriefConfig.idPrefix + today] : [])
+
+        // Fallbacks: one per day at "At the latest", with what is known (today: the engine's brief, which then says
+        // that last night's data is missing; later days: the planned session). A fresh brief replaces today's.
         let upcoming = model.plan.days.filter { $0.date >= today }.prefix(BriefConfig.daysAhead)
         for day in upcoming {
-            guard day.status != "today-done", let d = Fmt.localDate(day.date) else { continue }
-            var comps = cal.dateComponents([.year, .month, .day], from: d)
-            comps.hour = hour
-            comps.minute = minute
-            guard let fire = cal.date(from: comps), fire > now else { continue }
-
-            let text = BriefText.day(day, model: model)
-            let content = UNMutableNotificationContent()
-            content.title = text.kind == "race" ? text.title : "Today: \(text.title)"
-            var lines: [String] = []
-            if let detail = text.detail, !detail.isEmpty { lines.append(detail) }
-            // readiness exists only for the day the model was computed for
-            if day.date == model.today, let r = model.readiness {
-                lines.append(r.hasData ? "Readiness: \(r.label)" : "Readiness: not enough data yet")
-            } else {
-                lines.append("Open Coach for details and readiness.")
-            }
-            content.body = lines.joined(separator: "\n")
-            content.sound = .default
-            content.userInfo = ["open": "coach"]
+            if day.date == today && sentToday { continue }
+            guard day.status != "today-done", let d = Fmt.localDate(day.date),
+                  let fire = BriefConfig.time(BriefConfig.latest, on: d), fire > now else { continue }
+            let content = fallbackContent(day, model: model, today: today)
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: BriefConfig.idPrefix + day.date, content: content, trigger: trigger))
         }
     }
 
-    private static func removePending(_ center: UNUserNotificationCenter) async {
-        let ids = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(BriefConfig.idPrefix) }
+    /// Today's brief from fresh data: now, or at "not before" when the data came earlier. Claimed in UserDefaults
+    /// before the first await, so two rebuilds in a row cannot send it twice.
+    private static func sendFresh(_ model: CoachModel, center: UNUserNotificationCenter, now: Date) async {
+        let today = Fmt.isoDay(now)
+        guard model.today == today, let brief = model.brief, brief.fresh == true, wantsFreshBrief(now: now),
+              let notBefore = BriefConfig.time(BriefConfig.notBefore, on: now) else { return }
+        let defaults = UserDefaults.standard
+        let previous = defaults.string(forKey: BriefConfig.sentDayKey)
+        defaults.set(today, forKey: BriefConfig.sentDayKey)
+        let trigger: UNNotificationTrigger
+        if now < notBefore {
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: notBefore)
+            trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+        } else {
+            trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        }
+        let request = UNNotificationRequest(identifier: BriefConfig.idPrefix + today,
+                                            content: content(title: brief.title, lines: brief.lines), trigger: trigger)
+        do { try await center.add(request) } catch { defaults.set(previous, forKey: BriefConfig.sentDayKey) }
+    }
+
+    private static func content(title: String, lines: [String]) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = lines.prefix(4).joined(separator: "\n")
+        content.sound = .default
+        content.userInfo = ["open": "coach"]
+        return content
+    }
+
+    private static func fallbackContent(_ day: CoachPlanDay, model: CoachModel, today: String) -> UNMutableNotificationContent {
+        // today with a v26+ engine: its brief already says what is missing ("No sleep data from last night yet")
+        if day.date == model.today, let brief = model.brief { return content(title: brief.title, lines: brief.lines) }
+        // an older engine (no model.brief) or a later day: the planned session, and say that the night is not in yet
+        let text = BriefText.day(day, model: model)
+        var lines: [String] = []
+        if let detail = text.detail, !detail.isEmpty { lines.append(detail) }
+        lines.append(noNightLine)
+        return content(title: text.kind == "race" ? text.title : String(localized: "Today: \(text.title)"), lines: lines)
+    }
+
+    /// Fallback line when last night's data has not reached the phone (the engine words it itself in model.brief).
+    private static var noNightLine: String { String(localized: "No sleep data from last night yet") }
+
+    private static func removePending(_ center: UNUserNotificationCenter, keeping keep: Set<String>) async {
+        let ids = await center.pendingNotificationRequests().map(\.identifier)
+            .filter { $0.hasPrefix(BriefConfig.idPrefix) && !keep.contains($0) }
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
     // MARK: Background refresh
 
-    /// Best-effort BGAppRefreshTask: shortly before the notification time (or in about 6 hours when the brief is off,
-    /// so the widget stays fresh), iOS may wake the app to reload the data and re-plan. iOS decides if and when.
+    /// Best-effort BGAppRefreshTask: from an hour before "not before" (or in about 6 hours when the brief is off, so
+    /// the widget stays fresh), iOS may wake the app to read Apple Health, reload the data and send the brief.
+    /// iOS decides if and when; the HealthKit wake (BriefTrigger) and the fallback do not depend on it.
     nonisolated static func scheduleBackgroundRefresh() {
         let d = UserDefaults.standard
         let request = BGAppRefreshTaskRequest(identifier: BriefConfig.taskID)
         if d.bool(forKey: BriefConfig.enabledKey) {
-            let mins = d.object(forKey: BriefConfig.minutesKey) as? Int ?? BriefConfig.defaultMinutes
-            let start = (mins - 120 + 1440) % 1440
+            let start = (BriefConfig.notBefore - 60 + 1440) % 1440
             var comps = DateComponents()
             comps.hour = start / 60
             comps.minute = start % 60
@@ -173,11 +244,15 @@ enum MorningBrief {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    /// Body of the background task: a throwaway DataStore loads the cache, downloads the new export and rebuilds the
-    /// coach model, which publishes the snapshot and the notifications through DataStore.coach's didSet.
+    /// Body of the background task. Brief on: Apple Health first, then the newest export, rebuild and send (25 s
+    /// deadline). Brief off: only reload the data (widget), as before.
     static func backgroundRefresh() async {
-        let store = DataStore()
-        await store.refresh()
+        if enabled {
+            await BriefTrigger.withBackgroundTime { await BriefTrigger.run(download: true) }
+        } else {
+            let store = DataStore()
+            await store.refresh()
+        }
     }
 }
 
@@ -206,15 +281,18 @@ final class NotificationRouter: NSObject, ObservableObject, UNUserNotificationCe
 struct MorningBriefSettingsSection: View {
     @EnvironmentObject var store: DataStore
     @AppStorage(BriefConfig.enabledKey) private var enabled = false
-    @AppStorage(BriefConfig.minutesKey) private var minutes = BriefConfig.defaultMinutes
+    @AppStorage(BriefConfig.notBeforeKey) private var notBefore = BriefConfig.defaultNotBefore
+    @AppStorage(BriefConfig.latestKey) private var latest = BriefConfig.defaultLatest
     @State private var denied = false
 
-    private var time: Binding<Date> {
+    /// A time picker bound to minutes after midnight; `order` keeps "not before" at or before "at the latest".
+    private func time(_ value: Binding<Int>, order: @escaping (Int) -> Void) -> Binding<Date> {
         Binding(
-            get: { Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date() },
+            get: { BriefConfig.time(value.wrappedValue, on: Date()) ?? Date() },
             set: { newValue in
                 let c = Calendar.current.dateComponents([.hour, .minute], from: newValue)
-                minutes = (c.hour ?? 7) * 60 + (c.minute ?? 0)
+                value.wrappedValue = (c.hour ?? 7) * 60 + (c.minute ?? 0)
+                order(value.wrappedValue)
                 Task {
                     await MorningBrief.reschedule(from: store.coach)
                     MorningBrief.scheduleBackgroundRefresh()
@@ -231,12 +309,14 @@ struct MorningBriefSettingsSection: View {
                         let ok = await MorningBrief.requestPermission()
                         denied = !ok
                         enabled = ok
+                        BriefTrigger.install()                 // background delivery on (needs the entitlement)
                         await MorningBrief.reschedule(from: store.coach)
                         MorningBrief.scheduleBackgroundRefresh()
                     }
                 } else {
                     enabled = false
                     denied = false
+                    BriefTrigger.install()                     // background delivery off
                     Task { await MorningBrief.reschedule(from: store.coach) }
                 }
             })
@@ -246,7 +326,10 @@ struct MorningBriefSettingsSection: View {
         Section {
             Toggle("Morning notification", isOn: toggle)
             if enabled {
-                DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+                DatePicker("Not before", selection: time($notBefore) { v in if latest < v { latest = v } },
+                           displayedComponents: .hourAndMinute)
+                DatePicker("At the latest", selection: time($latest) { v in if notBefore > v { notBefore = v } },
+                           displayedComponents: .hourAndMinute)
             }
             if denied {
                 Text("Notifications are turned off for this app in iOS Settings.")
@@ -258,7 +341,7 @@ struct MorningBriefSettingsSection: View {
         } header: {
             Text("Today's session")
         } footer: {
-            Text("A notification at this time with the day's session and your readiness. It is planned for the next 3 days from the latest coach data, so it updates whenever the app refreshes. Widget: touch and hold the Home Screen, tap +, and add \u{201C}Health Coach\u{201D}.")
+            Text("Sent once your watch has synced last night's sleep, with your readiness, sleep and the session as the coach adjusted it. Never before \u{201C}Not before\u{201D}; without new sleep data by \u{201C}At the latest\u{201D} you get the plan with a note. iOS decides when the app may wake: it is often right after you first unlock the iPhone. Widget: touch and hold the Home Screen, tap +, and add \u{201C}Health Coach\u{201D}.")
         }
     }
 }

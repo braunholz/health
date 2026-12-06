@@ -4188,6 +4188,17 @@
    ]
   }
  },
+ "brief": {
+  "title": "Ease off 69 · Recovery spin",
+  "lines": [
+   "Readiness reduced: short sleep",
+   "Sleep 6 h 25 of 7 h 20 · debt 1.3 h",
+   "under 116 W · 40 min"
+  ],
+  "adjusted": false,
+  "fresh": true,
+  "lastHealth": "2026-11-20"
+ },
  "glance": {
   "week": {
    "pct": 27,

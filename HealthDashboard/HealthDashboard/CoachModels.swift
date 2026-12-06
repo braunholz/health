@@ -59,6 +59,8 @@ struct CoachModel: Decodable {
     var runZones: CoachRunZones? = nil
     var runProgression: [CoachRunProgression]? = nil
     var sportLayout: CoachSportLayout? = nil
+    // Morning brief (B14 v2, engine v26): the morning notification, worded by the engine; absent from older engines
+    var brief: CoachBrief? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 
@@ -68,6 +70,17 @@ struct CoachModel: Decodable {
     var showsSportIcons: Bool { sportMode != "cycling" }
     /// sportLayout.power; true without it. The Power tab is hidden in running mode.
     var powerVisible: Bool { sportLayout?.power ?? true }
+}
+
+/// model.brief (B14 v2): title, at most 4 short lines, whether today's plan was changed and why, and whether last night's
+/// health data is there (fresh). The notification shows it as is; BriefText is the fallback for older engines.
+struct CoachBrief: Decodable, Hashable {
+    let title: String
+    let lines: [String]
+    var adjusted: Bool? = nil
+    var reason: String? = nil
+    var fresh: Bool? = nil
+    var lastHealth: String? = nil         // newest day with health data (yyyy-MM-dd), nil without any
 }
 
 struct CoachSportOption: Decodable, Identifiable, Hashable { let key: String; let label: String; var id: String { key } }

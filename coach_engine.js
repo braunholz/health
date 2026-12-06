@@ -2470,6 +2470,39 @@ Object.assign(_DE_RAW, {
   "≤ #:# /km": "≤ #:# /km",
   "≥ #:# /km": "≥ #:# /km",
 });
+// morning brief (B14 v2): the templates of _brief, built from small lists so every combination has German
+(() => {
+  const K = { 'VO2max': 'VO2max', 'threshold': 'Schwelle', 'sweet spot': 'Sweet Spot', 'anaerobic': 'anaerob', 'gravel': 'Gravel', 'tempo': 'Tempo', 'hill': 'Berg' };
+  const KT = { 'VO2max': 'VO2max', 'threshold': 'Schwelle', 'sweet spot': 'Sweet Spot', 'anaerobic': 'Anaerob', 'gravel': 'Gravel', 'tempo': 'Tempo', 'hill': 'Berg' };
+  const O = { 'endurance ride': 'Grundlagenfahrt', 'long ride': 'lange Fahrt', 'the planned ride': 'die geplante Fahrt',
+              'easy run': 'lockeren Lauf', 'long run': 'langen Lauf', 'the planned run': 'den geplanten Lauf' };
+  const T = { 'at': 'bei', 'under': 'unter', 'over': 'über' }, U = ['# W', '#–# W', '# bpm', '#–# bpm', '#:# /km', '#:#–#:# /km'];
+  const R = { '#×# min': '#×# min', '#×# s': '#×# s' };
+  const D = ['# min', '# h', '# h #'];
+  const o = {
+    'No health data since § # µ': 'Keine Gesundheitsdaten seit § # µ', 'No health data yet': 'Noch keine Gesundheitsdaten',
+    'No sleep data from last night yet': 'Noch keine Schlafdaten von letzter Nacht',
+    'Readiness good': 'Bereitschaft gut', 'Readiness reduced': 'Bereitschaft reduziert', 'Readiness low': 'Bereitschaft niedrig',
+    'Readiness unclear': 'Bereitschaft unklar', 'Readiness: not enough history yet': 'Bereitschaft: noch zu wenig Verlauf',
+    'HRV normal': 'HRV normal', 'signals normal': 'Werte normal', 'signals down': 'Werte schwächer', 'HRV low': 'HRV niedrig',
+    'resting HR up': 'Ruhepuls erhöht', 'short sleep': 'kurzer Schlaf', 'breathing rate up': 'Atemfrequenz erhöht',
+    'wrist temperature up': 'Handgelenktemperatur erhöht', 'restless sleep': 'unruhiger Schlaf',
+    'debt # h': 'Schuld # h', 'by feel': 'nach Gefühl', 'Adjusted': 'Angepasst', 'Today': 'Heute',
+    'Ready #': 'Bereit #', 'Ease off #': 'Nimm raus #', 'Recover #': 'Erholen #',
+    'you feel off': 'du fühlst dich nicht fit', 'you reported being sick': 'du hast dich krank gemeldet', 'no time today': 'heute keine Zeit',
+    'rest today': 'heute Ruhe', 'easy spin at most': 'höchstens locker ausrollen', 'easing back in': 'langsamer Wiedereinstieg', 'rest day': 'Ruhetag',
+    'main set cut by a third': 'Hauptteil um ein Drittel gekürzt', 'moved to §': 'verschoben auf §',
+    'cut to # min to fit your time': 'auf # min gekürzt, passend zu deiner Zeit', 'short version to fit your # min': 'kurze Version für deine # min',
+    'only # min': 'nur # min', 'only # min today': 'heute nur # min',
+  };
+  for (const d of D) for (const e of D) o[`Sleep ${d} of ${e}`] = `Schlaf ${d} von ${e}`;
+  for (const [k, v] of Object.entries(KT)) { const t = k.charAt(0).toUpperCase() + k.slice(1); o[t] = v; for (const r of Object.keys(R)) o[`${t} ${r}`] = `${v} ${R[r]}`; }
+  for (const [k, v] of Object.entries({ ...K, ...O })) { o[`easy spin instead of ${k}`] = `locker ausrollen statt ${v}`; o[`easy jog instead of ${k}`] = `locker joggen statt ${v}`; }
+  for (const [t, tv] of Object.entries(T)) for (const u of U) { o[`${t} ${u}`] = `${tv} ${u}`; for (const r of Object.keys(R)) o[`${r} ${t} ${u}`] = `${R[r]} ${tv} ${u}`; }
+  for (const r of Object.keys(R)) { o[r] = R[r]; o[`${r} by feel`] = `${R[r]} nach Gefühl`; }
+  const v2 = t => t.replace(/VO2max/g, 'VO#max');         // the tokeniser turns the 2 of VO2max into a number mark
+  for (const k of Object.keys(o)) if (_DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
+})();
 // DE_TABLE>>
 const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
@@ -5410,18 +5443,18 @@ function _coachPlan(c, S, acts, weeks, d6) {
           add(j, (src === 'data' ? 'Moved here from today because your readiness was low.' : 'Moved here from today because you felt off.') +
                  (j === todayIdx + 1 ? ` Only if you feel fine that morning and HRV is back in range; otherwise ride easy${pk.long !== undefined ? ` and keep ${_fmtDay(days[pk.long])}'s long ride` : ''}, and pick up the ${name} next week.` : ''));
           add(todayIdx, `${who}, so we move the ${name} to ${_fmtDay(days[j])}. Easy spin or rest today.`);
-          rx = { kind: 'moved', key: cur, to: j };
+          rx = { kind: 'moved', key: cur, to: j, name };
           changes.push(`${_sess(c, cur).name} moved from today to ${_fmtDay(days[j])}.`);
         } else {
           const L = longIdx();
-          rx = { kind: 'nomove', key: cur };
+          rx = { kind: 'nomove', key: cur, name };
           add(todayIdx, `${who}: no good day left for the ${name} on its own. Easy spin or rest today.` +
               (L !== undefined ? ` If you feel good by ${_fmtDay(days[L])}, put a short version into the long ride (3 × 4 min hard after the warm-up).` : ''));
         }
       } else if (cur !== 'REST' && !isRec(cur)) {
         slots[todayIdx] = recFor(cur);
         add(todayIdx, `${who}: ${slots[todayIdx] === 'RECR' ? 'easy jog' : 'easy spin'} or rest instead of the planned ${name}.`);
-        rx = { kind: 'rec' };
+        rx = { kind: 'rec', cur, name };
       } else {
         add(todayIdx, `${who}: good that today is easy. Prioritise sleep.`);
         rx = { kind: 'easyok' };
@@ -5433,7 +5466,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
       if (cur !== 'REST') add(todayIdx, isKey
         ? `${who}: do the session, but cut the main set by a third and stop if ${c._hr ? 'the effort feels much harder than usual' : 'power fades'} or heart rate runs unusually high.`
         : `${who}: ${keep} and cut it short if your legs feel heavy.`);
-      if (cur !== 'REST') rx = { kind: isKey ? 'keyreduced' : 'easyreduced', key: cur };
+      if (cur !== 'REST') rx = { kind: isKey ? 'keyreduced' : 'easyreduced', key: cur, name };
     }
   }
   if (softened && lvl === 'g' && !ill[todayIdx] && todayIdx >= firstPlan && slots[todayIdx] && slots[todayIdx] !== 'REST' && !isRec(slots[todayIdx])) {
@@ -5818,7 +5851,9 @@ function _shortCopy(E) {
     if (s.fuel && s.fuel.carbs && !/^No food/.test(s.fuel.carbs) && `Fuel: ${s.fuel.carbs}`.length <= 40) chips.push(`Fuel: ${s.fuel.carbs}`);
     chips = chips.map(t => _clip(t, 40)).slice(0, 4);
   }
-  return { why, cond, today: { headline, reason, chips } };
+  // morning brief (B14 v2): what changed today and why, read by _brief
+  const bx = { rx, src, ill: ill[todayIdx] || null, off: todayIdx >= firstPlan && cap[todayIdx] === 0, capNote: s && s.capNote || null, soft };
+  return { why, cond, today: { headline, reason, chips }, brief: bx };
 }
 
 // What needs attention, ranked red before amber, at most 3 (UX 2). Each insight names the detail sheet that holds the substance.
@@ -6192,6 +6227,96 @@ function _brick(c, s, ev) {
   return { ...s, brick: { run: min, pace: RT.pace ? { lo: Math.round(RT.pace / 0.88), hi: Math.round(RT.pace / 0.78) } : null },
            name: `${s.name} + brick run`, dur: s.dur + min, tss: s.tss + Math.round(min / 60 * 0.74 * 0.74 * 100),
            desc: `${s.desc} Brick: straight off the bike, ${min} min easy run (${rng}) to get used to running on tired legs.` };
+}
+
+// ── Morning brief (B14 v2) ────────────────────────────────────────────────────
+// model.brief: the morning notification, built from the same readiness, sleep score and (already adjusted) plan as the
+// Coach tab, so the phone only has to show it. { title, lines[] (at most 4), adjusted, reason?, fresh, lastHealth }.
+//   fresh: last night is there (sleep, overnight HRV or lowest overnight HR filed under today).
+//   Stale (newest health day before yesterday): one line says since when, no readiness or sleep line.
+//   adjusted: today's session was changed by readiness, how you feel, illness or your hours; reason = the short cause.
+// Copy rules as the first screen: short, "1 h 15" / "40 min", no emoji, no medical claims. German and plain terms come
+// from the usual output passes (_deOut / _plainify): every template below has its _DE_T entry.
+const _BRIEF_BAD = { hrv: 'HRV low', rhr: 'resting HR up', sleep: 'short sleep', resp: 'breathing rate up', temp: 'wrist temperature up', sleepq: 'restless sleep' };
+const _BRIEF_KEYS = ['VO2max', 'threshold', 'sweet spot', 'anaerobic', 'gravel', 'tempo', 'hill'];
+const _BRIEF_OTHER = ['endurance ride', 'long ride', 'the planned ride', 'easy run', 'long run', 'the planned run'];
+function _briefNight(h) { return !!h && (h.sleep > 0 || h.hrvn > 0 || h.hrmin > 0); }
+// the main driver of the readiness level, at most two signals ("HRV low, resting HR up"); green: "HRV normal"
+function _briefDriver(R) {
+  const items = R.items || [];
+  if (R.level === 'g') return items.some(i => i.key === 'hrv7' || i.key === 'hrv') ? 'HRV normal' : 'signals normal';
+  const bad = items.filter(i => i.level === 'a' || i.level === 'r').sort((a, b) => (a.level === 'r' ? 0 : 1) - (b.level === 'r' ? 0 : 1));
+  const keys = [...new Set(bad.map(i => i.key === 'hrv7' ? 'hrv' : i.key))].filter(k => _BRIEF_BAD[k]);
+  return keys.length ? keys.slice(0, 2).map(k => _BRIEF_BAD[k]).join(', ') : 'signals down';
+}
+// "3×12 min" from a key session's structure (null for sets of short efforts)
+function _briefReps(st) {
+  if (!st || !st.reps || st.sub) return null;
+  return `${st.reps}×${st.onS != null ? _secTxt(st.onS) : `${st.on} min`}`;
+}
+// the session's target in words: "at 279–298 W", "under 150 W", "over 172 bpm", "by feel"
+function _briefTarget(s, hr) {
+  const t = s.sport === 'run' && s.pace && !(hr && s.hr) ? s.pace : hr ? (s.hr || s.pw) : (s.pw || s.hr);
+  if (!t) return null;
+  const m = /^([<>≤≥]) ?([\d:–]+(?: ?– ?[\d:]+)? (?:W|bpm|\/km))/.exec(t) || /^()([\d:]+ ?– ?[\d:]+ (?:W|bpm|\/km))/.exec(t);
+  if (m) return m[1] === '<' || m[1] === '≤' ? `under ${m[2]}` : m[1] ? `over ${m[2]}` : `at ${m[2]}`;
+  return /^by feel/.test(t) ? 'by feel' : null;
+}
+// what replaced the planned session, in the words of the templates (_BRIEF_KEYS / _BRIEF_OTHER)
+function _briefWas(c, code) {
+  const run = _isRunCode(code) || c._sport === 'running', base = (String(code).match(/^(ENDR|LONGR|END|LONG)\d+$/) || [0, code])[1];
+  if (_KEY_SHORT[base]) return _KEY_SHORT[base];
+  if (/^LONG/.test(base)) return run ? 'long run' : 'long ride';
+  if (/^END/.test(base)) return run ? 'easy run' : 'endurance ride';
+  return run ? 'the planned run' : 'the planned ride';
+}
+function _brief(c, today, P, RS, SC, day, card) {
+  const H = _healthIndex(c), R = P.readiness, bx = (P.short && P.short.brief) || {};
+  let last = null;
+  for (let i = 0; i <= 60 && !last; i++) { const d = _addDays(today, -i), h = H[d]; if (_briefNight(h) || (h && (h.hrv > 0 || h.rhr > 0))) last = d; }
+  const fresh = _briefNight(H[today]), stale = !last || last < _addDays(today, -1);
+  const lines = [];
+  if (stale) lines.push(last ? `No health data since ${_fmtDay(last)}` : 'No health data yet');
+  else if (!fresh) lines.push('No sleep data from last night yet');
+  if (!stale && R.hasData) lines.push(`Readiness ${{ g: 'good', a: 'reduced', r: 'low' }[R.level] || 'unclear'}: ${_briefDriver(R)}`);
+  else if (!stale && R.confidence === 'low') lines.push('Readiness: not enough history yet');
+  const sl = SC && SC.sleep;
+  if (fresh && sl && sl.hours > 0) {
+    const dd = (sl.drivers || []).find(d => d.key === 'debt'), debt = dd ? parseFloat(dd.value) : 0, m5 = h => _durTxt(Math.round(h * 12) * 5);
+    lines.push(`Sleep ${m5(sl.hours)} of ${m5(sl.need)}` + (debt >= 0.5 ? ` · debt ${debt.toFixed(1)} h` : ''));
+  }
+  // the session (post-adjustment plan) and the title
+  const s = day && day.sess, hr = !!c._hr;
+  let what = null, line = null;
+  if (!day) what = null;
+  else if (day.eventRole === 'race' && day.event) { what = `Race day: ${day.event.name}`; line = card && card.reason; }
+  else if (day.status === 'today-done') { what = 'Done for today'; line = card && card.reason; }
+  else if (!s || s.code === 'REST') what = 'Rest day';
+  else {
+    const reps = s.key && !s.test && _KEY_SHORT[s.code] ? _briefReps(s.struct) : null, tg = _briefTarget(s, hr);
+    const kn = s.key && !s.test && _KEY_SHORT[s.code];
+    what = kn ? (reps ? `${kn.charAt(0).toUpperCase()}${kn.slice(1)} ${reps}` : `${kn.charAt(0).toUpperCase()}${kn.slice(1)}`) : s.name;
+    line = [[reps, tg].filter(Boolean).join(' ') || null, s.minutes ? _durTxt(s.minutes) : null].filter(Boolean).join(' · ') || null;
+  }
+  if (line) lines.push(_clip(line, 90));
+  // today's change, only when the plan really changed (illness, hours, readiness or how you feel)
+  let act = null, why = null;
+  const rx = bx.rx, live = day && day.status === 'today';
+  const cause = bx.src === 'feel' || bx.src === 'both' ? 'you feel off' : R.hasData ? _briefDriver(R) : null;
+  if (live && bx.ill) { act = { body: 'rest today', neck: 'easy spin at most', return: 'easing back in' }[bx.ill]; why = 'you reported being sick'; }
+  else if (live && bx.capNote) { act = bx.capNote.replace(/[.:].*$/, ''); act = act.charAt(0).toLowerCase() + act.slice(1); why = null; }
+  else if (live && bx.off) { act = 'rest day'; why = 'no time today'; }
+  else if (live && rx && ['moved', 'nomove', 'rec', 'keyreduced'].includes(rx.kind)) {
+    const easy = s && s.code === 'RECR' ? 'easy jog' : 'easy spin', to = rx.kind === 'moved' ? P.plan.find(p => p.i === rx.to) : null;
+    act = rx.kind === 'keyreduced' ? 'main set cut by a third'
+        : `${easy} instead of ${_briefWas(c, rx.key || rx.cur)}` + (rx.kind === 'moved' && to ? `, moved to ${_fmtDay(to.date, 'wd')}` : '');
+    why = cause;
+  }
+  if (act) lines.push(`Adjusted: ${act}` + (why ? ` · ${why}` : ''));
+  const ready = R.hasData && !stale && RS && RS.score != null ? `${RS.bandLabel} ${RS.score}` : null;
+  const title = what && /^Race day/.test(what) ? what : [ready, what].filter(Boolean).join(' · ') || 'Today';
+  return { title: _clip(title, 60), lines: lines.slice(0, 4), adjusted: !!act, reason: act ? (why || undefined) : undefined,
+           fresh, lastHealth: last };
 }
 
 // ── Public: full view model for a given "today" ───────────────────────────────
@@ -6632,6 +6757,7 @@ function _model(c, todayIso) {
   const SCORES = _scores(c, S.today, P.readiness, RS, _scPlan(P, S.today), _scNow(c, S.today), !c._noComp);
   const LAYOUT = _layout(PR.focus, PR.modules);
   if (todayCard && LAYOUT.some(m => m.id === 'fuel' && !m.visible)) todayCard.chips = todayCard.chips.filter(t => !/^Fuel:/.test(t));   // B62
+  const BRIEF = c._noComp ? undefined : _brief(c, S.today, P, RS, SCORES, todayDay, todayCard);   // B14 v2: the morning notification
   return {
     version: 1, today: S.today, generated: c.generated,
     sub: c._hr ? `Heart-rate mode · threshold HR ${L} bpm (${_LTHR_SRC[c._Lm] || 'from your data'}) · max HR ${c.max_hr} · data until ${_fmtDay(c.generated)}`
@@ -6662,6 +6788,7 @@ function _model(c, todayIso) {
                  contributors: RS.contributors,
                  history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
     scores: SCORES,
+    brief: BRIEF,
     glance,
     // B85: sport mode, thresholds and load per sport, run zones; what the app shows per sport
     sport: c._sport, sportOptions: SPORT_PREFS.map(k => ({ key: k, label: SPORT_LABEL[k] })),
@@ -7690,7 +7817,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 25;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89)
+const ENGINE_VERSION = 26;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2)
 const API_COMPAT = 1;
 
 return {
