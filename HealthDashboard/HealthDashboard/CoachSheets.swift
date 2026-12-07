@@ -11,6 +11,7 @@ enum CoachSheet: Identifiable, Hashable {
     case fuel(String)            // plan day "yyyy-MM-dd"
     case workouts(String)
     case day(String)
+    case session(String)         // the session of a plan day in full: workout profile, steps, targets
     case race(String)            // B73: race-day guide, route "race:<id>"
     case score(ScoreKind)        // B58: detail of one daily score
 
@@ -26,6 +27,7 @@ enum CoachSheet: Identifiable, Hashable {
         case .fuel(let d): return "fuel-\(d)"
         case .workouts(let d): return "workouts-\(d)"
         case .day(let d): return "day-\(d)"
+        case .session(let d): return "session-\(d)"
         case .race(let r): return "race-\(r)"
         case .score(let k): return "score-\(k.rawValue)"
         }

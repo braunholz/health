@@ -121,6 +121,11 @@ struct TodayCard: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
+            .contentShape(Rectangle())
+            .onTapGesture { if (s.minutes ?? 0) > 0 { onSheet(.session(day.date)) } }        // a tap on the session opens it in full
+            .accessibilityAddTraits((s.minutes ?? 0) > 0 ? .isButton : [])
+            .accessibilityHint((s.minutes ?? 0) > 0 ? Text("Opens the session with its workout profile") : Text(""))
+            .accessibilityAction(named: "Session details") { if (s.minutes ?? 0) > 0 { onSheet(.session(day.date)) } }
             .accessibilityAction(named: "Send workout") { if canSend { onSheet(.workouts(day.date)) } }
             .accessibilityAction(named: "Fuel") { if s.fuel != nil { onSheet(.fuel(day.date)) } }
 
@@ -129,6 +134,7 @@ struct TodayCard: View {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in chipView(chip) }
                 }
             }
+            SessionProfileMini(session: s, day: day, model: model) { onSheet(.session(day.date)) }
             if s.brick != nil { BrickPartsView(session: s) }
             if let reason, !reason.isEmpty { reasonText(reason) }
             if let w = day.weather, w.alert != nil { weatherWarning(w) }
