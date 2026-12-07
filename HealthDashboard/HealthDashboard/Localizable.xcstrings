@@ -6006,6 +6006,127 @@
           }
         }
       }
+    },
+    "Workouts · %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts · %lld"
+          }
+        }
+      }
+    },
+    "%lld matching workouts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld passende Workouts"
+          }
+        }
+      }
+    },
+    "Week complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche abgeschlossen"
+          }
+        }
+      }
+    },
+    "%@ race: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Rennen: %@"
+          }
+        }
+      }
+    },
+    "Race day guide · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rennguide · %@"
+          }
+        }
+      }
+    },
+    "Sick since %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krank seit %@"
+          }
+        }
+      }
+    },
+    "Feeling: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befinden: %@"
+          }
+        }
+      }
+    },
+    "Time available on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare Zeit am %@"
+          }
+        }
+      }
+    },
+    "Change %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ändern"
+          }
+        }
+      }
+    },
+    "Your last ride of %@ on Strava" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzte Fahrt mit %@ auf Strava"
+          }
+        }
+      }
+    },
+    "%@ race · %@ · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Rennen · %@ · %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

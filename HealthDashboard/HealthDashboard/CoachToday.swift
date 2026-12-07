@@ -102,14 +102,14 @@ struct TodayCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.zone(s.zi).opacity(0.2))
-                    SportGlyph(kind: s.sportKind).font(.title3).foregroundStyle(Palette.zone(s.zi))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.sessionZone(s.zi).opacity(0.2))
+                    SportGlyph(kind: s.sportKind).font(.title3).foregroundStyle(Palette.sessionZone(s.zi))
                 }
                 .frame(width: iconSize, height: iconSize)
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Pill(text: s.zone, color: Palette.zone(s.zi))
+                        Pill(text: s.zone, color: Palette.sessionZone(s.zi), textColor: Palette.onSessionZone(s.zi))
                         if s.key {
                             Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.accent)
                                 .accessibilityLabel("Key session")
@@ -314,7 +314,7 @@ struct DayMarkView: View {
                 Circle().fill(Palette.accent)
                 glyph("flag.checkered", Palette.onLevel)
             case .planned(let zone, let key, _):
-                Circle().strokeBorder(Palette.zone(zone), lineWidth: 2.5)
+                Circle().strokeBorder(Palette.sessionZone(zone), lineWidth: 2.5)
                 if key { glyph("star.fill", Palette.accent) }
             }
         }

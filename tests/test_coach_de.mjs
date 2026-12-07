@@ -107,6 +107,58 @@ const SCEN = {
     { id: 'b', type: 'block', created: T0, from: add(TODAY, 3), to: add(TODAY, 9), reason: 'holiday' }, { id: 'h', type: 'hours_week', created: T0, hours: 4 }]),
 };
 const DAYS = [0, 2, 5, 9, 14, 21, 35].map(i => add('2026-11-16', i));
+// B86: readiness reactions, feel check-ins, illness, cut hours, blocked days and race weeks were English in German mode; these scenarios depend on the day
+const lowHrv = (c, lvl) => { c.health = c.health.map((h, i, a) => i >= a.length - 3 ? { ...h, hrv: h.hrv * (lvl === 'r' ? 0.55 : 0.78), rhr: (h.rhr || 52) + (lvl === 'r' ? 9 : 5), sleep: Math.max(4, h.sleep - (lvl === 'r' ? 1.8 : 0.8)) } : h); return c; };
+const feelOn = (d, value, tags) => ({ id: 'f', type: 'feel', created: T0, date: d, value, ...(tags ? { tags } : {}) });
+const SCEN_DAY = {
+  red: () => lowHrv(mk(), 'r'),
+  amber: () => lowHrv(mk(), 'a'),
+  redBoth: () => withRuns(lowHrv(mk([fb('sport', 'both')]), 'r')),
+  redRun: () => withRuns(lowHrv(mk([fb('sport', 'running')]), 'r')),
+  amberRun: () => withRuns(lowHrv(mk([fb('sport', 'running')]), 'a')),
+  feelTags: (d) => mk([feelOn(d, 2, ['legs', 'stress'])]),
+  feelOff: (d) => mk([feelOn(d, 1)]),
+  feelGreenRed: (d) => lowHrv(mk([feelOn(d, 5)]), 'r'),
+  feelRun: (d) => withRuns(mk([fb('sport', 'running'), feelOn(d, 2)])),
+  feelBoth: (d) => withRuns(lowHrv(mk([fb('sport', 'both'), feelOn(d, 2)]), 'a')),
+  sickDay: (d) => mk([{ id: 's', type: 'sick', created: T0, date: d, value: 'body' }]),
+  sickHead: (d) => mk([{ id: 's', type: 'sick', created: T0, date: d, value: 'head' }]),
+  hoursCut: () => mk([{ id: 'h', type: 'hours_week', created: T0, hours: 3 }]),
+  hoursRun: () => withRuns(mk([fb('sport', 'running'), { id: 'h', type: 'hours_week', created: T0, hours: 2.5 }])),
+  blocked: (d) => mk([{ id: 'a', type: 'avail', created: T0, date: d, minutes: 0 }, { id: 'b', type: 'block', created: T0, from: add(d, 1), to: add(d, 5), reason: 'holiday' }]),
+  raceWeekRed: (d) => lowHrv(mk([ev(add(d, 4), 'road', 3, 'A', 'Test Classic')]), 'r'),
+  raceToday: (d) => lowHrv(mk([ev(d, 'road', 3, 'A', 'Test Classic')]), 'r'),
+  raceRun: (d) => withRuns(mk([fb('sport', 'running'), evd(add(d, 5), 'run', 'hm', 'A', 'Test Half')])),
+  noHealth: () => mk([], { health: [] }),
+  fewHealth: () => mk([], { health: mk().health.slice(-3) }),
+};
+const DAYS_RX = [2, 4, 5, 6, 9].map(i => add('2026-11-16', i));
+for (const [name, f] of Object.entries(SCEN_DAY)) {
+  t(`${name} (B86): German output on ${DAYS_RX.length} days, no English left`, () => {
+    for (const day of DAYS_RX) {
+      const mkc = () => f(day);
+      const en = J(E.model(mkc(), day)), de = J(E.model(mkc(), day, { lang: 'de' }));
+      assert.deepEqual(shape(de), shape(en), `structure differs (${name} ${day})`);
+      sameIds(en, de, 'model');
+      noEnglish(de, `model(${name} ${day})`);
+      for (const w of (en.season && en.season.weeks || []).slice(0, 2)) { const sw = E.seasonWeek(mkc(), w.monday, day, { lang: 'de' }); if (sw) noEnglish(sw, `seasonWeek(${name} ${day})`); }
+      for (const e of mkc().feedback.filter(x => x.type === 'event')) { const rd = E.raceDay(mkc(), e.id, day, { lang: 'de' }); if (rd) noEnglish(rd, `raceDay(${name} ${day})`); }
+    }
+  });
+}
+t('variable sentences (B86): who, session name and weekday are translated on their own', () => {
+  const S = (x) => E.de.str(x, []);
+  assert.equal(S('Readiness is low: easy spin or rest instead of the planned endurance.'), 'Die Bereitschaft ist niedrig: locker ausrollen oder Pause statt der geplanten Einheit (Grundlagenausdauer).');
+  assert.equal(S('You said you have heavy legs and are stressed: do the session, but cut the main set by a third and stop if power fades or heart rate runs unusually high.'),
+    'Du hast gesagt, dass du schwere Beine hast und gestresst bist: mach die Einheit, kürze aber den Hauptteil um ein Drittel und brich ab, wenn die Leistung nachlässt oder die Herzfrequenz ungewöhnlich hoch ist.');
+  assert.equal(S('You feel off and your recovery markers are down: good that today is easy.'), 'Du fühlst dich nicht gut und deine Erholungswerte sind niedrig: gut, dass heute locker ist.');
+  assert.equal(S('Readiness is low, so we move the threshold intervals to Sat 28 Nov. Easy spin or rest today.'),
+    'Die Bereitschaft ist niedrig, daher verschieben wir die Einheit (Schwellenintervalle) auf Sa 28. Nov. Heute locker ausrollen oder Pause.');
+  assert.equal(S('Readiness is low: no good day left for the threshold intervals on its own. Easy spin or rest today.'),
+    'Die Bereitschaft ist niedrig: Kein guter Tag mehr für die Einheit (Schwellenintervalle) allein. Heute locker ausrollen oder Pause.');
+  assert.ok(/…$/.test(S('You feel great, but recovery signals are down. Keep it easy, and short if your legs feel…')), 'a clipped sentence stays clipped');
+  assert.equal(E.de.missing().filter(x => !/^[a-z][a-z-]*$/.test(x) && !/Synthetic|Test /.test(x)).length, 0);
+});
 
 for (const [name, mkc] of Object.entries(SCEN)) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;   // ONLY=venue: just those scenarios
