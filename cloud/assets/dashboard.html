@@ -285,6 +285,9 @@
   .cday.past { opacity: .8; }
   .cday-h { font-weight: 700; display: flex; justify-content: space-between; }
   .cday-tag { font-size: 10px; color: var(--orange); text-transform: uppercase; letter-spacing: .4px; }
+  .ven-set { margin-top: 8px; } .ven-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .ven-d { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); } .ven-d select { font-size: 12px; }
+  .ven { display: inline-flex; align-items: center; color: var(--muted); vertical-align: -2px; }
   .cday-s { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cday-m { color: var(--muted); }
   .cday-m a { color: var(--text); text-decoration: none; }
@@ -2046,6 +2049,13 @@
 <p><strong>What it changes.</strong> Only the length of the build streak. Deep fatigue, load spikes, illness, low readiness and drifting trends still make a week easier, whatever the rhythm. The season plan uses the same rhythm for the weeks ahead. The recovery week's reason names the rhythm and why.</p>
 <p><strong>Limits.</strong> Weekly means of HRV, resting heart rate and sleep move for many reasons (travel, stress, illness). The rule looks for a pattern over several blocks, not a single week.</p>
 <p><strong>Validation.</strong> <code>tests/test_coach_style.mjs</code>: synthetic HRV, resting heart rate and RPE patterns, the override and the sparse-data default.</p>
+<h3 class="how-h">Indoor or outdoor per weekday</h3>
+<p><strong>What it means.</strong> Each weekday can be set to Indoor, Outdoor or Auto (Settings &gt; Training). Every bike session in the plan carries the venue, and the key sessions and the long ride are written for it. Load, minutes and the progression level of a session do not depend on the venue, except for the long ride indoors.</p>
+<p><strong>Auto.</strong> Looks at your last 8 weeks of rides on that weekday: with 3 or more rides and half or more of them on the trainer, the day is Indoor, otherwise Outdoor. A long ride on Saturday or Sunday stays Outdoor on Auto; only the setting puts it indoors.</p>
+<p><strong>Indoor.</strong> Exact durations and targets for ERG mode; recoveries may be a little shorter if you feel good. The long ride is capped at 2 h 30 with a note (the late efforts follow the shorter ride). The workout files offered are FIT, Zwift (.zwo) and ERG (.mrc).</p>
+<p><strong>Outdoor.</strong> Intervals are written as efforts within a ride, each on a steady climb or flat road; the target range is about 3% of FTP wider on each side. Sets of efforts under a minute (30/30, sprints, anaerobic) keep their structure, with a note to time them by the clock and recover by feel. The workout file offered is FIT, with the same wider ranges.</p>
+<p><strong>Weather.</strong> Only outdoor rides are moved for rain, ice, wind or short days.</p>
+<p><strong>Validation.</strong> <code>tests/test_coach_venue.mjs</code>: history default, explicit setting, wording and ranges by venue, long-ride cap, workout export; <code>cloud/tests/plan_feedback.test.mjs</code>: the setting is stored cleaned.</p>
 <h3 class="how-h">Running</h3>
 <p><strong>What it means.</strong> Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.</p>
 <p><strong>Threshold pace.</strong> The pace you could hold for about an hour, in min/km. Your own setting wins. Otherwise the fastest of your Strava best efforts (5k, 10k, half marathon, marathon) of the last 180 days, converted with Riegel's formula (time grows with distance to the power 1.06). Without best efforts: your runs with heart rate, the pace on the flat times your heart-rate intensity (heart rate above resting, against threshold), the median of the three fastest (confidence low). Without any of these, run targets go by heart rate and feel.</p>
@@ -2576,6 +2586,18 @@ const I18N_DE = {
  "Time-crunched": "Wenig Zeit",
  "Recovery rhythm": "Erholungsrhythmus",
  "Rhythm": "Rhythmus",
+ "Indoor": "Drinnen",
+ "Outdoor": "Draußen",
+ "indoor": "drinnen",
+ "outdoor": "draußen",
+ "Indoor or outdoor": "Drinnen oder draußen",
+ "Mon": "Mo",
+ "Tue": "Di",
+ "Wed": "Mi",
+ "Thu": "Do",
+ "Fri": "Fr",
+ "Sat": "Sa",
+ "Sun": "So",
  "Level": "Stufe",
  "after 2000 kJ": "nach 2000 kJ",
  "Not enough long rides": "Zu wenige lange Fahrten",
@@ -3845,7 +3867,7 @@ function _workoutLinks(M, d) {
   if (!s || d.isPast || !(s.minutes > 0) || typeof CoachEngine === 'undefined' || !CoachEngine.workout) return '';
   if (!CoachEngine.workout.plan(s, _workoutOpts(M, d, s))) return '';
   const a = (k, t) => `<a href="#" onclick="downloadWorkout('${d.date}','${k}');return false" title="${t}">.${k}</a>`;
-  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs: FIT only
+  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' || s.venue === 'outdoor' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs and outdoor sessions (B82): FIT only
 }
 
 async function loadCoach() {
@@ -4190,6 +4212,14 @@ const sportMode = M => (M && M.sport) || 'cycling';
 const sportShow = M => sportMode(M) !== 'cycling';
 function sessKind(s) { return !s || s.code === 'REST' ? null : s.brick ? 'multi' : s.sport && SPORT_EMOJI[s.sport] ? s.sport : RUN_CODE_RE.test(s.code || '') ? 'run' : 'bike'; }   // season-week sessions carry no sport: by code
 function actKind(a) { return /Run$/.test((a && a.sport) || '') ? 'run' : 'bike'; }
+// B82: indoor / outdoor mark next to a bike session (a small house or sun), from session.venue
+function venueIco(s) {
+  if (!s || !s.venue || !(s.minutes > 0)) return '';
+  const ind = s.venue === 'indoor', l = escHtml(t(ind ? 'Indoor' : 'Outdoor'));
+  return `<span class="ven" role="img" aria-label="${l}" title="${l}"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    (ind ? '<path d="M2 8 8 2.5 14 8M3.7 7v6.5h8.6V7"/>' : '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2"/>') +
+    '</svg></span>';
+}
 function sportIco(k) { return k ? `<span class="spi" role="img" aria-label="${escHtml(t(SPORT_WORD[k]))}">${SPORT_EMOJI[k]}</span>` : ''; }
 const _pmm = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
 const paceRange = p => p && p.lo && p.hi ? `${_pmm(p.lo)}–${_pmm(p.hi)} /km` : null;
@@ -4232,7 +4262,7 @@ function renderCoachToday(M) {
   if (isHr) chips = chips.slice().sort((a, b) => (/^HR /.test(b) ? 1 : 0) - (/^HR /.test(a) ? 1 : 0));   // HR mode: heart rate first
   let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
-    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>` +
+    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>` +
          `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div></div>`;
   } else if (!doneAct) {
     h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">${t('Today')}</div><div class="ctd-name">${escHtml(s ? s.name : t('Rest day'))}</div></div></div>`;
@@ -4256,7 +4286,7 @@ function renderCoachToday(M) {
   const btns = [];
   if (_canSend(M, d)) {
     const fa = (k, t, p) => `<button type="button" class="cbtn${p ? ' primary' : ''}" onclick="downloadWorkout('${d.date}','${k}')" title="${t}" aria-label="Download ${k} workout file">.${k}</button>`;
-    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);
+    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' || s.venue === 'outdoor' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);   // B82: ERG files only for indoor sessions
   }
   if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Fuel')}</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
   if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Workouts')} · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
@@ -4511,7 +4541,7 @@ function _dayDetailHtml(M, d) {
     });
     const s = d.sess;
     if (s) {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>`;
+      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>`;
       if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
       if (s.brick) {                                                // B85: a brick is two linked parts, the ride and the run straight after it
@@ -4651,7 +4681,25 @@ function webStyleHtml(M) {
   return `<label>${t('Training style')} <select onchange="webSetting({ id: 'style', type: 'style', value: this.value })">${st}</select></label>
     <label><input type="checkbox"${W.timeCrunched ? ' checked' : ''} onchange="webSetting({ id: 'crunch', type: 'crunch', value: this.checked ? 'on' : 'off' })"> ${t('Time-crunched')}</label>
     <label>${t('Recovery rhythm')} <select onchange="webSetting({ id: 'rhythm', type: 'rhythm', value: this.value })">${rh}</select></label>
-    <div class="text-muted">${escHtml(W.rhythm && W.rhythm.text ? `${t('Rhythm')} ${W.rhythm.text}` : '')}${escHtml(d)}${W.crunchNote ? ' ' + escHtml(W.crunchNote) : ''}</div>`;
+    <div class="text-muted">${escHtml(W.rhythm && W.rhythm.text ? `${t('Rhythm')} ${W.rhythm.text}` : '')}${escHtml(d)}${W.crunchNote ? ' ' + escHtml(W.crunchNote) : ''}</div>` + webVenueHtml(W);
+}
+// B82: indoor / outdoor per weekday: seven small selects; Auto = from your last 8 weeks of rides (the line under the row says what Auto means today)
+const _VEN_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function webVenueHtml(W) {
+  const V = W.venue;
+  if (!V || !V.days) return '';
+  const opt = (v, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${escHtml(t(v === 'auto' ? 'Auto' : v === 'indoor' ? 'Indoor' : 'Outdoor'))}</option>`;
+  const cells = V.days.map(v => `<label class="ven-d"><span>${escHtml(t(_VEN_WD[v.weekday - 1]))}</span><select aria-label="${escHtml(t('Indoor or outdoor'))}: ${escHtml(t(_VEN_WD[v.weekday - 1]))}" onchange="webVenueSet(${v.weekday}, this.value)" title="${escHtml(v.text || '')}">${['auto', 'indoor', 'outdoor'].map(o => opt(o, v.setting)).join('')}</select></label>`).join('');
+  const auto = V.days.filter(v => v.setting === 'auto').map(v => `${t(_VEN_WD[v.weekday - 1])} ${t(v.venue === 'indoor' ? 'indoor' : 'outdoor')}`).join(', ');
+  return `<div class="ven-set"><b>${escHtml(t('Indoor or outdoor'))}</b><div class="ven-row" role="group" aria-label="${escHtml(t('Indoor or outdoor'))}">${cells}</div>` +
+    `<div class="text-muted">${escHtml(auto ? `${t('Auto')}: ${auto}` : '')}</div></div>`;
+}
+function webVenueSet(wd, v) {
+  const cur = { ...((((_coachModel || {}).week || {}).venue || {}).setting || {}) };
+  if (v === 'auto') delete cur[wd]; else cur[wd] = v;
+  const days = {};
+  for (let d = 1; d <= 7; d++) days[d] = cur[d] || 'auto';
+  return webSetting({ id: 'venue', type: 'venue', venue: days });
 }
 function webModuleSet(id, on) {
   const cur = { ...((webFocusNow() || {}).modules || {}) }, preset = ((_coachModel && _coachModel.layout) || []).find(m => m.id === id);
@@ -5703,7 +5751,7 @@ function planWeekHtml(c, w0, S) {
   days.forEach(d => {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
     const s = d.sess;
-    let body = s ? `<div>${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
+    let body = s ? `<div>${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
         ([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
       : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
     if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;

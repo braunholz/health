@@ -675,7 +675,7 @@ def fetch_coach(analytics: dict) -> dict:
             since = (today - timedelta(days=90)).isoformat()
             rows = conn.execute("""
                 SELECT json FROM coach_feedback
-                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'long_day', 'hours_week'))
+                WHERE (COALESCE(date, substr(created, 1, 10)) >= ? OR type IN ('pattern', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'venue', 'long_day', 'hours_week'))
                   AND type != 'home_location'
                 ORDER BY created""", (since,)).fetchall()
             feedback = [json.loads(r["json"]) for r in rows]

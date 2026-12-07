@@ -43,6 +43,8 @@ function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
 //   style   {value}                'balanced' (default) | 'polarised' | 'sweetspot': training style (B80, see _styleKeys)
 //   crunch  {value}                'on' | 'off' (default): time-crunched mode (B80)
 //   rhythm  {value}                'auto' (default) | '2+1' | '3+1': build and recovery weeks (B81, see _rhythm)
+//   venue   {venue}                {"1": 'auto' | 'indoor' | 'outdoor', …} per weekday (1 = Monday), newest entry wins as a whole;
+//                                  a missing day is 'auto' = from your last 8 weeks of rides (B82, see _venueInfo)
 // Season plan inputs (B59). Same id = same entry (newest wins); the same id with value null removes it:
 //   block      {from, to, reason}  days with no training: reason holiday | travel | illness | other (1–60 days)
 //   week_easy  {monday}            make that week a recovery week (races and taper stay as they are)
@@ -348,11 +350,13 @@ function _mode(c) {
 const LTHR_MIN = 120, LTHR_MAX = 210, MODE_PREFS = ['auto', 'hr', 'power'], TERMS_PREFS = ['expert', 'plain'];
 const STYLE_PREFS = ['balanced', 'polarised', 'sweetspot'], CRUNCH_PREFS = ['on', 'off'], RHYTHM_PREFS = ['auto', '2+1', '3+1'];   // B80, B81
 const SPORT_PREFS = ['cycling', 'running', 'both'];                                    // B85: sport mode
+const VENUE_PREFS = ['auto', 'indoor', 'outdoor'];                                      // B82: per weekday
+const _cleanVenue = m => { const o = {}; if (m && typeof m === 'object') for (let d = 1; d <= 7; d++) if (VENUE_PREFS.includes(m[d]) && m[d] !== 'auto') o[d] = m[d]; return o; };
 const _okRunPace = v => v != null && v !== '' && isFinite(+v) && +v >= 150 && +v <= 600;   // B85: s/km
 const _okLthr = v => v != null && v !== '' && isFinite(+v) && +v >= LTHR_MIN && +v <= LTHR_MAX;
 function _prefs(c) {
-  let lt = null, hm = null, tm = null, fc = null, md = null, sy = null, cr = null, rh = null, sp = null, rp = null;
-  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace'].includes(f.type))
+  let lt = null, hm = null, tm = null, fc = null, md = null, sy = null, cr = null, rh = null, sp = null, rp = null, vn = null;
+  (c.feedback || []).filter(f => f && ['lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'venue'].includes(f.type))
     .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')))
     .forEach(f => {
       if (f.type === 'lthr' && (f.value == null || _okLthr(f.value))) lt = f;       // out-of-range entries are ignored
@@ -365,6 +369,7 @@ function _prefs(c) {
       if (f.type === 'rhythm' && RHYTHM_PREFS.includes(f.value)) rh = f;               // B81
       if (f.type === 'sport' && SPORT_PREFS.includes(f.value)) sp = f;                 // B85
       if (f.type === 'runpace' && (f.value == null || _okRunPace(f.value))) rp = f;
+      if (f.type === 'venue' && f.venue && typeof f.venue === 'object') vn = f;            // B82
     });
   const auto = c.lthr_auto != null ? { v: c.lthr_auto, m: c.lthr_auto_method || null }
              : c.lthr_method !== 'override' && c.lthr ? { v: c.lthr, m: c.lthr_method || null }
@@ -387,7 +392,8 @@ function _prefs(c) {
   const rhythm = rh ? rh.value : RHYTHM_PREFS.includes(c.rhythmPref) ? c.rhythmPref : 'auto';
   const sport = sp ? sp.value : SPORT_PREFS.includes(c.sportPref) ? c.sportPref : 'cycling';
   const runPace = rp ? (rp.value == null ? null : Math.round(+rp.value)) : _okRunPace(c.runPaceOverride) ? Math.round(+c.runPaceOverride) : null;
-  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm, sport, runPace };
+  const venue = _cleanVenue(vn ? vn.venue : c.venuePref);       // B82: only the days set to indoor / outdoor; the rest is auto
+  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm, sport, runPace, venue };
 }
 function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
 // Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
@@ -2258,6 +2264,25 @@ Object.assign(_DE_RAW, {
   "Long endurance ride moved to § # µ: rain (# mm even in the best # h window) forecast on § # µ": "Lange Grundlagenfahrt auf § # µ verschoben: Am § # µ ist Regen vorhergesagt (# mm selbst im besten #-h-Fenster)",
   "Ride it as an easy training ride (Z#, no racing): your ‡ race comes first": "Fahr es als lockere Trainingsfahrt (Z#, kein Rennen): Dein ‡-Rennen geht vor",
 });
+// B82: indoor / outdoor per weekday
+Object.assign(_DE_RAW, {
+  "Indoors: ERG mode holds the targets exactly; recoveries can be a little shorter if you feel good": "Drinnen: Der ERG-Modus hält die Zielwerte exakt; die Pausen dürfen etwas kürzer sein, wenn du dich gut fühlst",
+  "Outdoors: pick a flat or gently rolling stretch and time the efforts by the clock; power spikes are normal, recover by feel": "Draußen: Such dir ein flaches oder leicht welliges Stück und stoppe die Belastungen mit der Uhr; Leistungsspitzen sind normal, erhole dich nach Gefühl",
+  "Outdoors: a steady climb or a flat road; stay inside the range rather than chasing the exact number": "Draußen: ein gleichmäßiger Anstieg oder eine flache Straße; bleib im Bereich, statt der genauen Zahl hinterherzujagen",
+  "Indoors: fan on, bottles within reach, change position now and then": "Drinnen: Ventilator an, Flaschen in Reichweite, ab und zu die Position wechseln",
+  "Outdoors": "Draußen",
+  "Capped at # h # indoors (planned # h #): longer than that is hard on a trainer": "Drinnen auf # h # begrenzt (geplant # h #): Länger ist auf dem Trainer sehr zäh",
+  "Ride the rest outdoors on another day if you can": "Fahr den Rest, wenn möglich, an einem anderen Tag draußen",
+  "# min warm-up, # efforts of # min at #–# W, each on a steady climb or flat road, with # min easy riding between, # min cool-down": "# min Einfahren, # Belastungen à # min bei #–# W, jeweils an einem gleichmäßigen Anstieg oder auf flacher Straße, dazwischen # min locker rollen, # min Ausfahren",
+  "# min warm-up, # efforts of # min at #–# bpm (RPE #, comfortably hard), each on a steady climb or flat road, with # min easy riding between, # min cool-down": "# min Einfahren, # Belastungen à # min bei #–# bpm (RPE #, angenehm hart), jeweils an einem gleichmäßigen Anstieg oder auf flacher Straße, dazwischen # min locker rollen, # min Ausfahren",
+  "# min warm-up, # efforts of # min at #–# bpm (RPE #), each on a steady climb or flat road, with # min easy riding between, # min cool-down": "# min Einfahren, # Belastungen à # min bei #–# bpm (RPE #), jeweils an einem gleichmäßigen Anstieg oder auf flacher Straße, dazwischen # min locker rollen, # min Ausfahren",
+  "# min warm-up, # efforts of # min hard (RPE #–#, the hardest effort you can repeat for every rep), each on a steady climb or flat road, with # min easy riding between, # min cool-down": "# min Einfahren, # Belastungen à # min hart (RPE #–#, die härteste Belastung, die du bei jeder Wiederholung halten kannst), jeweils an einem gleichmäßigen Anstieg oder auf flacher Straße, dazwischen # min locker rollen, # min Ausfahren",
+  "Indoor: set in your settings": "Drinnen: in deinen Einstellungen festgelegt",
+  "Outdoor: set in your settings": "Draußen: in deinen Einstellungen festgelegt",
+  "Indoor: # of your last # rides on this weekday were indoors": "Drinnen: # deiner letzten # Fahrten an diesem Wochentag waren drinnen",
+  "Outdoor: # of your last # rides on this weekday were indoors": "Draußen: # deiner letzten # Fahrten an diesem Wochentag waren drinnen",
+  "Outdoor: not enough rides on this weekday to tell": "Draußen: zu wenige Fahrten an diesem Wochentag, um es zu erkennen",
+});
 // B85: running and both sports
 Object.assign(_DE_RAW, {
   "TSS # (pace)": "TSS # (Pace)",
@@ -3908,7 +3933,7 @@ const _progOut = (P, grv) => P ? Object.fromEntries(PROG_FAMS.filter(f => f !== 
   level: P[f].level, levelText: `${PROG_NAME[f]} level ${_progLvTxt(P[f].level)}`, trend: P[f].trend, source: P[f].source,
   sessions: P[f].sessions, next: P[f].next }])) : undefined;
 
-function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
+function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   // B85: run sessions (both mode: run codes; running mode: every slot but rest)
   if (code !== 'REST' && (_isRunCode(code) || (c._sport === 'running' && RUN_OF[(code.match(/^(END|LONG)\d+$/) || [0, code])[1]])))
     return _runSess(c, code, fEnd, fLong, short);
@@ -3916,6 +3941,8 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
   const pw = (lo, hi) => `${Math.round(f * lo)}–${Math.round(f * hi)} W`;
   const hr = (lo, hi) => `${Math.round(m * lo)}–${Math.round(m * hi)} bpm`;
   const mm = code.match(/^(END|LONG)(\d+)$/);
+  const OUT = venue === 'outdoor', IND = venue === 'indoor', wd = OUT ? VENUE.wide : 0;      // B82: outdoor targets are a little wider
+  const pwv = (lo, hi) => pw(lo - wd, hi + wd);
   const base = mm ? mm[1] : code, n = mm ? +mm[2] : 0;
   // Key sessions (B76): the ladder step at this week's level per family (c._lvl, set by _coachPlan; without it the
   // pre-B76 steps). `short` takes the step below with a shorter warm-up and cool-down (same intensity, less work);
@@ -3944,8 +3971,19 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
     if (u.kind === 'ou') return `${k.reps} × ${_secTxt(k.onS)} over-unders (${u.n} × 2 min ${at(0.93, 0.97)}, 1 min ${over(1.03, 1.07)}) with ${rest}`;
     return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 15 s burst ${over(1.25, 1.40)} every 5 min, ${rest} between`;
   };
-  const W = (lo, hi) => `at ${pw(lo * kf, hi * kf)}`;
-  const kdesc = (k, tail) => `${k.wu} min warm-up, ${mainTxt(k, W, W)}, ${k.cd} min cool-down.${tail ? ' ' + tail : ''}`;
+  const W = (lo, hi) => `at ${pw(lo * kf - wd, hi * kf + wd)}`;
+  // B82: outdoors the sets are efforts within a ride; the very short ones (under a minute) are timed by the clock on any rise or flat
+  const shortSet = k => !!(k.sub && ['3030', '3015', 'sprint'].includes(k.sub.kind)) || k.onS < 60;
+  const outTxt = (k, at, over) => {
+    if (k.cad || k.sub || k.onS < 60) return mainTxt(k, at, over);
+    return `${k.reps} efforts of ${_secTxt(k.onS)} ${at(k.lo, k.hi)}, each on a steady climb or flat road, with ${_secTxt(k.offS)} easy riding between`;
+  };
+  const vMain = (k, at, over) => OUT ? outTxt(k, at, over) : mainTxt(k, at, over);
+  const vTail = k => IND ? 'Indoors: ERG mode holds the targets exactly; recoveries can be a little shorter if you feel good.'
+    : OUT ? (shortSet(k) ? 'Outdoors: pick a flat or gently rolling stretch and time the efforts by the clock; power spikes are normal, recover by feel.'
+             : 'Outdoors: a steady climb or a flat road; stay inside the range rather than chasing the exact number.') : '';
+  const vJoin = (t, k) => [t, vTail(k)].filter(Boolean).join(' ');
+  const kdesc = (k, tail) => `${k.wu} min warm-up, ${vMain(k, W, W)}, ${k.cd} min cool-down.${vJoin(tail, k) ? ' ' + vJoin(tail, k) : ''}`;
   const kst = k => {
     const o = { wu: k.wu, reps: k.reps, on: Math.max(1, Math.round(k.onS / 60)), off: Math.round(k.offS / 60), cd: k.cd,
                 p: +(k.p * kf).toFixed(3), lo: +(k.lo * kf).toFixed(3), hi: +(k.hi * kf).toFixed(3) };
@@ -3967,18 +4005,18 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
             desc: `45 min Z2 with 3 × 1 min at ${pw(1.10, 1.20)}, 3 min easy between. Keeps you sharp without adding fatigue.` },
     PRE:  { name: 'Pre-race opener', zone: 'Z2 · Z5', zi: 1, dur: 40, ifv: 0.65, pw: pw(0.62, 0.75), hr: hr(0.60, 0.70),
             desc: `30–40 min easy with 4 × 1 min building to race effort (up to ${pw(1.05, 1.15)}) and 2 × 10 s sprints, 2–3 min easy between. Legs should feel snappy, not tired.` },
-    VO2:  { name: 'VO2max intervals', zone: 'Z5', zi: 4, dur: kdur(KS.VO2), ifv: 0.84, pw: pw(KS.VO2.lo * kf, KS.VO2.hi * kf),
+    VO2:  { name: 'VO2max intervals', zone: 'Z5', zi: 4, dur: kdur(KS.VO2), ifv: 0.84, pw: pwv(KS.VO2.lo * kf, KS.VO2.hi * kf),
             hr: `> ${Math.round(m * 0.88)} bpm late in each rep`, struct: kst(KS.VO2),
             desc: kdesc(KS.VO2, 'Last rep should match the first.') },
-    THR:  { name: 'Threshold intervals', zone: 'Z4', zi: 3, dur: kdur(KS.THR), ifv: 0.86, pw: pw(KS.THR.lo * kf, KS.THR.hi * kf), hr: hr(0.83, 0.90),
+    THR:  { name: 'Threshold intervals', zone: 'Z4', zi: 3, dur: kdur(KS.THR), ifv: 0.86, pw: pwv(KS.THR.lo * kf, KS.THR.hi * kf), hr: hr(0.83, 0.90),
             struct: kst(KS.THR), desc: kdesc(KS.THR, 'Smooth, seated, 85–95 rpm.') },
-    SST:  { name: 'Sweet spot', zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pw(KS.SST.lo * kf, KS.SST.hi * kf), hr: hr(0.80, 0.87),
+    SST:  { name: 'Sweet spot', zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pwv(KS.SST.lo * kf, KS.SST.hi * kf), hr: hr(0.80, 0.87),
             struct: kst(KS.SST), desc: kdesc(KS.SST, '') },
-    AN:   { name: 'Anaerobic intervals', zone: 'Z6', zi: 4, dur: kdur(KS.AN), ifv: 0.80, pw: pw(KS.AN.lo * kf, KS.AN.hi * kf),
+    AN:   { name: 'Anaerobic intervals', zone: 'Z6', zi: 4, dur: kdur(KS.AN), ifv: 0.80, pw: pwv(KS.AN.lo * kf, KS.AN.hi * kf),
             hr: 'by feel: heart rate lags on efforts this short', struct: kst(KS.AN),
             desc: kdesc(KS.AN, 'Short, hard efforts like an attack or a short climb. Recover fully; every rep as strong as the first.') },
     GRV:  { name: GRV_NAME[KS.GRV.g], zone: KS.GRV.g === '3030' ? 'Z5 · Z2' : KS.GRV.g === 'torque' ? 'Z3–Z4' : 'Z3–Z4 · Z6', zi: 3, dur: kdur(KS.GRV),
-            ifv: KS.GRV.g === '3030' ? 0.80 : 0.82, pw: pw(KS.GRV.lo * kf, KS.GRV.hi * kf), hr: hr(0.80, 0.88), struct: kst(KS.GRV),
+            ifv: KS.GRV.g === '3030' ? 0.80 : 0.82, pw: pwv(KS.GRV.lo * kf, KS.GRV.hi * kf), hr: hr(0.80, 0.88), struct: kst(KS.GRV),
             ...(KS.GRV.cad ? { cadence: `${KS.GRV.cad[0]}–${KS.GRV.cad[1]} rpm` } : {}),
             desc: kdesc(KS.GRV, GRV_TAIL[KS.GRV.g]) },
   };
@@ -3986,8 +4024,8 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
     // HR mode: targets in bpm from threshold HR, effort by feel. `struct` keeps its %FTP values:
     // a .zwo file is relative to the FTP set in Zwift, so it still works on a smart trainer.
     const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
-    const kd = (k, what, tail) => `${k.wu} min warm-up, ${mainTxt(k, () => what, () => 'a little harder (RPE 8)')}, ` +
-                                  `${k.cd} min cool-down. ${tail}`;
+    const kd = (k, what, tail) => `${k.wu} min warm-up, ${vMain(k, () => what, () => 'a little harder (RPE 8)')}, ` +
+                                  `${k.cd} min cool-down. ${vJoin(tail, k)}`;
     const kh = (k, lo, hi) => ({ ...kst(k), hrLo: lo ? b(lo) : null, hrHi: hi ? b(hi) : null });
     const H = {
       REC:  { hr: `< ${b(0.81)} bpm`, desc: 'Very easy (RPE 1–2), 90+ rpm. Optional: skip it if legs are heavy.' },
@@ -4035,6 +4073,11 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
   if (base === 'END') s.dur = Math.min(120, Math.max(45, Math.round(s.dur * fEnd / 15) * 15));
   if (base === 'LONG') {
     s.dur = Math.max(90, Math.round(s.dur * fLong / 30) * 30);
+    if (IND && s.dur > VENUE.longMax) {          // B82: a long ride on the trainer is capped
+      s.venueNote = `Capped at ${_fmtH(VENUE.longMax * 60)} indoors (planned ${_fmtH(s.dur * 60)}): longer than that is hard on a trainer. Ride the rest outdoors on another day if you can.`;
+      s.dur = VENUE.longMax;
+    }
+    s.desc = s.desc.replace(/^Outdoors if possible\. /, IND ? 'Indoors: fan on, bottles within reach, change position now and then. ' : 'Outdoors. ');
     // B76: the long-ride step that fits the planned duration; its late efforts unless a race focus sets them
     const st = PROG_LADDER.LONG[_progIdx('LONG', lvOf('LONG'), s.dur + 30)];
     s.level = st.lv; s.levelText = `Long ride level ${_progLvTxt(st.lv)}`;
@@ -4049,6 +4092,8 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false) {
     }
   }
   if (s.levelText) s.desc += ` ${s.levelText}.`;
+  if (s.venueNote) s.desc += ` ${s.venueNote}`;
+  if (venue && base !== 'REST') s.venue = venue;           // B82
   s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
   return s;
 }
@@ -4059,10 +4104,10 @@ function _fit(c, s, cap, fEnd, fLong) {
   if (cap == null || !s || !s.dur || s.dur <= cap) return s;
   const tss = (dur, ifv) => Math.round(dur / 60 * ifv * ifv * 100);
   if (s.key) {
-    const sh = _sess(c, s.base, fEnd, fLong, true);
+    const sh = _sess(c, s.base, fEnd, fLong, true, s.venue || null);
     if (sh.dur <= cap) return { ...sh, capNote: `Short version to fit your ${cap} min: same intensity, fewer reps.` };
     if (cap >= 30) {
-      const e = _sess(c, s.sport === 'run' ? 'ENDR' : 'END'), dur = Math.floor(cap / 5) * 5;
+      const e = _sess(c, s.sport === 'run' ? 'ENDR' : 'END', 1, 1, false, s.venue || null), dur = Math.floor(cap / 5) * 5;
       return { ...e, dur, tss: tss(dur, e.ifv), capNote: `Only ${cap} min: too short for the ${_lc(s.name)}, so steady Z2 instead.` };
     }
     return { ..._sess(c, 'REST'), capNote: `Only ${cap} min today: rest, or use the time for core work.` };
@@ -4071,7 +4116,7 @@ function _fit(c, s, cap, fEnd, fLong) {
     const dur = Math.floor(cap / 5) * 5;
     if (s.lateRace && dur < 150) {                         // B78: race late efforts need a long ride around them
       const { late, lateRace, ...r } = s;
-      return { ...r, desc: _sess({ ...c, _lateRace: null, _noLate: true }, s.code, fEnd, fLong).desc, dur, tss: tss(dur, s.ifv),
+      return { ...r, desc: _sess({ ...c, _lateRace: null, _noLate: true }, s.code, fEnd, fLong, false, s.venue || null).desc, dur, tss: tss(dur, s.ifv),
                capNote: `Cut to ${dur} min to fit your time, so no late efforts today.` };
     }
     return { ...s, dur, tss: tss(dur, s.ifv), capNote: `Cut to ${dur} min to fit your time.` };
@@ -4787,6 +4832,39 @@ function _tmpl(T, L) {
   return out;
 }
 const _KEYC = ['VO2', 'THR', 'SST', 'AN', 'GRV', 'RVO2', 'RTHR', 'RTMP', 'RHIL'];   // B85: run keys (both mode codes)
+// ── Indoor / outdoor per weekday (B82) ────────────────────────────────────────
+// Setting 'venue' {venue: {"1": auto|indoor|outdoor, …}} (1 = Monday). Auto: the share of indoor (trainer) rides on that
+// weekday in the last 8 weeks; 3 or more rides and half or more indoor → indoor, else outdoor (outdoor without enough
+// rides). A long ride on Saturday or Sunday stays outdoor on auto; only the setting puts it indoors. Plan sessions get
+// `venue`. Key sessions: indoor = exact durations and targets for ERG; outdoor = efforts within a ride on a steady climb
+// or flat road, targets about 3 % FTP wider. An indoor long ride is at most 2 h 30. Workout files by venue: see _wkPlan.
+const VENUE = { weeks: 8, minRides: 3, share: 0.5, wide: 0.03, longMax: 150 };
+function _venueHist(c, acts, today) {
+  const from = _addDays(today, -7 * VENUE.weeks), h = {};
+  for (let d = 1; d <= 7; d++) h[d] = { rides: 0, indoor: 0 };
+  (acts || []).forEach(a => {
+    if (a.kind !== 'training' || _isRun(a) || a.date < from || a.date >= today || !(a.mt > 0)) return;
+    if (STRENGTH.includes(a.sport_type)) return;
+    const wd = (new Date(a.date + 'T12:00:00').getDay() + 6) % 7 + 1;
+    h[wd].rides++; if (a.trainer) h[wd].indoor++;
+  });
+  return h;
+}
+// the venue of every weekday: { setting, venue, source: 'setting' | 'history' | 'default', rides, indoor }
+function _venueDays(c, acts, today) {
+  const H = _venueHist(c, acts, today), set = c._venuePref || {};
+  return [1, 2, 3, 4, 5, 6, 7].map(d => {
+    const h = H[d], base = { weekday: d, setting: set[d] || 'auto', rides: h.rides, indoor: h.indoor };
+    if (set[d]) return { ...base, venue: set[d], source: 'setting' };
+    if (h.rides >= VENUE.minRides) return { ...base, venue: h.indoor / h.rides >= VENUE.share ? 'indoor' : 'outdoor', source: 'history' };
+    return { ...base, venue: 'outdoor', source: 'default' };
+  });
+}
+function _venueText(v) {
+  return v.source === 'setting' ? `${v.venue === 'indoor' ? 'Indoor' : 'Outdoor'}: set in your settings`
+    : v.source === 'history' ? `${v.venue === 'indoor' ? 'Indoor' : 'Outdoor'}: ${v.indoor} of your last ${v.rides} rides on this weekday were indoors`
+    : 'Outdoor: not enough rides on this weekday to tell';
+}
 // ── Training style and recovery rhythm (B80, B81) ─────────────────────────────
 // Style (setting 'style'): which key sessions a normal week gets. balanced (default, unchanged): VO2max + threshold,
 // threshold first after a lot of Z4+; polarised (about 80/20): VO2max + threshold, endurance strictly Z1–Z2, no sweet
@@ -4914,6 +4992,10 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const FB = _feedback(c);
   const cap = days.map(d => FB.cap(d));
   const ill = days.map(d => FB.illness(d));
+  // B82: indoor / outdoor per weekday; a long ride on a weekend stays outdoor unless you set the day to indoor
+  const VN = _venueDays(c, acts, today);
+  const vOf = (i, code) => !code || code === 'REST' || code === 'RACE' || c._sport === 'running' || _isRunCode(code) ? null
+    : /^LONG/.test(code) && VN[i].source !== 'setting' && i >= 5 ? 'outdoor' : VN[i].venue;
   const isIll = i => ill[i] === 'neck' || ill[i] === 'body';
   const changes = [];
   const st = S.byDate[_addDays(mon, -1)];
@@ -5421,7 +5503,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   const isShort = i => shortDays.has(i) || (type === 'taper' && _KEYC.includes(slots[i]));
   for (let i = firstPlan; i < 7; i++) {
     if (slots[i] === 'RACE') { planned += raceS[i].tss; continue; }
-    const s0 = _sess(c, slots[i], 1, 1, isShort(i));
+    const s0 = _sess(c, slots[i], 1, 1, isShort(i), vOf(i, slots[i]));
     if (cap[i] != null && s0.dur > cap[i]) { planned += _fit(c, s0, cap[i], 1, 1).tss; continue; }   // fixed by your time
     planned += s0.tss;
     if (locked[i]) continue;                                                                          // fixed by a race
@@ -5444,7 +5526,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   let hoursCut = null;
   if (hoursCap != null) {
     const budget = Math.max(0, hoursCap * 60 - doneTrain.reduce((x, a) => x + (a.mt || 0) / 60, 0));
-    const durOf = i => slots[i] === 'RACE' ? raceS[i].dur : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong).dur || 0;
+    const durOf = i => slots[i] === 'RACE' ? raceS[i].dur : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong).dur || 0;
     const est = () => [...Array(7).keys()].filter(i => i >= firstPlan).reduce((x, i) => x + durOf(i), 0);
     const cut = [];
     const free = i => i >= firstPlan && !locked[i] && slots[i] !== 'RACE';
@@ -5489,7 +5571,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // up to 25% longer. Race days and the days around them stay.
   const fitTo = { down: [], up: false };
   if (remain > 0) {
-    const tssOf = i => slots[i] === 'RACE' ? raceS[i].tss : (_fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong).tss || 0);
+    const tssOf = i => slots[i] === 'RACE' ? raceS[i].tss : (_fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong).tss || 0);
     const est = () => [...Array(7).keys()].filter(i => i >= firstPlan).reduce((x, i) => x + tssOf(i), 0);
     const free = i => i >= firstPlan && !locked[i] && slots[i] !== 'RACE' && !offTxt[i];
     const pick = (re, asc = true) => [...Array(7).keys()].filter(x => free(x) && re.test(slots[x] || ''))
@@ -5617,11 +5699,11 @@ function _coachPlan(c, S, acts, weeks, d6) {
 
   // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
   const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
-    : locked[i] ? _fit(c, _sess(c, slots[i], 1, 1, isShort(i)), cap[i], 1, 1)
-    : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i)), cap[i], fEnd, fLong);
+    : locked[i] ? _fit(c, _sess(c, slots[i], 1, 1, isShort(i), vOf(i, slots[i])), cap[i], 1, 1)
+    : _fit(c, _sess(c, slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong);
   const wxOn = !!c.weather && c.weather.v === 1 && c.weather.local_date >= _addDays(today, -1);
   const wxNoted = new Set(), wxNoSwap = new Set(), wxMoved = {};
-  const wxOutdoor = (i, s) => !!s && !locked[i] && !ill[i] && slots[i] !== 'RACE' && (s.base === 'END' || s.base === 'LONG') && s.dur >= WX.minRide;
+  const wxOutdoor = (i, s) => !!s && !locked[i] && !ill[i] && slots[i] !== 'RACE' && (s.base === 'END' || s.base === 'LONG') && s.venue !== 'indoor' && s.dur >= WX.minRide;
   if (wxOn) {
     const kind = (sl, x) => x < 0 || x > 6 ? 'E' : x < firstPlan ? (hardIdx.has(x) ? 'H' : bigIdx.has(x) ? 'L' : 'E')
       : sl[x] === 'RACE' ? 'H' : _KEYC.includes(sl[x]) ? 'H' : /^LONG/.test(sl[x] || '') ? 'L' : 'E';
@@ -5823,7 +5905,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   };
   const dist = _dist(c, fin, firstPlan, doneTrain, STY);        // B80: planned intensity distribution
   return { type, why, notes, target, trainTarget, commuteWk, doneTss, doneTrainTss, plannedTss, plan, ranRecently, readiness: R,
-           dist, style: STY, crunch: crunchOn, rhythm: RH,
+           dist, style: STY, crunch: crunchOn, rhythm: RH, venue: VN,
            changes, feedback, raceWeek: wp && wp.key === 'race', ftpTest: testPlaced, short,
            // season plan (B59): what shaped this week, for model.season
            wpKey: wp ? wp.key : null, wpEv: wp ? wp.ev : null, keysLeft: keys.slice(),
@@ -6504,7 +6586,7 @@ function _seasonDays(c, Pw) {
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: !!s.key, race: !!s.race,
                   minutes: s.dur, dur: s.dur ? _fmtH(s.dur * 60) : null, tss: s.tss, desc: s.desc, pw: s.pw || null, hr: s.hr || null,
                   struct: s.struct || null, short: !!s.short, level: s.level, levelText: s.levelText, late: s.late,
-                  cadence: s.cadence || undefined,
+                  cadence: s.cadence || undefined, venue: s.venue || undefined,
                   sport: _sessSport(s), pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined } : null,   // B85, as on the Coach tab
       done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss) })),
       extra: p.extra ? { code: p.extra.code, name: p.extra.name, minutes: p.extra.dur } : null,
@@ -6677,6 +6759,7 @@ function _model(c, todayIso) {
   const PR = _prefs(c);
   c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms; c._focus = PR.focus;
   c._style = PR.style; c._crunch = PR.crunch; c._rhythmPref = PR.rhythm;          // B80, B81
+  c._venuePref = PR.venue;                                                         // B82
   c._hr = _mode(c) === 'hr';
   c._ftpInfo = _ftpInfo(c, S.today);
   // Races (B08): season phase from the next A race; a run as the A race switches the plan to heart rate.
@@ -6722,6 +6805,8 @@ function _model(c, todayIso) {
                  timeCrunched: PR.crunch, crunchApplied: P.crunch, crunchSuggested,
                  crunchNote: crunchSuggested ? `You train about ${_durTxt(Math.round((hDef != null ? hDef : recentH) * 60))} a week: time-crunched mode may suit you (Settings → Training).` : null,
                  rhythm: { ...P.rhythm, setting: PR.rhythm, text: `${P.rhythm.label}: ${P.rhythm.why}.` },
+                 venue: { setting: PR.venue, options: VENUE_PREFS,
+                          days: P.venue.map(v => ({ ...v, text: _venueText(v) })) },   // B82
                  dist: P.dist };                        // the Coach week's value (the season re-runs the planner)
   const TRM = _trends(c, S.today);
   const SEA = c._noComp ? null : _season(c, S, P, acts, weeks, d6);        // B59; not in the compliance re-runs
@@ -6773,6 +6858,7 @@ function _model(c, todayIso) {
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
                   level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   cadence: s.cadence || undefined,                          // B78: "55–65 rpm" when the session has a cadence target
+                  venue: s.venue || undefined,                              // B82: indoor | outdoor (bike sessions)
                   sport: _sessSport(s),   // B85: bike | run | multi (null on rest days)
                   pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined,
                   workouts: s.workouts && s.workouts.length ? s.workouts : null,
@@ -7180,7 +7266,9 @@ function _wkPlan(s, o) {
   const k = s.struct, code = s.code;
   if (k && ['VO2', 'THR', 'SST', 'AN', 'GRV'].includes(code)) {
     const test = !!s.test;
-    const lo = k.lo != null ? k.lo : +(k.p * 0.97).toFixed(3), hi = k.hi != null ? k.hi : +(k.p * 1.03).toFixed(3);
+    // B82: an outdoor session's work steps get the wider range of its text (the FIT file shows it as a target range)
+    const wv = s.venue === 'outdoor' && !s.test ? VENUE.wide : 0;
+    const lo = +((k.lo != null ? k.lo : k.p * 0.97) - wv).toFixed(3), hi = +((k.hi != null ? k.hi : k.p * 1.03) + wv).toFixed(3);
     const u0 = k.sub;
     const hrf = code === 'GRV' ? (u0 && u0.kind === '3030' ? null : [0.89, 0.95]) : { THR: [0.95, 1.00], SST: [0.90, 0.95], VO2: null, AN: null }[code];
     // B78: cadence target (rpm) on the work steps; FIT and .zwo carry it, .mrc has no field for it
@@ -7369,7 +7457,8 @@ function _wkExport(s, o) {
   const hr = _wkUseHr(o || {});
   if (plan.run) return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds, sport: 'run',
                          targets: (o || {}).mode !== 'hr' && plan.tp > 0 ? 'pace' : 'hr', zwo: null, mrc: null, fitBase64: _wkB64(_wkFit(plan, o)) };
-  return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds,
+  // B82: venue tells the app which files to offer: indoor = FIT, .zwo and .mrc (ERG); outdoor = FIT only (with laps and ranges)
+  return { name: plan.name, fileBase: `Health Coach - ${plan.name}`.replace(/[\/\\:*?"<>|]/g, '-'), seconds: plan.seconds, venue: (s && s.venue) || null,
            targets: hr ? 'hr' : 'power', zwo: _wkZwo(plan), mrc: _wkMrc(plan), fitBase64: _wkB64(_wkFit(plan, o)) };
 }
 
@@ -7952,7 +8041,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 27;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 27 German leftovers: readiness reactions, hours cut, trends and run notes (B86)
+const ENGINE_VERSION = 29;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86)
 const API_COMPAT = 1;
 
 return {
@@ -7999,7 +8088,7 @@ return {
   // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
   progression: { ladder: PROG_LADDER, label: _progLabel,
                  session: (c, code, level, opts) => { const o = opts || {}, cc = { ...c, _hr: o.mode === 'hr', _lvl: { [code.replace(/^(END|LONG)\d+$/, '$1')]: level } };
-                   return _sess(cc, code, 1, 1, !!o.short); } },
+                   return _sess(cc, code, 1, 1, !!o.short, o.venue || null); } },
   workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
 };
 })();

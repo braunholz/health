@@ -125,3 +125,27 @@ from load_model import valid_setting
 print(json.dumps([e["id"] for e in json.loads(sys.stdin.read()) if valid_setting(e)]))`], { input: JSON.stringify(STYLE_CASES), cwd: ROOT }).toString());
   assert.deepEqual(py.sort(), ['crunch', 'rhythm', 'style']);
 });
+
+// Indoor / outdoor per weekday (B82): one entry holds the whole map; unknown days and values are dropped, a non-map drops the entry.
+const VENUE_CASES = [
+  { id: 'venue', type: 'venue', created: C, date: '2020-01-01', venue: { 1: 'indoor', 2: 'outdoor', 3: 'auto', 8: 'indoor', 4: 'sideways' } },
+  { id: 'v2', type: 'venue', created: C, venue: 'indoor' },                                           // dropped
+  { id: 'v3', type: 'venue', created: C },                                                           // dropped
+];
+test('venue setting: cleaned like the Mac inbox, bad days and values dropped, no date kept', async () => {
+  const d = makeDO();
+  const r = await d.ingestFeedback({ entries: VENUE_CASES });
+  assert.equal(r.status, 200);
+  const rows = Object.fromEntries(d.db.all('SELECT id, json FROM coach_feedback').map(x => [x.id, JSON.parse(x.json)]));
+  assert.deepEqual(Object.keys(rows), ['venue']);
+  assert.deepEqual(rows.venue.venue, { 1: 'indoor', 2: 'outdoor', 3: 'auto' });
+  assert.equal(rows.venue.date, undefined);
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(ROOT)})
+from load_model import valid_setting, clean_venue
+es = json.loads(sys.stdin.read())
+print(json.dumps({"ok": [e["id"] for e in es if valid_setting(e)], "days": clean_venue(es[0]["venue"])}))`], { input: JSON.stringify(VENUE_CASES), cwd: ROOT }).toString());
+  assert.deepEqual(py.ok, ['venue']);
+  assert.deepEqual(py.days, rows.venue.venue);
+});
