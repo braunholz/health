@@ -17,6 +17,7 @@
 //   GET|POST /strava/webhook       Strava push subscription (B51), workers.dev host only, public; secret STRAVA_VERIFY_TOKEN (src/strava_webhook.js)
 //   GET  /polar/callback, POST /polar/webhook   Polar AccessLink (B40), workers.dev host only, secrets POLAR_CLIENT_ID/_SECRET/POLAR_WEBHOOK_SECRET (src/polar.js)
 //   GET|POST /me/polar/connect, POST /me/polar/disconnect (also …/app/polar/* on the token and cb paths)
+//   GET  /version                  public build info {ok, env, engine, api_compat, commit}; used by scripts/smoke_deploy.sh (the deploy gate, B87)
 //   GET  /healthz                  liveness; /healthz/<HEALTH_KEY> = deep check (503 when stale)
 //   /auth/*, GET /me               accounts and sign-in: e-mail code, passkeys, sessions (src/auth/); athlete routes also accept a session
 //                                  (Authorization: Bearer hcs_… or cookie hc_session), also under the /me/ prefix: /me/app/summary.json, /me/app/health_upload.php, …
@@ -24,6 +25,7 @@
 //   GET  braunholz.com/ /de/ /privacy /imprint /terms /site.css /img/*  marketing website; POST /site/beta, GET /site/beta/confirm  beta sign-up (src/site.js)
 //   GET  braunholz.com/ /de/ /privacy /imprint /terms /site.css /img/*   marketing website (B55); POST /site/beta + GET /site/beta/confirm = beta sign-up (src/site.js)
 //   /admin/*                       Authorization: Bearer <ADMIN_TOKEN> (migration, rebuild, sync, status)
+import CoachEngine from '../assets/coach_engine.mjs';
 import { AthleteDO } from './athlete_do.js';
 import { safeEqual, sha256hex } from './crypto.js';
 import { handlePrivateDashboard, isCbHost } from './private_dashboard.js';
@@ -163,6 +165,8 @@ export default {
     }
     // /healthz: liveness only (public, no data). /healthz/<HEALTH_KEY>: deep check (build / sync / backup age), 503 when stale.
     if (path === '/healthz') return json({ ok: true, service: 'health-coach-api', env: env.ENVIRONMENT || 'unset' });
+    // /version: what is actually running (engine version bundled into this Worker, commit passed at deploy time with --var COMMIT:<sha>). Public, no data.
+    if (path === '/version') return json({ ok: true, env: env.ENVIRONMENT || 'unset', engine: CoachEngine.engineVersion, api_compat: CoachEngine.apiCompat, commit: env.COMMIT || 'unknown' });
     const hz = path.match(/^\/healthz\/([^/]+)$/);
     if (hz) {
       if (!env.HEALTH_KEY || !safeEqual(hz[1], env.HEALTH_KEY)) return json({ ok: false, error: 'not found' }, 404);
