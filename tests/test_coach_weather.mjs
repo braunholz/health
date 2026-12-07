@@ -32,7 +32,8 @@ function forecast(over = {}, extra = {}) {
 }
 const rainAll = [[6, 20, 1.2]];          // 14 h x 1.2 mm
 const run = (weather, patch = {}, feedback) => {
-  const c = { ...JSON.parse(FIX), ...patch };
+  // B82: the fixture's history has indoor rides on some weekdays; these cases are about outdoor rides, so every day is set to outdoor
+  const c = { ...JSON.parse(FIX), venuePref: { 1: 'outdoor', 2: 'outdoor', 3: 'outdoor', 4: 'outdoor', 5: 'outdoor', 6: 'outdoor', 7: 'outdoor' }, ...patch };
   if (weather) c.weather = weather;
   if (feedback) c.feedback = feedback;
   return JSON.parse(E.modelJSON(JSON.stringify(c), TODAY));

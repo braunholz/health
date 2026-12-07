@@ -19,6 +19,7 @@ export const STYLE_PREFS = ['balanced', 'polarised', 'sweetspot'];   // B80: eng
 export const CRUNCH_PREFS = ['on', 'off'];
 export const RHYTHM_PREFS = ['auto', '2+1', '3+1'];               // B81
 export const SPORT_PREFS = ['cycling', 'running', 'both'];         // B85: sport mode
+export const VENUE_PREFS = ['auto', 'indoor', 'outdoor'];                // B82: per weekday
 export const RUNPACE_RANGE = [150, 600];                          // B85: run threshold pace override, seconds per km
 /** B62 Coach module overrides: {id: boolean}, ids are short words (the engine ignores ids it does not know); null = invalid. */
 export function cleanModules(m) {
@@ -28,11 +29,19 @@ export function cleanModules(m) {
   return out;
 }
 
+/** B82 indoor / outdoor per weekday: {"1".."7": 'auto'|'indoor'|'outdoor'}; unknown days and values are dropped, null = invalid. */
+export function cleanVenue(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(m)) if (/^[1-7]$/.test(k) && VENUE_PREFS.includes(v)) out[k] = v;
+  return out;
+}
+
 /** App settings sent as coach feedback: {type:'lthr', value: 120-210 | null} and
  *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'},
  *  {type:'focus', value:'performance'|'fitness'|'health'}, {type:'style', value:'balanced'|'polarised'|'sweetspot'},
  *  {type:'crunch', value:'on'|'off'}, {type:'rhythm', value:'auto'|'2+1'|'3+1'}, {type:'sport', value:'cycling'|'running'|'both'},
- *  {type:'runpace', value: 150-600 s/km | null (automatic)}. Other types are not checked here. */
+ *  {type:'runpace', value: 150-600 s/km | null (automatic)}, {type:'venue', venue:{"1".."7": 'auto'|'indoor'|'outdoor'}}. Other types are not checked here. */
 export function validSetting(e) {
   const t = e.type, v = e.value;
   if (t === 'lthr') return v === null || v === undefined
@@ -44,6 +53,7 @@ export function validSetting(e) {
   if (t === 'crunch') return CRUNCH_PREFS.includes(v);
   if (t === 'rhythm') return RHYTHM_PREFS.includes(v);
   if (t === 'sport') return SPORT_PREFS.includes(v);
+  if (t === 'venue') return cleanVenue(e.venue) !== null;
   if (t === 'runpace') return v === null || v === undefined || (typeof v === 'number' && v >= RUNPACE_RANGE[0] && v <= RUNPACE_RANGE[1]);
   return true;
 }

@@ -54,7 +54,7 @@ const shape = (v) => Array.isArray(v) ? v.map(shape) : v && typeof v === 'object
 const ENGLISH = /\b(the|your|you|and|today|tomorrow|yesterday|with|for|is|are|were|from|this|that|week|weeks|easy|hard|day|days|session|sessions|before|after)\b/i;
 // identifiers and user data that stay as they are
 const OK_NAME = /^(Synthetic|Test )|^(Ride|Run|VirtualRide|WeightTraining|Workout|Zwift|MyWhoosh)\b/;
-const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform|paceMethod|lthrMethod|paceConfidence|raceDistance|dist|family)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
+const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform|paceMethod|lthrMethod|paceConfidence|raceDistance|dist|family|venue|source|setting|options)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
 let checked = 0, bad = 0;
 const noEnglish = (o, label) => {
   for (const [p, s] of strings(J(o), label, [])) {
@@ -66,7 +66,7 @@ const noEnglish = (o, label) => {
   }
 };
 // identifier fields must be equal in en and de
-const ID_KEYS = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'mode', 'terms', 'style', 'rhythm', 'route', 'weekType', 'phases', 'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);
+const ID_KEYS = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'mode', 'terms', 'style', 'rhythm', 'route', 'weekType', 'phases', 'sheet', 'confidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family', 'venue', 'source', 'setting', 'options']);
 const sameIds = (en, de, p = '') => {
   if (Array.isArray(en)) return en.forEach((x, i) => sameIds(x, de[i], `${p}[${i}]`));
   if (en && typeof en === 'object') return Object.keys(en).forEach(k => {
@@ -94,6 +94,8 @@ const SCEN = {
   mtb: () => mk([ev(add(TODAY, 60), 'mtb', 2, 'B', 'Test MTB Cup')]),
   style: () => mk([fb('style', 'polarised'), fb('crunch', 'on'), fb('rhythm', '3+1')]),
   sweet: () => mk([fb('style', 'sweetspot'), fb('rhythm', '2+1')]),
+  venueIn: () => mk([{ id: 'venue', type: 'venue', created: T0, venue: { 1: 'indoor', 2: 'indoor', 3: 'indoor', 4: 'indoor', 5: 'indoor', 6: 'indoor', 7: 'indoor' } }]),
+  venueOut: () => mk([{ id: 'venue', type: 'venue', created: T0, venue: { 1: 'outdoor', 2: 'outdoor', 3: 'outdoor', 4: 'outdoor', 5: 'outdoor', 6: 'outdoor', 7: 'outdoor' } }]),
   sick: () => mk([{ id: 's', type: 'sick', created: T0, date: TODAY, value: 'body' }]),
   feel: () => mk([{ id: 'f', type: 'feel', created: T0, date: TODAY, value: 2, tags: ['legs', 'stress'] }]),
   running: () => withRuns(mk([fb('sport', 'running')])),
@@ -107,6 +109,7 @@ const SCEN = {
 const DAYS = [0, 2, 5, 9, 14, 21, 35].map(i => add('2026-11-16', i));
 
 for (const [name, mkc] of Object.entries(SCEN)) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;   // ONLY=venue: just those scenarios
   t(`${name}: German output on ${DAYS.length} days, no English left, structure and identifiers as in English`, () => {
     for (const day of DAYS) {
       const en = J(E.model(mkc(), day)), de = J(E.model(mkc(), day, { lang: 'de' }));

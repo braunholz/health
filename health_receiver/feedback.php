@@ -10,7 +10,8 @@ const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
                'note',                                                   // coach chat note (B75)
                'terms', 'focus', 'modules',                              // settings: plain terms (B65), focus preset (B62)
                'style', 'crunch', 'rhythm',                              // training style, time-crunched (B80), recovery rhythm (B81)
-               'sport', 'runpace'];                                      // sport mode, run threshold pace override (B85)
+               'sport', 'runpace',                                       // sport mode, run threshold pace override (B85)
+               'venue'];                                                 // indoor / outdoor per weekday (B82)
 const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health'],
                         'style' => ['balanced', 'polarised', 'sweetspot'], 'crunch' => ['on', 'off'], 'rhythm' => ['auto', '2+1', '3+1'],
                         'sport' => ['cycling', 'running', 'both']];
@@ -95,6 +96,15 @@ foreach ($data['entries'] as $e) {
         $m = [];
         foreach (array_slice($e['modules'], 0, 40, true) as $k => $on) if (preg_match('/^[A-Za-z]{1,24}$/', (string)$k) && is_bool($on)) $m[(string)$k] = $on;
         $row['modules'] = (object)$m;
+        $out[] = $row;
+        continue;
+    }
+    if ($e['type'] === 'venue') {   // B82, same rules as cleanVenue in cloud/src/model/load_model.js
+        unset($row['date']);
+        if (!isset($e['venue']) || !is_array($e['venue'])) continue;
+        $d = [];
+        foreach ($e['venue'] as $k => $v) if (preg_match('/^[1-7]$/', (string)$k) && in_array($v, ['auto', 'indoor', 'outdoor'], true)) $d[(string)$k] = $v;
+        $row['venue'] = (object)$d;
         $out[] = $row;
         continue;
     }
