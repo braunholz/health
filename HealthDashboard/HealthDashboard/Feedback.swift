@@ -576,7 +576,7 @@ struct FeelRow: View {
             }
             Spacer()
             Button("I'm well again") { Task { await fb.reportWell(store: store) } }
-                .buttonStyle(.borderedProminent).tint(Palette.tint).controlSize(.small)
+                .buttonStyle(.bordered).tint(Palette.tint).controlSize(.small)   // B86: the card has one filled button
         }
     }
 

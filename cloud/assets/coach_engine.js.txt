@@ -2503,10 +2503,141 @@ Object.assign(_DE_RAW, {
   const v2 = t => t.replace(/VO2max/g, 'VO#max');         // the tokeniser turns the 2 of VO2max into a number mark
   for (const k of Object.keys(o)) if (_DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
 })();
+// B86: German for the sentences the QA sweep found still English (readiness reactions, hours cut, blocked days, trends, run notes)
+(() => {
+  const o = {};
+  const both = (k, v) => { o[k] = v; const l = k.charAt(0).toLowerCase() + k.slice(1); if (l !== k) o[l] = v.charAt(0).toLowerCase() + v.slice(1); const C = k.charAt(0).toUpperCase() + k.slice(1); if (C !== k) o[C] = v.charAt(0).toUpperCase() + v.slice(1); };
+  // hours cut: head and the run pieces ("# h #" is 4 h 30)
+  for (const d of ['# h #']) { o[`Fitted to your ${d}`] = `An deine ${d} angepasst`; o[`Fitted to your ${d} this week`] = `An deine ${d} diese Woche angepasst`; o[`Week fitted to your ${d}`] = `Woche an deine ${d} angepasst`; }
+  o['shorter endurance runs'] = 'kürzere Grundlagenläufe'; o['no run on ¦'] = 'kein Lauf am ¦'; o['no run on §'] = 'kein Lauf am §'; o['a shorter long run'] = 'ein kürzerer langer Lauf';
+  // blocked days
+  const BR = { holiday: 'Urlaub', travelling: 'Reise', unwell: 'krank', blocked: 'gesperrt' };
+  o['# day blocked'] = '# Tag gesperrt'; o['# days blocked'] = '# Tage gesperrt';
+  for (const [k, v] of Object.entries(BR)) { o[`# day blocked this week (${k})`] = `# Tag diese Woche gesperrt (${v})`; o[`# days blocked this week (${k})`] = `# Tage diese Woche gesperrt (${v})`; }
+  both('the target is scaled to the days left', 'das Ziel wird auf die verbleibenden Tage angepasst'); both('the target is scaled to the # days left', 'das Ziel wird auf die # verbleibenden Tage angepasst');
+  both('nothing is made up later', 'nichts wird nachgeholt');
+  // readiness
+  o['Readiness is not available yet'] = 'Die Bereitschaft ist noch nicht verfügbar'; o['only # night of history'] = 'nur # Nacht Verlauf';
+  o['Readiness is not available yet: only # day of HRV so far, about # are needed for your personal normal range'] = 'Die Bereitschaft ist noch nicht verfügbar: bisher nur # Tag HRV, etwa # werden für deinen persönlichen Normalbereich gebraucht';
+  o['Moved'] = 'Verschoben'; o['Easy ride'] = 'Lockere Fahrt';
+  both('Keep it light', 'Halte es leicht'); both('Easy suits today', 'Heute passt locker'); both('Easy spin or rest instead', 'Stattdessen locker ausrollen oder Pause');
+  both('Keep it easy, and short if your legs feel heavy', 'Halte es locker, bei schweren Beinen auch kurz');
+  both('good that today is easy', 'gut, dass heute locker ist');
+  both('do the session, but cut the main set by a third and stop if power fades or heart rate runs unusually high', 'mach die Einheit, kürze aber den Hauptteil um ein Drittel und brich ab, wenn die Leistung nachlässt oder die Herzfrequenz ungewöhnlich hoch ist');
+  both('do the session, but cut the main set by a third and stop if the effort feels much harder than usual or heart rate runs unusually high', 'mach die Einheit, kürze aber den Hauptteil um ein Drittel und brich ab, wenn sich die Belastung viel härter anfühlt als sonst oder die Herzfrequenz ungewöhnlich hoch ist');
+  both('keep it strictly in Z# and cut it short if your legs feel heavy', 'bleib strikt in Z# und brich ab, wenn sich die Beine schwer anfühlen');
+  both('keep it very easy (Z#) and cut it short if your legs feel heavy', 'fahr ganz locker (Z#) und brich ab, wenn sich die Beine schwer anfühlen');
+  both('keep it easy and cut it short if your legs feel heavy', 'fahr locker und brich ab, wenn sich die Beine schwer anfühlen');
+  both('start conservatively and decide after the first #–# minutes', 'starte vorsichtig und entscheide nach den ersten #–# Minuten');
+  both('if you feel unwell, ride easy or stop', 'wenn du dich unwohl fühlst, fahr locker oder brich ab');
+  // trends: every combination of HRV / resting HR / sleep
+  const TM = [['hrv', 'HRV', 'Die HRV', '#%', '# ms', 'down'], ['rhr', 'Resting HR', 'Der Ruhepuls', '# bpm', '# bpm', 'up'], ['sleep', 'Sleep', 'Der Schlaf', '# h', '# h', 'down'],
+              ['weight', 'Weight', 'Das Gewicht', '# kg', '# kg', null], ['vo2', 'VO2max', 'Die VO#max', '# ml/kg/min', '# ml/kg/min', 'down']];
+  const GV = { up: 'gestiegen', down: 'gesunken' };
+  for (const [k, L, De, amt, now] of TM) for (const dir of ['up', 'down']) {
+    const g = k === 'sleep' ? (dir === 'up' ? 'länger geworden' : 'kürzer geworden') : GV[dir];
+    o[`${L} is ${dir} ${amt} this week compared with the last # weeks (now ${now})`] = `${De} ist diese Woche gegenüber den letzten # Wochen um ${amt} ${g} (jetzt ${now})`;
+    o[`${L} is ${dir} ${amt} over the last # weeks compared with the # months before (now ${now})`] = `${De} ist in den letzten # Wochen gegenüber den # Monaten davor um ${amt} ${g} (jetzt ${now})`;
+  }
+  const MK = TM.slice(0, 3);
+  const part = (m, i, crept) => {
+    const [k, L, , amt, , bad] = m, up = bad === 'up', name = i === 0 || k === 'hrv' ? L : k === 'rhr' ? 'resting HR' : L.toLowerCase();
+    const en = `${name} ${crept ? (up ? 'has crept up' : 'has crept down') : (up ? 'is up' : 'is down')} ${amt}`;
+    const dePart = { hrv: `die HRV ist um ${amt} gesunken`, rhr: `der Ruhepuls ist um ${amt} gestiegen`, sleep: `der Schlaf ist um ${amt} kürzer geworden` }[k];
+    return [en, dePart];
+  };
+  const subsets = [[0, 1], [0, 2], [1, 2], [0, 1, 2]];
+  for (const sub of subsets) for (let mask = 0; mask < (1 << sub.length); mask++) {
+    const ps = sub.map((mi, i) => part(MK[mi], i, !!(mask >> i & 1)));
+    const en = ps.length === 2 ? `${ps[0][0]} while ${ps[1][0]}` : `${ps.slice(0, -1).map(x => x[0]).join(', ')} and ${ps[2][0]}`;
+    const de = ps.length === 2 ? `${ps[0][1]}, während ${ps[1][1]}` : `${ps[0][1]}, ${ps[1][1]} und ${ps[2][1]}`;
+    const cap = de.charAt(0).toUpperCase() + de.slice(1);
+    o[`${en}: together that often goes with accumulated fatigue, stress or an oncoming illness`] = `${cap}: Zusammen geht das oft mit angesammelter Müdigkeit, Stress oder einer aufkommenden Krankheit einher`;
+  }
+  const LB = ['HRV', 'Resting HR', 'Sleep'], LD = { HRV: 'HRV', 'Resting HR': 'Ruhepuls', Sleep: 'Schlaf' };
+  for (const sub of subsets) {
+    const ls = sub.map(i => LB[i]);
+    const enL = ls.length === 2 ? `${ls[0]} and ${ls[1]}` : `${ls[0]}, ${ls[1]} and ${ls[2]}`;
+    const deL = ls.length === 2 ? `${LD[ls[0]]} und ${LD[ls[1]]}` : `${LD[ls[0]]}, ${LD[ls[1]]} und ${LD[ls[2]]}`;
+    o[`${enL} are drifting the wrong way together`] = `${deL} driften gemeinsam in die falsche Richtung`;
+    const nm = ls.map((l, i) => i === 0 || l === 'HRV' ? l : l === 'Resting HR' ? 'resting HR' : l.toLowerCase());
+    o[`${nm.length === 2 ? nm.join(' and ') : `${nm[0]}, ${nm[1]} and ${nm[2]}`} are drifting the wrong way`] = `${deL} driften in die falsche Richtung`;
+  }
+  // an extra "# HRV and Resting heart rate are off" cause (one line of the morning brief) and its siblings
+  const CR = { sleep: ['Sleep', 'Schlaf'], hrv: ['HRV', 'HRV'], rhr: ['Resting heart rate', 'Ruhepuls'] };
+  for (const [a, b] of [['sleep', 'hrv'], ['sleep', 'rhr'], ['hrv', 'rhr']]) o[`${CR[a][0]} and ${CR[b][0]} are off`] = `${CR[a][1]} und ${CR[b][1]} sind auffällig`;
+  // session names that can be moved or left out (accusative with article for "no room left for …")
+  const NM = [['Threshold intervals', 'die Schwellenintervalle'], ['VO#max intervals', 'die VO#max-Intervalle'], ['Sweet spot', 'den Sweet Spot'], ['#/# run intervals', 'die #/#-Laufintervalle'],
+              ['Anaerobic intervals', 'die anaeroben Intervalle'], ['VO#max repeats', 'die VO#max-Wiederholungen'], ['Tempo run', 'den Tempolauf'], ['Hill repeats', 'die Bergsprints']];
+  for (const [a, av] of NM) {
+    o[`No room left for the ${a} without stacking hard days`] = `Kein Platz mehr für ${av}, ohne harte Tage zu stapeln`;
+    for (const [b, bv] of NM) if (a !== b) o[`No room left for the ${a} and ${b} without stacking hard days`] = `Kein Platz mehr für ${av} und ${bv}, ohne harte Tage zu stapeln`;
+  }
+  const RI = [['#/# run intervals', 'die #/#-Laufintervalle']];
+  for (const [b, bv] of RI) for (const [a, lg, lgv] of [['ride', 'Long ride', 'Lange Fahrt'], ['run', 'Long run', 'Langer Lauf']]) {
+    o[`${lg} moved here to make room for the ${b} on § # µ`] = `${lgv} hierher verschoben, um Platz für ${bv} am § # µ zu schaffen`;
+    o[`${lg} moved to § # µ to make room for the ${b}`] = `${lgv} auf § # µ verschoben, um Platz für ${bv} zu schaffen`;
+  }
+  o['If you feel good, put a short version into the long run on § # µ: after a #-min warm-up, # × # min hard with # min easy, then run the rest in Z#'] =
+    'Wenn du dich gut fühlst, baue eine kurze Version in den langen Lauf am § # µ ein: nach # min Einlaufen # × # min hart mit # min locker, den Rest dann in Z# laufen';
+  o['If you feel good, put a short version into the long ride on § # µ: after a #-min warm-up, # × # min hard with # min easy, then ride the rest in Z#'] =
+    'Wenn du dich gut fühlst, baue eine kurze Version in die lange Fahrt am § # µ ein: nach # min Einfahren # × # min hart mit # min locker, den Rest dann in Z# fahren';
+  const v2 = t => t.replace(/VO2max/g, 'VO#max');
+  for (const k of Object.keys(o)) if (o[k] && _DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
+})();
 // DE_TABLE>>
 const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
 const _DE_MISS = new Set();
+
+// B86: sentences with variable parts (who you are, the session name, a weekday): matched by pattern, the variable parts are
+// translated on their own (names through the table, tokens through the marks), so no combination has to be listed.
+const _DE_FEEL = { 'worse than usual': 'schlechter als sonst', 'normal': 'normal', 'good': 'gut', 'great': 'großartig', 'off': 'nicht gut' };
+const _DE_TAGM = { 'have heavy legs': 'hast schwere Beine', 'are stressed': 'bist gestresst', 'slept badly': 'hast schlecht geschlafen', 'are sore': 'hast Muskelkater' };
+const _DE_TAGS = { 'have heavy legs': 'schwere Beine hast', 'are stressed': 'gestresst bist', 'slept badly': 'schlecht geschlafen hast', 'are sore': 'Muskelkater hast' };
+const _DE_FEELX = Object.keys(_DE_FEEL).join('|'), _DE_TAGX = '(?:' + Object.keys(_DE_TAGM).join('|') + ')(?: and (?:' + Object.keys(_DE_TAGM).join('|') + '))*';
+const _DE_WHATX = `(?:${_DE_TAGX}|feel (?:${_DE_FEELX}))`;
+// what you said / reported: main clause ("du hast schwere Beine und bist gestresst") or dependent clause ("dass du schwere Beine hast und …")
+const _deFeel = (w, sub) => w.startsWith('feel ') ? (sub ? `dich ${_DE_FEEL[w.slice(5)]} fühlst` : `fühlst dich ${_DE_FEEL[w.slice(5)]}`)
+  : w.split(' and ').map(t => (sub ? _DE_TAGS : _DE_TAGM)[t]).join(' und ');
+const _DE_RULES = [
+  [new RegExp(`^(?:You said you|you said you) (${_DE_WHATX})(?: (\\(HRV and sleep look normal, so likely fatigue or stress rather than illness\\)))?$`),
+    (m) => `Du hast angegeben, dass du ${_deFeel(m[1], true)}` + (m[2] ? ' (HRV und Schlaf sehen normal aus, es ist also eher Müdigkeit oder Stress als eine Krankheit)' : '')],
+  [new RegExp(`^[Yy]ou (${_DE_WHATX}) and your recovery markers are down$`), (m) => `Du ${_deFeel(m[1], false)}, und deine Erholungswerte sind niedrig`],
+  [new RegExp(`^[Yy]ou feel (${_DE_FEELX}), but (?:your recovery markers are (low|reduced)|recovery signals are down)$`),
+    (m) => `Du fühlst dich ${_DE_FEEL[m[1]]}, aber deine Erholungswerte sind ${m[2] === 'reduced' ? 'reduziert' : 'niedrig'}`],
+  [/^Readiness looks (low|reduced), but the evidence is weak \((.+)\)$/, (m, tr) => `Die Bereitschaft wirkt ${m[1] === 'low' ? 'niedrig' : 'reduziert'}, aber die Datenlage ist dünn (${tr(2)})`],
+  [/^(easy spin|easy jog) or rest instead of the planned (.+)$/, (m, tr) => `${m[1] === 'easy jog' ? 'locker joggen' : 'locker ausrollen'} oder Pause statt der geplanten Einheit (${tr(2, true)})`],
+  [/^[Nn]o good day left for the (.+) on its own$/, (m, tr) => `Kein guter Tag mehr für die Einheit (${tr(1, true)}) allein`],
+  [/^(.+), so we move the (.+) to (.+)$/, (m, tr) => `${tr(1)}, daher verschieben wir die Einheit (${tr(2, true)}) auf ${tr(3)}`],
+];
+function _deRules(body, vals, depth) {
+  for (const [rx, fn] of _DE_RULES) {
+    const rd = new RegExp(rx.source, 'd'), m = rd.exec(body);
+    if (!m) continue;
+    let bad = false;
+    const tr = (i, name) => {
+      const idx = m.indices[i], txt = m[i], off = _deMarks(body.slice(0, idx[0])), cnt = _deMarks(txt);
+      const t = name ? txt.charAt(0).toUpperCase() + txt.slice(1) : txt;
+      const r = _dePiece(t, vals.slice(off, off + cnt), depth + 1);
+      if (r === null) { bad = true; return ''; }
+      return r;
+    };
+    const out = fn(m, tr);
+    if (!bad) return out;
+  }
+  return null;
+}
+// a clipped sentence ("… if your legs feel…"): find the full sentence in the table, translate it and clip the German at the same share of words
+function _deTrunc(body, vals) {
+  if (!/…$/.test(body)) return null;
+  const stem = body.slice(0, -1), cap = stem.charAt(0).toUpperCase() + stem.slice(1);
+  let best = null;
+  for (const k of Object.keys(_DE_T)) if (k.length > cap.length && k.startsWith(cap) && (best === null || k.length < best.length)) best = k;
+  if (best === null) return null;
+  const g = _deFill(_DE_T[best], vals).split(' '), n = stem.split(' ').length, e = best.split(' ').length;
+  return g.slice(0, Math.max(1, Math.round(n / e * g.length))).join(' ').replace(/[,;:\s]+$/, '') + '…';
+}
 const _DE_RX = new RegExp('\\b[ABC]\\b(?= (?:race\\b|MTB race|gran fondo|gravel race|road race|run\\b|time trial|crit\\b|trail run\\b|triathlon\\b|duathlon\\b))|(\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\\b'
   + '|\\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))*(?: and (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))\\b|\\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:, (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun))*\\b'
   + '|\\d{1,3}(?:,\\d{3})+\\b|\\d+(?:\\.\\d+)?'
@@ -2553,6 +2684,10 @@ function _dePiece(p, vals, depth) {
   if (_DE_T[body] !== undefined) return _deFill(_DE_T[body], vals) + end;
   if (_DE_T[p] !== undefined) return _deFill(_DE_T[p], vals);
   if (depth > 0 && /^[a-z]/.test(body) && _DE_T[body[0].toUpperCase() + body.slice(1)] !== undefined) return _deFill(_DE_T[body[0].toUpperCase() + body.slice(1)], vals) + end;
+  const rr = _deRules(body, vals, depth);
+  if (rr !== null) return rr + end;
+  const tt = _deTrunc(body, vals);
+  if (tt !== null) return tt;
   if (depth > 3) return null;
   for (let si = 0; si < _DE_SEPS.length; si++) {
     const { parts, seps } = _deSplit(p, si);
@@ -7817,7 +7952,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 26;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2)
+const ENGINE_VERSION = 27;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 27 German leftovers: readiness reactions, hours cut, trends and run notes (B86)
 const API_COMPAT = 1;
 
 return {
