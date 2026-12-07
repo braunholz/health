@@ -1,6 +1,8 @@
 name: Deploy
 # push to main  -> staging, then production (automatic after CI). Note: on a private repo with GitHub Free the
-#                  "production" environment cannot have required reviewers, so there is NO approval step.
+#                  "production" environment cannot have required reviewers, so there is NO approval step. The gate is the
+#                  staging "Smoke test" (scripts/smoke_deploy.sh): production needs staging success; a failing production
+#                  smoke test rolls production back automatically (docs/DEVELOPMENT.md section 6).
 # manual run    -> the same (used by merge-bot.yml: merges done with GITHUB_TOKEN do not trigger push workflows)
 # tag v*        -> production after CI (still works from a Mac)
 # manual        -> rollback of production (also behind the environment approval)
@@ -52,12 +54,11 @@ jobs:
       - if: steps.cred.outputs.ok == 'true'
         run: npm ci --no-audit --no-fund
       - if: steps.cred.outputs.ok == 'true'
-        run: npx wrangler deploy --env staging
-      - name: Smoke test
+        run: npx wrangler deploy --env staging --var "COMMIT:${GITHUB_SHA}"
+      - name: Smoke test (the production gate)
         if: steps.cred.outputs.ok == 'true'
-        run: |
-          sleep 5
-          curl -fsS https://health-coach-api-staging.post-071.workers.dev/healthz | tee /dev/stderr | grep -q '"env":"staging"'
+        working-directory: .
+        run: scripts/smoke_deploy.sh --env staging --commit "$GITHUB_SHA" https://health-coach-api-staging.post-071.workers.dev
 
   production:
     name: Deploy production
@@ -79,11 +80,18 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: cloud/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - name: Deploy (message carries the tag for `wrangler deployments list`)
-        run: npx wrangler deploy --env production --message "release ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+        run: npx wrangler deploy --env production --var "COMMIT:${GITHUB_SHA}" --message "release ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
       - name: Smoke test
+        id: smoke
+        working-directory: .
+        run: scripts/smoke_deploy.sh --env production --commit "$GITHUB_SHA" --cb-url https://braunholz.com/health/cb/ https://health-coach-api.post-071.workers.dev
+      - name: Roll production back (smoke test failed)
+        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
         run: |
+          npx wrangler rollback --env production --message "automatic rollback: smoke test failed for ${GITHUB_SHA::7}" --yes
           sleep 5
-          curl -fsS https://health-coach-api.post-071.workers.dev/healthz | tee /dev/stderr | grep -q '"env":"production"'
+          curl -fsS https://health-coach-api.post-071.workers.dev/healthz
+          echo "::error::production was rolled back to the previous Worker version because the smoke test failed (code only; Durable Object data is not rolled back)"
       - name: Rebuild athlete outputs on the new code (optional, needs the ADMIN_TOKEN secret)
         env:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
