@@ -276,6 +276,7 @@
      "struct": null,
      "short": false,
      "reduced": false,
+     "venue": "outdoor",
      "sport": "bike",
      "workouts": [
       {
@@ -446,8 +447,8 @@
      "dur": "1 h 05",
      "minutes": 65,
      "tss": 80,
-     "desc": "15 min warm-up, 2 × 15 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm. Threshold level 3.0.",
-     "pw": "200–215 W",
+     "desc": "15 min warm-up, 2 efforts of 15 min at 194–221 W, each on a steady climb or flat road, with 5 min easy riding between, 10 min cool-down. Smooth, seated, 85–95 rpm. Outdoors: a steady climb or a flat road; stay inside the range rather than chasing the exact number. Threshold level 3.0.",
+     "pw": "194–221 W",
      "hr": "160–168 bpm",
      "alt": null,
      "adj": "Only if you feel fine and your HRV is back in its normal range that morning. The plan re-checks when you open the app.",
@@ -466,6 +467,7 @@
      "reduced": false,
      "level": 3,
      "levelText": "Threshold level 3.0",
+     "venue": "outdoor",
      "sport": "bike",
      "workouts": [
       {
@@ -535,7 +537,7 @@
      "dur": "3 h 00",
      "minutes": 180,
      "tss": 139,
-     "desc": "Outdoors if possible. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start. In the last hour: 2 × 10 min at tempo (160–179 W), 5 min easy between. Long ride level 5.0.",
+     "desc": "Outdoors. Steady Z2, climbs at most low tempo. Eat 60–80 g carbs per hour from the start. In the last hour: 2 × 10 min at tempo (160–179 W), 5 min easy between. Long ride level 5.0.",
      "pw": "131–158 W",
      "hr": "136–150 bpm",
      "alt": null,
@@ -555,6 +557,7 @@
       "hi": 0.85,
       "kind": "tempo"
      },
+     "venue": "outdoor",
      "sport": "bike",
      "workouts": null,
      "fuel": {
@@ -615,6 +618,79 @@
    "strained": 0,
    "setting": "auto",
    "text": "3+1: the default until there are two build blocks with readiness or RPE data."
+  },
+  "venue": {
+   "setting": {},
+   "options": [
+    "auto",
+    "indoor",
+    "outdoor"
+   ],
+   "days": [
+    {
+     "weekday": 1,
+     "setting": "auto",
+     "rides": 0,
+     "indoor": 0,
+     "venue": "outdoor",
+     "source": "default",
+     "text": "Outdoor: not enough rides on this weekday to tell"
+    },
+    {
+     "weekday": 2,
+     "setting": "auto",
+     "rides": 4,
+     "indoor": 3,
+     "venue": "indoor",
+     "source": "history",
+     "text": "Indoor: 3 of your last 4 rides on this weekday were indoors"
+    },
+    {
+     "weekday": 3,
+     "setting": "auto",
+     "rides": 2,
+     "indoor": 1,
+     "venue": "outdoor",
+     "source": "default",
+     "text": "Outdoor: not enough rides on this weekday to tell"
+    },
+    {
+     "weekday": 4,
+     "setting": "auto",
+     "rides": 5,
+     "indoor": 4,
+     "venue": "indoor",
+     "source": "history",
+     "text": "Indoor: 4 of your last 5 rides on this weekday were indoors"
+    },
+    {
+     "weekday": 5,
+     "setting": "auto",
+     "rides": 0,
+     "indoor": 0,
+     "venue": "outdoor",
+     "source": "default",
+     "text": "Outdoor: not enough rides on this weekday to tell"
+    },
+    {
+     "weekday": 6,
+     "setting": "auto",
+     "rides": 5,
+     "indoor": 2,
+     "venue": "outdoor",
+     "source": "history",
+     "text": "Outdoor: 2 of your last 5 rides on this weekday were indoors"
+    },
+    {
+     "weekday": 7,
+     "setting": "auto",
+     "rides": 5,
+     "indoor": 3,
+     "venue": "indoor",
+     "source": "history",
+     "text": "Indoor: 3 of your last 5 rides on this weekday were indoors"
+    }
+   ]
   },
   "dist": {
    "low": 0.66,

@@ -304,6 +304,20 @@ A block counts when at least one of these has data in both weeks; the last three
 
 **Validation.** `tests/test_coach_style.mjs`: synthetic HRV, resting heart rate and RPE patterns, the override and the sparse-data default.
 
+## Indoor or outdoor per weekday
+
+**What it means.** Each weekday can be set to Indoor, Outdoor or Auto (Settings > Training). Every bike session in the plan carries the venue, and the key sessions and the long ride are written for it. Load, minutes and the progression level of a session do not depend on the venue, except for the long ride indoors.
+
+**Auto.** Looks at your last 8 weeks of rides on that weekday: with 3 or more rides and half or more of them on the trainer, the day is Indoor, otherwise Outdoor. A long ride on Saturday or Sunday stays Outdoor on Auto; only the setting puts it indoors.
+
+**Indoor.** Exact durations and targets for ERG mode; recoveries may be a little shorter if you feel good. The long ride is capped at 2 h 30 with a note (the late efforts follow the shorter ride). The workout files offered are FIT, Zwift (.zwo) and ERG (.mrc).
+
+**Outdoor.** Intervals are written as efforts within a ride, each on a steady climb or flat road; the target range is about 3% of FTP wider on each side. Sets of efforts under a minute (30/30, sprints, anaerobic) keep their structure, with a note to time them by the clock and recover by feel. The workout file offered is FIT, with the same wider ranges.
+
+**Weather.** Only outdoor rides are moved for rain, ice, wind or short days.
+
+**Validation.** `tests/test_coach_venue.mjs`: history default, explicit setting, wording and ranges by venue, long-ride cap, workout export; `cloud/tests/plan_feedback.test.mjs`: the setting is stored cleaned.
+
 ## Running
 
 **What it means.** Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.

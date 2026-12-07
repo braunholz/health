@@ -55,12 +55,13 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     var hours: Double? = nil
     var text: String? = nil        // note (B75): free text ≤ 280 characters, context for the engine only
     var modules: [String: Bool]? = nil // Coach module overrides (B62): id → shown; reset = same id with "value": null
+    var venue: [String: String]? = nil // indoor / outdoor per weekday (B82): "1"…"7" → auto | indoor | outdoor
     /// Plan input deleted: sent as `"value": null` (the cleaners and the engine read that as delete); also kept locally.
     var removed: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, type, created, date, minutes, value, tags, activity, days, name, priority, sport, notes, lat, lon
-        case from, to, reason, monday, weekday, hours, removed, text, modules
+        case from, to, reason, monday, weekday, hours, removed, text, modules, venue
         case durationH = "duration_h", distanceKm = "distance_km", elevationM = "elevation_m", raceDistance = "race_distance"
     }
 
@@ -80,6 +81,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(reason, forKey: .reason); try c.encodeIfPresent(monday, forKey: .monday)
         try c.encodeIfPresent(weekday, forKey: .weekday); try c.encodeIfPresent(hours, forKey: .hours)
         try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(modules, forKey: .modules)
+        try c.encodeIfPresent(venue, forKey: .venue)
         try c.encodeIfPresent(raceDistance, forKey: .raceDistance)
         if removed == true { try c.encode(true, forKey: .removed) }
     }
@@ -174,6 +176,11 @@ final class FeedbackStore: ObservableObject {
     var crunchSetting: Bool { all.last { $0.type == "crunch" && ["on", "off"].contains($0.value?.string ?? "") }?.value?.string == "on" }
     /// "auto" (default) | "2+1" | "3+1" (B81)
     var rhythmSetting: String { all.last { $0.type == "rhythm" && Self.rhythmModes.contains($0.value?.string ?? "") }?.value?.string ?? "auto" }
+    /// Indoor / outdoor per weekday (B82): only the days set to indoor or outdoor ("1" = Monday); the rest is automatic
+    static let venueModes = ["auto", "indoor", "outdoor"]
+    var venueSetting: [String: String] {
+        (all.last { $0.type == "venue" }?.venue ?? [:]).filter { Self.venueModes.contains($0.value) && $0.value != "auto" }
+    }
     /// Races and events (B08): upcoming and the last 14 days, soonest first
     var events: [FeedbackEntry] {
         let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -14, to: Date()) ?? Date())
@@ -285,6 +292,15 @@ final class FeedbackStore: ObservableObject {
     func setRhythm(_ rhythm: String, store: DataStore) async {
         guard Self.rhythmModes.contains(rhythm) else { return }
         await record(FeedbackEntry(id: "rhythm", type: "rhythm", created: Self.now, value: .text(rhythm)), store: store)
+    }
+    /// Indoor / outdoor for one weekday (1 = Monday); "auto" goes back to the history default. The entry always carries all seven days.
+    func setVenue(weekday: Int, mode: String, store: DataStore) async {
+        guard (1...7).contains(weekday), Self.venueModes.contains(mode) else { return }
+        var cur = venueSetting
+        if mode == "auto" { cur.removeValue(forKey: String(weekday)) } else { cur[String(weekday)] = mode }
+        var e = FeedbackEntry(id: "venue", type: "venue", created: Self.now)
+        e.venue = Dictionary(uniqueKeysWithValues: (1...7).map { (String($0), cur[String($0)] ?? "auto") })
+        await record(e, store: store)
     }
     /// "Customise Coach": overrides for single modules; an empty map (or reset) goes back to the preset.
     func setModuleOverrides(_ m: [String: Bool], store: DataStore) async {
@@ -576,7 +592,7 @@ struct FeelRow: View {
             }
             Spacer()
             Button("I'm well again") { Task { await fb.reportWell(store: store) } }
-                .buttonStyle(.borderedProminent).tint(Palette.tint).controlSize(.small)
+                .buttonStyle(.bordered).tint(Palette.tint).controlSize(.small)   // B86: the card has one filled button
         }
     }
 
@@ -931,6 +947,51 @@ struct TrainingStyleSettingsSection: View {
                   store.coach?.week?.rhythm?.text.map { String(localized: "Rhythm") + " " + $0 },
                   String(localized: "Polarised: hard key sessions, everything else easy. Sweet spot: more sweet spot, fewer VO2max. Time-crunched: shorter rides, more intensity.")]
                 .compactMap { $0 }.joined(separator: " "))
+        }
+    }
+}
+
+// MARK: - Settings: indoor or outdoor per weekday (B82)
+
+/// Seven small menus, one per weekday: Auto (from your last 8 weeks of rides), Indoor or Outdoor.
+struct VenueSettingsSection: View {
+    @EnvironmentObject var store: DataStore
+    @ObservedObject private var fb = FeedbackStore.shared
+    private let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    private func symbol(_ mode: String) -> String { mode == "indoor" ? "house" : mode == "outdoor" ? "sun.max" : "wand.and.stars" }
+
+    var body: some View {
+        let set = fb.venueSetting
+        let auto = store.coach?.week?.venue?.days?.filter { $0.setting == "auto" } ?? []
+        Section {
+            HStack(spacing: 0) {
+                ForEach(1...7, id: \.self) { wd in
+                    let mode = set[String(wd)] ?? "auto"
+                    VStack(spacing: 4) {
+                        Text(LocalizedStringKey(names[wd - 1])).font(.caption2).foregroundStyle(.secondary)
+                        Menu {
+                            Picker("Indoor or outdoor", selection: Binding(
+                                get: { mode },
+                                set: { v in Task { await fb.setVenue(weekday: wd, mode: v, store: store) } })) {
+                                Label("Auto", systemImage: "wand.and.stars").tag("auto")
+                                Label("Indoor", systemImage: "house").tag("indoor")
+                                Label("Outdoor", systemImage: "sun.max").tag("outdoor")
+                            }
+                        } label: {
+                            Image(systemName: symbol(mode)).frame(width: 36, height: 32)
+                        }
+                        .accessibilityLabel(Text(LocalizedStringKey(names[wd - 1])))
+                        .accessibilityValue(Text(LocalizedStringKey(mode == "indoor" ? "Indoor" : mode == "outdoor" ? "Outdoor" : "Auto")))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        } header: {
+            Text("Indoor or outdoor")
+        } footer: {
+            Text(auto.isEmpty ? String(localized: "Auto uses your last 8 weeks of rides. Indoor sessions get ERG files and exact intervals, outdoor ones wider ranges and FIT files.")
+                              : auto.compactMap { $0.text }.joined(separator: ". "))
         }
     }
 }

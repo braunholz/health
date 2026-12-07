@@ -4819,6 +4819,116 @@
         }
       }
     },
+    "Outdoor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outdoor"
+          }
+        }
+      }
+    },
+    "Indoor or outdoor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drinnen oder draußen"
+          }
+        }
+      }
+    },
+    "Mon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mo"
+          }
+        }
+      }
+    },
+    "Tue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di"
+          }
+        }
+      }
+    },
+    "Wed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi"
+          }
+        }
+      }
+    },
+    "Thu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do"
+          }
+        }
+      }
+    },
+    "Fri" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fr"
+          }
+        }
+      }
+    },
+    "Sat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sa"
+          }
+        }
+      }
+    },
+    "Sun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So"
+          }
+        }
+      }
+    },
+    "Auto uses your last 8 weeks of rides. Indoor sessions get ERG files and exact intervals, outdoor ones wider ranges and FIT files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto richtet sich nach deinen Fahrten der letzten 8 Wochen. Drinnen gibt es ERG-Dateien und exakte Intervalle, draußen weitere Bereiche und FIT-Dateien."
+          }
+        }
+      }
+    },
     "Rhythm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5893,6 +6003,127 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kommt, sobald deine Uhr den Schlaf der letzten Nacht synchronisiert hat: mit Bereitschaft, Schlaf und der Einheit, wie der Coach sie angepasst hat. Nie vor „Nicht vor“; ohne neue Schlafdaten bis „Spätestens“ bekommst du den Plan mit einem Hinweis. Wann die App aufwachen darf, entscheidet iOS: oft direkt nach dem ersten Entsperren des iPhones. Widget: Home-Bildschirm gedrückt halten, auf + tippen und „Health Coach“ hinzufügen."
+          }
+        }
+      }
+    },
+    "Workouts · %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts · %lld"
+          }
+        }
+      }
+    },
+    "%lld matching workouts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld passende Workouts"
+          }
+        }
+      }
+    },
+    "Week complete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche abgeschlossen"
+          }
+        }
+      }
+    },
+    "%@ race: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Rennen: %@"
+          }
+        }
+      }
+    },
+    "Race day guide · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rennguide · %@"
+          }
+        }
+      }
+    },
+    "Sick since %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krank seit %@"
+          }
+        }
+      }
+    },
+    "Feeling: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befinden: %@"
+          }
+        }
+      }
+    },
+    "Time available on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare Zeit am %@"
+          }
+        }
+      }
+    },
+    "Change %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ändern"
+          }
+        }
+      }
+    },
+    "Your last ride of %@ on Strava" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzte Fahrt mit %@ auf Strava"
+          }
+        }
+      }
+    },
+    "%@ race · %@ · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Rennen · %@ · %@"
           }
         }
       }

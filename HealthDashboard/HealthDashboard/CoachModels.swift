@@ -169,6 +169,12 @@ struct CoachWeekStyle: Decodable {
     var crunchNote: String? = nil
     var rhythm: Rhythm? = nil
     var dist: Dist? = nil
+    var venue: Venue? = nil               // B82: indoor / outdoor per weekday
+    struct Venue: Decodable {
+        struct Day: Decodable { var weekday: Int?; var setting: String?; var venue: String?; var source: String?; var text: String? }
+        var setting: [String: String]? = nil
+        var days: [Day]? = nil
+    }
 }
 
 /// How far to trust the FTP in use (coach_engine.js _ftpInfo). A manual FTP is "manual" and never questioned.
@@ -387,6 +393,7 @@ struct CoachSession: Decodable {
     var late: CoachLate? = nil            // long ride: efforts in the last hour (B76)
     var cadence: String? = nil            // "55–65 rpm" when the session has a cadence target (B78)
     var sport: String? = nil              // B85: bike | run | multi (nil on rest days and from older engines)
+    var venue: String? = nil              // B82: indoor | outdoor (bike sessions; nil from older engines)
     var pace: String? = nil               // B85: run pace range "5:10–5:50 /km"
     var targets: CoachTargets? = nil      // B85: pace and heart-rate ranges as numbers
     var brick: CoachBrick? = nil          // B85: the ride ends with a short run

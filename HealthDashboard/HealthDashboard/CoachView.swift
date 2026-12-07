@@ -355,7 +355,7 @@ struct DayPlanCard: View {
     private func sessionView(_ s: CoachSession) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
-                Pill(text: s.zone, color: Palette.zone(s.zi))
+                Pill(text: s.zone, color: Palette.sessionZone(s.zi), textColor: Palette.onSessionZone(s.zi))
                 if store.coach?.showsSportIcons == true { SportGlyph(kind: s.sportKind).font(.subheadline).foregroundStyle(.secondary) }
                 Text(s.name).font(.title3.weight(.semibold))
                 if s.key {

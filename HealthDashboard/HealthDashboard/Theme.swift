@@ -95,6 +95,22 @@ enum Palette {
         (index >= 0 && index < zones.count) ? zones[index] : Color(.systemGray3)
     }
 
+    /// Session pills, session icons and the day-dot rings (B86): under Golden Hour they use the token zone ramp
+    /// (one hue, light to dark by intensity, design/tokens.json zone1-7), not the old multi-hue `zones`.
+    static let zoneRamp: [Color] = [Tokens.Colors.zone1, Tokens.Colors.zone2, Tokens.Colors.zone3, Tokens.Colors.zone4, Tokens.Colors.zone5, Tokens.Colors.zone6, Tokens.Colors.zone7]
+    /// Text on a zone-ramp fill (>= 4.5:1 in both appearances, checked per step)
+    static let onZoneRamp: [Color] = [
+        Color(light: "#1C1917", dark: "#FFFFFF"), Color(light: "#1C1917", dark: "#FFFFFF"), Color(light: "#1C1917", dark: "#1C1917"),
+        Color(light: "#FFFFFF", dark: "#1C1917"), Color(light: "#FFFFFF", dark: "#1C1917"), Color(light: "#FFFFFF", dark: "#1C1917"), Color(light: "#FFFFFF", dark: "#1C1917")]
+    static func sessionZone(_ index: Int) -> Color {
+        guard source == .goldenHour, index >= 0, index < zoneRamp.count else { return zone(index) }
+        return zoneRamp[index]
+    }
+    static func onSessionZone(_ index: Int) -> Color {
+        guard source == .goldenHour, index >= 0, index < onZoneRamp.count else { return .white }
+        return onZoneRamp[index]
+    }
+
     /// Chart series (V8): token colours only. Fitness is the one accent; the others are inks, told apart by the legend,
     /// dashes (form) and position. Status colours never stand for a series. Web: SERIES in dashboard.html.
     static let training = Tokens.Colors.secondary
@@ -349,6 +365,7 @@ struct Pill: View {
     let text: String
     var color: Color
     var filled: Bool = true
+    var textColor: Color? = nil          // B86: text on a fill that is not dark enough for white (zone ramp)
 
     var body: some View {
         Text(text)
@@ -356,7 +373,7 @@ struct Pill: View {
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .foregroundColor(filled ? .white : color)
+            .foregroundColor(filled ? (textColor ?? .white) : color)
             .background(filled ? color : (Palette.source == .goldenHour ? .clear : color.opacity(0.15)))
             .clipShape(RoundedRectangle.tag)
             .overlay {

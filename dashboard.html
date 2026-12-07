@@ -285,6 +285,9 @@
   .cday.past { opacity: .8; }
   .cday-h { font-weight: 700; display: flex; justify-content: space-between; }
   .cday-tag { font-size: 10px; color: var(--orange); text-transform: uppercase; letter-spacing: .4px; }
+  .ven-set { margin-top: 8px; } .ven-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .ven-d { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); } .ven-d select { font-size: 12px; }
+  .ven { display: inline-flex; align-items: center; color: var(--muted); vertical-align: -2px; }
   .cday-s { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cday-m { color: var(--muted); }
   .cday-m a { color: var(--text); text-decoration: none; }
@@ -1610,7 +1613,7 @@
   <div class="pmc-status-row" style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:14px">
     <!-- Training state badge -->
     <div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:20px">
-      <div id="pmc-state-icon" style="font-size:36px">—</div>
+      
       <div id="pmc-state-label" style="font-size:16px;font-weight:700">—</div>
       <div id="pmc-state-desc"  style="font-size:12px;color:var(--muted);text-align:center;max-width:180px">—</div>
     </div>
@@ -2063,6 +2066,13 @@
 <p><strong>What it changes.</strong> Only the length of the build streak. Deep fatigue, load spikes, illness, low readiness and drifting trends still make a week easier, whatever the rhythm. The season plan uses the same rhythm for the weeks ahead. The recovery week's reason names the rhythm and why.</p>
 <p><strong>Limits.</strong> Weekly means of HRV, resting heart rate and sleep move for many reasons (travel, stress, illness). The rule looks for a pattern over several blocks, not a single week.</p>
 <p><strong>Validation.</strong> <code>tests/test_coach_style.mjs</code>: synthetic HRV, resting heart rate and RPE patterns, the override and the sparse-data default.</p>
+<h3 class="how-h">Indoor or outdoor per weekday</h3>
+<p><strong>What it means.</strong> Each weekday can be set to Indoor, Outdoor or Auto (Settings &gt; Training). Every bike session in the plan carries the venue, and the key sessions and the long ride are written for it. Load, minutes and the progression level of a session do not depend on the venue, except for the long ride indoors.</p>
+<p><strong>Auto.</strong> Looks at your last 8 weeks of rides on that weekday: with 3 or more rides and half or more of them on the trainer, the day is Indoor, otherwise Outdoor. A long ride on Saturday or Sunday stays Outdoor on Auto; only the setting puts it indoors.</p>
+<p><strong>Indoor.</strong> Exact durations and targets for ERG mode; recoveries may be a little shorter if you feel good. The long ride is capped at 2 h 30 with a note (the late efforts follow the shorter ride). The workout files offered are FIT, Zwift (.zwo) and ERG (.mrc).</p>
+<p><strong>Outdoor.</strong> Intervals are written as efforts within a ride, each on a steady climb or flat road; the target range is about 3% of FTP wider on each side. Sets of efforts under a minute (30/30, sprints, anaerobic) keep their structure, with a note to time them by the clock and recover by feel. The workout file offered is FIT, with the same wider ranges.</p>
+<p><strong>Weather.</strong> Only outdoor rides are moved for rain, ice, wind or short days.</p>
+<p><strong>Validation.</strong> <code>tests/test_coach_venue.mjs</code>: history default, explicit setting, wording and ranges by venue, long-ride cap, workout export; <code>cloud/tests/plan_feedback.test.mjs</code>: the setting is stored cleaned.</p>
 <h3 class="how-h">Running</h3>
 <p><strong>What it means.</strong> Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.</p>
 <p><strong>Threshold pace.</strong> The pace you could hold for about an hour, in min/km. Your own setting wins. Otherwise the fastest of your Strava best efforts (5k, 10k, half marathon, marathon) of the last 180 days, converted with Riegel's formula (time grows with distance to the power 1.06). Without best efforts: your runs with heart rate, the pace on the flat times your heart-rate intensity (heart rate above resting, against threshold), the median of the three fastest (confidence low). Without any of these, run targets go by heart rate and feel.</p>
@@ -2330,6 +2340,54 @@
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
+ "Needs health data": "Braucht Gesundheitsdaten",
+ "Week": "Woche",
+ "Form": "Form",
+ "Well rested — fitness may be declining. Time for a training block.": "Gut erholt — die Fitness könnte nachlassen. Zeit für einen Trainingsblock.",
+ "Ready to perform. Great day for a key session or race.": "Bereit für Leistung. Ein guter Tag für eine Schlüsseleinheit oder ein Rennen.",
+ "In the sweet spot — absorbing training and building fitness.": "Im idealen Bereich — du verarbeitest das Training und baust Fitness auf.",
+ "Fatigue accumulating. Prioritise quality sleep and nutrition.": "Die Müdigkeit sammelt sich an. Achte auf guten Schlaf und Ernährung.",
+ "High fatigue. Rest days strongly recommended to avoid overtraining.": "Hohe Müdigkeit. Ruhetage sind dringend empfohlen, um Übertraining zu vermeiden.",
+ "Fuel": "Verpflegung",
+ "Workouts": "Workouts",
+ "Day details": "Tagesdetails",
+ "Before": "Davor",
+ "No data": "Keine Daten",
+ "Rest day": "Ruhetag",
+ "Very Fresh": "Sehr frisch",
+ "Fresh": "Frisch",
+ "Optimal": "Optimal",
+ "Tired": "Müde",
+ "Very Tired": "Sehr müde",
+ "Duration": "Dauer",
+ "% of time in year": "% der Zeit im Jahr",
+ "Your time": "Deine Zeit",
+ "Recommended": "Empfohlen",
+ "W per bpm": "W pro bpm",
+ "Commute": "Arbeitsweg",
+ "TSS / week": "TSS / Woche",
+ "CTL · TSB": "CTL · TSB",
+ "Model": "Modell",
+ "VO2max (merged)": "VO2max (zusammengeführt)",
+ "Cycling (5-min power / kg)": "Radfahren (5-min-Leistung / kg)",
+ "Apple Watch (running)": "Apple Watch (Laufen)",
+ "Apple, calibrated": "Apple, kalibriert",
+ "Input only: best 5-min power of the last 90 days (W), not VO2max": "Nur Eingangswert: beste 5-min-Leistung der letzten 90 Tage (W), nicht VO2max",
+ "TSS per day": "TSS pro Tag",
+ "Daily TSS": "TSS pro Tag",
+ "±1σ band": "±1σ-Band",
+ "30d mean": "30-Tage-Mittel",
+ "HRV": "HRV",
+ "Good (70)": "Gut (70)",
+ "Ok (40)": "Okay (40)",
+ "score": "Punkte",
+ "8h target": "8-h-Ziel",
+ "km (cumulative)": "km (kumuliert)",
+ "HRV ↔ RHR": "HRV ↔ Ruhepuls",
+ "HRV ↔ Sleep": "HRV ↔ Schlaf",
+ "RHR ↔ Sleep": "Ruhepuls ↔ Schlaf",
+ "HRV ↔ Steps": "HRV ↔ Schritte",
+ "Load (lag-1) ↔ HRV": "Belastung (Vortag) ↔ HRV",
  "Helps": "Hilft",
  "Weighs": "Belastet",
  "Neutral": "Neutral",
@@ -2545,6 +2603,18 @@ const I18N_DE = {
  "Time-crunched": "Wenig Zeit",
  "Recovery rhythm": "Erholungsrhythmus",
  "Rhythm": "Rhythmus",
+ "Indoor": "Drinnen",
+ "Outdoor": "Draußen",
+ "indoor": "drinnen",
+ "outdoor": "draußen",
+ "Indoor or outdoor": "Drinnen oder draußen",
+ "Mon": "Mo",
+ "Tue": "Di",
+ "Wed": "Mi",
+ "Thu": "Do",
+ "Fri": "Fr",
+ "Sat": "Sa",
+ "Sun": "So",
  "Level": "Stufe",
  "after 2000 kJ": "nach 2000 kJ",
  "Not enough long rides": "Zu wenige lange Fahrten",
@@ -2815,11 +2885,29 @@ function withPlotTheme(layout) {
   if (out.legend) out.legend = { ...out.legend, font: { color: _pvColor('pv:secondary'), ...(out.legend.font || {}) } };
   return out;
 }
+// B86: chart text goes through the German layer too: trace names, axis titles, tick texts, hover templates (exact matches of I18N_DE, plus the phrases of HOVER_DE).
+const HOVER_DE = [[' activities', ' Aktivitäten'], [' for %{text}', ' bei %{text}'], ['click to open on Strava', 'Klick öffnet Strava'], [' at the recommended mix', ' bei empfohlener Verteilung'],
+  ['% recommended', '% empfohlen'], ['% of fresh', '% von frisch'], [' h<extra>Your time', ' h<extra>Deine Zeit'], ['Cycling', 'Radfahren'], ['cycling ', 'Rad '], ['Apple calibrated', 'Apple kalibriert'],
+  ['5-min power', '5-min-Leistung'], ['30d mean', '30-Tage-Mittel']];
+function _plotT(v, key) {
+  if (LANG !== 'de') return v;
+  if (typeof v === 'string') {
+    if (key === 'hovertemplate') { let r = v; for (const [a, b] of HOVER_DE) r = r.split(a).join(b); return r.replace(/<extra>([^<%]+)<\/extra>/g, (m, n) => `<extra>${t(n)}</extra>`); }
+    return key === 'name' || key === 'title' || key === 'ticktext' ? t(v) : v;
+  }
+  if (Array.isArray(v)) return v.map(x => _plotT(x, key === 'ticktext' ? key : undefined));
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = key === 'title' && k === 'text' ? _plotT(v[k], 'title') : _plotT(v[k], k);
+    return o;
+  }
+  return v;
+}
 const _plotlyReact = Plotly.react.bind(Plotly);
 Plotly.react = (el, data, layout, config) => {
   const node = typeof el === 'string' ? document.getElementById(el) : el;
   if (node) node._pvSrc = [data, layout, config];
-  return _plotlyReact(el, _pvResolve(data || []), withPlotTheme(layout || {}), config);
+  return _plotlyReact(el, _plotT(_pvResolve(data || [])), _plotT(withPlotTheme(layout || {})), config);
 };
 function redrawPlotsForTheme() {
   document.querySelectorAll('.js-plotly-plot').forEach(el => {
@@ -3836,7 +3924,7 @@ function _workoutLinks(M, d) {
   if (!s || d.isPast || !(s.minutes > 0) || typeof CoachEngine === 'undefined' || !CoachEngine.workout) return '';
   if (!CoachEngine.workout.plan(s, _workoutOpts(M, d, s))) return '';
   const a = (k, t) => `<a href="#" onclick="downloadWorkout('${d.date}','${k}');return false" title="${t}">.${k}</a>`;
-  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs: FIT only
+  return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' || s.venue === 'outdoor' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs and outdoor sessions (B82): FIT only
 }
 
 // ── Session detail (profile chart): CoachEngine.workout.profile -> blocks; one click opens it, double click on the week strip too ──
@@ -4086,13 +4174,13 @@ function renderCoachHero(M) {
   // Readiness
   {
     const has = RD && RD.score != null, band = RD ? (RD.band && RD.band !== 'n' ? RD.band : RD.level) : 'n';
-    const word = RD ? (RD.bandLabel || (RD.hasData ? RD.label : 'No data')) : 'No data';
+    const word = RD ? (RD.bandLabel || (RD.hasData ? RD.label : t('No data'))) : t('No data');
     const aria = has ? `Readiness ${RD.score} of 100, ${word}${RD.approx ? ', approximate' : ''}${['high', 'medium', 'low'].includes(RD.confidence) ? ', ' + RD.confidence + ' confidence' : ''}. Shows details.`
                      : `Readiness: ${RD && RD.summary ? RD.summary : 'no recent health data'}. Shows details.`;
     known.readiness = (`<button type="button" class="chero" onclick="coachGo('readiness')" aria-label="${escHtml(aria)}">
       <div class="cg">${_readyRing(RD)}<div class="cg-v"><b>${has ? (RD.approx ? '~' : '') + RD.score : '—'}</b></div></div>
-      <div class="chero-t">Readiness</div>
-      <div class="chero-s" style="color:${has ? _lvlText(band) : 'var(--muted)'}">${escHtml(has ? word : (RD && RD.hasData ? word : 'Needs health data'))}</div></button>`);
+      <div class="chero-t">${t('Readiness')}</div>
+      <div class="chero-s" style="color:${has ? _lvlText(band) : 'var(--muted)'}">${escHtml(has ? word : (RD && RD.hasData ? word : t('Needs health data')))}</div></button>`);
   }
   // Week
   if (G.week) {
@@ -4102,8 +4190,8 @@ function renderCoachHero(M) {
       <div class="cg">${_gaugeSvg(`<circle cx="40" cy="40" r="34" fill="none" class="cg-track" stroke-width="${_RW}"/>` +
           _ringArc(pl / 100, 'var(--c-planned)') + _ringArc(W.pct / 100, 'var(--pv-accent)') + _ringMark(0, { color: 'var(--pv-tertiary)', sw: .9, extra: 2, cls: '' }) + _endMark(W.pct / 100))}
         <div class="cg-v"><b>${W.pct}<i>%</i></b><small>${W.done}/${W.target}</small></div></div>
-      <div class="chero-t">Week</div>
-      <div class="chero-s"><span>Plan reaches ${Math.round(W.plannedPct || 0)} %</span></div></button>`);
+      <div class="chero-t">${t('Week')}</div>
+      <div class="chero-s"><span>${LANG === 'de' ? 'Plan erreicht' : 'Plan reaches'} ${Math.round(W.plannedPct || 0)} %</span></div></button>`);
   }
   // Form
   if (G.form && isFinite(G.form.tsb)) {
@@ -4111,7 +4199,7 @@ function renderCoachHero(M) {
     const aria = `Form ${sg}${Math.abs(Math.round(F.tsb))}, ${F.label || ''}.${F.ctl != null ? ` Fitness ${Math.round(F.ctl)}${F.ctlDelta7 != null ? `, ${F.ctlDelta7 < 0 ? 'down' : 'up'} ${Math.abs(Math.round(F.ctlDelta7))} in 7 days` : ''}.` : ''} Shows the load chart.`;
     known.form = (`<button type="button" class="chero" onclick="coachGo('form')" aria-label="${escHtml(aria)}">
       <div class="cg">${_formGauge(F)}<div class="cg-v"><b>${sg}${Math.abs(Math.round(F.tsb))}</b></div></div>
-      <div class="chero-t">Form</div>
+      <div class="chero-t">${t('Form')}</div>
       <div class="chero-s"><b style="color:${_lvlText(zc)}">${escHtml(F.label || '')}</b>${F.ctl != null ? ` <span>· fitness ${Math.round(F.ctl)}</span>` : ''}</div></button>`);
   }
   // B64: the rings come from model.rings (focus); without them (older engine) readiness, week and form
@@ -4269,6 +4357,14 @@ const sportMode = M => (M && M.sport) || 'cycling';
 const sportShow = M => sportMode(M) !== 'cycling';
 function sessKind(s) { return !s || s.code === 'REST' ? null : s.brick ? 'multi' : s.sport && SPORT_EMOJI[s.sport] ? s.sport : RUN_CODE_RE.test(s.code || '') ? 'run' : 'bike'; }   // season-week sessions carry no sport: by code
 function actKind(a) { return /Run$/.test((a && a.sport) || '') ? 'run' : 'bike'; }
+// B82: indoor / outdoor mark next to a bike session (a small house or sun), from session.venue
+function venueIco(s) {
+  if (!s || !s.venue || !(s.minutes > 0)) return '';
+  const ind = s.venue === 'indoor', l = escHtml(t(ind ? 'Indoor' : 'Outdoor'));
+  return `<span class="ven" role="img" aria-label="${l}" title="${l}"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+    (ind ? '<path d="M2 8 8 2.5 14 8M3.7 7v6.5h8.6V7"/>' : '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2"/>') +
+    '</svg></span>';
+}
 function sportIco(k) { return k ? `<span class="spi" role="img" aria-label="${escHtml(t(SPORT_WORD[k]))}">${SPORT_EMOJI[k]}</span>` : ''; }
 const _pmm = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
 const paceRange = p => p && p.lo && p.hi ? `${_pmm(p.lo)}–${_pmm(p.hi)} /km` : null;
@@ -4285,9 +4381,9 @@ function _sessIcon(s) {
   return `<span class="ctd-ico" style="background:${s ? _zcol(s.zi) : '#B8B8B2'};color:${_onCol(s ? _zcol(s.zi) : '#B8B8B2')}">${s ? escHtml(s.zone) : 'Off'}</span>`;
 }
 function _fuelPopHtml(f) {
-  return `<div class="cpop-h">Fuel</div><div class="cpop-l"><b>${escHtml(f.carbs)}</b>${f.fluid ? ' · ' + escHtml(f.fluid) : ''}</div>` +
-    `<div class="cpop-l">${escHtml(f.plan)}${f.totalG ? ` About ${f.totalG} g over the ride.` : ''}</div>` +
-    (f.timing ? `<div class="cpop-l">${escHtml(f.timing)}</div>` : '') + (f.pre ? `<div class="cpop-l">Before: ${escHtml(f.pre)}</div>` : '') +
+  return `<div class="cpop-h">${t('Fuel')}</div><div class="cpop-l"><b>${escHtml(f.carbs)}</b>${f.fluid ? ' · ' + escHtml(f.fluid) : ''}</div>` +
+    `<div class="cpop-l">${escHtml(f.plan)}${f.totalG ? (LANG === 'de' ? ` Etwa ${f.totalG} g über die Fahrt.` : ` About ${f.totalG} g over the ride.`) : ''}</div>` +
+    (f.timing ? `<div class="cpop-l">${escHtml(f.timing)}</div>` : '') + (f.pre ? `<div class="cpop-l">${t('Before')}: ${escHtml(f.pre)}</div>` : '') +
     ((f.notes || []).length ? `<ul>${f.notes.map(n => `<li>${escHtml(n)}</li>`).join('')}</ul>` : '');
 }
 function _woPopHtml(ws) {
@@ -4312,11 +4408,11 @@ function renderCoachToday(M) {
   let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
     const sdP = d.isPast ? null : _sdProfile(M, d);
-    h += `<${sdP ? `button type="button" class="ctd-sess sd-open" onclick="openSessionDetail('c','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}"` : 'div class="ctd-sess"'}>${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>` +
+    h += `<${sdP ? `button type="button" class="ctd-sess sd-open" onclick="openSessionDetail('c','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}"` : 'div class="ctd-sess"'}>${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>` +
          `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div>${sdP ? '<span class="cchev" aria-hidden="true" style="margin-left:auto">›</span>' : ''}</${sdP ? 'button' : 'div'}>`;
     if (sdP) h += _sdMiniHtml('c', d, sdP);
   } else if (!doneAct) {
-    h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">Today</div><div class="ctd-name">${escHtml(s ? s.name : 'Rest day')}</div></div></div>`;
+    h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">${t('Today')}</div><div class="ctd-name">${escHtml(s ? s.name : t('Rest day'))}</div></div></div>`;
   }
   if (chips.length) h += `<div class="ctd-chips">${chips.map(_chipHtml).join('')}</div>`;
   // V7: a drawing only on the special days: race day, illness, rest day
@@ -4337,11 +4433,11 @@ function renderCoachToday(M) {
   const btns = [];
   if (_canSend(M, d)) {
     const fa = (k, t, p) => `<button type="button" class="cbtn${p ? ' primary' : ''}" onclick="downloadWorkout('${d.date}','${k}')" title="${t}" aria-label="Download ${k} workout file">.${k}</button>`;
-    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);
+    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' || s.venue === 'outdoor' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);   // B82: ERG files only for indoor sessions
   }
-  if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Fuel</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
-  if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">Workouts · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
-  btns.push(`<button type="button" class="cbtn" onclick="coachSelectDay('${d.date}',true)">Day details</button>`);
+  if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Fuel')}</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
+  if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Workouts')} · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
+  btns.push(`<button type="button" class="cbtn" onclick="coachSelectDay('${d.date}',true)">${t('Day details')}</button>`);
   h += `<div class="ctd-act">${btns.join('')}</div>`;
   const N = T && T.next;
   if (N) {
@@ -4597,7 +4693,7 @@ function _dayDetailHtml(M, d) {
     });
     const s = d.sess;
     if (s) {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</div>`;
+      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>`;
       if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
       { const sdP = d.isPast ? null : _sdProfile(M, d); if (sdP) inner += _sdMiniHtml('c', d, sdP); }
@@ -4612,7 +4708,7 @@ function _dayDetailHtml(M, d) {
       if (s.cadence) inner += `<div class="cday-t">Cadence ${escHtml(s.cadence)}</div>`;     // B78
       if (s.fuel) {                                                 // fuelling (B15), compact
         const f = s.fuel;
-        inner += `<div class="cday-f cfuel"><b>Fuel</b> ${escHtml(f.carbs)}${f.fluid ? ' · ' + escHtml(f.fluid) : ''}<br>` +
+        inner += `<div class="cday-f cfuel"><b>${t('Fuel')}</b> ${escHtml(f.carbs)}${f.fluid ? ' · ' + escHtml(f.fluid) : ''}<br>` +
           `${escHtml(f.plan)}${f.totalG ? ` About ${f.totalG} g over the ride.` : ''}` +
           `${f.timing ? `<br>${escHtml(f.timing)}` : ''}${f.pre ? `<br>${escHtml(f.pre)}` : ''}` +
           (f.notes || []).map(n => `<br>${escHtml(n)}`).join('') + `</div>`;
@@ -4738,7 +4834,25 @@ function webStyleHtml(M) {
   return `<label>${t('Training style')} <select onchange="webSetting({ id: 'style', type: 'style', value: this.value })">${st}</select></label>
     <label><input type="checkbox"${W.timeCrunched ? ' checked' : ''} onchange="webSetting({ id: 'crunch', type: 'crunch', value: this.checked ? 'on' : 'off' })"> ${t('Time-crunched')}</label>
     <label>${t('Recovery rhythm')} <select onchange="webSetting({ id: 'rhythm', type: 'rhythm', value: this.value })">${rh}</select></label>
-    <div class="text-muted">${escHtml(W.rhythm && W.rhythm.text ? `${t('Rhythm')} ${W.rhythm.text}` : '')}${escHtml(d)}${W.crunchNote ? ' ' + escHtml(W.crunchNote) : ''}</div>`;
+    <div class="text-muted">${escHtml(W.rhythm && W.rhythm.text ? `${t('Rhythm')} ${W.rhythm.text}` : '')}${escHtml(d)}${W.crunchNote ? ' ' + escHtml(W.crunchNote) : ''}</div>` + webVenueHtml(W);
+}
+// B82: indoor / outdoor per weekday: seven small selects; Auto = from your last 8 weeks of rides (the line under the row says what Auto means today)
+const _VEN_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function webVenueHtml(W) {
+  const V = W.venue;
+  if (!V || !V.days) return '';
+  const opt = (v, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${escHtml(t(v === 'auto' ? 'Auto' : v === 'indoor' ? 'Indoor' : 'Outdoor'))}</option>`;
+  const cells = V.days.map(v => `<label class="ven-d"><span>${escHtml(t(_VEN_WD[v.weekday - 1]))}</span><select aria-label="${escHtml(t('Indoor or outdoor'))}: ${escHtml(t(_VEN_WD[v.weekday - 1]))}" onchange="webVenueSet(${v.weekday}, this.value)" title="${escHtml(v.text || '')}">${['auto', 'indoor', 'outdoor'].map(o => opt(o, v.setting)).join('')}</select></label>`).join('');
+  const auto = V.days.filter(v => v.setting === 'auto').map(v => `${t(_VEN_WD[v.weekday - 1])} ${t(v.venue === 'indoor' ? 'indoor' : 'outdoor')}`).join(', ');
+  return `<div class="ven-set"><b>${escHtml(t('Indoor or outdoor'))}</b><div class="ven-row" role="group" aria-label="${escHtml(t('Indoor or outdoor'))}">${cells}</div>` +
+    `<div class="text-muted">${escHtml(auto ? `${t('Auto')}: ${auto}` : '')}</div></div>`;
+}
+function webVenueSet(wd, v) {
+  const cur = { ...((((_coachModel || {}).week || {}).venue || {}).setting || {}) };
+  if (v === 'auto') delete cur[wd]; else cur[wd] = v;
+  const days = {};
+  for (let d = 1; d <= 7; d++) days[d] = cur[d] || 'auto';
+  return webSetting({ id: 'venue', type: 'venue', venue: days });
 }
 function webModuleSet(id, on) {
   const cur = { ...((webFocusNow() || {}).modules || {}) }, preset = ((_coachModel && _coachModel.layout) || []).find(m => m.id === id);
@@ -5791,7 +5905,7 @@ function planWeekHtml(c, w0, S) {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
     const s = d.sess;
     if (s && s.minutes > 0 && !past) _sdReg['p' + d.date] = d;
-    let body = s ? `<div>${s && s.minutes > 0 && !past ? `<button type="button" class="pl-btn" style="float:right" onclick="openSessionDetail('p','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}">${t('Session details')}</button>` : ''}${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
+    let body = s ? `<div>${s && s.minutes > 0 && !past ? `<button type="button" class="pl-btn" style="float:right" onclick="openSessionDetail('p','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}">${t('Session details')}</button>` : ''}${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
         ([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
       : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
     if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
@@ -6088,11 +6202,11 @@ function renderVO2(days, dates) {
 
 // Training state definitions
 const TRAINING_STATES = [
-  { min:  25, max:  999, icon: '😴', label: 'Very Fresh',    color: 'var(--c-aT)', desc: 'Well rested — fitness may be declining. Time for a training block.' },
-  { min:   5, max:   25, icon: '🟢', label: 'Fresh',         color: 'var(--c-gT)', desc: 'Ready to perform. Great day for a key session or race.' },
-  { min: -10, max:    5, icon: '🎯', label: 'Optimal',       color: 'var(--c-gT)', desc: 'In the sweet spot — absorbing training and building fitness.' },
-  { min: -25, max:  -10, icon: '🟠', label: 'Tired',         color: 'var(--c-aT)', desc: 'Fatigue accumulating. Prioritise quality sleep and nutrition.' },
-  { min: -999,max: -25, icon: '🔴', label: 'Very Tired',    color: 'var(--c-rT)', desc: 'High fatigue. Rest days strongly recommended to avoid overtraining.' },
+  { min:  25, max:  999, label: 'Very Fresh',    color: 'var(--c-aT)', desc: 'Well rested — fitness may be declining. Time for a training block.' },
+  { min:   5, max:   25, label: 'Fresh',         color: 'var(--c-gT)', desc: 'Ready to perform. Great day for a key session or race.' },
+  { min: -10, max:    5, label: 'Optimal',       color: 'var(--c-gT)', desc: 'In the sweet spot — absorbing training and building fitness.' },
+  { min: -25, max:  -10, label: 'Tired',         color: 'var(--c-aT)', desc: 'Fatigue accumulating. Prioritise quality sleep and nutrition.' },
+  { min: -999,max: -25, label: 'Very Tired',    color: 'var(--c-rT)', desc: 'High fatigue. Rest days strongly recommended to avoid overtraining.' },
 ];
 
 function getTrainingState(tsbVal) {
@@ -6135,65 +6249,62 @@ function renderPMC(data) {
   const state = getTrainingState(tsbNow);
   tsbEl.textContent  = tsbNow.toFixed(1);
   tsbEl.style.color  = state.color;
-  document.getElementById('pmc-state-sub').textContent = state.label;
+  document.getElementById('pmc-state-sub').textContent = t(state.label);
 
   const rampEl = document.getElementById('pmc-ramp');
   rampEl.textContent = (rampRate >= 0 ? '+' : '') + rampRate.toFixed(1);
   rampEl.style.color = rampRate > 8 ? 'var(--c-rT)' : rampRate >= 3 ? 'var(--c-gT)' : rampRate >= 0 ? 'var(--c-gT)' : 'var(--c-aT)';
 
   // ── Training state card ──
-  document.getElementById('pmc-state-icon').textContent  = state.icon;
-  document.getElementById('pmc-state-label').textContent = state.label;
+    document.getElementById('pmc-state-label').textContent = t(state.label);
   document.getElementById('pmc-state-label').style.color = state.color;
-  document.getElementById('pmc-state-desc').textContent  = state.desc;
+  document.getElementById('pmc-state-desc').textContent  = t(state.desc);
 
   // ── Recommendations ──
   const recs = [];
+  const R = (en, de) => LANG === 'de' ? de : en;        // B86: no emoji, German text
 
   // Form-based
   if (tsbNow > 25)
-    recs.push({ icon: '💤', text: `TSB ${tsbNow.toFixed(0)} — very fresh. Schedule a build block to prevent fitness loss.` });
+    recs.push(R(`TSB ${tsbNow.toFixed(0)} — very fresh. Schedule a build block to prevent fitness loss.`, `TSB ${tsbNow.toFixed(0)} — sehr frisch. Plane einen Aufbaublock, damit keine Fitness verloren geht.`));
   else if (tsbNow > 5)
-    recs.push({ icon: '🏆', text: `TSB ${tsbNow.toFixed(0)} — peak form. Good day for a race, time trial, or high-intensity session.` });
+    recs.push(R(`TSB ${tsbNow.toFixed(0)} — peak form. Good day for a race, time trial, or high-intensity session.`, `TSB ${tsbNow.toFixed(0)} — Topform. Guter Tag für ein Rennen, Zeitfahren oder eine intensive Einheit.`));
   else if (tsbNow >= -10)
-    recs.push({ icon: '📈', text: `TSB ${tsbNow.toFixed(0)} — in the optimal training zone. Keep consistent load.` });
+    recs.push(R(`TSB ${tsbNow.toFixed(0)} — in the optimal training zone. Keep consistent load.`, `TSB ${tsbNow.toFixed(0)} — im optimalen Trainingsbereich. Halte die Last gleichmäßig.`));
   else if (tsbNow >= -25)
-    recs.push({ icon: '😴', text: `TSB ${tsbNow.toFixed(0)} — fatigue building. Include a rest day or easy session soon.` });
+    recs.push(R(`TSB ${tsbNow.toFixed(0)} — fatigue building. Include a rest day or easy session soon.`, `TSB ${tsbNow.toFixed(0)} — die Müdigkeit steigt. Plane bald einen Ruhetag oder eine lockere Einheit ein.`));
   else
-    recs.push({ icon: '🛑', text: `TSB ${tsbNow.toFixed(0)} — very fatigued. Take 2–3 easy/rest days before next hard effort.` });
+    recs.push(R(`TSB ${tsbNow.toFixed(0)} — very fatigued. Take 2–3 easy/rest days before next hard effort.`, `TSB ${tsbNow.toFixed(0)} — sehr müde. Gönn dir 2–3 lockere oder freie Tage vor der nächsten harten Einheit.`));
 
   // Ramp rate
   if (rampRate > 8)
-    recs.push({ icon: '⚠️', text: `Ramp rate +${rampRate.toFixed(1)}/week is aggressive. Reduce weekly TSS by ~20% to lower injury risk.` });
+    recs.push(R(`Ramp rate +${rampRate.toFixed(1)}/week is aggressive. Reduce weekly TSS by ~20% to lower injury risk.`, `Der Anstieg von +${rampRate.toFixed(1)} pro Woche ist aggressiv. Senke die wöchentliche TSS um etwa 20 %, um das Verletzungsrisiko zu verringern.`));
   else if (rampRate >= 3)
-    recs.push({ icon: '✅', text: `Ramp rate +${rampRate.toFixed(1)}/week is ideal for building fitness safely.` });
+    recs.push(R(`Ramp rate +${rampRate.toFixed(1)}/week is ideal for building fitness safely.`, `Der Anstieg von +${rampRate.toFixed(1)} pro Woche ist ideal, um sicher Fitness aufzubauen.`));
   else if (rampRate >= 0)
-    recs.push({ icon: 'ℹ️', text: `Ramp rate +${rampRate.toFixed(1)}/week — maintenance phase. Increase load if targeting improvement.` });
+    recs.push(R(`Ramp rate +${rampRate.toFixed(1)}/week — maintenance phase. Increase load if targeting improvement.`, `Anstieg +${rampRate.toFixed(1)} pro Woche — Erhaltungsphase. Erhöhe die Last, wenn du dich verbessern willst.`));
   else
-    recs.push({ icon: '📉', text: `CTL dropping ${rampRate.toFixed(1)}/week — detraining. Resume regular training to protect fitness.` });
+    recs.push(R(`CTL dropping ${rampRate.toFixed(1)}/week — detraining. Resume regular training to protect fitness.`, `Die CTL sinkt um ${Math.abs(rampRate).toFixed(1)} pro Woche — Fitnessverlust. Nimm das regelmäßige Training wieder auf, um die Fitness zu halten.`));
 
   // CTL vs peak
   const ctlGap = peakCtl - ctlNow;
   if (ctlGap > 10)
-    recs.push({ icon: '🎯', text: `Fitness is ${ctlGap.toFixed(0)} points below your peak CTL of ${peakCtl.toFixed(0)}. A structured 6–8 week block can close the gap.` });
+    recs.push(R(`Fitness is ${ctlGap.toFixed(0)} points below your peak CTL of ${peakCtl.toFixed(0)}. A structured 6–8 week block can close the gap.`, `Die Fitness liegt ${ctlGap.toFixed(0)} Punkte unter deiner Spitzen-CTL von ${peakCtl.toFixed(0)}. Ein strukturierter Block über 6–8 Wochen kann die Lücke schließen.`));
   else if (ctlGap <= 5)
-    recs.push({ icon: '⭐', text: `CTL ${ctlNow.toFixed(0)} is near your all-time peak of ${peakCtl.toFixed(0)}. Excellent fitness level!` });
+    recs.push(R(`CTL ${ctlNow.toFixed(0)} is near your all-time peak of ${peakCtl.toFixed(0)}. Excellent fitness level!`, `Die CTL ${ctlNow.toFixed(0)} liegt nahe an deinem Höchstwert von ${peakCtl.toFixed(0)}. Hervorragende Fitness!`));
 
   // Weekly volume vs avg
   if (avgTss > 0) {
     const weeklyVsAvg = ((weeklyTss / 7) / avgTss - 1) * 100;
     if (weeklyVsAvg > 30)
-      recs.push({ icon: '📊', text: `This week's load is ${weeklyVsAvg.toFixed(0)}% above your daily average — monitor recovery closely.` });
+      recs.push(R(`This week's load is ${weeklyVsAvg.toFixed(0)}% above your daily average — monitor recovery closely.`, `Die Last dieser Woche liegt ${weeklyVsAvg.toFixed(0)} % über deinem Tagesdurchschnitt — achte genau auf die Erholung.`));
     else if (weeklyVsAvg < -30)
-      recs.push({ icon: '📊', text: `This week's load is ${Math.abs(weeklyVsAvg).toFixed(0)}% below average — good recovery week.` });
+      recs.push(R(`This week's load is ${Math.abs(weeklyVsAvg).toFixed(0)}% below average — good recovery week.`, `Die Last dieser Woche liegt ${Math.abs(weeklyVsAvg).toFixed(0)} % unter dem Durchschnitt — eine gute Erholungswoche.`));
   }
 
   const recsList = document.getElementById('pmc-recs');
   recsList.innerHTML = recs.map(r =>
-    `<li style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4">
-       <span style="font-size:16px;flex-shrink:0">${r.icon}</span>
-       <span>${r.text}</span>
-     </li>`
+    `<li style="font-size:13px;line-height:1.4">${r}</li>`
   ).join('');
 
   // ── PMC chart (V8): one axis (all three are in TSS per day), token colours, title states the finding ──
