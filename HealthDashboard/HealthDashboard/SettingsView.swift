@@ -92,6 +92,7 @@ struct SettingsView: View {
             HeartRateSettingsSection()
             TrainingSettingsSection()
             TrainingStyleSettingsSection()
+            VenueSettingsSection()
             EventsSettingsSection()
             WeatherSettingsSection()
         }

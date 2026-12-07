@@ -115,7 +115,13 @@ struct TodayCard: View {
                                 .accessibilityLabel("Key session")
                         }
                     }
-                    Text(s.name).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Text(s.name).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                        if let v = s.venue, s.minutes ?? 0 > 0 {      // B82: small indoor / outdoor mark
+                            Image(systemName: v == "indoor" ? "house" : "sun.max").font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text(LocalizedStringKey(v == "indoor" ? "Indoor" : "Outdoor")))
+                        }
+                    }
                     Text(meta(s)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer(minLength: 0)

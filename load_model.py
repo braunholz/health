@@ -56,6 +56,7 @@ STYLE_PREFS = ("balanced", "polarised", "sweetspot")  # B80: training style (eng
 CRUNCH_PREFS = ("on", "off")                         # B80: time-crunched mode
 RHYTHM_PREFS = ("auto", "2+1", "3+1")                # B81: recovery rhythm
 SPORT_PREFS = ("cycling", "running", "both")         # B85: sport mode
+VENUE_PREFS = ("auto", "indoor", "outdoor")         # B82: indoor / outdoor per weekday
 RUNPACE_RANGE = (150, 600)                           # B85: run threshold pace override, s/km
 
 
@@ -67,13 +68,21 @@ def clean_modules(m):
             if isinstance(k, str) and re.fullmatch(r"[A-Za-z]{1,24}", k) and isinstance(v, bool)}
 
 
+def clean_venue(m):
+    """B82 indoor / outdoor per weekday, same rules as cleanVenue in cloud/src/model/load_model.js:
+    {"1".."7": auto|indoor|outdoor}; other days and values are dropped; None = invalid."""
+    if not isinstance(m, dict):
+        return None
+    return {k: v for k, v in m.items() if isinstance(k, str) and re.fullmatch(r"[1-7]", k) and v in VENUE_PREFS}
+
+
 def valid_setting(e: dict) -> bool:
     """App settings sent as coach feedback: {type:'lthr', value: 120-210 | null (automatic)}
     {type:'hrmode', value:'auto'|'hr'|'power'} and {type:'terms', value:'expert'|'plain'},
     {type:'focus', value:'performance'|'fitness'|'health'}, {type:'modules', modules:{id: bool}},
     {type:'style', value:'balanced'|'polarised'|'sweetspot'}, {type:'crunch', value:'on'|'off'},
     {type:'rhythm', value:'auto'|'2+1'|'3+1'}, {type:'sport', value:'cycling'|'running'|'both'},
-    {type:'runpace', value: 150-600 s/km | null}. Other types are not checked here."""
+    {type:'runpace', value: 150-600 s/km | null}, {type:'venue', venue:{'1'..'7': 'auto'|'indoor'|'outdoor'}}. Other types are not checked here."""
     t, v = e.get("type"), e.get("value")
     if t == "lthr":
         return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -95,6 +104,8 @@ def valid_setting(e: dict) -> bool:
     if t == "runpace":
         return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)
                              and RUNPACE_RANGE[0] <= v <= RUNPACE_RANGE[1])
+    if t == "venue":                    # B82
+        return clean_venue(e.get("venue")) is not None
     if t == "modules":                  # B62: {modules: {id: bool}} or value null (back to the preset)
         return ("value" in e and v is None) or clean_modules(e.get("modules")) is not None
     return True
