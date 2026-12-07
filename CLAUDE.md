@@ -48,7 +48,7 @@ iOS cannot be built outside macOS: CI (`ci.yml`, iOS Debug + Release, only when 
 8. Never in the repo, PRs, logs or chat: secrets (`.env`, `cloud/.secrets/`, tokens), real health data, real GPS tracks. Tests use synthetic data only (`scripts/synth_data.py`, fixtures).
 9. Durations are written "40 min" / "1 h 05" (no `′`). Copy rules: `docs/METHODOLOGY.md` is factual; UI copy is short, plain, sentence case, no medical claims.
 10. Push pace: few PRs at a time, no bursts (the GitHub account was flagged once after ~30 automated commits/day).
-11. **Merging**: PRs whose body contains `<!-- automerge -->` are merged by `merge-bot.yml` when CI is green for their head commit; only the orchestrating session adds the marker (sub-agents never merge). A merge deploys staging and then production automatically (no approval step on GitHub Free) — so CI must stay meaningful.
+11. **Merging**: PRs whose body contains `<!-- automerge -->` are merged by `merge-bot.yml` when CI is green for their head commit; only the orchestrating session adds the marker (sub-agents never merge). A merge deploys staging and then production automatically (no approval step on GitHub Free). The gate is the staging smoke test (`scripts/smoke_deploy.sh`: healthz, `/version` engine + commit, auth guards; DEVELOPMENT §6): production deploys only when it is green, and a failing production smoke test rolls production back by itself. So CI and the smoke script must stay meaningful; a new public route or guard that production relies on belongs in the script.
 
 ## Working with agents (token budget)
 - Brief with exact files/sections; agents read this file instead of exploring.

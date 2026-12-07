@@ -149,6 +149,22 @@ npx wrangler deploy --env staging            # or --env production (only for a r
 npx wrangler deployments list --env production    # versions, newest first, with the release message
 ```
 
+**The deploy gate (B87).** No human approval: the merge bot merges, `deploy.yml` deploys staging, and production only follows when the staging
+"Smoke test" step passes (`production` needs `staging` success). Both jobs run `scripts/smoke_deploy.sh --env <env> --commit $GITHUB_SHA <url>`
+(`--help`, `--dry-run` work offline). It uses public routes only and retries up to 6 times with a growing pause (new Worker versions need seconds to propagate):
+- `/healthz` is 200, `ok:true`, `env` is the expected environment, answer under 4 s;
+- `/version` (public, `{engine, api_compat, commit}`) reports the repo's `ENGINE_VERSION` (read from `coach_engine.js`) and the commit just deployed
+  (the Worker is deployed with `--var COMMIT:<sha>`), so a stale deploy or an old version still being live fails the gate;
+- an unknown route is 404, `/admin/status` without a token is 403, `/app/summary.json` without the read key is 404 (the guards are on);
+- production only: `braunholz.com/health/cb/` without credentials is 401 (the zone route reaches the Worker and Basic Auth is on).
+Optional: with the environment variable `SMOKE_READ_KEY` (a GitHub secret holding that Worker's READ_KEY, passed to the step) it also loads
+`/k/<key>/app/coach.json` and the dashboard page. Not wired by default.
+Not checkable without secrets: that the dashboard and `coach.json` render real data, athlete DO health (`/healthz/<HEALTH_KEY>`), Strava, uploads and sign-in.
+If the staging credentials are missing the staging step skips with a warning (and so does its smoke test); production then deploys without a gate.
+A failing **production** smoke test rolls production back automatically (`wrangler rollback`, step "Roll production back (smoke test failed)"; code only), then fails the run.
+To add a human gate later (GitHub Team/Enterprise or a public repo): section 3.2 (required reviewer on `production`). Then the merge bot's deploys wait for the
+reviewer; staging still deploys first and the smoke test keeps running. Not enabled now on purpose.
+
 **Rollback of code** (a bad release):
 - GitHub: *Actions -> Deploy -> Run workflow -> tick "rollback"* , or
 - CLI: `npx wrangler rollback --env production` (previous version) or `npx wrangler rollback <version-id> --env production --message "why"`.
