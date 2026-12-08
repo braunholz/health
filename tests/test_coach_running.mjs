@@ -330,6 +330,63 @@ t('bricks are scored per part: the ride against the long ride without the run, t
   assert.match(cu.line, new RegExp(`${s.brick.run} min \\(planned ${s.brick.run}\\)|${s.brick.run} of ${s.brick.run} min|${s.brick.run} min`));
 });
 
+// ── B89: the other sport's activity on a planned day is a swap ──────────────────
+const RUNRACE = ev(add(TODAY, 7 * 7), 'run', '10k', 'A', 'Test 10k');
+const rideAct = (date, mins) => ({ ...mk().activities.find(a => /Ride/.test(a.sport_type) && a.mt > 3600), id: rid(), date, start: date + 'T08:00', kind: 'training', mt: mins * 60, et: mins * 60, ps: null, if: 0.6, hr: 125 });
+const withAct = (mode, act, fb = []) => { const c = mk([set('sport', mode), ...fb]); c.activities.push(act); c.activities.sort((a, b) => a.start.localeCompare(b.start)); return c; };
+const recOf = (mode, act, fb = []) => { const m = J(E.model(withAct(mode, act, fb), add(act.date, 1))), d = planDay(m, act.date); return { m, d, rec: d.done.find(x => x.id === act.id).compliance }; };
+const planOf = (fb, date) => planDay(J(E.model(mk([set('sport', 'both'), ...fb]), date)), date).sess;
+t('swap: a run on a planned easy ride and a ride on a planned easy run are counted as easy days (both mode)', () => {
+  const dl = '2026-11-28', sl = planOf([RUNRACE], dl);                   // planned: long ride (180 min)
+  assert.ok(sl.sport === 'bike' && !sl.key, JSON.stringify(sl));
+  const { rec } = recOf('both', runAct(dl, { mt: 165 * 60, dist: 165 * 60 / 345, hr: 140 }), [RUNRACE]);
+  assert.ok(rec && rec.swap === true && rec.sport === 'run' && rec.status === 'completed' && rec.key === false && rec.code === 'SWAP', JSON.stringify(rec));
+  assert.match(rec.line, /^Run instead of the planned ride: counted as an easy day \(165 of 180 min\)\.$/);
+  const short = recOf('both', runAct(dl, { mt: 45 * 60, dist: 6, hr: 120 }), [RUNRACE]).rec;
+  assert.equal(short.status, 'partly'); assert.ok(short.score < 50, JSON.stringify(short));
+  const de = '2026-11-25', se = planOf([RUNRACE], de);                   // planned: easy run
+  assert.ok(se.sport === 'run' && !se.key);
+  const r2 = recOf('both', rideAct(de, 45), [RUNRACE]).rec;
+  assert.ok(r2.swap && r2.sport === 'bike' && r2.status === 'completed' && r2.score === 100, JSON.stringify(r2));
+  assert.match(r2.line, /^Ride instead of the planned run: counted as an easy day/);
+});
+t('swap: a run on a planned key ride is partly done at best; a ride on a planned key run likewise; levels stay put', () => {
+  const dk = '2026-11-24', sk = planOf([], dk);
+  assert.ok(sk.sport === 'bike' && sk.key);
+  const a = recOf('both', runAct(dk, { mt: sk.minutes * 60, dist: sk.minutes * 60 / 330, hr: 165 }));
+  assert.ok(a.rec.swap && a.rec.status === 'partly' && a.rec.score <= 60 && a.rec.key === false, JSON.stringify(a.rec));
+  assert.match(a.rec.line, /^Run instead of the planned ride \(key session\): key work not done/);
+  const sr = planOf([RUNRACE], dk);
+  assert.ok(sr.sport === 'run' && sr.key);
+  const b = recOf('both', rideAct(dk, sr.minutes + 20), [RUNRACE]);
+  assert.ok(b.rec.swap && b.rec.sport === 'bike' && b.rec.status === 'partly' && b.rec.score <= 60, JSON.stringify(b.rec));
+  assert.match(b.rec.line, /^Ride instead of the planned run \(key session\)/);
+  // the planned key session is neither missed nor does any level change (ride or run)
+  const lv = m => m.runProgression.filter(r => r.family !== 'RLONG').map(r => r.family + r.level).join();   // the long run level reads the longest run itself
+  const miss = m => m.plan.days.some(d => d.compliance && d.compliance.status === 'missed' && d.compliance.plannedDate === dk);
+  const later = add(dk, 3);
+  const base = J(E.model(mk([set('sport', 'both')]), later)), sw = J(E.model(withAct('both', runAct(dk, { mt: sk.minutes * 60, dist: 10, hr: 165 })), later));
+  assert.ok(miss(base), 'without any activity the key ride is missed'); assert.ok(!miss(sw), 'a swapped key ride is not a missed key ride');
+  // the run does not touch the run levels; the ride level only misses the penalty of a missed key ride (it does not rise)
+  assert.equal(lv(sw), lv(base)); assert.ok(sw.progression.thr.level >= base.progression.thr.level && sw.progression.thr.level <= base.progression.thr.level + 0.5, `${sw.progression.thr.level} vs ${base.progression.thr.level}`);
+  assert.deepEqual([sw.progression.vo2, sw.progression.an], [base.progression.vo2, base.progression.an]);
+  const base2 = J(E.model(mk([set('sport', 'both'), RUNRACE]), later)), sw2 = J(E.model(withAct('both', rideAct(dk, 60), [RUNRACE]), later));
+  assert.ok(!miss(sw2));
+  const rl = (m, f) => m.runProgression.find(r => r.family === f).level;
+  assert.ok(rl(sw2, 'RTHR') >= rl(base2, 'RTHR') && rl(sw2, 'RTHR') <= rl(base2, 'RTHR') + 0.5);   // the swapped key run is not penalised as missed, not raised
+  for (const f of ['RVO2', 'RTMP', 'RHIL', 'RLONG']) assert.equal(rl(sw2, f), rl(base2, f));
+});
+t('swap: not in cycling or running mode, not on a rest day, not when the planned sport was done too', () => {
+  const date = '2026-11-28';
+  const cy = J(E.model(withAct('cycling', runAct(date, { mt: 2400 })), add(date, 1)));
+  assert.ok(planDay(cy, date).done.filter(x => x.sport === 'Run').every(x => !x.compliance));
+  const rest = J(E.model(withAct('both', runAct('2026-11-25', { mt: 2400 })), '2026-11-26'));
+  assert.ok(planDay(rest, '2026-11-25').done.filter(x => x.sport === 'Run').every(x => !x.compliance || !x.compliance.swap));
+  const c = withAct('both', runAct(date, { mt: 2400, dist: 7, hr: 140 })); c.activities.push(rideAct(date, 40)); c.activities.sort((a, b) => a.start.localeCompare(b.start));
+  const both = planDay(J(E.model(c, add(date, 1))), date);
+  assert.ok(both.done.every(x => !(x.compliance && x.compliance.swap)), 'two sessions: the planned sport was done');
+});
+
 // ── both mode: a replaced run stays a run ───────────────────────────────────────
 t('both mode: a run replaced by illness, low readiness or fewer hours becomes an easy run or rest, not a bike session', () => {
   const sick = { id: 'sk', type: 'sick', created: '2026-11-25T06:00:00Z', date: '2026-11-25', value: 'neck' };
