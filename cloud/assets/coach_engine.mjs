@@ -7329,6 +7329,40 @@ function _wkPlan(s, o) {
   const sec = items.reduce((a, it) => a + (it.repeat ? it.repeat * it.steps.reduce((x, t) => x + t.sec, 0) : it.sec), 0);
   return { name: nm, desc: (s.desc || '') + (red ? ' (main set reduced for readiness)' : ''), items, seconds: sec, test: !!s.test };
 }
+// Workout profile (session detail view): the same steps as the files, flattened to timed blocks for the profile chart.
+// CoachEngine.workout.profile(session, opts) -> null | { name, minutes, seconds, sport: 'bike' | 'run', basis: 'power' | 'hr' | 'pace',
+//   segs: [{ name, int, start, min, sec, lvl, lo, hi, zi, w, bpm, pace, note, open, ramp, sport }] }.
+// lvl / lo / hi are fractions of FTP (runs: of threshold speed) and decide bar height and zone colour (zi 0-6 = Z1-Z7, as
+// ZONE_COLORS); w = watts [lo, hi], bpm = heart rate [lo, hi], pace = sec/km [fast, slow] (runs), each only where known.
+// A brick adds its run as the last block. Pure; the web layer and the iOS app only draw it.
+function _wkZi(f) { return f < 0.55 ? 0 : f < 0.75 ? 1 : f < 0.90 ? 2 : f < 1.05 ? 3 : f < 1.20 ? 4 : f < 1.50 ? 5 : 6; }
+function _wkProfile(s, o) {
+  o = o || {};
+  const br = s && s.brick && s.sport !== 'run' && s.brick.run > 0 ? s.brick : null;
+  const plan = _wkPlan(br ? { ...s, minutes: s.minutes - br.run, brick: null } : s, o);
+  if (!plan) return null;
+  const run = !!plan.run, ftp = o.ftp > 0 ? o.ftp : 0, L = run ? Math.round(plan.lthr || 0) : o.lthr > 0 ? Math.round(o.lthr) : 0;
+  const segs = []; let at = 0;
+  const add = (st, extra) => {
+    const mid = st.pw ? (st.pw[0] + st.pw[1]) / 2 : st.int === 'interval' || st.open ? 1.10 : 0.80;
+    const lo = st.pw ? st.pw[0] : null, hi = st.pw ? st.pw[1] : null;
+    const g = { name: st.name, int: st.int, start: +(at / 60).toFixed(3), min: +(st.sec / 60).toFixed(3), sec: st.sec, lvl: +mid.toFixed(3),
+                lo, hi, zi: _wkZi(mid), w: !run && ftp && st.pw ? [Math.round(ftp * lo), Math.round(ftp * hi)] : null,
+                bpm: L && st.hr ? [Math.round(L * st.hr[0]), Math.round(L * st.hr[1])] : null,
+                pace: run && plan.tp > 0 && st.pw ? [Math.round(plan.tp / hi), Math.round(plan.tp / lo)] : null,
+                note: st.note || null, open: !!st.open, ramp: !!st.ramp, sport: run ? 'run' : 'bike', ...(extra || {}) };
+    segs.push(g); at += st.sec;
+  };
+  _wkFlat(plan).forEach(st => add(st));
+  if (br) {
+    const sec = br.run * 60, p = br.pace;
+    segs.push({ name: 'Brick run', int: 'active', start: +(at / 60).toFixed(3), min: br.run, sec, lvl: 0.80, lo: 0.78, hi: 0.88, zi: 2, w: null, bpm: null,
+                pace: p ? [p.lo, p.hi] : null, note: null, open: false, ramp: false, sport: 'run' });
+    at += sec;
+  }
+  const basis = run ? (o.mode !== 'hr' && plan.tp > 0 ? 'pace' : 'hr') : (o.mode === 'hr' || !ftp ? 'hr' : 'power');
+  return { name: plan.name, minutes: +(at / 60).toFixed(2), seconds: at, sport: run ? 'run' : 'bike', basis, segs };
+}
 function _wkFlat(plan) { return plan.items.flatMap(it => it.repeat ? Array.from({ length: it.repeat }, () => it.steps).flat() : [it]); }
 
 // FIT workout file. file_id (type 5), workout, workout_step; profile numbers from the FIT SDK.
@@ -8078,7 +8112,7 @@ return {
   raceDayJSON: (json, raceId, todayIso, optsJson) => JSON.stringify(CoachEngine.raceDay(JSON.parse(json), raceId, todayIso, JSON.parse(optsJson || '{}'))),
   seasonWeekJSON: (json, monday, todayIso, optsJson) => JSON.stringify(_seasonWeek(JSON.parse(json), monday, todayIso, JSON.parse(optsJson || '{}'))),
   // Workout files (B06): plan = the steps, fit() = Uint8Array, exportJSON = every format for the iOS share sheet
-  workout: { plan: _wkPlan, fit: (s, o) => { const p = _wkPlan(s, o); return p ? _wkFit(p, o) : null; },
+  workout: { plan: _wkPlan, profile: _wkProfile, fit: (s, o) => { const p = _wkPlan(s, o); return p ? _wkFit(p, o) : null; },
              zwo: (s, o) => { const p = _wkPlan(s, o); return p && !p.run ? _wkZwo(p) : null; },
              mrc: (s, o) => { const p = _wkPlan(s, o); return p && !p.run ? _wkMrc(p) : null; }, export: _wkExport },
   // B85 running: thresholds, rTSS / hrTSS of one run, the run zones, one run session at a level (tests, previews; no plan)
@@ -8089,6 +8123,7 @@ return {
   progression: { ladder: PROG_LADDER, label: _progLabel,
                  session: (c, code, level, opts) => { const o = opts || {}, cc = { ...c, _hr: o.mode === 'hr', _lvl: { [code.replace(/^(END|LONG)\d+$/, '$1')]: level } };
                    return _sess(cc, code, 1, 1, !!o.short, o.venue || null); } },
+  workoutProfileJSON: (sessJson, optsJson) => JSON.stringify(_wkProfile(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
   workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
 };
 })();

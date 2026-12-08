@@ -210,6 +210,8 @@ struct CoachView: View {
                 if let d = model.plan.days.first(where: { $0.date == date }) { WorkoutsSheet(day: d, model: model) }
             case .day(let date):
                 if let d = model.plan.days.first(where: { $0.date == date }) { DaySheet(day: d, model: model) }
+            case .session(let date):
+                if let d = model.plan.days.first(where: { $0.date == date }) { SessionDetailSheet(day: d, model: model) }
             }
         }
     }
@@ -384,6 +386,9 @@ struct DayPlanCard: View {
                     if let hr = s.hr { TargetBox(symbol: "heart.fill", title: "Heart rate", value: hr) }
                     if let cad = s.cadence { TargetBox(symbol: "arrow.triangle.2.circlepath", title: "Cadence", value: cad) }   // B78
                 }
+            }
+            if !day.isPast, let p = ProfileCache.profile(session: s, date: day.date, context: workout, sources: store.workoutEngineSources) {
+                SessionProfileView(profile: p)        // workout profile: blocks, the selected block's target, the steps
             }
             if let f = s.fuel { FuelDetail(fuel: f) }
             if let alt = s.alt {
