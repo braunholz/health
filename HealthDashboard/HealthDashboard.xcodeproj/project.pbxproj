@@ -44,6 +44,7 @@
 		AA000116000000000000000A /* SharedBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000101000000000000000A /* SharedBrief.swift */; };
 		AA000117000000000000000A /* HealthDashboardWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000113000000000000000A /* HealthDashboardWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AA000302000000000000000A /* CoachHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000301000000000000000A /* CoachHero.swift */; };
+		AA0003F1000000000000000A /* WeekShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0003F2000000000000000A /* WeekShareCard.swift */; };
 		AA000304000000000000000A /* CoachToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000303000000000000000A /* CoachToday.swift */; };
 		AA000306000000000000000A /* CoachMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000305000000000000000A /* CoachMore.swift */; };
 		BB73000100000000000000A1 /* RaceDaySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB73000200000000000000A2 /* RaceDaySheet.swift */; };
@@ -138,6 +139,7 @@
 		AA000112000000000000000A /* HealthDashboardWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboardWidget.entitlements; sourceTree = "<group>"; };
 		AA000113000000000000000A /* HealthDashboardWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HealthDashboardWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA000301000000000000000A /* CoachHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachHero.swift; sourceTree = "<group>"; };
+		AA0003F2000000000000000A /* WeekShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekShareCard.swift; sourceTree = "<group>"; };
 		AA000303000000000000000A /* CoachToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachToday.swift; sourceTree = "<group>"; };
 		AA000305000000000000000A /* CoachMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachMore.swift; sourceTree = "<group>"; };
 		BB73000200000000000000A2 /* RaceDaySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaceDaySheet.swift; sourceTree = "<group>"; };
@@ -234,6 +236,7 @@
 				5E5510DE0000000000000001 /* SessionDetail.swift */,
 				AA000301000000000000000A /* CoachHero.swift */,
 				AA000303000000000000000A /* CoachToday.swift */,
+				AA0003F2000000000000000A /* WeekShareCard.swift */,
 				AA000305000000000000000A /* CoachMore.swift */,
 				AB590003000000000000000A /* PlanWeekSheet.swift */,
 				AB750002000000000000000A /* CoachChatView.swift */,
@@ -422,6 +425,7 @@
 				5E5510DE0000000000000002 /* SessionDetail.swift in Sources */,
 				AA000302000000000000000A /* CoachHero.swift in Sources */,
 				AA000304000000000000000A /* CoachToday.swift in Sources */,
+				AA0003F1000000000000000A /* WeekShareCard.swift in Sources */,
 				AA000306000000000000000A /* CoachMore.swift in Sources */,
 				AB590003000000000000000B /* PlanWeekSheet.swift in Sources */,
 				AB750002000000000000000B /* CoachChatView.swift in Sources */,

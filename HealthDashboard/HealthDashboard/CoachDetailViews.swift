@@ -5,6 +5,7 @@ import SwiftUI
 struct WeekDetailView: View {
     let week: CoachWeek
     let activities: [CoachActivity]
+    var keyPlanned: Int? = nil            // key sessions planned this week (current week only), for the share card
     @State private var showCommutes = false
 
     private var visible: [CoachActivity] {
@@ -86,6 +87,11 @@ struct WeekDetailView: View {
         .background(Palette.background)
         .navigationTitle("Week of \(week.label)")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if week.share != nil {
+                ToolbarItem(placement: .topBarTrailing) { WeekShareButton(week: week, keyPlanned: keyPlanned) }
+            }
+        }
     }
 
     private func pct(_ v: Double) -> String { "\(Int((v * 100).rounded())) %" }

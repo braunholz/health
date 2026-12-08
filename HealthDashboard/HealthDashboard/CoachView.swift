@@ -615,7 +615,8 @@ struct CoachRouteView: View {
         switch route {
         case .week(let mon):
             if let model = store.coach, let week = model.weeks.first(where: { $0.mon == mon }) {
-                WeekDetailView(week: week, activities: model.activityWeeks.first { $0.mon == mon }?.acts ?? [])
+                WeekDetailView(week: week, activities: model.activityWeeks.first { $0.mon == mon }?.acts ?? [],
+                               keyPlanned: week.partial ? model.glance?.week?.keyPlanned : nil)
             }
         case .activity(let id):
             if let act = store.coach?.activityWeeks.flatMap(\.acts).first(where: { $0.id == id }) {

@@ -2988,7 +2988,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trainingsbelastung"
+            "value" : "Trainingslast"
           }
         }
       }
@@ -6509,6 +6509,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koppellauf"
+          }
+        }
+      }
+    },
+    "Share week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche teilen"
+          }
+        }
+      }
+    },
+    "1 run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Lauf"
+          }
+        }
+      }
+    },
+    "%lld runs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Läufe"
+          }
+        }
+      }
+    },
+    "Rest week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhewoche"
+          }
+        }
+      }
+    },
+    "Longest run" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längster Lauf"
+          }
+        }
+      }
+    },
+    "Longest ride" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längste Fahrt"
           }
         }
       }

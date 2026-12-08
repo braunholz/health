@@ -26,6 +26,14 @@ assert.ok(Number.isInteger(E.engineVersion) && E.engineVersion >= 1, 'CoachEngin
 // the string-in/string-out entry point the app uses must give the same result
 assert.deepEqual(JSON.parse(E.modelJSON(JSON.stringify(coach), TODAY)), model);
 
+// B25: every week carries the share-card numbers (training only, no health fields, 7 day strip)
+for (const w of model.weeks) {
+  const sh = w.share;
+  assert.ok(sh && sh.days.length === 7, 'week.share missing for ' + w.mon);
+  assert.ok(sh.km >= 0 && sh.elev >= 0 && typeof sh.hours === 'string');
+  assert.deepEqual(Object.keys(sh).sort(), ['days', 'elev', 'hours', 'km', 'longest', 'rides', 'runs']);
+}
+
 if (process.argv.includes('--update')) {
   fs.writeFileSync(GOLDEN, JSON.stringify(model, null, 1) + '\n');
   console.log('golden updated:', GOLDEN);
