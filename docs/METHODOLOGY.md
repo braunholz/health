@@ -350,6 +350,8 @@ A block counts when at least one of these has data in both weeks; the last three
 
 **Races.** Triathlon (sprint, olympic, 70.3, full) and duathlon (sprint, standard) are race types. In build and peak weeks before one, the long ride ends with a brick: 10–20 min easy running straight off the bike. A run race puts the run key session first.
 
+**A run instead of the ride, a ride instead of the run.** When the day has a planned session of one sport and you did only the other sport (20 min or more), the activity is scored as a swap, by duration against the planned minutes: an easy day counts as done from 85 % of the minutes, a key session is at best partly done (score at most 60, the key work was not done). The line says so ("Run instead of the planned ride: counted as an easy day"). A swap never raises or lowers a level, and it is not a missed key session; ride targets and run levels keep following their own sport's records. Rest days, bricks (both sports done) and the cycling and running modes are unchanged: the other sport only adds load there.
+
 **Limits.** Swimming is not planned yet; a triathlon is prepared on bike and run.
 
 **Validation.** `tests/test_coach_running.mjs`: no hard days back to back across sports (this week and the season weeks), the brick before a triathlon.

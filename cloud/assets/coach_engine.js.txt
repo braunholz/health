@@ -1262,6 +1262,14 @@ Object.assign(_DE_RAW, {
   "Overreaching": "Überlastung",
   "PRE": "PRE",
   "Partly done": "Teilweise erledigt",
+  "Run instead of the planned ride: counted as an easy day (# of # min).": "Statt der geplanten Fahrt gelaufen: zählt als lockerer Tag (# von # min).",
+  "Run instead of the planned ride (key session): key work not done, counted as a partly done day (# of # min).": "Statt der geplanten Fahrt gelaufen (Schlüsseleinheit): Schlüsselarbeit nicht gemacht, zählt als teilweise erledigter Tag (# von # min).",
+  "Run instead of the planned ride: # of # min": "Statt der geplanten Fahrt gelaufen: # von # min",
+  "Run instead of the planned ride (key): # of # min": "Statt der geplanten Fahrt gelaufen (Schlüssel): # von # min",
+  "Ride instead of the planned run: counted as an easy day (# of # min).": "Statt des geplanten Laufs gefahren: zählt als lockerer Tag (# von # min).",
+  "Ride instead of the planned run (key session): key work not done, counted as a partly done day (# of # min).": "Statt des geplanten Laufs gefahren (Schlüsseleinheit): Schlüsselarbeit nicht gemacht, zählt als teilweise erledigter Tag (# von # min).",
+  "Ride instead of the planned run: # of # min": "Statt des geplanten Laufs gefahren: # von # min",
+  "Ride instead of the planned run (key): # of # min": "Statt des geplanten Laufs gefahren (Schlüssel): # von # min",
   "Past weeks": "Vergangene Wochen",
   "Peak": "Spitze",
   "Peak week": "Spitzenwoche",
@@ -3891,7 +3899,7 @@ function _progression(c, S, acts, today) {
   const P = {}, ago = _addDays(today, -28);
   PROG_FAMS.forEach(f => { P[f] = { level: def, seeded: false, n: 0, weeks: new Set(), ago: null }; });
   const comp = {}, ev = [];
-  (c._compHist || []).forEach(r => { if (r.id != null) comp[r.id] = r; });
+  (c._compHist || []).forEach(r => { if (r.id != null && !r.swap) comp[r.id] = r; });
   (c._compHist || []).filter(r => r.id == null && r.key && r.status === 'missed' && r.plannedDate >= from && r.plannedDate < today)
     .forEach(r => { if (P[r.code]) ev.push({ date: r.plannedDate, fam: r.code, missed: true }); });
   acts.filter(a => a.date >= from && a.date < today).forEach(a => {
@@ -4167,6 +4175,10 @@ function _fit(c, s, cap, fEnd, fLong) {
 const COMP_DAYS = 10;
 const COMP_RES = 30;
 const COMP_LABEL = { completed: 'Completed', partly: 'Partly done', missed: 'Missed', toohard: 'Too hard', tooeasy: 'Too easy' };
+// B89 swap: in 'both' mode the other sport's activity on a planned day (no activity of the planned sport that day) is scored by duration
+// against the planned session: an easy day counts as done (85% of the minutes), a key session is partly done at best (score <= 60,
+// the key work was not done). The record has code 'SWAP' and key false: no level (ride or run) and no reaction reads it.
+const COMP_SWAP = { run: 'Run instead of the planned ride', bike: 'Ride instead of the planned run' };
 const COMP_LEVEL = { completed: 'g', partly: 'a', missed: 'r', toohard: 'r', tooeasy: 'a' };
 // 'missed' = nothing was ridden; 'tooeasy' = a key session was ridden but without the work (UX 2: never call a ride "missed")
 const _noWork = st => st === 'missed' || st === 'tooeasy';
@@ -4432,6 +4444,22 @@ function _compRun(c, today) {
                    short: run ? `No run on ${_fmtDay(y)} or the day after` : `No ride on ${_fmtDay(y)} or the day after` });
       }
     }
+    // B89: the other sport's activity on a planned day (both mode; one family only, so a brick or a normal day is untouched)
+    const ps = usable(plan[x]);
+    if (c._sport === 'both' && ps && !res.some(r => r.date === x)) {
+      const G = famOf(ps), F = G === 'run' ? 'bike' : 'run';
+      const swapped = !(acts[G][x] || []).length ? (acts[F][x] || []).filter(a => a.mt >= 1200).sort((p, q) => q.mt - p.mt)[0] : null;
+      if (swapped) {
+        const mins = swapped.mt / 60, mn = Math.round(mins), plan0 = ps.minutes || 60, dur = Math.min(1, mins / plan0);
+        const key = !!ps.key, status = key || dur < 0.85 ? 'partly' : 'completed';
+        const score = key ? Math.round(60 * dur) : Math.round(100 * dur);
+        const tail = key ? `key work not done, counted as a partly done day (${mn} of ${plan0} min).` : `counted as an easy day (${mn} of ${plan0} min).`;
+        res.push({ id: swapped.id, date: x, plannedDate: x, moved: false, swap: true, code: 'SWAP', name: ps.name, key: false, lv: null, sport: F,
+                   status, label: COMP_LABEL[status], level: COMP_LEVEL[status], score, method: 'time', dayLabel: _fmtDay(x),
+                   line: `${COMP_SWAP[F]}${key ? ' (key session)' : ''}: ${tail}`, short: `${COMP_SWAP[F]}${key ? ' (key)' : ''}: ${mn} of ${plan0} min` });
+        claimed.add(x + '|' + ps.code);
+      }
+    }
   }
   out.sessions = res.slice().sort((p, q) => (q.date || q.plannedDate).localeCompare(p.date || p.plannedDate));
   out.sessions.forEach(r => { if (r.id != null) out.byId[r.id] = r; else out.byPlanned[r.plannedDate] = r; });
@@ -4440,7 +4468,7 @@ function _compRun(c, today) {
 
 const _compOut = r => r ? { id: r.id, status: r.status, label: r.label, level: r.level, score: r.score, line: r.line, short: r.short, method: r.method,
   code: r.code, name: r.name, key: r.key, date: r.date, plannedDate: r.plannedDate, dayLabel: r.dayLabel, moved: r.moved || undefined,
-  sport: r.sport, intervals: r.intervals } : undefined;
+  sport: r.sport, intervals: r.intervals, swap: r.swap || undefined } : undefined;
 
 // How the plan reacts (key sessions only; the readiness functions are untouched). Families: VO2, THR (= THR + SST).
 // Last two scored rides of a family within 3 weeks:
@@ -4450,7 +4478,7 @@ const _compOut = r => r ? { id: r.id, status: r.status, label: r.label, level: r
 //                                                             "how did it feel" rating, see RPE above)
 // Too-hard easy rides: the next easy session gets a reminder of the cap. No-shows never change targets.
 function _compReact(c, today) {
-  const H = (c._compHist || []).filter(r => r.id != null && r.sport !== 'run' && r.date >= _addDays(today, -21) && r.date <= today);   // rides only: run records feed the run levels
+  const H = (c._compHist || []).filter(r => r.id != null && !r.swap && r.sport !== 'run' && r.date >= _addDays(today, -21) && r.date <= today);   // rides only: run records feed the run levels
   const out = { fam: {}, easy: null };
   const fam = r => r.code === 'SST' ? 'THR' : r.code;
   for (const k of ['VO2', 'THR']) {
@@ -6321,7 +6349,7 @@ const _runLabel = (fam, s) => fam === 'RLONG' ? _fmtH(s.dur * 60) + (s.late ? ` 
 // holds it, a run without the work (too easy) or a missed key run costs half a level. The long run level comes from the
 // longest run of those weeks; scored long runs only hold it or lower it (the longest run already counts the good ones).
 function _runProg(c, acts, today, runCtl) {
-  const from = _addDays(today, -56), H = c._compHist || [], rec = new Set(H.filter(r => r.id != null).map(r => r.id));
+  const from = _addDays(today, -56), H = c._compHist || [], rec = new Set(H.filter(r => r.id != null && !r.swap).map(r => r.id));
   const runs = acts.filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= from && a.date < today);
   const L = c._rt.lthr, hard = runs.filter(a => !rec.has(a.id) && a.hr && a.mt >= 1200 && a.hr >= 0.9 * L).length;
   const base = _progDefault(runCtl || 0), lv0 = Math.min(10, base + Math.min(3, hard * 0.5));
@@ -8108,7 +8136,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 33;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 33 race days get a workout profile (32 is taken by a parallel branch)
+const ENGINE_VERSION = 33;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail
 const API_COMPAT = 1;
 
 return {
