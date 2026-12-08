@@ -443,6 +443,10 @@ struct CoachStruct: Decodable {
     var offS: Int? = nil
     var sub: CoachStructSub? = nil        // B76: each rep as n × (a s at aP, b s at bP): 30/15s, over-unders, bursts
     var cad: [Int]? = nil                 // B78: cadence target [low, high] rpm (low-cadence torque)
+    var tp: Int? = nil                    // B85 runs: threshold pace (s/km), threshold heart rate, hill reps, rep distance in m
+    var lthr: Int? = nil
+    var hill: Bool? = nil
+    var m: Int? = nil
 }
 
 /// Durability (B78, coach_engine.js _durOut): best 20 / 5 min power after 2000 kJ as % of the fresh best, last 90 days.

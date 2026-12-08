@@ -44,11 +44,36 @@ enum WorkoutExporter {
     /// order (the downloaded engine, then the bundled one: an older download may not have the workout code yet).
     static func make(for session: CoachSession, date: String, reduced: Bool,
                      context: WorkoutContext, sources: [String]) -> WorkoutFiles? {
+        guard let (sj, oj) = inputs(session, date: date, reduced: reduced, context: context) else { return nil }
+        for source in sources {
+            guard let text = CoachEngineHost.shared.sync({ host in
+                      host.callText(source: source, function: "workoutExportJSON", arguments: [sj, oj])
+                  }),
+                  let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let base = obj["fileBase"] as? String, let name = obj["name"] as? String,
+                  let b64 = obj["fitBase64"] as? String, let fit = Data(base64Encoded: b64) else { continue }
+            let zwo = obj["zwo"] as? String ?? "", mrc = obj["mrc"] as? String ?? ""      // runs: FIT only
+            return WorkoutFiles(name: name, targets: obj["targets"] as? String ?? "power",
+                                fit: WorkoutFile(fileName: base + ".fit", data: fit),
+                                zwo: WorkoutFile(fileName: base + ".zwo", data: Data(zwo.utf8)),
+                                mrc: WorkoutFile(fileName: base + ".mrc", data: Data(mrc.utf8)))
+        }
+        return nil
+    }
+
+    /// The session and the options as the JSON the engine's workout functions take; nil for rest days.
+    static func inputs(_ session: CoachSession, date: String, reduced: Bool, context: WorkoutContext) -> (String, String)? {
         guard session.code != "REST", (session.minutes ?? 0) > 0 else { return nil }
         var sess: [String: Any] = [
             "code": session.code, "name": session.name, "desc": session.desc,
             "minutes": session.minutes ?? 0, "reduced": reduced, "test": session.test ?? false,
         ]
+        if let sp = session.sport { sess["sport"] = sp }
+        if let b = session.brick {
+            var br: [String: Any] = ["run": b.run]
+            if let lo = b.pace?.lo, let hi = b.pace?.hi { br["pace"] = ["lo": lo, "hi": hi] }
+            sess["brick"] = br
+        }
         if let st = session.struct {
             var s: [String: Any] = ["wu": st.wu, "reps": st.reps, "on": st.on, "off": st.off, "cd": st.cd, "p": st.p]
             if let lo = st.lo { s["lo"] = lo }
@@ -60,6 +85,10 @@ enum WorkoutExporter {
                 if let k = u.kind { d["kind"] = k }
                 s["sub"] = d
             }
+            if let v = st.tp { s["tp"] = v }       // runs: threshold pace (s/km) and heart rate
+            if let v = st.lthr { s["lthr"] = v }
+            if st.hill == true { s["hill"] = true }
+            if let v = st.m { s["m"] = v }
             if let c = st.cad { s["cad"] = c }     // B78: cadence target in the FIT and .zwo files
             sess["struct"] = s
         }
@@ -69,18 +98,20 @@ enum WorkoutExporter {
         var opts: [String: Any] = ["ftp": context.ftp, "mode": context.mode ?? "power", "date": date, "reduced": reduced]
         if let l = context.lthr { opts["lthr"] = l }
         guard let sj = json(sess), let oj = json(opts) else { return nil }
+        return (sj, oj)
+    }
+
+    /// Timed blocks of the planned session for the profile chart (session detail): the engine's
+    /// CoachEngine.workoutProfileJSON, the same steps the exported files carry. nil for rest days and sessions without structure.
+    static func profile(for session: CoachSession, date: String, reduced: Bool,
+                        context: WorkoutContext, sources: [String]) -> WorkoutProfile? {
+        guard let (sj, oj) = inputs(session, date: date, reduced: reduced, context: context) else { return nil }
         for source in sources {
             guard let text = CoachEngineHost.shared.sync({ host in
-                      host.callText(source: source, function: "workoutExportJSON", arguments: [sj, oj])
+                      host.callText(source: source, function: "workoutProfileJSON", arguments: [sj, oj])
                   }),
-                  let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
-                  let base = obj["fileBase"] as? String, let name = obj["name"] as? String,
-                  let b64 = obj["fitBase64"] as? String, let fit = Data(base64Encoded: b64),
-                  let zwo = obj["zwo"] as? String, let mrc = obj["mrc"] as? String else { continue }
-            return WorkoutFiles(name: name, targets: obj["targets"] as? String ?? "power",
-                                fit: WorkoutFile(fileName: base + ".fit", data: fit),
-                                zwo: WorkoutFile(fileName: base + ".zwo", data: Data(zwo.utf8)),
-                                mrc: WorkoutFile(fileName: base + ".mrc", data: Data(mrc.utf8)))
+                  let p = try? JSONDecoder().decode(WorkoutProfile.self, from: Data(text.utf8)) else { continue }
+            return p
         }
         return nil
     }
