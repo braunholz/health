@@ -3553,6 +3553,28 @@ function _scNow(c, day) {
   return _iso(n) === day ? n : new Date(`${day}T21:00:00`);
 }
 
+// ── Week share card (B25) ─────────────────────────────────────────────────────
+// Numbers for the shareable weekly image. Training only (no commutes), nothing about health, sleep or place.
+function _weekShare(w, c) {
+  const run = a => /Run/.test(a.sport_type);
+  const days = w.days.map(d => {
+    const as = w.tr.filter(a => a.date === d);
+    const b = [0, 0, 0]; as.forEach(a => _bands(a, c).forEach((v, i) => b[i] += v));
+    const bt = b[0] + b[1] + b[2];
+    const zone = !as.length ? 0 : bt && b[2] / bt >= 0.2 ? 3 : bt && (b[1] + b[2]) / bt >= 0.3 ? 2 : 1;
+    const runMt = as.filter(run).reduce((x, a) => x + a.mt, 0), mt = as.reduce((x, a) => x + a.mt, 0);
+    return { date: d, min: Math.round(mt / 60), sport: !as.length ? null : runMt * 2 > mt ? 'run' : 'bike', zone };
+  });
+  const top = w.tr.length ? w.tr.reduce((x, a) => (a.mt > x.mt ? a : x)) : null;
+  return {
+    rides: w.tr.filter(a => !run(a)).length, runs: w.tr.filter(run).length,
+    hours: _fmtH(w.hTrain * 3600), km: Math.round(w.km), elev: Math.round(w.elev),
+    days,
+    longest: top ? { name: _clip(top.name || '', 40), dur: _fmtH(top.mt), km: top.dist ? +top.dist.toFixed(1) : null,
+                     elev: top.elev ? Math.round(top.elev) : null, sport: run(top) ? 'run' : 'bike' } : null,
+  };
+}
+
 // ── Weekly statistics + verdict ───────────────────────────────────────────────
 function _weekStats(mon, acts, S, c) {
   const days = [...Array(7)].map((_, i) => _addDays(mon, i));
@@ -6902,6 +6924,7 @@ function _model(c, todayIso) {
       sleep: w.sleepAvg != null ? +w.sleepAvg.toFixed(1) : null,
       grade: g, gradeLevel: g === 'A' ? 'g' : g === 'B' ? 'n' : g === 'C' ? 'a' : g === 'D' ? 'r' : 'n',
       flags: v.flags.map(([level, badge, text]) => ({ level, badge, text })), text: v.text, chips: chipsByMon[w.mon],
+      share: _weekShare(w, c),
     };
   });
   const chart = weeks.map(w => ({ mon: w.mon, label: _fmtDay(w.mon, 'dm') + (w.partial ? ' (now)' : ''), train: Math.round(w.tssTrain),
@@ -8075,7 +8098,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 29;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86)
+const ENGINE_VERSION = 31;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch)
 const API_COMPAT = 1;
 
 return {

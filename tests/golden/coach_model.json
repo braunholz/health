@@ -1676,7 +1676,65 @@
     }
    ],
    "text": "Too much grey-zone riding (31% in Z3); fitness dropping (fine if it was a planned recovery week).",
-   "chips": []
+   "chips": [],
+   "share": {
+    "rides": 2,
+    "runs": 0,
+    "hours": "1 h 54",
+    "km": 63,
+    "elev": 0,
+    "days": [
+     {
+      "date": "2026-11-16",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-17",
+      "min": 45,
+      "sport": "bike",
+      "zone": 2
+     },
+     {
+      "date": "2026-11-18",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-19",
+      "min": 68,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-11-20",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-21",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-22",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     }
+    ],
+    "longest": {
+     "name": "Zwift session 214",
+     "dur": "1 h 08",
+     "km": 38.9,
+     "elev": null,
+     "sport": "bike"
+    }
+   }
   },
   {
    "mon": "2026-11-09",
@@ -1770,7 +1828,65 @@
     "Fitness −3",
     "Light week",
     "No 2 h ride"
-   ]
+   ],
+   "share": {
+    "rides": 3,
+    "runs": 0,
+    "hours": "3 h 29",
+    "km": 114,
+    "elev": 286,
+    "days": [
+     {
+      "date": "2026-11-09",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-10",
+      "min": 48,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-11-11",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-12",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-13",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-14",
+      "min": 82,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-11-15",
+      "min": 79,
+      "sport": "bike",
+      "zone": 3
+     }
+    ],
+    "longest": {
+     "name": "Zwift session 211",
+     "dur": "1 h 22",
+     "km": 44.8,
+     "elev": null,
+     "sport": "bike"
+    }
+   }
   },
   {
    "mon": "2026-11-02",
@@ -1860,7 +1976,65 @@
     }
    ],
    "text": "Too much grey-zone riding (30% in Z3); no core or strength session.",
-   "chips": []
+   "chips": [],
+   "share": {
+    "rides": 3,
+    "runs": 0,
+    "hours": "4 h 40",
+    "km": 144,
+    "elev": 1647,
+    "days": [
+     {
+      "date": "2026-11-02",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-03",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-04",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-05",
+      "min": 54,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-11-06",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-11-07",
+      "min": 75,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-11-08",
+      "min": 151,
+      "sport": "bike",
+      "zone": 3
+     }
+    ],
+    "longest": {
+     "name": "Synthetic ride 209",
+     "dur": "2 h 31",
+     "km": 74.4,
+     "elev": 1314,
+     "sport": "bike"
+    }
+   }
   },
   {
    "mon": "2026-10-26",
@@ -1950,7 +2124,65 @@
     }
    ],
    "text": "Too much grey-zone riding (32% in Z3); no core or strength session.",
-   "chips": []
+   "chips": [],
+   "share": {
+    "rides": 4,
+    "runs": 0,
+    "hours": "6 h 19",
+    "km": 205,
+    "elev": 1881,
+    "days": [
+     {
+      "date": "2026-10-26",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-27",
+      "min": 51,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-28",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-29",
+      "min": 62,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-30",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-31",
+      "min": 106,
+      "sport": "bike",
+      "zone": 2
+     },
+     {
+      "date": "2026-11-01",
+      "min": 160,
+      "sport": "bike",
+      "zone": 3
+     }
+    ],
+    "longest": {
+     "name": "Synthetic ride 206",
+     "dur": "2 h 40",
+     "km": 84.6,
+     "elev": 1357,
+     "sport": "bike"
+    }
+   }
   },
   {
    "mon": "2026-10-19",
@@ -2040,7 +2272,65 @@
     }
    ],
    "text": "Too much grey-zone riding (32% in Z3); no core or strength session.",
-   "chips": []
+   "chips": [],
+   "share": {
+    "rides": 5,
+    "runs": 0,
+    "hours": "6 h 14",
+    "km": 209,
+    "elev": 640,
+    "days": [
+     {
+      "date": "2026-10-19",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-20",
+      "min": 50,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-21",
+      "min": 51,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-22",
+      "min": 77,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-23",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-24",
+      "min": 144,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-25",
+      "min": 52,
+      "sport": "bike",
+      "zone": 2
+     }
+    ],
+    "longest": {
+     "name": "Synthetic ride 201",
+     "dur": "2 h 24",
+     "km": 79.8,
+     "elev": 640,
+     "sport": "bike"
+    }
+   }
   },
   {
    "mon": "2026-10-12",
@@ -2135,7 +2425,65 @@
     "Fitness −2",
     "No 2 h ride",
     "No core"
-   ]
+   ],
+   "share": {
+    "rides": 4,
+    "runs": 0,
+    "hours": "4 h 38",
+    "km": 146,
+    "elev": 1091,
+    "days": [
+     {
+      "date": "2026-10-12",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-13",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-14",
+      "min": 68,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-15",
+      "min": 51,
+      "sport": "bike",
+      "zone": 3
+     },
+     {
+      "date": "2026-10-16",
+      "min": 0,
+      "sport": null,
+      "zone": 0
+     },
+     {
+      "date": "2026-10-17",
+      "min": 102,
+      "sport": "bike",
+      "zone": 2
+     },
+     {
+      "date": "2026-10-18",
+      "min": 57,
+      "sport": "bike",
+      "zone": 3
+     }
+    ],
+    "longest": {
+     "name": "Synthetic ride 196",
+     "dur": "1 h 42",
+     "km": 50.4,
+     "elev": 633,
+     "sport": "bike"
+    }
+   }
   }
  ],
  "chart": [
