@@ -181,6 +181,46 @@ test('non-ASCII names are cut on a character boundary');
   assert.ok(d.messages.workout[0].wkt_name.startsWith('Grundlage Äöü ßßß'));
   assert.ok(!d.messages.workout[0].wkt_name.includes('�'));
 }
+test('profile (session detail): blocks add up to the session, zones and targets');
+{
+  const sum = (pr) => pr.segs.reduce((a, g) => a + g.sec, 0);
+  const sess = {
+    thr, vo2, end,
+    sst: { code: 'SST', name: 'Sweet spot', minutes: 10 + 3 * (15 + 5) + 10, desc: 'x', struct: { wu: 10, reps: 3, on: 15, off: 5, cd: 10, p: 0.90, lo: 0.88, hi: 0.94 } },
+    over: { code: 'VO2', name: '30/15', minutes: 15 + 2 * (6 + 5) + 10, desc: 'x', struct: { wu: 15, reps: 2, onS: 360, offS: 300, cd: 10, p: 1.1, lo: 1.05, hi: 1.15, sub: { n: 8, aS: 30, aP: 1.2, bS: 15, bP: 0.55, kind: '3015' } } },
+    long: { code: 'LONG', name: 'Long ride', minutes: 240, desc: 'x', late: { reps: 2, on: 15, off: 5, kind: 'tempo', lo: 0.80, hi: 0.88, p: 0.84 } },
+    open: { code: 'OPEN', name: 'Opener', minutes: 50, desc: 'x' },
+    endr: { code: 'ENDR', name: 'Easy run', sport: 'run', minutes: 50, desc: 'x', struct: { tp: 300, lthr: 170 } },
+    rthr: { code: 'RTHR', name: 'Run threshold', sport: 'run', minutes: 10 + 3 * (8 + 2) + 10, desc: 'x', struct: { wu: 10, reps: 3, onS: 480, offS: 120, cd: 10, lo: 0.97, hi: 1.02, tp: 300, lthr: 170 } },
+    brick: { code: 'LONG', name: 'Long ride + brick run', minutes: 180, desc: 'x', brick: { run: 20, pace: { lo: 330, hi: 380 } } },
+  };
+  for (const [k, s] of Object.entries(sess)) for (const o of [P, H]) {
+    const pr = E.workout.profile(s, o);
+    assert.ok(pr, k);
+    assert.equal(sum(pr), s.minutes * 60, `${k} ${sum(pr)}`);
+    assert.equal(pr.seconds, sum(pr));
+    let at = 0;
+    for (const g of pr.segs) { assert.ok(Math.abs(g.start * 60 - at) < 1, `${k} start`); at += g.sec; assert.ok(g.zi >= 0 && g.zi <= 6); }
+  }
+  const t1 = E.workout.profile(thr, P), w = t1.segs.filter((g) => g.name === 'Work');
+  assert.equal(w.length, 3); assert.equal(w[0].w.join(), '238,255'); assert.equal(w[0].zi, 3); assert.equal(t1.basis, 'power');
+  assert.equal(E.workout.profile(thr, H).basis, 'hr'); assert.ok(E.workout.profile(thr, H).segs[1].bpm);
+  assert.equal(E.workout.profile(vo2, P).segs.find((g) => g.name === 'Work').zi, 4);
+  assert.equal(E.workout.profile(end, P).segs.length, 3);
+  const lg = E.workout.profile(sess.long, P); assert.equal(lg.segs.filter((g) => g.name === 'Tempo').length, 2);
+  const rn = E.workout.profile(sess.rthr, P); assert.equal(rn.sport, 'run'); assert.equal(rn.basis, 'pace'); assert.equal(rn.segs[1].pace.join(), '294,309');
+  const bk = E.workout.profile(sess.brick, P); assert.equal(bk.segs.at(-1).name, 'Brick run'); assert.equal(bk.segs.at(-1).pace.join(), '330,380');
+  assert.equal(E.workout.profile({ code: 'REST', minutes: 0 }, P), null);
+  assert.equal(JSON.parse(E.workoutProfileJSON(JSON.stringify(thr), JSON.stringify(P))).segs.length, t1.segs.length);
+  // every planned session of the model
+  const m = JSON.parse(E.modelJSON(JSON.stringify(FIX), '2026-11-20'));
+  let n = 0;
+  for (const day of m.plan.days) if (day.sess && day.sess.minutes > 0) {
+    const pr = E.workout.profile(day.sess, { ftp: m.ftp, mode: m.mode, lthr: m.lthr, date: day.date });
+    if (pr) { assert.equal(sum(pr), day.sess.minutes * 60, day.sess.code); n++; }
+  }
+  assert.ok(n >= 2);
+}
 console.log('workout export ok');
 
 function test(name) { console.log('  ' + name); }

@@ -664,6 +664,23 @@
   .c-today { display: flex; flex-direction: column; gap: 0; }
   .ctd-h { font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
   .ctd-sess { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+  /* Session detail (profile chart + dialog) */
+  .sd-open { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; display: block; }
+  button.ctd-sess.sd-open { display: flex; }
+  .sd-open:focus-visible, .sd-b:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
+  .sd-mini { margin-top: 10px; }
+  .sd-mini svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .sd-svg { display: block; width: 100%; height: auto; }
+  .sd-b { cursor: pointer; } .sd-b rect, .sd-b polygon { stroke: var(--card); stroke-width: .6; } .sd-b.on rect, .sd-b.on polygon { stroke: var(--text); stroke-width: 1.4; }
+  .sd-ax { fill: var(--muted); font-size: 11px; } .sd-gl { stroke: var(--border); stroke-width: .5; }
+  .sd-dlg { border: 0.5px solid var(--border); border-radius: 14px; background: var(--card); color: var(--text); padding: 18px 18px 16px; width: min(680px, 94vw); max-height: 92vh; overflow: auto; margin: auto; }
+  .sd-dlg::backdrop { background: rgba(0,0,0,.4); }
+  .sd-hd { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .sd-hd h3 { margin: 0; font-size: 18px; } .sd-meta { color: var(--muted); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sd-read { min-height: 2.6em; margin: 6px 0 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .sd-read b { font-weight: 700; } .sd-h5 { margin: 12px 0 4px; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .sd-steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; } .sd-steps span { color: var(--muted); }
+  .sd-dlg p { margin: 8px 0; line-height: 1.45; font-size: 13.5px; }
   .ctd-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 14px; color: #fff; }
   .ctd-eb { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .ctd-name { font-size: 18px; font-weight: 600; }
@@ -2680,6 +2697,46 @@ const I18N_DE = {
  "Recover": "Erholen",
  "Ease off": "Etwas ruhiger",
  "Ready": "Bereit",
+ "Session details": "Einheit im Detail",
+ "Workout profile": "Trainingsprofil",
+ "Close": "Schließen",
+ "Steps": "Ablauf",
+ "Purpose": "Zweck",
+ "Warm-up": "Einfahren",
+ "Cool-down": "Ausfahren",
+ "Work": "Belastung",
+ "Easy": "Locker",
+ "Endurance": "Grundlage",
+ "Long endurance": "Lange Grundlage",
+ "Recovery spin": "Lockeres Ausrollen",
+ "Under": "Unter",
+ "Over": "Über",
+ "On": "An",
+ "Off": "Pause",
+ "Sweet spot": "Sweet Spot",
+ "Tempo": "Tempo",
+ "Burst": "Antritt",
+ "Surge": "Steigerung",
+ "Opener": "Opener",
+ "Build": "Steigerung",
+ "Fast": "Schnell",
+ "Jog": "Traben",
+ "Hill": "Berg",
+ "Jog down": "Bergab traben",
+ "Stride": "Steigerungslauf",
+ "Easy run": "Lockerer Lauf",
+ "Recovery run": "Regenerationslauf",
+ "Long run": "Langer Lauf",
+ "Fast finish": "Schneller Abschluss",
+ "Progression": "Steigerung",
+ "FTP test": "FTP-Test",
+ "Brick run": "Koppellauf",
+ "of FTP": "der FTP",
+ "of threshold speed": "der Schwellengeschwindigkeit",
+ "Tap or hover a block for its target": "Block antippen oder darüberfahren für das Ziel",
+ "by feel": "nach Gefühl",
+ "min": "min",
+ "Workout profile: blocks by duration and intensity": "Trainingsprofil: Blöcke nach Dauer und Intensität",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -3881,6 +3938,94 @@ function _workoutLinks(M, d) {
   return `<div class="cday-dl">Send to device: ${a('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...')}${s.sport === 'run' || s.venue === 'outdoor' ? '' : ` ${a('zwo', 'Zwift workout')} ${a('mrc', 'ERG / MRC file (% of FTP)')}`}</div>`;   // runs and outdoor sessions (B82): FIT only
 }
 
+// ── Session detail (profile chart): CoachEngine.workout.profile -> blocks; one click opens it, double click on the week strip too ──
+const _sdReg = {};
+function _sdProfile(M, d) {
+  const s = d && d.sess;
+  if (!s || !(s.minutes > 0) || s.code === 'REST' || typeof CoachEngine === 'undefined' || !CoachEngine.workout || !CoachEngine.workout.profile) return null;
+  try { return CoachEngine.workout.profile(s, _workoutOpts(M, d, s)); } catch (e) { return null; }
+}
+function _sdTarget(P, g) {                                   // the block's target in the user's mode: power, heart rate or pace
+  const r = (a, u) => a ? `${a[0] === a[1] ? a[0] : a[0] + '–' + a[1]} ${u}` : null;
+  const pc = g.pace ? `${_pmm(g.pace[0])}–${_pmm(g.pace[1])} /km` : null;
+  const pct = g.lo != null ? `${Math.round(g.lo * 100)}–${Math.round(g.hi * 100)} % ${t(g.sport === 'run' ? 'of threshold speed' : 'of FTP')}` : null;
+  const main = P.basis === 'pace' ? pc || r(g.bpm, 'bpm') : P.basis === 'hr' ? r(g.bpm, 'bpm') || (g.sport === 'run' ? pc : r(g.w, 'W')) : g.sport === 'run' ? pc : r(g.w, 'W');
+  return [main, P.basis === 'hr' && g.w && g.sport !== 'run' ? r(g.w, 'W') : null, pct].filter(Boolean).join(' · ') || t('by feel');
+}
+function _sdGroups(segs) {                                   // 3 x (12 min Work, 4 min Easy): repeated blocks and pairs collapse into one row
+  const key = g => g.name + '|' + g.sec + '|' + g.lo + '|' + g.hi, out = [];
+  for (let i = 0; i < segs.length;) {
+    const a = segs[i], b = segs[i + 1];
+    let n = 1;
+    if (b && key(a) !== key(b)) { while (segs[i + 2 * n + 1] && key(segs[i + 2 * n]) === key(a) && key(segs[i + 2 * n + 1]) === key(b)) n++; }
+    if (b && n > 1) { out.push({ n, parts: [a, b] }); i += 2 * n; continue; }
+    n = 1; while (segs[i + n] && key(segs[i + n]) === key(a)) n++;
+    out.push({ n, parts: [a] }); i += n;
+  }
+  return out;
+}
+function _sdSummary(P) {
+  return _sdGroups(P.segs).map(x => (x.n > 1 ? `${x.n} × (` : '') + x.parts.map(g => `${g.sec < 60 ? g.sec + ' s' : minTxt(g.sec / 60)} ${t(g.name)}`).join(', ') + (x.n > 1 ? ')' : '')).join(', ');
+}
+function sessionProfileSvg(P, mini) {
+  const W = 600, H = mini ? 74 : 220, L = mini ? 0 : 38, B = mini ? 0 : 18, T = 4, iw = W - L - 4, ih = H - B - T, tot = P.seconds;
+  const ymax = Math.max(1.2, Math.max(...P.segs.map(g => Math.max(g.hi || 0, g.lvl))) * 1.08);
+  const X = sec => L + sec / tot * iw, Y = f => T + ih - Math.min(f, ymax) / ymax * ih;
+  let g = '';
+  if (!mini) {
+    [0.5, 0.75, 1.0].filter(f => f < ymax).forEach(f => { g += `<line class="sd-gl" x1="${L}" x2="${W - 4}" y1="${Y(f)}" y2="${Y(f)}"/><text class="sd-ax" x="${L - 4}" y="${Y(f) + 3}" text-anchor="end">${Math.round(f * 100)}%</text>`; });
+    const step = tot / 60 > 150 ? 30 : tot / 60 > 70 ? 15 : tot / 60 > 30 ? 10 : 5;
+    for (let m = 0; m * 60 <= tot; m += step) g += `<text class="sd-ax" x="${X(m * 60)}" y="${H - 4}" text-anchor="${m === 0 ? 'start' : 'middle'}">${m}${m === 0 ? ' min' : ''}</text>`;
+  }
+  P.segs.forEach((s, i) => {
+    const x0 = X(s.start * 60), x1 = X((s.start + s.min) * 60), col = ZONE_RAMP_CSS[s.zi], y0 = Y(0);
+    const ramp = s.ramp && s.lo != null && s.lo !== s.hi, up = s.int === 'warmup';
+    const shape = ramp ? `<polygon points="${x0},${y0} ${x0},${Y(up ? s.lo : s.hi)} ${x1},${Y(up ? s.hi : s.lo)} ${x1},${y0}" style="fill:${col}"/>`
+                       : `<rect x="${x0}" y="${Y(s.lvl)}" width="${Math.max(0.6, x1 - x0)}" height="${y0 - Y(s.lvl)}" style="fill:${col}"/>`;
+    g += `<g class="sd-b" data-i="${i}"><title>${escHtml(t(s.name))}: ${escHtml(minTxt(s.min))}${s.min < 1 ? ' (' + s.sec + ' s)' : ''}, ${escHtml(_sdTarget(P, s))}</title>${shape}</g>`;
+  });
+  const lab = `${t('Workout profile: blocks by duration and intensity')}. ${minTxt(P.seconds / 60)}: ${_sdSummary(P)}.`;
+  return `<svg class="sd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escHtml(lab)}"${mini ? ' preserveAspectRatio="none"' : ''}>${g}</svg>`;
+}
+function _sdMiniHtml(src, d, P) {
+  return `<button type="button" class="sd-open sd-mini" onclick="openSessionDetail('${src}','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(d.sess.name)}" title="${escHtml(t('Session details'))}">${sessionProfileSvg(P, true).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"')}</button>`;
+}
+function _sdReadout(P, i) {
+  const g = P.segs[i];
+  return `<b>${escHtml(t(g.name))}</b> · ${escHtml(g.min < 1 ? g.sec + ' s' : minTxt(g.min))} (${escHtml(minTxt(g.start))} → ${escHtml(minTxt(g.start + g.min))}) · ${escHtml(_sdTarget(P, g))}${g.note ? `<br><span class="text-muted">${escHtml(g.note)}</span>` : ''}`;
+}
+function openSessionDetail(src, date) {
+  const M = src === 'p' ? _planM : _coachModel, reg = _sdReg[src + date];
+  const d = reg || (M && M.plan && M.plan.days.find(x => x.date === date));
+  if (!M || !d || !d.sess) return;
+  const s = d.sess, P = _sdProfile(M, d);
+  let dlg = document.getElementById('sd-dlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'sd-dlg'; dlg.className = 'sd-dlg'; dlg.setAttribute('aria-labelledby', 'sd-title'); document.body.appendChild(dlg);
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); }
+  const tg = s.sport === 'run' ? [s.pace ? t('Pace') + ' ' + s.pace : null, s.hr ? 'HR ' + s.hr : null] : M.mode === 'hr' ? [s.hr ? 'HR ' + s.hr : null, s.pw ? 'Power ' + s.pw : null] : [s.pw ? 'Power ' + s.pw : null, s.hr ? 'HR ' + s.hr : null];
+  let h = `<div class="sd-hd"><div><h3 id="sd-title">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)}</h3>` +
+    `<div class="sd-meta">${escHtml(d.label || date)} · ${escHtml(s.dur || minTxt(s.minutes))}${s.tss != null ? ` · ~${s.tss} TSS` : ''}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}${_lvlTxt(s)}</div></div>` +
+    `<button type="button" class="cbtn" onclick="document.getElementById('sd-dlg').close()">${t('Close')}</button></div>`;
+  if (s.desc) h += `<div class="sd-h5">${t('Purpose')}</div><p>${escHtml(s.desc)}</p>`;
+  const tgt = tg.filter(Boolean);
+  if (tgt.length) h += `<div class="cday-t" style="font-size:13px">${tgt.map(escHtml).join('<br>')}${s.cadence ? `<br>Cadence ${escHtml(s.cadence)}` : ''}</div>`;
+  if (P) {
+    h += `<div class="sd-h5">${t('Workout profile')}</div>${sessionProfileSvg(P, false)}<div class="sd-read" id="sd-read" aria-live="polite">${t('Tap or hover a block for its target')}</div>`;
+    h += `<div class="sd-h5">${t('Steps')}</div><ol class="sd-steps">` + _sdGroups(P.segs).map(x => {
+      const row = g => `${escHtml(t(g.name))} ${escHtml(g.sec < 60 ? g.sec + ' s' : minTxt(g.sec / 60))} <span>${escHtml(_sdTarget(P, g))}</span>`;
+      return `<li>${x.n > 1 ? `${x.n} × (` : ''}${x.parts.map(row).join(' / ')}${x.n > 1 ? ')' : ''}</li>`;
+    }).join('') + `</ol>`;
+  }
+  if (s.adj) h += `<div class="cday-adj" style="margin-top:10px">${escHtml(s.adj)}</div>`;
+  dlg.innerHTML = h;
+  if (P) {
+    const rd = document.getElementById('sd-read');
+    const show = e => { const b = e.target.closest('.sd-b'); if (!b) return; dlg.querySelectorAll('.sd-b.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); rd.innerHTML = _sdReadout(P, +b.dataset.i); };
+    ['mouseover', 'click'].forEach(ev => dlg.querySelector('.sd-svg').addEventListener(ev, show));
+  }
+  if (!dlg.open) dlg.showModal();
+}
+
 async function loadCoach() {
   if (_coach === undefined) _coach = await apiFetch('/api/coach');
   const c = _coach;
@@ -4273,8 +4418,10 @@ function renderCoachToday(M) {
   if (isHr) chips = chips.slice().sort((a, b) => (/^HR /.test(b) ? 1 : 0) - (/^HR /.test(a) ? 1 : 0));   // HR mode: heart rate first
   let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
-    h += `<div class="ctd-sess">${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>` +
-         `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div></div>`;
+    const sdP = d.isPast ? null : _sdProfile(M, d);
+    h += `<${sdP ? `button type="button" class="ctd-sess sd-open" onclick="openSessionDetail('c','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}"` : 'div class="ctd-sess"'}>${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>` +
+         `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div>${sdP ? '<span class="cchev" aria-hidden="true" style="margin-left:auto">›</span>' : ''}</${sdP ? 'button' : 'div'}>`;
+    if (sdP) h += _sdMiniHtml('c', d, sdP);
   } else if (!doneAct) {
     h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">${t('Today')}</div><div class="ctd-name">${escHtml(s ? s.name : t('Rest day'))}</div></div></div>`;
   }
@@ -4423,7 +4570,12 @@ function renderCoachDayX(M) {
   x.classList.remove('hidden');
   x.innerHTML = _dayDetailHtml(M, d);
 }
+let _sdLast = { d: null, t: 0 };
 function coachSelectDay(date, scroll) {
+  // a second click on the same day within 450 ms (double click, double tap) opens the session; the strip is re-drawn after each click, so the browser's own dblclick never fires
+  const now = Date.now(), dbl = !scroll && _sdLast.d === date && now - _sdLast.t < 450;
+  _sdLast = dbl ? { d: null, t: 0 } : { d: date, t: now };
+  if (dbl && _coachModel) { const dd = _coachModel.plan.days.find(x => x.date === date); if (dd && dd.sess && dd.sess.minutes > 0) { _coachSel = date; renderCoachStrip(_coachModel); coachClosePops(); openSessionDetail('c', date); return; } }
   _coachSel = (_coachSel === date && !scroll) ? null : date;
   if (!_coachModel) return;
   renderCoachStrip(_coachModel);
@@ -4620,6 +4772,7 @@ function _dayDetailHtml(M, d) {
       inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>`;
       if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
+      { const sdP = d.isPast ? null : _sdProfile(M, d); if (sdP) inner += _sdMiniHtml('c', d, sdP); }
       if (s.brick) {                                                // B85: a brick is two linked parts, the ride and the run straight after it
         const bp = paceRange(s.brick.pace);
         inner += `<ol class="cday-parts" aria-label="${escHtml(t('Two parts'))}"><li>${sportIco('bike')} <b>${t('Part 1: ride')}</b> · ${minTxt(s.minutes - s.brick.run)}</li>` +
@@ -5827,7 +5980,8 @@ function planWeekHtml(c, w0, S) {
   days.forEach(d => {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
     const s = d.sess;
-    let body = s ? `<div>${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
+    if (s && s.minutes > 0 && !past) _sdReg['p' + d.date] = d;
+    let body = s ? `<div>${s && s.minutes > 0 && !past ? `<button type="button" class="pl-btn" style="float:right" onclick="openSessionDetail('p','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}">${t('Session details')}</button>` : ''}${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
         ([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
       : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
     if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;

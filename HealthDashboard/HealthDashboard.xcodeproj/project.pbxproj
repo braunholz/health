@@ -27,6 +27,7 @@
 		AA000053000000000000000A /* CoachEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000035000000000000000A /* CoachEngine.swift */; };
 		AA000054000000000000000A /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000036000000000000000A /* CoachView.swift */; };
 		AA000055000000000000000A /* CoachDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000037000000000000000A /* CoachDetailViews.swift */; };
+		5E5510DE0000000000000002 /* SessionDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E5510DE0000000000000001 /* SessionDetail.swift */; };
 		AA000056000000000000000A /* coach_engine.js in Resources */ = {isa = PBXBuildFile; fileRef = AA000038000000000000000A /* coach_engine.js */; };
 		AA000073000000000000000A /* HealthSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000070000000000000000A /* HealthSync.swift */; };
 		AA000074000000000000000A /* HealthIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000071000000000000000A /* HealthIntents.swift */; };
@@ -115,6 +116,7 @@
 		AA000035000000000000000A /* CoachEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachEngine.swift; sourceTree = "<group>"; };
 		AA000036000000000000000A /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
 		AA000037000000000000000A /* CoachDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachDetailViews.swift; sourceTree = "<group>"; };
+		5E5510DE0000000000000001 /* SessionDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetail.swift; sourceTree = "<group>"; };
 		AA000038000000000000000A /* coach_engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = coach_engine.js; path = ../../coach_engine.js; sourceTree = "<group>"; };
 		AA000070000000000000000A /* HealthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
 		AA000071000000000000000A /* HealthIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthIntents.swift; sourceTree = "<group>"; };
@@ -231,6 +233,7 @@
 				AA000035000000000000000A /* CoachEngine.swift */,
 				AA000036000000000000000A /* CoachView.swift */,
 				AA000037000000000000000A /* CoachDetailViews.swift */,
+				5E5510DE0000000000000001 /* SessionDetail.swift */,
 				AA000301000000000000000A /* CoachHero.swift */,
 				AA000303000000000000000A /* CoachToday.swift */,
 				AA0003F2000000000000000A /* WeekShareCard.swift */,
@@ -419,6 +422,7 @@
 				AA000053000000000000000A /* CoachEngine.swift in Sources */,
 				AA000054000000000000000A /* CoachView.swift in Sources */,
 				AA000055000000000000000A /* CoachDetailViews.swift in Sources */,
+				5E5510DE0000000000000002 /* SessionDetail.swift in Sources */,
 				AA000302000000000000000A /* CoachHero.swift in Sources */,
 				AA000304000000000000000A /* CoachToday.swift in Sources */,
 				AA0003F1000000000000000A /* WeekShareCard.swift in Sources */,
