@@ -296,6 +296,9 @@ struct SeasonSession: Decodable, Hashable {
     var pace: String? = nil           // B85: run pace range
     var brickRun: Int? = nil          // B85: minutes of the run that ends the ride
     var brickPace: CoachRange? = nil
+    /// The session as the Coach tab decodes it (structure, targets, venue, level, late efforts): what the session detail
+    /// and its workout profile need. nil when the engine's session lacks required fields (older engines).
+    var engine: EngineSession? = nil
 
     enum CodingKeys: String, CodingKey { case code, name, zone, key, race, minutes, dur, tss, desc, pw, hr, sport, pace, brick }
     private struct Brick: Decodable { var run: Int?; var pace: CoachRange? }
@@ -309,6 +312,7 @@ struct SeasonSession: Decodable, Hashable {
         desc = c.opt(.desc); pw = c.opt(.pw); hr = c.opt(.hr)
         sport = c.opt(.sport); pace = c.opt(.pace)
         if let b: Brick = c.opt(.brick) { brickRun = b.run; brickPace = b.pace }
+        if let cs = try? CoachSession(from: decoder) { engine = EngineSession(cs) }
     }
     var targets: String? {
         let first = kind == "run" ? pace.map { String(localized: "Pace") + " " + $0 } : pw
@@ -317,6 +321,15 @@ struct SeasonSession: Decodable, Hashable {
     }
     /// bike | run | multi; nil for a rest day. A brick counts as both.
     var kind: String? { code == "REST" || (minutes ?? 0) <= 0 ? nil : brickRun != nil ? "multi" : (sport ?? (RunFmt.isRunCode(code ?? "") ? "run" : "bike")) }       // season-week sessions carry no sport: by code
+}
+
+/// A CoachSession in a Hashable wrapper (SeasonSession is Hashable; two sessions are equal when they would draw the same).
+struct EngineSession: Hashable {
+    let value: CoachSession
+    init(_ v: CoachSession) { value = v }
+    private var key: String { "\(value.code)|\(value.name)|\(value.minutes ?? 0)|\(String(describing: value.struct))|\(value.venue ?? "")|\(value.level ?? 0)" }
+    static func == (a: EngineSession, b: EngineSession) -> Bool { a.key == b.key }
+    func hash(into h: inout Hasher) { h.combine(key) }
 }
 
 struct SeasonDone: Decodable, Hashable {

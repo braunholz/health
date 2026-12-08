@@ -247,13 +247,25 @@ struct SessionProfileMini: View {
 
 /// The session in full: title, time, purpose, targets, workout profile, steps.
 struct SessionDetailSheet: View {
-    let day: CoachPlanDay
+    let session: CoachSession?
+    let date: String
+    let label: String
     let model: CoachModel
     @EnvironmentObject var store: DataStore
 
+    /// The Coach tab's day.
+    init(day: CoachPlanDay, model: CoachModel) {
+        self.init(session: day.sess, date: day.date, label: day.label, model: model)
+    }
+
+    /// Any planned session with the engine's full fields (the Plan tab's week sheet passes `SeasonSession.engine`).
+    init(session: CoachSession?, date: String, label: String, model: CoachModel) {
+        self.session = session; self.date = date; self.label = label; self.model = model
+    }
+
     var body: some View {
         CoachSheetFrame(title: String(localized: "Session details")) {
-            if let s = day.sess {
+            if let s = session {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Pill(text: s.zone, color: Palette.zone(s.zi))
@@ -261,14 +273,14 @@ struct SessionDetailSheet: View {
                         if s.key { Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.accent).accessibilityLabel("Key session") }
                     }
                     Text(s.name).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text([day.label, s.dur.map { Fmt.spokenDuration($0) }, Terms.t("~\(Int(s.tss.rounded())) TSS"), s.levelLabel]
+                    Text([label, s.dur.map { Fmt.spokenDuration($0) }, Terms.t("~\(Int(s.tss.rounded())) TSS"), s.levelLabel]
                             .compactMap { $0 }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Text("Purpose").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
                 Text(s.desc).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 targets(s)
-                if let p = ProfileCache.profile(session: s, date: day.date,
+                if let p = ProfileCache.profile(session: s, date: date,
                                                 context: WorkoutContext(ftp: model.ftp, mode: model.mode, lthr: model.lthr),
                                                 sources: store.workoutEngineSources) {
                     Card { SessionProfileView(profile: p) }

@@ -7363,7 +7363,7 @@ function _wkProfile(s, o) {
   o = o || {};
   const br = s && s.brick && s.sport !== 'run' && s.brick.run > 0 ? s.brick : null;
   const plan = _wkPlan(br ? { ...s, minutes: s.minutes - br.run, brick: null } : s, o);
-  if (!plan) return null;
+  if (!plan) return s && s.race ? _wkRaceProfile(s, o) : null;
   const run = !!plan.run, ftp = o.ftp > 0 ? o.ftp : 0, L = run ? Math.round(plan.lthr || 0) : o.lthr > 0 ? Math.round(o.lthr) : 0;
   const segs = []; let at = 0;
   const add = (st, extra) => {
@@ -7385,6 +7385,16 @@ function _wkProfile(s, o) {
   }
   const basis = run ? (o.mode !== 'hr' && plan.tp > 0 ? 'pace' : 'hr') : (o.mode === 'hr' || !ftp ? 'hr' : 'power');
   return { name: plan.name, minutes: +(at / 60).toFixed(2), seconds: at, sport: run ? 'run' : 'bike', basis, segs };
+}
+// A race day (no workout file): one block at the race intensity (IF from the session's load), so the Plan tab's race days open too.
+function _wkRaceProfile(s, o) {
+  const minutes = Math.round(s.minutes || 0), h = minutes / 60;
+  if (minutes <= 0 || !(s.tss > 0)) return null;
+  const f = +Math.min(1.3, Math.sqrt(s.tss / h / 100)).toFixed(2), run = s.sport === 'run', ftp = o.ftp > 0 ? o.ftp : 0;
+  const hrOn = o.mode === 'hr' || !ftp;
+  return { name: [s.name, o.date].filter(Boolean).join(' '), minutes, seconds: minutes * 60, sport: run ? 'run' : 'bike', basis: run || hrOn ? 'hr' : 'power',
+           segs: [{ name: 'Race', int: 'active', start: 0, min: minutes, sec: minutes * 60, lvl: f, lo: f, hi: f, zi: _wkZi(f), w: !run && ftp ? [Math.round(ftp * f), Math.round(ftp * f)] : null,
+                    bpm: null, pace: null, note: s.hr || null, open: false, ramp: false, sport: run ? 'run' : 'bike' }] };
 }
 function _wkFlat(plan) { return plan.items.flatMap(it => it.repeat ? Array.from({ length: it.repeat }, () => it.steps).flat() : [it]); }
 
@@ -8098,7 +8108,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 31;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch)
+const ENGINE_VERSION = 33;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 33 race days get a workout profile (32 is taken by a parallel branch)
 const API_COMPAT = 1;
 
 return {
