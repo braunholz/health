@@ -236,7 +236,7 @@ for (const { name, today, c } of SC) {
 
 // ── specific outputs on the fixture (Fri 20 Nov: amber because of one short night, a Z1 spin before Saturday's threshold) ──
 {
-  const m = JSON.parse(E.modelJSON(JSON.stringify(FIX), '2026-11-20'));
+  const m = JSON.parse(E.modelJSON(JSON.stringify({ ...FIX, _fmtPin: true }), '2026-11-20'));   // classic formats (variety pinned)
   assert.equal(m.todayCard.headline, 'Easy day: keep it light.');
   assert.equal(m.todayCard.reason, "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.");
   assert.deepEqual(m.todayCard.chips.slice(0, 2), ['Power < 116 W', 'HR < 136 bpm']);

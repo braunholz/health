@@ -19,7 +19,7 @@ let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 // trainer(a) decides the trainer flag of every ride in the last 8 weeks; `setting` = {weekday: indoor|outdoor|auto}
 const run = (trainer = () => false, setting = null, patch = {}) => {
-  const c = { ...JSON.parse(FIX), ...patch };
+  const c = { ...JSON.parse(FIX), _fmtPin: true, ...patch };   // classic formats: the venue wording of uniform reps (formats: test_coach_variety)
   c.activities = c.activities.map(a => a.kind === 'training' ? { ...a, trainer: !!trainer(a), sport_type: trainer(a) ? 'VirtualRide' : 'Ride' } : a);
   c.feedback = [...(c.feedback || [])];
   if (setting) c.feedback.push({ id: 'venue', type: 'venue', created: T0, venue: setting });
@@ -96,7 +96,7 @@ t('outdoor targets are about 3 % FTP wider on each side, structure and minutes a
 
 t('sub-minute efforts outdoors keep their set and get the clock-and-rolling-terrain note', () => {
   const c = JSON.parse(FIX);
-  const out = E.progression.session(c, 'VO2', 8.5, { venue: 'outdoor' }), ind = E.progression.session(c, 'VO2', 8.5, { venue: 'indoor' });
+  const out = E.progression.session(c, 'VO2', 8.5, { venue: 'outdoor', fmt: '3015' }), ind = E.progression.session(c, 'VO2', 8.5, { venue: 'indoor', fmt: '3015' });
   assert.match(out.desc, /30 s at .* time the efforts by the clock/);
   assert.equal(out.dur, ind.dur); assert.deepEqual(out.struct, ind.struct);
   assert.doesNotMatch(out.desc, /efforts of/);

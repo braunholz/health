@@ -90,6 +90,21 @@ enum WorkoutExporter {
             if st.hill == true { s["hill"] = true }
             if let v = st.m { s["m"] = v }
             if let c = st.cad { s["cad"] = c }     // B78: cadence target in the FIT and .zwo files
+            if let f = st.fmt { s["fmt"] = f }     // session formats (variety): the blocks of a mixed session
+            if let bl = st.blocks {
+                s["blocks"] = bl.map { b -> [String: Any] in
+                    var d: [String: Any] = ["reps": b.reps, "onS": b.onS, "offS": b.offS, "p": b.p]
+                    if let lo = b.lo { d["lo"] = lo }
+                    if let hi = b.hi { d["hi"] = hi }
+                    if let u = b.sub {
+                        var x: [String: Any] = ["n": u.n, "aS": u.aS, "aP": u.aP, "bS": u.bS, "bP": u.bP]
+                        if let k = u.kind { x["kind"] = k }
+                        d["sub"] = x
+                    }
+                    return d
+                }
+                s["gapS"] = st.gapS ?? 0
+            }
             sess["struct"] = s
         }
         if let l = session.late {          // B76: late efforts of a long ride

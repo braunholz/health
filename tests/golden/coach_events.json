@@ -29,12 +29,12 @@
   "phase": "Peak: 3 weeks to Road Classic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
-   "Wed END 90",
+   "Tue VO2 73",
+   "Wed END 75",
    "Thu THR 75",
    "Fri REC 40 +core",
    "Sat LONG 180",
-   "Sun END 75"
+   "Sun END 60"
   ],
   "notes": [],
   "why": [
@@ -94,7 +94,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 70",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"
@@ -111,7 +111,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
+   "Tue THR 80",
    "Wed END 105 +core",
    "Thu END 45 [easy]",
    "Fri PRE 40 [opener]",
@@ -134,7 +134,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
+   "Tue VO2 70",
    "Wed END 105 +core",
    "Thu RACE 40 [race]",
    "Fri REC 40 [recovery]",
@@ -308,7 +308,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 73",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"
