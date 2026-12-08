@@ -221,6 +221,30 @@ test('profile (session detail): blocks add up to the session, zones and targets'
   }
   assert.ok(n >= 2);
 }
+// ── the season plan (Plan tab): every projected session has what the profile needs ─────────────────────────────
+test('season weeks: every session with minutes > 0 yields a profile of exactly its minutes (bike, run, brick, races)');
+{
+  const T0 = '2026-11-20T08:00:00Z';
+  const ev = (id, date, prio, sport) => ({ id, type: 'event', created: T0, date, name: `${prio} ${sport}`, priority: prio, value: prio, sport });
+  const scen = { none: [], road: [ev('e1', '2027-02-14', 'A', 'road')], gravel: [ev('e2', '2027-01-31', 'B', 'gravel'), ev('e3', '2027-03-14', 'A', 'road')],
+                 run: [ev('e4', '2027-02-21', 'A', 'run')], tri: [ev('e5', '2027-02-28', 'A', 'triathlon')] };
+  let total = 0, future = 0;
+  for (const [k, feedback] of Object.entries(scen)) for (const lang of ['en', 'de']) {
+    const c = JSON.parse(JSON.stringify(FIX)); c.feedback = feedback;
+    const m = JSON.parse(E.modelJSON(JSON.stringify(c), '2026-11-23'));
+    for (const w of m.season.weeks) {
+      const D = E.seasonWeek(JSON.parse(JSON.stringify(c)), w.monday, '2026-11-23', { lang });
+      assert.ok(D && D.days.length === 7, `${k} ${w.monday}`);
+      for (const d of D.days) if (d.sess && d.sess.minutes > 0 && d.sess.code !== 'REST') {
+        const pr = E.workout.profile(d.sess, { ftp: m.ftp, mode: m.mode, lthr: m.lthr, date: d.date });
+        assert.ok(pr, `${k} ${d.date} ${d.sess.code}: no profile`);
+        assert.equal(pr.seconds, Math.round(d.sess.minutes) * 60, `${k} ${d.date} ${d.sess.code} ${d.sess.minutes} min vs ${pr.seconds} s`);
+        total++; if (w.projected) future++;
+      }
+    }
+  }
+  assert.ok(total > 100 && future > 80, `${total} / ${future}`);
+}
 console.log('workout export ok');
 
 function test(name) { console.log('  ' + name); }

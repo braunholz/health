@@ -13,6 +13,7 @@ struct PlanWeekSheet: View {
     @State private var saved = false
     @State private var blockTarget: BlockTarget?
     @State private var chat: CoachChatRequest?
+    @State private var sessionDay: SeasonDay?
     @ObservedObject private var fb = FeedbackStore.shared
 
     private var live: SeasonWeek { detail?.week ?? store.coach?.season?.weeks.first { $0.monday == week.monday } ?? week }
@@ -76,6 +77,11 @@ struct PlanWeekSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await reload() }
             .coachComposer(context: CoachChatContext(tab: "plan", week: week.monday), request: $chat)
+            .sheet(item: $sessionDay) { d in
+                if let cs = d.sess?.engine?.value, let m = store.coach {
+                    SessionDetailSheet(session: cs, date: d.date, label: d.label, model: m).environmentObject(store)
+                }
+            }
             .sheet(item: $blockTarget, onDismiss: { Task { await reload() } }) { t in
                 BlockEditor(target: t).environmentObject(store)
             }
@@ -141,6 +147,11 @@ struct PlanWeekSheet: View {
                         .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                     if s.brickRun != nil { BrickLine(session: s) }
                     if let t = s.targets { Text(t).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                    if !day.isPast, (s.minutes ?? 0) > 0, s.engine != nil, store.coach != nil {
+                        Button("Session details") { sessionDay = day }
+                            .font(.footnote.weight(.medium)).buttonStyle(.borderless)
+                            .accessibilityHint(Text("Opens the session with its workout profile"))
+                    }
                 } else if let off = day.off {
                     Text(off).font(.subheadline).foregroundStyle(.secondary)
                 } else {
