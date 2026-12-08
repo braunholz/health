@@ -552,6 +552,32 @@ struct CoachWeek: Decodable, Identifiable {
     let flags: [CoachFlag]
     let text: String
     var chips: [String]? = nil            // findings that need attention (what changed since the week before)
+    var share: CoachWeekShare? = nil      // engine v31 (B25): numbers for the shareable week card
+}
+
+/// Training-only numbers for the share card (B25). No health, sleep or location fields by design.
+struct CoachWeekShare: Decodable {
+    struct Day: Decodable, Identifiable {
+        var id: String { date }
+        let date: String
+        let min: Int
+        let sport: String?        // bike | run | nil on a rest day
+        let zone: Int             // 0 rest, 1 easy, 2 moderate, 3 hard
+    }
+    struct Longest: Decodable {
+        let name: String
+        let dur: String
+        let km: Double?
+        let elev: Int?
+        let sport: String
+    }
+    let rides: Int
+    let runs: Int
+    let hours: String
+    let km: Int
+    let elev: Int
+    let days: [Day]
+    let longest: Longest?
 }
 
 struct CoachChartWeek: Decodable, Identifiable {

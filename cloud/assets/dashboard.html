@@ -2323,6 +2323,17 @@
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
+ "Share week": "Woche teilen",
+ "Climbing": "Höhenmeter",
+ "Key sessions": "Schlüsseleinheiten",
+ "Training load": "Trainingslast",
+ "Rest week": "Ruhewoche",
+ "Longest ride": "Längste Fahrt",
+ "Longest run": "Längster Lauf",
+ "1 ride": "1 Fahrt",
+ "rides": "Fahrten",
+ "1 run": "1 Lauf",
+ "runs": "Läufe",
  "Needs health data": "Braucht Gesundheitsdaten",
  "Week": "Woche",
  "Form": "Form",
@@ -4317,10 +4328,75 @@ function _dayDot(d) {
   if (!s || s.code === 'REST' || !(s.minutes > 0)) return { c: 'rest', sym: DAY_MOON, t: 'rest' };
   return { c: 'plan' + (s.key ? ' key' : '') + (s.code === 'LONG' ? ' long' : ''), sym: s.key ? '★' : '', t: (s.key ? 'key session planned' : 'planned'), col: _zcol(s.zi) };
 }
+// ── Share week card (B25) ─────────────────────────────────────────────────────
+// 1080 x 1350 PNG of the newest week, drawn on a canvas and downloaded. Training numbers only: no health values, no map.
+// The iOS twin is WeekShareCard.swift; keep the two in step.
+function shareWeekCard() {
+  const M = _coachModel, w = M && M.weeks && M.weeks[0], sh = w && w.share;
+  if (!sh) return;
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  const INK = '#1C1917', SEC = '#5F5852', TER = '#8E867E', ACC = '#D4521C', ACCT = '#B0431A', WASH = '#FBEDE6', HAIR = '#E2DDD6', TRACK = '#EAE6E0', READY = '#14876C';
+  const ZC = { 1: '#D78D6B', 2: '#AA6240', 3: '#7E3813' };
+  const font = (px, wt) => { g.font = `${wt || 400} ${px}px ${F}`; g.fontVariantNumeric = 'tabular-nums'; };
+  const rr = (x, y, ww, hh, r, fill, stroke) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } };
+  const txt = (s, x, y, col, px, wt, al) => { font(px, wt); g.fillStyle = col; g.textAlign = al || 'left'; g.textBaseline = 'alphabetic'; g.fillText(s, x, y); };
+  const loc = LANG === 'de' ? 'de-DE' : 'en-GB', P = 72;
+  g.fillStyle = '#F5F3EF'; g.fillRect(0, 0, W, H);
+  const a = new Date(w.mon + 'T12:00:00'), b = new Date(a); b.setDate(b.getDate() + 6);
+  const range = `${a.toLocaleDateString(loc, { day: 'numeric', month: 'short' })} – ${b.toLocaleDateString(loc, { day: 'numeric', month: 'short' })}`;
+  txt('Pacivo', P, P + 36, ACCT, 44, 700);
+  txt(range, W - P, P + 36, SEC, 34, 500, 'right');
+  txt(t('This week').toUpperCase(), P, 250, TER, 30, 600);
+  txt(sh.hours, P, 400, INK, 150, 600);
+  const parts = [];
+  if (sh.rides) parts.push(sh.rides === 1 ? t('1 ride') : `${sh.rides} ${t('rides')}`);
+  if (sh.runs) parts.push(sh.runs === 1 ? t('1 run') : `${sh.runs} ${t('runs')}`);
+  txt(parts.join(' · ') || t('Rest week'), P, 465, SEC, 38, 400);
+  const plain = typeof webTermsPlain === 'function' && webTermsPlain();
+  const G = M.glance && M.glance.week, keys = w.partial && G && G.keyPlanned > 0 ? `${w.keys}/${G.keyPlanned}` : String(w.keys);
+  const tiles = [[t('Distance'), `${sh.km} km`], [t('Climbing'), `${sh.elev} m`],
+                 [plain ? t('Training load') : 'TSS', String(Math.round(w.tssTrain))], [t('Key sessions'), keys]];
+  const tw = (W - 2 * P - 24) / 2, th = 150;
+  tiles.forEach((tl, i) => {
+    const x = P + (i % 2) * (tw + 24), y = 520 + Math.floor(i / 2) * (th + 24);
+    rr(x, y, tw, th, 28, '#FFFFFF', HAIR);
+    txt(tl[0], x + 30, y + 52, SEC, 28, 500); txt(tl[1], x + 30, y + 120, INK, 60, 600);
+  });
+  // seven-day strip: bar height = minutes, colour = sport (bike by intensity, run green)
+  const top = Math.max(60, ...sh.days.map(d => d.min)), bw = (W - 2 * P - 6 * 16) / 7, y0 = 890, bh = 170;
+  sh.days.forEach((d, i) => {
+    const x = P + i * (bw + 16);
+    rr(x, y0, bw, bh, 10, TRACK);
+    if (d.min > 0) { const h = Math.max(14, bh * d.min / top); rr(x, y0 + bh - h, bw, h, 10, d.sport === 'run' ? READY : ZC[d.zone] || ZC[1]); }
+    txt(new Date(d.date + 'T12:00:00').toLocaleDateString(loc, { weekday: 'narrow' }), x + bw / 2, y0 + bh + 40, TER, 26, 500, 'center');
+  });
+  g.fillStyle = ZC[2]; g.beginPath(); g.arc(P + 8, y0 + bh + 92, 8, 0, 7); g.fill();
+  txt(t('Cycling'), P + 28, y0 + bh + 101, SEC, 26, 400);
+  if (sh.runs) { g.fillStyle = READY; g.beginPath(); g.arc(P + 240, y0 + bh + 92, 8, 0, 7); g.fill(); txt(t('Running'), P + 260, y0 + bh + 101, SEC, 26, 400); }
+  const L = sh.longest;
+  if (L) {
+    rr(P, 1190, W - 2 * P, 100, 28, WASH);
+    g.fillStyle = ACC; g.beginPath(); g.arc(P + 40, 1240, 8, 0, 7); g.fill();
+    const det = [L.dur, L.km != null ? `${L.km.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : null, L.elev ? `${L.elev} m` : null].filter(Boolean).join(' · ');
+    txt(L.sport === 'run' ? t('Longest run') : t('Longest ride'), P + 70, 1226, ACCT, 28, 600);
+    txt(det, P + 70, 1270, INK, 36, 500);
+  }
+  cv.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob), el = document.createElement('a');
+    el.href = url; el.download = `pacivo-week-${w.mon}.png`; document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }, 'image/png');
+}
+
 function renderCoachStrip(M) {
   const P = M.plan, G = M.glance && M.glance.week;
   document.getElementById('coach-strip-head').innerHTML = `<b>${_cb(P.typeLevel, P.typeLabel)}</b>` +
     (G && G.keyPlanned != null ? `<span>${LANG === 'de' ? `${G.keyDone} von ${G.keyPlanned} Schlüsseleinheit${G.keyPlanned === 1 ? '' : 'en'} erledigt` : `${G.keyDone} of ${G.keyPlanned} key session${G.keyPlanned === 1 ? '' : 's'} done`}</span>` : '');
+  const shw = M.weeks && M.weeks[0] && M.weeks[0].share;
+  if (shw) document.getElementById('coach-strip-head').insertAdjacentHTML('beforeend',
+    `<button class="btn btn-ghost btn-sm" id="coach-share-week" type="button" onclick="shareWeekCard()">${escHtml(t('Share week'))}</button>`);
   // V7: the week-complete moment, once every key session is done
   const wd = document.getElementById('coach-week-done');
   const complete = G && G.keyPlanned > 0 && (G.keyDone || 0) >= G.keyPlanned;
