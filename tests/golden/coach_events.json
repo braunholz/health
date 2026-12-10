@@ -7,7 +7,7 @@
    "Mon REST +core",
    "Tue SST 65 short",
    "Wed END 60 +core [easy]",
-   "Thu THR 60 short [tkey]",
+   "Thu THR 59 short [tkey]",
    "Fri REST [rest]",
    "Sat PRE 40 [opener]",
    "Sun RACE 300 [race]"
@@ -31,7 +31,7 @@
    "Mon REST +core",
    "Tue VO2 73",
    "Wed END 75",
-   "Thu THR 75",
+   "Thu THR 77",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 60"
@@ -48,7 +48,7 @@
   "phase": "Peak: 3 weeks to Gravel Epic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue THR 65",
+   "Tue THR 67",
    "Wed END 60",
    "Thu GRV 75",
    "Fri REC 40 +core",
@@ -70,7 +70,7 @@
   "phase": "Build: 8 weeks to Winter Gravel (Sun 17 Jan)",
   "days": [
    "Mon REST +core",
-   "Tue SST 97",
+   "Tue SST 102",
    "Wed END 105",
    "Thu GRV 75",
    "Fri REC 40 +core",
@@ -92,7 +92,7 @@
   "phase": "Base: 16 weeks to Spring Fondo (Sun 14 Mar)",
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
+   "Tue THR 79",
    "Wed END 105",
    "Thu VO2 70",
    "Fri REC 40 +core",
@@ -134,7 +134,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue VO2 70",
+   "Tue VO2 79",
    "Wed END 105 +core",
    "Thu RACE 40 [race]",
    "Fri REC 40 [recovery]",
@@ -156,7 +156,7 @@
   "phase": "Peak: 13 days to Gravel Epic (Sun 6 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue THR 60 short",
+   "Tue THR 59 short",
    "Wed END 75 +core",
    "Thu END 75",
    "Fri REC 40",
@@ -179,7 +179,7 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 54 short",
+   "Tue THR 60 short",
    "Wed END 60 +core [easy]",
    "Thu VO2 63 short [tkey]",
    "Fri REST [rest]",
@@ -258,7 +258,7 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 54 short",
+   "Tue THR 60 short",
    "Wed END 60 +core [easy]",
    "Thu REST [tkey]",
    "Fri PRE 40 [rest]",

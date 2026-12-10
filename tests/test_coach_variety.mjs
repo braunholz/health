@@ -44,19 +44,39 @@ t('every format has a full ladder on the shared level scale, and every rep plus 
   assert.deepEqual(J(P.ladder.VO2), J(F.VO2.long)); assert.deepEqual(J(P.ladder.THR), J(F.THR.long));
 });
 
-t('load equivalence: work above the floor within ±20 % and duration within ±15 min of the classic step at every level', () => {
-  for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) for (const lv of LV[fam]) {
-    const a = sess(fam, f, lv), b = sess(fam, CLASSIC[fam], lv);
-    const r = work(fam, a) / work(fam, b);
-    assert.ok(r >= 0.8 && r <= 1.2, `${fam} ${f} level ${lv}: work ratio ${r.toFixed(2)}`);
-    assert.ok(Math.abs(a.dur - b.dur) <= 15, `${fam} ${f} level ${lv}: ${a.dur} vs ${b.dur} min`);
+const VAR = P.variants, SLOTS = P.slots;
+t('load equivalence: every variant of every format within ±20 % work and ±15 min of the classic step at every level', () => {
+  for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) for (const [i, lv] of LV[fam].entries()) {
+    const b = sess(fam, CLASSIC[fam], lv);
+    assert.ok(VAR[fam][f][i].length >= SLOTS[fam][f]);
+    for (let v = 0; v < VAR[fam][f][i].length; v++) {
+      const a = sess(fam, f, lv, { variant: v }), r = work(fam, a) / work(fam, b);
+      assert.ok(r >= 0.8 && r <= 1.2, `${fam} ${f} level ${lv} variant ${v}: work ratio ${r.toFixed(2)}`);
+      assert.ok(Math.abs(a.dur - b.dur) <= 15, `${fam} ${f} level ${lv} variant ${v}: ${a.dur} vs ${b.dur} min`);
+    }
+  }
+});
+
+t('variants: structurally different (no structure twice in a format ladder), enough slots for 13 weeks per family', () => {
+  for (const fam of Object.keys(ORDER)) {
+    let tot = 0;
+    for (const f of ORDER[fam]) {
+      const sigs = VAR[fam][f].flat().map((s) => P.signature(s));
+      assert.equal(new Set(sigs).size, sigs.length, `${fam} ${f}: a structure twice`);
+      assert.ok(SLOTS[fam][f] >= 3, `${fam} ${f}: ${SLOTS[fam][f]} slots`);
+      VAR[fam][f].forEach((L, i) => assert.equal(P.signature(L[0]), P.signature(F[fam][f][i]), 'slot 0 is the ladder step'));
+      tot += SLOTS[fam][f];
+    }
+    // the 12 weeks before plus this one: a family never runs out of unused variants, so the least-recently-used fallback
+    // (tested below) never repeats a bike key session within 12 weeks
+    assert.ok(tot >= 13, `${fam}: ${tot} slots`);
   }
 });
 
 t('profile: the segments add up to the session minutes for every format, level, mode, venue and the short version', () => {
   for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) for (const lv of LV[fam]) for (const mode of ['power', 'hr'])
-    for (const venue of [null, 'indoor', 'outdoor']) for (const short of [false, true]) {
-      const s = sess(fam, f, lv, { mode, venue, short }), p = prof(s, { mode });
+    for (const venue of [null, 'indoor', 'outdoor']) for (const short of [false, true]) for (let variant = 0; variant < SLOTS[fam][f]; variant++) {
+      const s = sess(fam, f, lv, { mode, venue, short, variant }), p = prof(s, { mode });
       assert.equal(p.seconds, s.dur * 60, `${fam} ${f} ${lv} ${mode} ${venue} ${short}`);
       assert.equal(p.segs.reduce((a, g) => a + g.sec, 0), s.dur * 60);
       assert.equal(s.struct.fmt, f); assert.equal(s.format.id, f);
@@ -230,6 +250,45 @@ t('no profile data: phase and race weighting only, no errors, German texts compl
       if (/[a-z]{3}/.test(a.format.label)) assert.notEqual(b.format.label, a.format.label);
     });
   }
+});
+
+// ── no session twice within 12 weeks ──────────────────────────────────────────
+const sig = (s) => s.code + '|' + s.struct.fmt + '|' + P.signature({ ...s.struct, onS: s.struct.onS != null ? s.struct.onS : s.struct.on * 60,
+  offS: s.struct.offS != null ? s.struct.offS : s.struct.off * 60 });
+const run24 = (lvAt) => weeks(24).map((mon, i) => keyWeek(athlete({ _progPin: { VO2: lvAt(i), THR: lvAt(i), SST: lvAt(i) } }), mon));
+t('no session twice within 12 weeks: 24 weeks with the level stuck and with the level rising slowly, per family', () => {
+  for (const [name, W] of [['stuck', run24(() => 4.5)], ['rising', run24((i) => Math.min(10, 3 + 0.25 * i))], ['low', run24(() => 1)], ['top', run24(() => 10)]]) {
+    W.forEach((ks, i) => ks.forEach((s) => {
+      for (let j = Math.max(0, i - 12); j < i; j++)
+        assert.ok(!W[j].some((x) => sig(x) === sig(s)), `${name}: week ${i} repeats week ${j}: ${s.name} ${sig(s)}`);
+    }));
+    assert.ok(W.flat().length >= 30, `${name}: ${W.map((ks) => ks.length).join('')}`);   // later weeks: the fixture's load has decayed, one key session
+  }
+});
+
+t('the same week keeps the same sessions on every reload and later in the week; a new ride does not shuffle them', () => {
+  const ids = (ks) => ks.map((s) => sig(s));
+  for (const mon of weeks(3)) {
+    assert.deepEqual(ids(keyWeek(athlete(), mon)), ids(keyWeek(athlete(), mon)));
+    const later = J(E.model(athlete(), add(mon, 1))).plan.days.filter((d) => d.date > add(mon, 1) && d.sess && d.sess.format).map((d) => sig(d.sess));
+    assert.ok(later.every((x) => ids(keyWeek(athlete(), mon)).includes(x)), mon);
+  }
+  // a ride arriving (an easy spin on Monday) leaves this week's key sessions as they were
+  const spin = { id: 99001, name: 'Synthetic ride', sport_type: 'Ride', start: MON0 + 'T07:00', date: MON0, kind: 'training', dist: 20, mt: 2400, et: 2400,
+    elev: 0, hr: 120, maxhr: 140, avgw: 120, np: 125, if: 0.59, vi: 1.04, tss: 23, method: 'power', kj: 290, ef: null, cad: 90, re: null, trainer: true, z: null };
+  const withRide = keyWeek(athlete({ activities: [...FIX.activities, spin] }), add(MON0, 1)), before = keyWeek(athlete(), add(MON0, 1));
+  assert.deepEqual(withRide.map((s) => `${s.code}|${s.struct.fmt}|${s.format.variant}`), before.map((s) => `${s.code}|${s.struct.fmt}|${s.format.variant}`));
+});
+
+t('taper weeks keep the classic format in a variant not used for 12 weeks; with its variants used up, the least recently used other one', () => {
+  const st = P.rotationState('THR'), picks = [];
+  for (let i = 0; i < 8; i++) picks.push(J(P.rotationStep(st, 'THR', 'taper')));
+  assert.deepEqual(picks.slice(0, 4).map((x) => `${x.f}|${x.s}`), ['long|0', 'long|1', 'long|2', 'long|3']);
+  for (const x of picks.slice(4)) { assert.equal(x.lru, true); assert.notEqual(x.f, 'long'); }
+  const keys = picks.map((x) => `${x.f}|${x.s}`);
+  assert.equal(new Set(keys).size, keys.length, 'still no repeat');
+  for (let i = 0; i < 30; i++) { const x = J(P.rotationStep(st, 'THR', 'none')); keys.push(`${x.f}|${x.s}`); }
+  keys.forEach((k, i) => assert.ok(!keys.slice(Math.max(0, i - 12), i).includes(k), `repeat at ${i}: ${k}`));
 });
 
 t('morning brief: a pyramid or descending set reads as its block list, in German too', () => {

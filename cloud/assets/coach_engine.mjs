@@ -2605,6 +2605,7 @@ Object.assign(_DE_RAW, {
               // session formats (variety)
               ['VO#max #/#s', 'die VO#max-Intervalle #/#'], ['VO#max hard starts', 'die VO#max-Intervalle mit hartem Start'], ['VO#max mixed set', 'die VO#max-Mischintervalle'],
               ['VO#max pyramid', 'die VO#max-Pyramidenintervalle'], ['Threshold over-unders', 'die Schwellen-Over-Unders'], ['Threshold #-#-#', 'die Schwellenblöcke #-#-#'],
+              ['Threshold #-#', 'die Schwellenblöcke #-#'], ['Threshold #-#-#-#', 'die Schwellenblöcke #-#-#-#'],
               ['Threshold with surges', 'die Schwellenintervalle mit Antritten'], ['Above-threshold intervals', 'die Überschwellen-Intervalle'],
               ['Sweet spot with bursts', 'den Sweet Spot mit Spurts'], ['Progressive sweet spot', 'den Sweet Spot mit Steigerung'],
               ['Anaerobic intervals', 'die anaeroben Intervalle'], ['VO#max repeats', 'die VO#max-Wiederholungen'], ['Tempo run', 'den Tempolauf'], ['Hill repeats', 'die Bergsprints']];
@@ -2687,6 +2688,16 @@ Object.assign(_DE_RAW, {
     'by feel (RPE #–# on the efforts)': 'nach Gefühl (RPE #–# bei den Belastungen)', 'by feel: it lags on short efforts': 'nach Gefühl: Sie hinkt bei kurzen Belastungen hinterher',
     '# × # min hard starts': '# × # min mit hartem Start', '# × # min with surges': '# × # min mit Antritten', '# × # min progressive': '# × # min mit Steigerung',
   });
+  // descending blocks of 2 to 4 blocks (power and heart rate), over-unders with a short over (session variants)
+  for (const n of [2, 3, 4]) {
+    const W = Array(n).fill('# min at #–# W'), Wd = Array(n).fill('# min bei #–# W');
+    const j = (a, und) => a.slice(0, -1).join(', ') + ` ${und} ` + a[a.length - 1];
+    o[`# min warm-up, ${j(W, 'and')}, # min easy after each, # min cool-down`] = `# min Einfahren, ${j(Wd, 'und')}, nach jedem Block # min locker, # min Ausfahren`;
+    const R = ['(RPE #–#)', '(RPE #–#)', '(RPE #)', '(RPE #–#)'].slice(-n), H = R.map(r => `# min at #–# bpm ${r}`), Hd = R.map(r => `# min bei #–# bpm ${r}`);
+    o[`# min warm-up, ${j(H, 'and')}, # min easy after each, # min cool-down`] = `# min Einfahren, ${j(Hd, 'und')}, nach jedem Block # min locker, # min Ausfahren`;
+  }
+  o['# min warm-up, # × # min over-unders (# × # min at #–# W, # s at #–# W) with # min easy, # min cool-down'] = '# min Einfahren, # × # min Over-Unders (# × # min bei #–# W, # s bei #–# W), dazwischen # min locker, # min Ausfahren';
+  o['# min warm-up, # × # min over-unders (# × # min at #–# bpm (RPE #, comfortably hard), # s a little harder (RPE #)) with # min easy, # min cool-down'] = '# min Einfahren, # × # min Over-Unders (# × # min bei #–# bpm (RPE #, angenehm hart), # s etwas härter (RPE #)), dazwischen # min locker, # min Ausfahren';
   for (let n = 3; n <= 11; n += 2) {                            // pyramids of 3 to 11 reps
     const P = Array(n).fill('#').join('-');
     o[`# min warm-up, a pyramid of ${P} min at #–# W, each rep followed by the same time easy, # min cool-down`] = `# min Einfahren, eine Pyramide aus ${P} min bei #–# W, nach jeder Wiederholung genauso lange locker, # min Ausfahren`;
@@ -2698,6 +2709,7 @@ Object.assign(_DE_RAW, {
   const VAR = [['VO#max intervals', 'VO#max-Intervalle', [['VO#max #/#s', 'VO#max-Intervalle #/#'], ['VO#max hard starts', 'VO#max-Intervalle mit hartem Start'],
                  ['VO#max mixed set', 'VO#max-Mischintervalle'], ['VO#max pyramid', 'VO#max-Pyramidenintervalle']]],
                ['Threshold intervals', 'Schwellenintervalle', [['Threshold over-unders', 'Schwellen-Over-Unders'], ['Threshold #-#-#', 'Schwellenblöcke #-#-#'],
+                 ['Threshold #-#', 'Schwellenblöcke #-#'], ['Threshold #-#-#-#', 'Schwellenblöcke #-#-#-#'],
                  ['Threshold with surges', 'Schwellenintervalle mit Antritten'], ['Above-threshold intervals', 'Überschwellen-Intervalle']]],
                ['Sweet spot', 'Sweet Spot', [['Sweet spot with bursts', 'Sweet Spot mit Spurts'], ['Progressive sweet spot', 'Sweet Spot mit Steigerung']]]];
   const hashes = t => (t.match(/#/g) || []).length;
@@ -4190,6 +4202,88 @@ const FMT_TAIL = {
 };
 // main set in seconds: reps × (on + off), blocks plus the gaps between them
 const _kMainS = k => k.blocks ? k.blocks.reduce((a, b) => a + b.reps * (b.onS + b.offS), 0) + (k.blocks.length - 1) * (k.gapS || 0) : k.reps * (k.onS + k.offS);
+
+// ── Session variants (no repeat within 12 weeks) ──
+// Each format has up to FMT_K[fam] structurally different variants per level ("slots"): slot 0 is the ladder step above;
+// the others come from a grid of shapes per format (rep length, rep count, sub pattern, block shape), taken round robin
+// over the levels among the shapes within ±15 % (±19 % only where the grid has nothing closer) of the classic step's work
+// above the family's floor (FMT_FLOOR) and within 14 min of its main set. A shape is used at most once per format ladder
+// (all levels, all slots), so family + format + slot + level names one workout, and two different (format, slot) pairs
+// are always two different workouts. FMT_SLOTS = the slots every level has (VO2 23, THR 20, SST 15 in all).
+// The rotation (_fmtStep) never plans a (format, slot) pair that it planned in the 12 weeks before: a deterministic replay
+// from FMT_EPOCH, level-free, so no stored history is needed and the Plan tab's future weeks follow the same rule.
+const FMT_K = { VO2: 4, THR: 4, SST: 5 };
+const FMT_FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85 };
+// the workout's structure without targets (kf nudges, venue and mode change targets only): the signature of a session
+const _kSig = k => JSON.stringify(k.blocks ? [k.blocks.map(b => [b.reps, b.onS, b.offS, b.sub ? [b.sub.n, b.sub.aS, b.sub.bS, b.sub.kind] : 0]), k.gapS || 0]
+  : [k.reps, k.onS, k.offS, k.sub ? [k.sub.n, k.sub.aS, k.sub.bS, k.sub.kind] : 0]);
+// work above the floor, seconds × fraction of FTP (the target range's middle, as in the workout profile)
+function _kWork(fam, k) {
+  const fl = FMT_FLOOR[fam], pt = (s, p) => (p >= fl - 1e-9 ? s * p : 0);
+  const one = b => b.sub ? b.reps * b.sub.n * (pt(b.sub.aS, b.sub.aP) + pt(b.sub.bS, b.sub.bP)) : b.reps * pt(b.onS, b.lo != null && b.hi != null ? (b.lo + b.hi) / 2 : b.p);
+  return k.blocks ? k.blocks.reduce((a, b) => a + one(b), 0) : one(k);
+}
+const _rg = (a, b, s = 1) => { const o = []; for (let x = a; x <= b + 1e-9; x += s) o.push(+x.toFixed(2)); return o; };
+const _V3015v = (sets, n) => _PX(0, sets, 45 * n, _offFit(sets, 45 * n, 180), 1.20, 1.15, 1.25, { n, aS: 30, aP: 1.20, bS: 15, bP: 0.50, kind: '3015' });
+const _VHSv = (reps, on, a) => _PX(0, reps, on * 60, (on <= 4 ? 3 : 4) * 60, 1.08, 1.05, 1.11, { n: 1, aS: a, aP: 1.25, bS: on * 60 - a, bP: 1.08, kind: 'hs' });
+const _TOUv = (reps, n, a, b) => _PX(0, reps, n * (a + b), 300, 0.98, 0.95, 1.05, { n, aS: a, aP: 0.95, bS: b, bP: 1.05, kind: 'ou' });
+const _TSGv = (reps, n, cyc, b) => _PX(0, reps, n * cyc * 60, 300, 0.96, 0.94, 0.98, { n, aS: cyc * 60 - b, aP: 0.96, bS: b, bP: 1.20, kind: 'surge' });
+const _SBv = (reps, n, cyc, b) => _PX(0, reps, n * cyc * 60, cyc === 4 ? 240 : 300, 0.91, 0.88, 0.94, { n, aS: cyc * 60 - b, aP: 0.91, bS: b, bP: 1.30, kind: 'burst' });
+const _VSETv = (n, reps, r) => _PB(0, 'set', [{ reps: 1, onS: 60 * n, offS: 0, p: 1.20, lo: 1.15, hi: 1.25, sub: { n, aS: 30, aP: 1.20, bS: 30, bP: 0.55, kind: '3030' } },
+                                              { reps, onS: r * 60, offS: r * 60, p: 1.12, lo: 1.06, hi: 1.18 }], 240);
+const _DESC_T = [{ p: 1.02, lo: 1.00, hi: 1.04 }, { p: 0.98, lo: 0.96, hi: 1.00 }, { p: 0.95, lo: 0.93, hi: 0.97 }, { p: 0.93, lo: 0.91, hi: 0.95 }];
+const _TDESCv = (mins, off) => _PB(0, 'desc', mins.map((m, i) => ({ reps: 1, onS: m * 60, offS: off * 60, ..._DESC_T[mins.length - 1 - i] })), 0);
+const _flat = a => a.reduce((o, x) => o.concat(x), []);
+const FMT_GRID = {
+  VO2: {
+    long: () => _flat(_rg(2, 6, 0.5).map(on => _rg(3, 10).map(r => _PV(0, r, on, on <= 3.5 ? on : on % 1 ? 3.5 : 4)))),
+    hs: () => _flat([3, 4, 5, 6].map(on => _flat(_rg(3, 9).map(r => [60, 90].map(a => _VHSv(r, on, a)))))),
+    '3015': () => _flat(_rg(2, 8).map(s => _rg(5, 20).map(n => _V3015v(s, n)))),
+    '3030': () => _flat(_rg(2, 7).map(s => _rg(5, 22).map(n => _V3030(0, s, n)))),
+    '4020': () => _flat(_rg(2, 6).map(s => _rg(5, 16).map(n => _V4020(0, s, n)))),
+    mix: () => [..._flat(_rg(6, 16, 2).map(n => _flat(_rg(2, 6).map(r => [2, 3, 4].map(m => _VSETv(n, r, m)))))),
+                ..._flat(_rg(1, 3).map(a => _rg(a + 2, 7).map(b => _VPYR(0, [..._rg(a, b), ..._rg(a, b - 1).reverse()]))))],
+  },
+  THR: {
+    long: () => _flat([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 25, 28, 30, 35, 40].map(on => _rg(2, 8).map(r => _PT(0, r, on, on <= 12 ? 3 : on <= 20 ? 5 : on <= 25 ? 6 : 8)))),
+    ou: () => _flat(_rg(2, 5).map(r => _flat(_rg(2, 8).map(n => [[120, 60], [180, 60], [60, 60], [90, 30]].map(([a, b]) => _TOUv(r, n, a, b)))))),
+    desc: () => { const M = [4, 5, 6, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 25], o = [];
+      for (const a of M) for (const b of M) if (b < a) { o.push(_TDESCv([a, b], a >= 20 ? 5 : 4));
+        for (const c of M) if (c < b) { o.push(_TDESCv([a, b, c], a >= 20 ? 5 : 4)); for (const d of M) if (d < c && a <= 16) o.push(_TDESCv([a, b, c, d], 4)); } }
+      return o; },
+    surge: () => _flat(_rg(2, 4).map(r => _flat(_rg(2, 8).map(n => _flat([3, 4].map(cy => [30, 20].map(b => _TSGv(r, n, cy, b)))))))),
+    sup: () => _flat(_rg(3, 10).map(on => _rg(3, 12).map(r => _TSUP(0, r, on, on <= 5 ? 3 : 2)))),
+  },
+  SST: {
+    steady: () => _flat([..._rg(8, 25), 28, 30, 35, 40, 45].map(on => _rg(2, 7).map(r => _PSS(0, r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6)))),
+    burst: () => _flat(_rg(2, 4).map(r => _flat(_rg(2, 8).map(n => _flat([4, 5].map(cy => [15, 10].map(b => _SBv(r, n, cy, b)))))))),
+    prog: () => _flat([..._rg(8, 25), 28, 30, 35, 40].map(on => _rg(2, 7).map(r => _SP(0, r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6)))),
+  },
+};
+// a rough shape of a step, so the variants of one level differ in more than the rep count where the grid allows it
+const _kShape = k => k.blocks ? `${k.bk}${k.blocks.length}${k.blocks[k.blocks.length - 1].onS}` : `${k.onS}|${k.sub ? k.sub.aS + '/' + k.sub.bS : ''}`;
+function _fmtVariants(fam, fmt) {
+  const base = PROG_FMT[fam][fmt], C = PROG_FMT[fam][FMT_CLASSIC[fam]], K = FMT_K[fam];
+  const used = new Set(base.map(_kSig)), cands = FMT_GRID[fam][fmt]();
+  const L = base.map((b, i) => {
+    const wR = _kWork(fam, C[i]), dR = _kMainS(C[i]), wB = _kWork(fam, b), dB = _kMainS(b);
+    const ok = cands.filter(s => Math.abs(_kWork(fam, s) / wR - 1) <= 0.19 && Math.abs(_kMainS(s) - dR) <= 840 && _kMainS(s) % 60 === 0)
+      .map(s => ({ s, d: Math.abs(_kWork(fam, s) / wB - 1) + Math.abs(_kMainS(s) - dB) / 3600 + (Math.abs(_kWork(fam, s) / wR - 1) > 0.15 ? 1 : 0) }))
+      .sort((x, y) => x.d - y.d || _kSig(x.s).localeCompare(_kSig(y.s)));
+    return { b, ok, out: [b], sh: new Set([_kShape(b)]) };
+  });
+  // round robin over the levels, so neighbouring levels share the shapes between them fairly
+  for (let r = 1; r < K; r++) for (const x of L) {
+    if (x.out.length > r) continue;
+    const pick = x.ok.find(({ s }) => !used.has(_kSig(s)) && !x.sh.has(_kShape(s))) || x.ok.find(({ s }) => !used.has(_kSig(s)));
+    if (!pick) continue;
+    used.add(_kSig(pick.s)); x.sh.add(_kShape(pick.s)); x.out.push({ ...pick.s, lv: x.b.lv, fmt });
+  }
+  return L.map(x => x.out);
+}
+const PROG_VAR = Object.fromEntries(Object.keys(PROG_FMT).map(fam => [fam, Object.fromEntries(Object.keys(PROG_FMT[fam]).map(f => [f, _fmtVariants(fam, f)]))]));
+// slots per format: the variants every level has (the rotation is level-free, so a slot must exist at every level)
+const FMT_SLOTS = Object.fromEntries(Object.keys(PROG_VAR).map(fam => [fam, Object.fromEntries(Object.keys(PROG_VAR[fam]).map(f => [f, Math.min(...PROG_VAR[fam][f].map(v => v.length))]))]));
 // Race demand of an event: punchy | climbs | tt | flatlong, or null (runs, multisport other than triathlon, other)
 function _fmtRaceKind(e) {
   if (!e) return null;
@@ -4260,12 +4354,26 @@ function _fmtWeights(fam, ctx, L) {
 // when it leads clearly. A new context (phase or race) starts the credits afresh, so its weights apply from its first week.
 function _fmtStep(st, fam, ctx, L) {
   const F = FMT_ORDER[fam], C = FMT_CLASSIC[fam];
-  if (ctx.key === 'taper') return { f: C, alt: C, why: 'taper' };
+  // no repeat within 12 weeks: a (format, slot) pair planned in the 12 weeks before is not used again; the free slot used
+  // longest ago comes first (slot 0, the ladder step, when none was used yet). Without a free one: the least recently used.
+  const slotOf = f => { let b = null;
+    for (let s = 0; s < FMT_SLOTS[fam][f]; s++) if (!st.hist.includes(f + '|' + s) && (b == null || (st.use[f + '|' + s] ?? -1) < (st.use[f + '|' + b] ?? -1))) b = s;
+    return b; };
+  const lru = () => { let b = null;
+    for (const f of F) for (let s = 0; s < FMT_SLOTS[fam][f]; s++) { const u = st.use[f + '|' + s] ?? -1; if (!b || u < b.u) b = { f, s, u }; }
+    return b; };
+  const take = (f, s, why, alt, s2, x) => { const k = f + '|' + s; st.hist.push(k); if (st.hist.length > 12) st.hist.shift(); st.use[k] = st.n++;
+    return { f, s, alt, s2, why, ...(x || {}) }; };
+  if (ctx.key === 'taper') {                                // taper and race weeks: the classic format, still no repeat
+    const s = slotOf(C);
+    if (s != null) return take(C, s, 'taper', C, s);
+    const b = lru(); return take(b.f, b.s, 'taper', b.f, b.s, { lru: true });
+  }
   const { w, why, rk } = _fmtWeights(fam, ctx, L), tot = F.reduce((a, f) => a + w[f], 0), cx = ctx.key + '|' + rk;
   if (st.cx !== cx) { F.forEach(f => { st.cr[f] = 0; }); st.cx = cx; }
   F.forEach(f => { st.cr[f] += w[f]; });
-  const l3 = st.last.slice(-3), l1 = l3[l3.length - 1], l2 = l3[l3.length - 2];
-  let ok = F.filter(f => f !== l1 && new Set([...l3, f]).size >= Math.min(3, l3.length + 1));
+  const l3 = st.last.slice(-3), l1 = l3[l3.length - 1], l2 = l3[l3.length - 2], free = F.filter(f => slotOf(f) != null);
+  let ok = free.filter(f => f !== l1 && new Set([...l3, f]).size >= Math.min(3, l3.length + 1));
   for (const cat of FMT_CAT[fam]) {
     if (cat.reduce((a, f) => a + w[f], 0) / tot < 0.2 || l3.some(f => cat.includes(f))) continue;
     const x = ok.filter(f => cat.includes(f));
@@ -4273,25 +4381,28 @@ function _fmtStep(st, fam, ctx, L) {
   }
   const sc = f => st.cr[f] - (f === l2 ? 0.5 * tot : 0);
   const best = A => A.reduce((b, f) => (b == null || sc(f) > sc(b) + 1e-9 ? f : b), null);
-  const f = best(ok.length ? ok : F.filter(x => x !== l1)), alt = best(F.filter(x => x !== f && x !== l1)) || f;
+  let f = best(ok.length ? ok : free.filter(x => x !== l1).length ? free.filter(x => x !== l1) : free), s = f != null ? slotOf(f) : null, x = null;
+  if (f == null) { const b = lru(); f = b.f; s = b.s; x = { lru: true }; }
   st.cr[f] -= tot; st.last.push(f); if (st.last.length > 3) st.last.shift();
-  return { f, alt, why: why[f] };
+  const r = take(f, s, why[f], null, null, x);
+  r.alt = best(F.filter(y => y !== f && y !== l1 && slotOf(y) != null)) || f; r.s2 = slotOf(r.alt) ?? 0;
+  return r;
 }
 const _fmtMemo = new Map();
-// The format of family `fam` in the week starting `mon`: { f, alt, why }. Memoised per family and inputs (c._fmtSig).
+// The format of family `fam` in the week starting `mon`: { f, s (variant slot), alt, s2, why, lru? }. Memoised per family and inputs (c._fmtSig).
 function _fmtWeek(c, fam, mon) {
   const C = FMT_CLASSIC[fam];
-  if (mon < FMT_EPOCH) return { f: C, alt: C, why: 'rot' };
+  if (mon < FMT_EPOCH) return { f: C, s: 0, alt: C, s2: 0, why: 'rot' };
   const k = fam + '|' + (c._fmtSig || '');
   let M = _fmtMemo.get(k);
   if (!M) {
     if (_fmtMemo.size > 60) _fmtMemo.clear();
-    M = { st: { cr: Object.fromEntries(FMT_ORDER[fam].map(f => [f, 0])), last: [] }, next: FMT_EPOCH, by: {} };
+    M = { st: { cr: Object.fromEntries(FMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0 }, next: FMT_EPOCH, by: {} };
     _fmtMemo.set(k, M);
   }
   const L = c._fmtLim || { key: null, dur: false };
   while (M.next <= mon) { M.by[M.next] = _fmtStep(M.st, fam, _fmtCtx(c, M.next), L); M.next = _addDays(M.next, 7); }
-  return M.by[mon] || { f: C, alt: C, why: 'rot' };
+  return M.by[mon] || { f: C, s: 0, alt: C, s2: 0, why: 'rot' };
 }
 // once per model: the limiter and the signature of everything the rotation reads
 function _fmtSetup(c, today) {
@@ -4320,7 +4431,9 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   // Session formats (variety): VO2, THR and SST take this week's format (c._fmt, set by _coachPlan; classic without it)
   const fmtOf = fam => (FMT_ORDER[fam] && c._fmt && FMT_ORDER[fam].includes(c._fmt[fam]) ? c._fmt[fam] : FMT_CLASSIC[fam]) || null;
   const ks = fam => {
-    const fm = fmtOf(fam), L = fm ? PROG_FMT[fam][fm] : PROG_LADDER[fam];
+    // session variants: this week's slot of the format (no repeat within 12 weeks); the short version is the step below in the same slot
+    const fm = fmtOf(fam), sl = Math.max(0, (c._fmtSlot && c._fmtSlot[fam]) || 0);
+    const L = fm ? PROG_VAR[fam][fm].map(v => v[Math.min(sl, v.length - 1)]) : PROG_LADDER[fam];
     let i0 = _progIdx(fam, lvOf(fam), null, L);
     // B78: weak fatigue resistance → the gravel slot takes the hardest 30/30 step at or below your level
     if (fam === 'GRV' && c._grvPref) PROG_LADDER.GRV.forEach((x, j) => { if (x.g === c._grvPref && x.lv <= lvOf(fam) + 1e-9) i0 = j; });
@@ -4346,7 +4459,7 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
     if (u.kind === 'tsurge') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 20 s surge ${over(1.15, 1.25)} every 3 min, ${rest} between`;
     if (u.kind === 'surge') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a ${u.bS} s surge ${over(1.15, 1.25)} every ${_secTxt(u.aS + u.bS)}, ${rest} between`;
     if (u.kind === '3015') return `${k.reps} sets of ${u.n} × (30 s ${at(k.lo, k.hi)}, 15 s easy) with ${rest} between sets`;
-    if (u.kind === 'ou') return `${k.reps} × ${_secTxt(k.onS)} over-unders (${u.n} × 2 min ${at(0.93, 0.97)}, 1 min ${over(1.03, 1.07)}) with ${rest}`;
+    if (u.kind === 'ou') return `${k.reps} × ${_secTxt(k.onS)} over-unders (${u.n} × ${_secTxt(u.aS)} ${at(0.93, 0.97)}, ${_secTxt(u.bS)} ${over(1.03, 1.07)}) with ${rest}`;
     if (u.kind === 'hs') return `${k.reps} × ${_secTxt(k.onS)} with a hard start: ${_secTxt(u.aS)} ${over(1.20, 1.30)}, then ${at(k.lo, k.hi)}, with ${rest}`;
     if (u.kind === 'prog') return `${k.reps} × ${_secTxt(k.onS)} building up: first half ${at(0.86, 0.90)}, second half ${over(0.92, 0.96)}, with ${rest}`;
     return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 15 s burst ${over(1.25, 1.40)} every ${_secTxt(u.aS + u.bS)}, ${rest} between`;
@@ -4489,7 +4602,7 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   // session format (variety): id, short label and, inside the plan, why this week has it
   if (s.key && !s.test && FMT_ORDER[base]) {
     const k = KS[base], lb = FMT_LABEL[base][k.bk === 'pyr' ? 'pyr' : k.fmt], w = c._fmtWhy && c._fmtWhy[base];
-    s.format = { id: k.fmt, label: lb, why: w ? `${lb}: ${FMT_WHY[w]}.` : null };
+    s.format = { id: k.fmt, label: lb, why: w ? `${lb}: ${FMT_WHY[w]}.` : null, variant: Math.max(0, (c._fmtSlot && c._fmtSlot[base]) || 0) };
   }
   if (base === 'END') s.dur = Math.min(120, Math.max(45, Math.round(s.dur * fEnd / 15) * 15));
   if (base === 'LONG') {
@@ -5746,13 +5859,15 @@ function _coachPlan(c, S, acts, weeks, d6) {
   c._noLate = !!(emph && emph.long && (type === 'peak' || (wp.key === 'build' && type !== 'recovery'))) || STY === 'polarised';   // B80: polarised = no tempo
   // Session formats (variety): this week's format per family from the rotation; a second session of a family in the
   // same week takes c._fmt2. Taper and race weeks keep the classic format.
-  c._fmt = {}; c._fmt2 = {}; c._fmtWhy = {};
+  c._fmt = {}; c._fmt2 = {}; c._fmtWhy = {}; c._fmtSlot = {}; c._fmtSlot2 = {};
   if (!c._fmtSig) _fmtSetup(c, today);
   for (const f of FMT_FAMS) {
     const P = c._fmtPin !== undefined ? c._fmtPin : c._progPin ? true : null;   // tests only: fixed formats (pinned levels = the classic formats)
     const pin = P ? (P === true ? FMT_CLASSIC : { ...FMT_CLASSIC, ...P })[f] : null;
-    const x = pin ? { f: pin, alt: pin, why: 'rot' } : type === 'taper' ? { f: FMT_CLASSIC[f], alt: FMT_CLASSIC[f], why: 'taper' } : _fmtWeek(c, f, mon);
-    c._fmt[f] = x.f; c._fmt2[f] = x.alt; c._fmtWhy[f] = x.why;
+    // taper week: the rotation already gave the classic format with a free slot (same race calendar); if not, slot 0
+    const r = pin ? { f: pin, s: 0, alt: pin, s2: 0, why: 'rot' } : _fmtWeek(c, f, mon);
+    const x = type === 'taper' && !pin && r.f !== FMT_CLASSIC[f] ? { ...r, f: FMT_CLASSIC[f], s: 0, why: 'taper' } : r;
+    c._fmt[f] = x.f; c._fmt2[f] = x.alt; c._fmtWhy[f] = x.why; c._fmtSlot[f] = x.s; c._fmtSlot2[f] = x.s2;
   }
   // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
   c._kf = {};
@@ -6167,7 +6282,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
   // a second session of one family this week takes the next format of the rotation
   const cOf = i => FMT_FAMS.includes(slots[i]) && slots.slice(firstPlan, i).includes(slots[i])
-    ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
+    ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtSlot: { ...c._fmtSlot, [slots[i]]: c._fmtSlot2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
   const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
     : locked[i] ? _fit(cOf(i), _sess(cOf(i), slots[i], 1, 1, isShort(i), vOf(i, slots[i])), cap[i], 1, 1)
     : _fit(cOf(i), _sess(cOf(i), slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong);
@@ -8621,10 +8736,13 @@ return {
   // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
   // Session formats (variety): the format ladders, and opts.fmt picks the format of the session (else the classic one)
   // rotation(c, fam, monday, today): the week's format { f, alt, why } as the plan sees it on `today` (runs the model on c)
-  progression: { ladder: PROG_LADDER, formats: PROG_FMT, label: _progLabel, formatOrder: FMT_ORDER, raceKind: _fmtRaceKind,
+  // slots, signature and a bare rotation (state, one week by context key) for tests of the no-repeat rule
+  progression: { ladder: PROG_LADDER, formats: PROG_FMT, variants: PROG_VAR, slots: FMT_SLOTS, signature: _kSig, label: _progLabel,
+                 rotationState: fam => ({ cr: Object.fromEntries(FMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0 }),
+                 rotationStep: (st, fam, key) => _fmtStep(st, fam, { key, ev: null }, { key: null, dur: false }), formatOrder: FMT_ORDER, raceKind: _fmtRaceKind,
                  rotation: (c, fam, monday, todayIso) => { model(c, todayIso || monday); return { ..._fmtWeek(c, fam, _mondayOf(monday)), limiter: c._fmtLim }; },
                  session: (c, code, level, opts) => { const o = opts || {}, fam = code.replace(/^(END|LONG)\d+$/, '$1');
-                   const cc = { ...c, _hr: o.mode === 'hr', _lvl: { [fam]: level }, ...(o.fmt ? { _fmt: { [fam]: o.fmt } } : {}) };
+                   const cc = { ...c, _hr: o.mode === 'hr', _lvl: { [fam]: level }, ...(o.fmt ? { _fmt: { [fam]: o.fmt } } : {}), ...(o.variant ? { _fmtSlot: { [fam]: o.variant } } : {}) };
                    return _sess(cc, code, 1, 1, !!o.short, o.venue || null); } },
   workoutProfileJSON: (sessJson, optsJson) => JSON.stringify(_wkProfile(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
   workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
