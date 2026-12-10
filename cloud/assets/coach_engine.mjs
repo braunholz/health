@@ -3966,7 +3966,7 @@ const PROG_FMT = {
   THR: {
     long: [_PT(1, 3, 10, 3), _PT(2, 3, 12, 3), _PT(3, 2, 15, 5), _PT(4.5, 2, 20, 5), _PT(5.5, 3, 15, 5), _PT(7, 3, 16, 5), _PT(8, 2, 25, 6), _PT(10, 2, 30, 8)],
     ou: [_TOU(1, 3, 3), _TOU(2, 3, 4), _TOU(3, 2, 5), _TOU(4.5, 2, 7), _TOU(5.5, 3, 5), _TOU(7, 4, 4), _TOU(8, 3, 6), _TOU(10, 3, 7)],
-    desc: [_TDESC(1, [14, 10, 6], 4), _TDESC(2, [16, 12, 8], 4), _TDESC(3, [15, 10, 5], 4), _TDESC(4.5, [20, 12, 8], 5), _TDESC(5.5, [20, 15, 10], 5),
+    desc: [_TDESC(1, [14, 10, 6], 4), _TDESC(2, [16, 12, 8], 4), _TDESC(3, [15, 10, 6], 4), _TDESC(4.5, [20, 12, 8], 5), _TDESC(5.5, [20, 15, 10], 5),
            _TDESC(7, [22, 16, 10], 5), _TDESC(8, [24, 16, 10], 5), _TDESC(10, [25, 20, 15], 5)],
     surge: [_TSG(1, 3, 3, 3), _TSG(2, 3, 4, 3), _TSG(3, 2, 5, 3), _TSG(4.5, 2, 5, 4), _TSG(5.5, 3, 5, 3), _TSG(7, 3, 4, 4), _TSG(8, 2, 6, 4), _TSG(10, 3, 5, 4)],
     sup: [_TSUP(1, 5, 5, 3), _TSUP(2, 6, 5, 3), _TSUP(3, 5, 6, 3), _TSUP(4.5, 6, 6, 2), _TSUP(5.5, 7, 6, 2), _TSUP(7, 6, 7, 2), _TSUP(8, 7, 7, 2), _TSUP(10, 7, 8, 2)],
@@ -4209,10 +4209,10 @@ const _kMainS = k => k.blocks ? k.blocks.reduce((a, b) => a + b.reps * (b.onS + 
 // over the levels among the shapes within ±15 % (±19 % only where the grid has nothing closer) of the classic step's work
 // above the family's floor (FMT_FLOOR) and within 14 min of its main set. A shape is used at most once per format ladder
 // (all levels, all slots), so family + format + slot + level names one workout, and two different (format, slot) pairs
-// are always two different workouts. FMT_SLOTS = the slots every level has (VO2 23, THR 20, SST 15 in all).
+// are different workouts (see _kDiffers, _kNear below). FMT_SLOTS = the slots every level has (VO2 14, THR 14, SST 13 in all).
 // The rotation (_fmtStep) never plans a (format, slot) pair that it planned in the 12 weeks before: a deterministic replay
 // from FMT_EPOCH, level-free, so no stored history is needed and the Plan tab's future weeks follow the same rule.
-const FMT_K = { VO2: 4, THR: 4, SST: 5 };
+const FMT_K = { VO2: 4, THR: 4, SST: 6 };
 const FMT_FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85 };
 // the workout's structure without targets (kf nudges, venue and mode change targets only): the signature of a session
 const _kSig = k => JSON.stringify(k.blocks ? [k.blocks.map(b => [b.reps, b.onS, b.offS, b.sub ? [b.sub.n, b.sub.aS, b.sub.bS, b.sub.kind] : 0]), k.gapS || 0]
@@ -4228,57 +4228,81 @@ const _V3015v = (sets, n) => _PX(0, sets, 45 * n, _offFit(sets, 45 * n, 180), 1.
 const _VHSv = (reps, on, a) => _PX(0, reps, on * 60, (on <= 4 ? 3 : 4) * 60, 1.08, 1.05, 1.11, { n: 1, aS: a, aP: 1.25, bS: on * 60 - a, bP: 1.08, kind: 'hs' });
 const _TOUv = (reps, n, a, b) => _PX(0, reps, n * (a + b), 300, 0.98, 0.95, 1.05, { n, aS: a, aP: 0.95, bS: b, bP: 1.05, kind: 'ou' });
 const _TSGv = (reps, n, cyc, b) => _PX(0, reps, n * cyc * 60, 300, 0.96, 0.94, 0.98, { n, aS: cyc * 60 - b, aP: 0.96, bS: b, bP: 1.20, kind: 'surge' });
-const _SBv = (reps, n, cyc, b) => _PX(0, reps, n * cyc * 60, cyc === 4 ? 240 : 300, 0.91, 0.88, 0.94, { n, aS: cyc * 60 - b, aP: 0.91, bS: b, bP: 1.30, kind: 'burst' });
+const _SBv = (reps, n, cyc, b) => _PX(0, reps, n * cyc * 60, cyc === 5 ? 300 : 240, 0.91, 0.88, 0.94, { n, aS: cyc * 60 - b, aP: 0.91, bS: b, bP: 1.30, kind: 'burst' });
+// progressive: the first half (or two thirds) at 88 %, the rest at 94 %
+const _SPv = (reps, on, off, q) => _PX(0, reps, on * 60, off * 60, 0.91, 0.87, 0.95, { n: 1, aS: Math.round(on * 60 * q), aP: 0.88, bS: on * 60 - Math.round(on * 60 * q), bP: 0.94, kind: 'prog' });
 const _VSETv = (n, reps, r) => _PB(0, 'set', [{ reps: 1, onS: 60 * n, offS: 0, p: 1.20, lo: 1.15, hi: 1.25, sub: { n, aS: 30, aP: 1.20, bS: 30, bP: 0.55, kind: '3030' } },
                                               { reps, onS: r * 60, offS: r * 60, p: 1.12, lo: 1.06, hi: 1.18 }], 240);
 const _DESC_T = [{ p: 1.02, lo: 1.00, hi: 1.04 }, { p: 0.98, lo: 0.96, hi: 1.00 }, { p: 0.95, lo: 0.93, hi: 0.97 }, { p: 0.93, lo: 0.91, hi: 0.95 }];
 const _TDESCv = (mins, off) => _PB(0, 'desc', mins.map((m, i) => ({ reps: 1, onS: m * 60, offS: off * 60, ..._DESC_T[mins.length - 1 - i] })), 0);
 const _flat = a => a.reduce((o, x) => o.concat(x), []);
+// A descending set a coach would write: 2 to 4 blocks, the last at least 6 min and 35 % of the first, every drop at least
+// 2 min and the largest drop at most twice the smallest; two blocks at most 2 : 1
+const _descOk = m => m[m.length - 1] >= 6 && m[m.length - 1] >= 0.35 * m[0] && (m.length > 2 || m[0] <= 2 * m[1]) &&
+  m.slice(1).every((x, i) => m[i] - x >= 2) && Math.max(...m.slice(1).map((x, i) => m[i] - x)) <= 2 * Math.min(...m.slice(1).map((x, i) => m[i] - x));
 const FMT_GRID = {
   VO2: {
     long: () => _flat(_rg(2, 6, 0.5).map(on => _rg(3, 10).map(r => _PV(0, r, on, on <= 3.5 ? on : on % 1 ? 3.5 : 4)))),
-    hs: () => _flat([3, 4, 5, 6].map(on => _flat(_rg(3, 9).map(r => [60, 90].map(a => _VHSv(r, on, a)))))),
-    '3015': () => _flat(_rg(2, 8).map(s => _rg(5, 20).map(n => _V3015v(s, n)))),
-    '3030': () => _flat(_rg(2, 7).map(s => _rg(5, 22).map(n => _V3030(0, s, n)))),
+    // the hard start is at most a third of the rep
+    hs: () => _flat(_rg(3, 6, 0.5).map(on => _flat(_rg(3, 9).map(r => [60, 90].filter(a => a <= on * 20).map(a => _VHSv(r, on, a)))))),
+    '3015': () => _flat(_rg(2, 6).map(s => _rg(6, 20).map(n => _V3015v(s, n)))),
+    '3030': () => _flat(_rg(2, 6).map(s => _rg(6, 22).map(n => _V3030(0, s, n)))),
     '4020': () => _flat(_rg(2, 6).map(s => _rg(5, 16).map(n => _V4020(0, s, n)))),
     mix: () => [..._flat(_rg(6, 16, 2).map(n => _flat(_rg(2, 6).map(r => [2, 3, 4].map(m => _VSETv(n, r, m)))))),
                 ..._flat(_rg(1, 3).map(a => _rg(a + 2, 7).map(b => _VPYR(0, [..._rg(a, b), ..._rg(a, b - 1).reverse()]))))],
   },
   THR: {
-    long: () => _flat([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 25, 28, 30, 35, 40].map(on => _rg(2, 8).map(r => _PT(0, r, on, on <= 12 ? 3 : on <= 20 ? 5 : on <= 25 ? 6 : 8)))),
+    long: () => _flat([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 25, 28, 30, 35, 40].map(on => _rg(2, 6).map(r => _PT(0, r, on, on <= 12 ? 3 : on <= 20 ? 5 : on <= 25 ? 6 : 8)))),
     ou: () => _flat(_rg(2, 5).map(r => _flat(_rg(2, 8).map(n => [[120, 60], [180, 60], [60, 60], [90, 30]].map(([a, b]) => _TOUv(r, n, a, b)))))),
-    desc: () => { const M = [4, 5, 6, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 25], o = [];
-      for (const a of M) for (const b of M) if (b < a) { o.push(_TDESCv([a, b], a >= 20 ? 5 : 4));
-        for (const c of M) if (c < b) { o.push(_TDESCv([a, b, c], a >= 20 ? 5 : 4)); for (const d of M) if (d < c && a <= 16) o.push(_TDESCv([a, b, c, d], 4)); } }
+    desc: () => { const M = _rg(6, 30), o = [];
+      for (const a of M) for (const b of M) if (b < a) { if (_descOk([a, b])) o.push(_TDESCv([a, b], a >= 20 ? 5 : 4));
+        for (const c of M) if (c < b) { if (_descOk([a, b, c])) o.push(_TDESCv([a, b, c], a >= 20 ? 5 : 4));
+          for (const d of M) if (d < c && a <= 22 && _descOk([a, b, c, d])) o.push(_TDESCv([a, b, c, d], 4)); } }
       return o; },
-    surge: () => _flat(_rg(2, 4).map(r => _flat(_rg(2, 8).map(n => _flat([3, 4].map(cy => [30, 20].map(b => _TSGv(r, n, cy, b)))))))),
-    sup: () => _flat(_rg(3, 10).map(on => _rg(3, 12).map(r => _TSUP(0, r, on, on <= 5 ? 3 : 2)))),
+    surge: () => _flat(_rg(2, 4).map(r => _flat(_rg(2, 10).map(n => [3, 4, 5].map(cy => _TSGv(r, n, cy, 30)))))),
+    sup: () => _flat(_rg(4, 8).map(on => _rg(3, 10).map(r => _TSUP(0, r, on, on <= 5 ? 3 : 2)))),
   },
   SST: {
-    steady: () => _flat([..._rg(8, 25), 28, 30, 35, 40, 45].map(on => _rg(2, 7).map(r => _PSS(0, r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6)))),
-    burst: () => _flat(_rg(2, 4).map(r => _flat(_rg(2, 8).map(n => _flat([4, 5].map(cy => [15, 10].map(b => _SBv(r, n, cy, b)))))))),
-    prog: () => _flat([..._rg(8, 25), 28, 30, 35, 40].map(on => _rg(2, 7).map(r => _SP(0, r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6)))),
+    steady: () => _flat([..._rg(8, 25), 28, 30, 35, 40, 45].map(on => _rg(2, 6).map(r => _PSS(0, r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6)))),
+    burst: () => _flat(_rg(2, 6).map(r => _flat(_rg(2, 12).map(n => [3, 4, 5, 6].map(cy => _SBv(r, n, cy, 15)))))),
+    prog: () => _flat([..._rg(8, 25), 28, 30, 35, 40].map(on => _flat(_rg(2, 6).map(r => [1 / 2, 2 / 3].map(q => _SPv(r, on, on <= 12 ? 4 : on <= 20 ? 5 : 6, q)))))),
   },
 };
-// a rough shape of a step, so the variants of one level differ in more than the rep count where the grid allows it
-const _kShape = k => k.blocks ? `${k.bk}${k.blocks.length}${k.blocks[k.blocks.length - 1].onS}` : `${k.onS}|${k.sub ? k.sub.aS + '/' + k.sub.bS : ''}`;
+// Two workouts of one format compared as an athlete would: the units (reps or sets, or the blocks) and the pattern inside
+// a rep (over-under ratio, which blocks are 30/30 sets). A shorter start, a 5-10 s shift of a surge or burst, or a minute
+// more rest do not make a different workout.
+const _kUnits = k => k.blocks ? k.blocks.map(b => [b.reps, b.onS]) : [[k.reps, k.onS != null ? k.onS : k.on * 60]];
+const _kPat = k => k.blocks ? k.blocks.map(b => (b.sub ? 's' : 'b')).join('') : !k.sub ? ''
+  : k.sub.kind === 'ou' ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
+  : k.sub.kind === 'prog' ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}` : '';   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
+const _rel = (a, b) => Math.abs(a - b) / Math.max(a, b);
+// near-identical (the 12-week rule): same pattern, same reps or sets in every unit, every length within ±15 %
+const _kNear = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
+  return _kPat(s) === _kPat(t) && A.length === B.length && A.every(([r, l], i) => r === B[i][0] && _rel(l, B[i][1]) <= 0.15); };
+// meaningfully different (variants of one level): another pattern or block count, or a unit with another rep count and a
+// rep (set, block) length at least 20 % different (a single block: the length alone)
+const _kDiffers = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
+  return _kPat(s) !== _kPat(t) || A.length !== B.length || A.some(([r, l], i) => (r !== B[i][0] || r === 1) && _rel(l, B[i][1]) >= 0.2); };
 function _fmtVariants(fam, fmt) {
   const base = PROG_FMT[fam][fmt], C = PROG_FMT[fam][FMT_CLASSIC[fam]], K = FMT_K[fam];
-  const used = new Set(base.map(_kSig)), cands = FMT_GRID[fam][fmt]();
+  const cands = FMT_GRID[fam][fmt](), chosen = base.map((b, i) => ({ slot: 0, i, s: b }));
   const L = base.map((b, i) => {
     const wR = _kWork(fam, C[i]), dR = _kMainS(C[i]), wB = _kWork(fam, b), dB = _kMainS(b);
     const ok = cands.filter(s => Math.abs(_kWork(fam, s) / wR - 1) <= 0.19 && Math.abs(_kMainS(s) - dR) <= 840 && _kMainS(s) % 60 === 0)
       .map(s => ({ s, d: Math.abs(_kWork(fam, s) / wB - 1) + Math.abs(_kMainS(s) - dB) / 3600 + (Math.abs(_kWork(fam, s) / wR - 1) > 0.15 ? 1 : 0) }))
       .sort((x, y) => x.d - y.d || _kSig(x.s).localeCompare(_kSig(y.s)));
-    return { b, ok, out: [b], sh: new Set([_kShape(b)]) };
+    return { b, ok, out: [b] };
   });
-  // round robin over the levels, so neighbouring levels share the shapes between them fairly
-  for (let r = 1; r < K; r++) for (const x of L) {
-    if (x.out.length > r) continue;
-    const pick = x.ok.find(({ s }) => !used.has(_kSig(s)) && !x.sh.has(_kShape(s))) || x.ok.find(({ s }) => !used.has(_kSig(s)));
-    if (!pick) continue;
-    used.add(_kSig(pick.s)); x.sh.add(_kShape(pick.s)); x.out.push({ ...pick.s, lv: x.b.lv, fmt });
-  }
+  // round robin over the levels, slot by slot: a variant differs meaningfully from the others of its level, and is not
+  // near-identical to a variant of another slot at its own or a neighbouring level (levels move about half a step a week,
+  // so 12 weeks span a few neighbouring steps; the rotation never repeats a (format, slot) within 12 weeks)
+  for (let r = 1; r < K; r++) L.forEach((x, i) => {
+    if (x.out.length < r) return;                          // this level ran out: its slots end here
+    const pick = x.ok.find(({ s }) => x.out.every(t => _kDiffers(s, t)) && !chosen.some(c => _kSig(c.s) === _kSig(s)) &&
+                                    chosen.every(c => c.slot === r || Math.abs(c.i - i) > 1 || !_kNear(s, c.s)));
+    if (!pick) return;
+    chosen.push({ slot: r, i, s: pick.s }); x.out.push({ ...pick.s, lv: x.b.lv, fmt });
+  });
   return L.map(x => x.out);
 }
 const PROG_VAR = Object.fromEntries(Object.keys(PROG_FMT).map(fam => [fam, Object.fromEntries(Object.keys(PROG_FMT[fam]).map(f => [f, _fmtVariants(fam, f)]))]));
@@ -8738,6 +8762,7 @@ return {
   // rotation(c, fam, monday, today): the week's format { f, alt, why } as the plan sees it on `today` (runs the model on c)
   // slots, signature and a bare rotation (state, one week by context key) for tests of the no-repeat rule
   progression: { ladder: PROG_LADDER, formats: PROG_FMT, variants: PROG_VAR, slots: FMT_SLOTS, signature: _kSig, label: _progLabel,
+                 near: (a, b) => (a.fmt || null) === (b.fmt || null) && _kNear(a, b), differs: _kDiffers, descOk: _descOk,
                  rotationState: fam => ({ cr: Object.fromEntries(FMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0 }),
                  rotationStep: (st, fam, key) => _fmtStep(st, fam, { key, ev: null }, { key: null, dur: false }), formatOrder: FMT_ORDER, raceKind: _fmtRaceKind,
                  rotation: (c, fam, monday, todayIso) => { model(c, todayIso || monday); return { ..._fmtWeek(c, fam, _mondayOf(monday)), limiter: c._fmtLim }; },

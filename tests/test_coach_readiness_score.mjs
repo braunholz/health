@@ -213,9 +213,9 @@ test('history: 14 days, oldest first, today last and equal to the score; in the 
   assert.ok(fresh.history.every((h) => h.score === null && h.band === 'n'));
 });
 
-test('glance.week on the fixture week: 27% done, 68% with the plan, 1 of 3 key sessions', () => {
+test('glance.week on the fixture week: 27% done, 69% with the plan, 1 of 3 key sessions', () => {
   const m = E.model(JSON.parse(JSON.stringify(FIX)), FIX_TODAY);
-  assert.deepEqual({ ...m.glance.week }, { pct: 27, plannedPct: 68, done: 153, target: 574, expected: 392, keyDone: 1, keyPlanned: 3 });   // B76: threshold level 3.0; session variants: 67 min this week
+  assert.deepEqual({ ...m.glance.week }, { pct: 27, plannedPct: 69, done: 153, target: 574, expected: 394, keyDone: 1, keyPlanned: 3 });   // B76: threshold level 3.0; session variants change the minutes
   assert.equal(m.glance.week.done, m.plan.doneTss); assert.equal(m.glance.week.target, m.plan.target);
   assert.equal(m.glance.week.expected, m.plan.expected);
 });
