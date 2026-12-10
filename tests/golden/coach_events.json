@@ -29,12 +29,12 @@
   "phase": "Peak: 3 weeks to Road Classic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
-   "Wed END 90",
-   "Thu THR 75",
+   "Tue VO2 79",
+   "Wed END 75",
+   "Thu THR 77",
    "Fri REC 40 +core",
    "Sat LONG 180",
-   "Sun END 75"
+   "Sun END 60"
   ],
   "notes": [],
   "why": [
@@ -48,7 +48,7 @@
   "phase": "Peak: 3 weeks to Gravel Epic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue THR 65",
+   "Tue THR 67",
    "Wed END 60",
    "Thu GRV 75",
    "Fri REC 40 +core",
@@ -92,9 +92,9 @@
   "phase": "Base: 16 weeks to Spring Fondo (Sun 14 Mar)",
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
+   "Tue THR 77",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 79",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"
@@ -111,7 +111,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
+   "Tue THR 81",
    "Wed END 105 +core",
    "Thu END 45 [easy]",
    "Fri PRE 40 [opener]",
@@ -134,7 +134,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
+   "Tue VO2 67",
    "Wed END 105 +core",
    "Thu RACE 40 [race]",
    "Fri REC 40 [recovery]",
@@ -308,7 +308,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 79",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"

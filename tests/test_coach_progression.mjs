@@ -37,9 +37,11 @@ t('ladders: 6–10 steps per family, levels rising from 1.0 to 10.0', () => {
     lv.slice(1).forEach((x, i) => assert.ok(x > lv[i], `${f} rising`));
   }
   assert.deepEqual(J(L.VO2.map((s) => E.progression.label('VO2', s))),
-    ['4 × 3 min', '5 × 3 min', '4 × 4 min', '5 × 4 min', '4 × 5 min', '6 × 4 min', '5 × 5 min', '3 × 10 × 30/15 s', '6 × 5 min']);
-  assert.match(E.progression.label('THR', L.THR[5]), /over-unders/);
-  assert.match(E.progression.label('SST', L.SST[6]), /bursts/);
+    ['4 × 3 min', '5 × 3 min', '4 × 4 min', '5 × 4 min', '4 × 5 min', '6 × 4 min', '5 × 5 min', '7 × 4 min', '6 × 5 min']);
+  // session formats (variety): over-unders, bursts and 30/15s are formats with their own ladders (tests/test_coach_variety.mjs)
+  assert.match(E.progression.label('THR', E.progression.formats.THR.ou[5]), /over-unders/);
+  assert.match(E.progression.label('SST', E.progression.formats.SST.burst[6]), /bursts/);
+  assert.match(E.progression.label('VO2', E.progression.formats.VO2['3015'][7]), /30\/15 s/);
   // the longer threshold and sweet spot steps never ask for less work than the ones below
   for (const f of ['THR', 'SST']) {                               // (over-unders and bursts are harder per minute: skipped)
     const plain = L[f].filter((s) => !s.sub);

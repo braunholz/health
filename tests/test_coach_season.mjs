@@ -111,7 +111,7 @@ t('seasonWeek: the days of a week; null outside the season; JSON entry point', (
   assert.ok(r.days.some(d => d.sess && d.sess.desc && d.sess.minutes > 0));
   assert.equal(E.seasonWeek(JSON.parse(FIX), '2028-01-03', TODAY), null);
   assert.equal(E.seasonWeek(JSON.parse(FIX), 'nonsense', TODAY), null);
-  assert.deepEqual(JSON.parse(E.seasonWeekJSON(FIX, '2026-12-14', TODAY)).days, plain._days['2026-12-14']);
+  assert.deepEqual(JSON.parse(E.seasonWeekJSON(JSON.stringify({ ...JSON.parse(FIX), _progPin: true }), '2026-12-14', TODAY)).days, plain._days['2026-12-14']);
 });
 
 // ── an A race (and a B race on the way) ──

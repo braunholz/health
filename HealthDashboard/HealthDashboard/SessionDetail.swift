@@ -279,6 +279,9 @@ struct SessionDetailSheet: View {
                 }
                 Text("Purpose").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
                 Text(s.desc).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                if let why = s.format?.why, !why.isEmpty {     // session formats: why this week has this format (engine text)
+                    Text(why).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 targets(s)
                 if let p = ProfileCache.profile(session: s, date: date,
                                                 context: WorkoutContext(ftp: model.ftp, mode: model.mode, lthr: model.lthr),
