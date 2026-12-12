@@ -19,7 +19,7 @@ let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 const FAMS = ['RVO2', 'RTHR', 'RTMP', 'RHIL'], ORDER = R.formatOrder, V = R.variants, CL = R.classic;
-const LV = Object.fromEntries(FAMS.map((f) => [f, R.ladder[f].map((s) => s.lv)]));
+const LV = Object.fromEntries(FAMS.map((f) => [f, J(R.ladder[f].map((s) => s.lv))]));
 const FLOOR = { RVO2: 1.0, RTHR: 0.90, RTMP: 0.85, RHIL: 1.0 };
 const NOM = 254, RT = (pace) => ({ pace, lthr: 172, rest: 50 });
 const sess = (fam, fmt, lv, o = {}) => J(R.session(FIX, fam, lv, RT(o.pace === undefined ? NOM : o.pace), { fmt, ...o }));
@@ -67,7 +67,7 @@ t('coach-sensible shapes: jog recoveries, finishes at most a third, descending s
       if (b.hill && !u) assert.ok(b.offS >= b.onS || b.onS <= 20, `${fam} ${f}: jog down ${b.offS} s after ${b.onS} s up`);
       if (b.hill && b.p >= 1.3) assert.ok(b.onS <= 15, 'hill sprints are short');
     }
-    if (s.bk === 'vdesc' || s.bk === 'tdesc') {
+    if (['vdesc', 'tdesc', 'cdesc'].includes(s.bk)) {
       const L1 = B.map((b) => b.m || b.onS), k = L1.findIndex((x, j) => j > 0 && x > L1[j - 1]), one = k > 0 ? L1.slice(0, k) : L1;
       assert.ok(one.length >= 3 && one.slice(1).every((x, j) => one[j] - x === one[0] - one[1] && x < one[j]), `${f}: ${one.join('-')} is not even`);
       assert.ok(B.slice(1, one.length).every((b, j) => b.p >= B[j].p), `${f}: targets rise`);
@@ -77,15 +77,19 @@ t('coach-sensible shapes: jog recoveries, finishes at most a third, descending s
 
 const POOL = Object.fromEntries(FAMS.map((fam) => [fam, LV[fam].map((_, i) => ORDER[fam].reduce((a, f) => a + V[fam][f][i].length, 0))]));
 const CAPS = Object.fromEntries(FAMS.map((fam) => [fam, LV[fam].map((_, i) => ORDER[fam].reduce((a, f) => a + Math.min(V[fam][f][i].length, V[fam][f][Math.max(0, i - 1)].length), 0))]));
-t('pool: at least 20 different workouts per family at every level; no structure twice in a format ladder; caps cover 13 weeks at every level', () => {
+t('pool: at least 20 different workouts per family at every level; no structure twice in a format ladder or across formats; caps cover 13 weeks at every level', () => {
   for (const fam of FAMS) {
     for (const f of ORDER[fam]) { const sigs = V[fam][f].flat().map((s) => P.signature(s)); assert.equal(new Set(sigs).size, sigs.length, `${fam} ${f}: a structure twice`); }
     POOL[fam].forEach((x, i) => assert.ok(x >= 20, `${fam} level ${LV[fam][i]}: ${x} workouts`));
     CAPS[fam].forEach((x, i) => assert.ok(x >= 13, `${fam} level ${LV[fam][i]}: caps ${x}`));
     // variants of one level differ; no near-identical variant of another format of the family within one ladder step
     const flat = ORDER[fam].flatMap((f) => V[fam][f].flatMap((L, i) => L.map((s) => ({ f, i, s }))));
-    for (const a of flat) for (const b of flat) if (a !== b && Math.abs(a.i - b.i) <= 1 && (a.f !== b.f || a.i !== b.i))
-      assert.ok(!P.near({ ...a.s, fmt: 'x' }, { ...b.s, fmt: 'x' }) || (a.f === b.f && a.i === b.i), `${fam}: ${a.f} ${R.label(fam, a.s)} (${a.i}) ~ ${b.f} ${R.label(fam, b.s)} (${b.i})`);
+    // (the classic ladder's own neighbouring steps, 2 × 18 → 2 × 20 min threshold, 40 → 45 min tempo, are progression steps as before)
+    const step0 = (x) => x.f === CL[fam] && P.signature(x.s) === P.signature(R.ladder[fam][x.i]);
+    for (const a of flat) for (const b of flat) if (a !== b && Math.abs(a.i - b.i) <= 1 && (a.f !== b.f || a.i !== b.i) && !(step0(a) && step0(b)))
+      assert.ok(!P.near({ ...a.s, fmt: 'x' }, { ...b.s, fmt: 'x' }) || (a.f !== b.f && isDist(a.s) !== isDist(b.s)), `${fam}: ${a.f} ${R.label(fam, a.s)} (${a.i}) ~ ${b.f} ${R.label(fam, b.s)} (${b.i})`);
+    // across formats at any level (same basis)
+    for (const a of flat) for (const b of flat) if (a.f !== b.f && isDist(a.s) === isDist(b.s)) assert.ok(!P.near({ ...a.s, fmt: 'x' }, { ...b.s, fmt: 'x' }), `${fam}: ${a.f} ${R.label(fam, a.s)} ~ ${b.f} ${R.label(fam, b.s)}`);
   }
 });
 
@@ -111,23 +115,24 @@ t('workout files: blocks, patterns and hills export a FIT run workout', () => {
   }
 });
 
-// ── the rotation in the plan (running mode, synthetic runs on Tue / Thu / Sun) ─────────────────────────────────────────
+// ── the rotation in the plan (running mode, synthetic runs five days a week) ─────────────────────────────────────────
 const T0 = '2026-11-20T08:00:00Z', set = (type, value) => ({ id: 's-' + type, type, created: T0, value });
 const ev = (date, sport, rd, prio = 'A') => ({ id: 'e-' + date + sport + rd, type: 'event', created: T0, date, name: `Test ${rd || sport}`, priority: prio, value: prio, sport, race_distance: rd });
-const runs = (c) => {
+const runs = (c, until = '2026-11-29') => {
   let id = 900;
-  for (let d = c.window_start; d <= '2026-11-29'; d = add(d, 1)) {
+  for (let d = c.window_start; d <= until; d = add(d, 1)) {
     const wd = new Date(d + 'T12:00:00Z').getUTCDay();
-    if (![0, 2, 4].includes(wd)) continue;
-    const km = wd === 0 ? 14 : 8, p = wd === 4 ? 290 : 330;
+    if (![0, 2, 3, 4, 6].includes(wd)) continue;                   // five runs a week, so the week's key runs keep their full length
+    const km = wd === 0 ? 18 : 11, p = wd === 4 ? 290 : 330;
     c.activities.push({ id: ++id, name: 'Synthetic run', sport_type: 'Run', start: d + 'T07:00', date: d, kind: 'training', dist: km, mt: km * p, et: km * p,
       elev: 40, hr: wd === 4 ? 165 : 148, maxhr: 175, avgw: null, np: null, if: null, vi: null, tss: 50, method: 'hr', kj: null, ef: null, cad: 170, re: null, trainer: false, z: null });
   }
   c.activities.sort((a, b) => a.start.localeCompare(b.start));
   return c;
 };
-const BASE = runs(J(FIX));
-const runner = (sport = 'running', fb = [], x = {}) => ({ ...J(BASE), feedback: [...(FIX.feedback || []), set('sport', sport), ...fb], runBest: [['2026-10-20', '10k', 2700], ['2026-11-01', '5k', 1290]],
+const BASE = runs(J(FIX)), UNTIL = {};
+// the runner keeps running five days a week up to the day before `mon` (x.until), so the week's key runs keep their length
+const runner = (sport = 'running', fb = [], x = {}) => ({ ...(x.until ? (UNTIL[x.until] = UNTIL[x.until] || runs(J(FIX), x.until)) : J(BASE)), feedback: [...(FIX.feedback || []), set('sport', sport), ...fb], runBest: [['2026-10-20', '10k', 2700], ['2026-11-01', '5k', 1290]],
   _noComp: true, _runLvPin: { RVO2: 4, RTHR: 4, RTMP: 4, RHIL: 4 }, ...x });
 const MON0 = '2026-11-30', weeks = (k) => Array.from({ length: k }, (_, i) => add(MON0, 7 * i));
 // one model per week: the key run sessions of the plan, and every run family's format of that week (c._rfmt after the model)
@@ -137,14 +142,20 @@ const week = (c, mon) => { const m = J(E.model(c, mon)); return { m, f: J(c._rfm
 const famSess = (w, fam, pace) => { const i = R.ladder[fam].reduce((a, s, j) => (s.lv <= w.lv[fam] + 1e-9 ? j : a), 0), L = V[fam][w.f[fam]][i];
   return sess(fam, w.f[fam], w.lv[fam], { variant: w.k[fam] % L.length, pace }); };
 const PACE = J(R.thresholds(runner(), MON0)).pace;
-const same = (a, b) => a.code === b.code && P.near({ ...a.struct, fmt: 'x' }, { ...b.struct, fmt: 'x' });     // near-identical, any format
+// near-identical in any format (5 × 1000 m on a track and 5 × 4 min on any loop count as different workouts)
+const same = (a, b) => a.code === b.code && (a.struct.fmt === b.struct.fmt || isDist(a.struct) === isDist(b.struct)) && P.near({ ...a.struct, fmt: 'x' }, { ...b.struct, fmt: 'x' });
 
-const run24 = (lvAt) => weeks(24).map((mon, i) => { const L = lvAt(i); return week(runner('running', [], { _runLvPin: { RVO2: L, RTHR: L, RTMP: L, RHIL: L } }), mon); });
-const W24 = { stuck: run24(() => 4), rising: run24((i) => Math.min(10, 2 + 0.3 * i)) };
+// the level by date (the plan reads it as of each Monday, the rotation for last week too)
+const wk = (d) => Math.round((Date.parse(d) - Date.parse(MON0)) / 6048e5);
+const run24 = (lvAt) => weeks(24).map((mon) => week(runner('running', [], { until: add(mon, -1), _runLvPin: (d) => { const L = lvAt(wk(d)); return { RVO2: L, RTHR: L, RTMP: L, RHIL: L }; } }), mon));
+const W24 = { stuck: run24(() => 4), rising: run24((i) => Math.min(10, Math.max(2, 2 + 0.3 * i))) };
 t('24 weeks level-stuck and level-rising: no run session twice within 12 weeks (near-identical across formats counts), in the plan and for every family', () => {
   for (const [name, W] of Object.entries(W24)) {
-    W.forEach((w, i) => w.ks.forEach((s) => { for (let j = Math.max(0, i - 12); j < i; j++)
-      assert.ok(!W[j].ks.some((x) => same(x, s)), `${name}: week ${i} repeats week ${j}: ${s.name} ${R.label(s.code, s.struct)}`); }));
+    // (rising: full sessions only. The short version is the step below in the same slot of this week's replay, so right
+    // after a level change it can meet a full session of the old level; the bike rotation has the same rule)
+    const ks = (w) => w.ks.filter((s) => name === 'stuck' || !s.short);
+    W.forEach((w, i) => ks(w).forEach((s) => { for (let j = Math.max(0, i - 12); j < i; j++)
+      assert.ok(!ks(W[j]).some((x) => same(x, s)), `${name}: week ${i} repeats week ${j}: ${s.name} ${R.label(s.code, s.struct)}`); }));
     assert.ok(W.flat().length && W.reduce((a, w) => a + w.ks.length, 0) >= 30, `${name}: ${W.map((w) => w.ks.length).join('')}`);
     for (const fam of FAMS) {
       const S = W.map((w) => ({ code: fam, struct: famSess(w, fam, PACE).struct }));
@@ -178,7 +189,7 @@ t('both mode: bike and run rotate on their own (the bike formats as in cycling m
 const mix12 = (fb, x = {}) => { const W = weeks(12).map((mon) => week(runner('running', fb, x), mon)); return Object.fromEntries(FAMS.map((f) => [f, W.map((w) => w.f[f])])); };
 const count = (L, S) => L.filter((f) => S.includes(f)).length;
 const SPEED = { RVO2: ['3030', '6060', 'short', 'mix', 'pyr'], RTHR: ['ou', 'fin', 'km'], RTMP: ['fart', 'tstr', 'reps'], RHIL: ['6090', 'spr', 'reps'] };
-const ENDUR = { RVO2: ['long', 'time', 'vdesc', 'float'], RTHR: ['cont', 'prog', 'desc'], RTMP: ['mp', 'prog', 'tthr', 'steady'], RHIL: ['long', 'circ'] };
+const ENDUR = { RVO2: ['long', 'time', 'vdesc', 'float'], RTHR: ['cont', 'prog', 'desc'], RTMP: ['mp', 'prog', 'tthr', 'steady', 'cut'], RHIL: ['long', 'circ'] };
 const MIX = { '5k': mix12([ev('2027-03-07', 'run', '5k')]), m: mix12([ev('2027-03-07', 'run', 'm')]) };
 t('race distance: a 5k and a marathon give clearly different mixes over 12 weeks (speed formats vs endurance formats per family)', () => {
   assert.equal(R.raceKind({ sport: 'run', raceDistance: '5k', hours: 0.4 }), 'short'); assert.equal(R.raceKind({ sport: 'run', raceDistance: 'm', hours: 3.5 }), 'mara');
