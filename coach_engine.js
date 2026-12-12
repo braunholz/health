@@ -5022,11 +5022,11 @@ function _compScoreRun(cx, s, a) {
   const gp = a.sport_type === 'TrailRun' ? null : _gPace(a);
   const usePace = !!(T && gp), pt = x => `${_paceTxt(x)} /km`;
   if (s.key) {
-    const sub = st && st.sub, fOn = sub ? (sub.aP * sub.aS + sub.bP * sub.bS) / (sub.aS + sub.bS) : st && st.p;
+    const mx = _rkMix(st);                                 // B91: work and easy parts of any format; null on hills (no pace to check)
     let line, short, status, score, method = 'time', r = null;
-    if (usePace && st && fOn) {
-      const wu = (st.wu + st.cd) * 60, work = st.reps * st.onS, off = st.reps * st.offS;
-      const e = (wu * 0.80 + work * fOn + off * 0.70) / (wu + work + off), need = T / e;
+    if (usePace && st && mx) {
+      const wu = (st.wu + st.cd) * 60, work = mx.work, off = mx.off;
+      const e = (wu * 0.80 + work * mx.f + off * 0.70) / (wu + work + off), need = T / e;
       r = (T / gp) / e; method = 'pace';
       const pace = `average pace ${pt(gp)}`;
       status = r < 0.88 ? 'tooeasy' : dur >= 0.85 && r >= 0.94 ? 'completed' : 'partly';
@@ -6043,6 +6043,18 @@ function _coachPlan(c, S, acts, weeks, d6) {
     const x = type === 'taper' && !pin && r.f !== FMT_CLASSIC[f] ? { ...r, f: FMT_CLASSIC[f], why: 'taper' } : r;
     c._fmt[f] = x.f; c._fmt2[f] = x.alt; c._fmtWhy[f] = x.why; c._fmtK[f] = x.k; c._fmtK2[f] = x.k2;
   }
+  // B91 run formats: the same rotation per run family, on the run level as of Monday (c._lvlRunW); its own state, so a
+  // week with bike and run key sessions (both mode) rotates each sport on its own. Tests pin formats with c._rfmtPin.
+  c._lvlRunW = c._lvlRunMon || c._lvlRun || null;
+  c._rfmt = {}; c._rfmt2 = {}; c._rfmtWhy = {}; c._rfmtK = {}; c._rfmtK2 = {};
+  for (const f of RUN_FMT_FAMS) {
+    const P = c._rfmtPin !== undefined ? c._rfmtPin : null;
+    const pin = P ? (P === true ? RFMT_CLASSIC : { ...RFMT_CLASSIC, ...P })[f] : null;
+    const li = _runIdx(f, Math.max(1, c._lvlRunW && c._lvlRunW[f] != null ? c._lvlRunW[f] : 2));
+    const r = pin ? { f: pin, k: 0, alt: pin, k2: 0, why: 'rot' } : _fmtWeek(c, f, mon, li);
+    const x = type === 'taper' && !pin && r.f !== RFMT_CLASSIC[f] ? { ...r, f: RFMT_CLASSIC[f], why: 'taper' } : r;
+    c._rfmt[f] = x.f; c._rfmt2[f] = x.alt; c._rfmtWhy[f] = x.why; c._rfmtK[f] = x.k; c._rfmtK2[f] = x.k2;
+  }
   // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
   c._kf = {};
   const rated = {};
@@ -6455,8 +6467,16 @@ function _coachPlan(c, S, acts, weeks, d6) {
 
   // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
   // a second session of one family this week takes the next format of the rotation
-  const cOf = i => FMT_FAMS.includes(slots[i]) && slots.slice(firstPlan, i).includes(slots[i])
-    ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtK: { ...c._fmtK, [slots[i]]: c._fmtK2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
+  // B91: the same for run families (both mode: run codes; running mode: the bike codes become runs)
+  const rfOf = x => !x ? null : _isRunCode(x) ? x.replace(/\d+$/, '') === 'RVO' ? 'RVO2' : x : c._sport === 'running' ? RUN_OF[x] || null : null;
+  const cOf = i => {
+    let o = FMT_FAMS.includes(slots[i]) && slots.slice(firstPlan, i).includes(slots[i])
+      ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtK: { ...c._fmtK, [slots[i]]: c._fmtK2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
+    const rf = rfOf(slots[i]);
+    if (RUN_FMT_FAMS.includes(rf) && slots.slice(firstPlan, i).some(x => rfOf(x) === rf))
+      o = { ...o, _rfmt: { ...c._rfmt, [rf]: c._rfmt2[rf] }, _rfmtK: { ...c._rfmtK, [rf]: c._rfmtK2[rf] }, _rfmtWhy: { ...c._rfmtWhy, [rf]: 'rot' } };
+    return o;
+  };
   const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
     : locked[i] ? _fit(cOf(i), _sess(cOf(i), slots[i], 1, 1, isShort(i), vOf(i, slots[i])), cap[i], 1, 1)
     : _fit(cOf(i), _sess(cOf(i), slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong);
@@ -7050,8 +7070,29 @@ function _runIdx(fam, level, maxDur) {
   RUN_LADDER[fam].forEach((s, j) => { if (s.lv <= level + 1e-9 && (maxDur == null || s.dur == null || s.dur <= maxDur)) i = j; });
   return i;
 }
-const _runLabel = (fam, s) => fam === 'RLONG' ? _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.min} min ${s.late.kind === 'fast' ? 'fast finish' : 'progression'}` : '')
-  : s.sub ? `${s.reps} × ${s.sub.n} × 30/30 s` : s.m ? `${s.reps} × ${s.m} m` : s.reps > 1 ? `${s.reps} × ${_secTxt(s.onS)}` : _secTxt(s.onS);
+const _runLabel = (fam, s) => {
+  if (fam === 'RLONG') return _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.min} min ${s.late.kind === 'fast' ? 'fast finish' : 'progression'}` : '');
+  const B = s.blocks, u = s.sub, len = x => x.m ? `${x.m} m` : _secTxt(x.onS), rp = x => x.reps > 1 ? `${x.reps} × ` : '';   // B91: every format
+  if (B) {
+    const L = B.some(x => x.m) ? `${B.map(x => x.m).join('-')} m` : `${B.map(x => x.onS / 60).join('-')} min`;
+    if (s.bk === 'pyr') return `${L} pyramid`;
+    if (s.bk === 'hpyr') return `${B.map(x => x.onS).join('-')} s hill pyramid`;
+    if (s.bk === 'sets') return `${B.length} × ${B[0].reps} × ${B[0].m} m`;
+    if (s.bk === 'vdesc' || s.bk === 'tdesc') return L;
+    if (s.bk === 'spr') return `${B[0].reps} × ${B[0].onS} s sprints + ${B[1].reps} × ${_secTxt(B[1].onS)}`;
+    return `${rp(B[0])}${len(B[0])} + ${B[1].reps} × ${len(B[1])}`;                 // mixed set, fast finish, tempo and strides
+  }
+  if (u) {
+    if (u.kind === '3030' || u.kind === '6060') return `${s.reps} × ${u.n} × ${u.aS}/${u.bS} s`;
+    if (u.kind === 'rou') return `${rp(s)}${_secTxt(s.onS)} over-unders`;
+    if (u.kind === 'ralt' || u.kind === 'rmp') return `${rp(s)}${_secTxt(s.onS)} alternating`;
+    if (u.kind === 'rflt') return `${rp(s)}${u.n} × ${u.aS}/${u.bS} s float`;
+    if (u.kind === 'rfart') return `${rp(s)}${_secTxt(s.onS)} with pickups`;
+    if (u.kind === 'circ') return `${s.reps} hill circuits`;
+    return `${rp(s)}${_secTxt(s.onS)} building up`;
+  }
+  return s.m ? `${s.reps} × ${s.m} m` : s.reps > 1 ? `${s.reps} × ${_secTxt(s.onS)}` : _secTxt(s.onS);
+};
 // ── Run session formats (B91) ─────────────────────────────────────────────────
 // B90's weekly rotation for the four run key families (RVO2, RTHR, RTMP, RHIL; the long run keeps its own ladder). Each
 // family has formats with their own ladders on the shared level scale; the classic format is RUN_LADDER (slot 0). Variants
@@ -7066,7 +7107,7 @@ const _runLabel = (fam, s) => fam === 'RLONG' ? _fmtH(s.dur * 60) + (s.late ? ` 
 const RUN_FMT_FAMS = ['RVO2', 'RTHR', 'RTMP', 'RHIL'];
 const RTNOM = 254.4;                                                    // nominal threshold pace, s/km
 const _rOn = (m, p) => Math.round(m / 1000 * RTNOM / p);              // nominal seconds of a distance rep
-const _rJogM = m => Math.min(180, Math.max(60, Math.round(m * 0.15 / 15) * 15));                 // 400 m: 1 min … 1200 m: 3 min
+const _rJogM = m => Math.min(180, Math.max(60, Math.round(m * 0.15 / 30) * 30));                 // 400 m: 1 min … 1200 m: 3 min
 const _rJogT = s => s <= 90 ? s : Math.min(180, Math.max(90, Math.round(s * 0.75 / 30) * 30));   // 1 : 1 up to 90 s, then about 3 : 4
 const _rS = (reps, onS, offS, p, lo, hi, x) => ({ reps, onS: Math.round(onS), offS: Math.round(offS), p, lo, hi, ...(x || {}) });
 const _rD = (reps, m, offS, p, lo, hi, x) => _rS(reps, _rOn(m, p), offS, p, lo, hi, { m, ...(x || {}) });
@@ -7084,8 +7125,8 @@ const _rDesc = (L, unit, rounds) => { const n = L.length, off = unit === 'm' ? (
 const RFMT_GRID = {
   RVO2: {
     reps: () => _flat([800, 1000, 1200].map(m => _rg(3, 10).map(r => _rD(r, m, _rJogM(m), 1.06, 1.03, 1.10)))),
-    '3030': () => _flat(_rg(2, 6).map(s => _rg(6, 16).map(n => _rSub(s, n, 30, 1.10, 30, 0.70, '3030', 180)))),
-    '6060': () => _flat(_rg(1, 5).map(s => _rg(3, 10).map(n => _rSub(s, n, 60, 1.08, 60, 0.70, '6060', 180)))),
+    '3030': () => _flat(_rg(2, 6).map(s => _rg(6, 16).map(n => _rS(s, 60 * n, 180, 1.10, 1.06, 1.14, { sub: { n, aS: 30, aP: 1.10, bS: 30, bP: 0.70, kind: '3030' } })))),
+    '6060': () => _flat(_rg(1, 5).map(s => _rg(3, 10).map(n => _rS(s, 120 * n, 180, 1.08, 1.05, 1.11, { sub: { n, aS: 60, aP: 1.08, bS: 60, bP: 0.70, kind: '6060' } })))),
     short: () => [..._flat([400, 500, 600].map(m => _rg(6, 20).map(r => _rD(r, m, _rJogM(m), ..._rvT(0, m))))),
                   ..._flat([400, 500].map(m => _flat(_rg(2, 3).map(k => _rg(4, 8).map(n => _PB(0, 'sets', Array.from({ length: k }, () => _rD(n, m, _rJogM(m), ..._rvT(0, m))), 120))))))],
     time: () => _flat([120, 150, 180, 240].map(on => _rg(3, 10).map(r => _rS(r, on, _rJogT(on), ..._rvT(on))))),
@@ -7133,7 +7174,7 @@ const RFMT_GRID = {
     steady: () => _flat(_rg(15, 50).map(on => _rg(1, 3).filter(r => r === 1 || on <= 30).map(r => _rS(r, on * 60, r > 1 ? 180 : 0, 0.91, 0.88, 0.94)))),
     mp: () => _flat([[600, 300], [480, 240], [300, 300], [900, 300], [360, 240], [720, 240]].map(([a, b]) => _flat(_rg(1, 2).map(r => _rg(1, 10)
       .filter(n => n * (a + b) >= 900 && n * (a + b) <= 3000).map(n => _rSub(r, n, a, 0.88, b, 0.93, 'rmp', 180)))))),
-    prog: () => _flat(_rg(1, 2).map(r => _flat(_rg(15, 50).map(on => [1 / 2, 2 / 3].map(q => _rSub(r, 1, Math.round(on * 60 * q), 0.88, on * 60 - Math.round(on * 60 * q), 0.94, 'rtprog', 180)))))),
+    prog: () => _flat(_rg(1, 2).map(r => _flat(_rg(15, 50).map(on => [1 / 2, 2 / 3].map(q => _rSub(r, 1, Math.round(on * q) * 60, 0.88, (on - Math.round(on * q)) * 60, 0.94, 'rtprog', 180)))))),
     fart: () => _flat([4, 5, 6].map(cy => _flat([30, 45, 60].map(b => _flat(_rg(1, 2).map(r => _rg(2, 12).filter(n => n * cy >= 15 && n * cy <= 45)
       .map(n => _rSub(r, n, cy * 60 - b, 0.90, b, 1.05, 'rfart', 180)))))))),
     reps: () => _flat([5, 6, 8, 10, 12].map(on => _rg(3, 8).map(r => _rS(r, on * 60, 60, 0.91, 0.88, 0.94)))),
@@ -7149,8 +7190,8 @@ const RFMT_GRID = {
     long: () => _flat([180, 240, 300, 360].map(on => _rg(2, 10).map(r => _rH(r, on, on, 1.06)))),
     // a hill pyramid: up and back down the lengths of the same hill, jog down about one and a half times the climb
     hpyr: () => _flat([[60, 90, 120, 90, 60], [45, 60, 90, 120, 90, 60, 45], [60, 120, 180, 120, 60], [90, 120, 180, 120, 90], [60, 90, 60], [45, 90, 120, 90, 45],
-                       [60, 120, 60], [90, 180, 90], [120, 180, 240, 180, 120]].map(L => [1, 2].map(k => _PB(0, 'hpyr', _flat(Array.from({ length: k }, () => L.map(on =>
-      _rH(1, on, Math.round(on * 1.5 / 30) * 30, on <= 90 ? 1.12 : on <= 180 ? 1.10 : 1.06)))), 0)))),
+                       [60, 120, 60], [90, 180, 90], [120, 180, 240, 180, 120]].map(L => [1, 2].map(k => ({ ..._PB(0, 'hpyr', _flat(Array.from({ length: k }, () => L.map(on =>
+      _rH(1, on, Math.round(on * 1.5 / 30) * 30, on <= 90 ? 1.12 : on <= 180 ? 1.10 : 1.06)))), 0), rounds: k })))),
     // hill sprints first (10-15 s, walk down), then hill reps on the same hill
     spr: () => _flat(_rg(6, 12, 2).map(s => _flat([10, 15].map(sp => _flat(_rg(3, 12).map(r => [60, 90, 120, 180].map(on =>
       _PB(0, 'spr', [_rH(s, sp, 90, 1.30), _rH(r, on, on + 60, 1.10)], 120)))))))),
@@ -7312,19 +7353,72 @@ function _runSess(c, code, fEnd = 1, fLong = 1, short = false) {
   const b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
   const pr = (lo, hi) => T ? `${_paceTxt(T / hi)}–${_paceTxt(T / lo)} /km` : null;
   const tgt = (lo, hi, hlo, hhi) => ({ pace: T && lo ? { lo: Math.round(T / hi), hi: Math.round(T / lo) } : null, hr: hlo || hhi ? { lo: hlo ? b(hlo) : null, hi: hhi ? b(hhi) : null } : null });
-  const lvOf = fam => Math.max(1, c._lvlRun && c._lvlRun[fam] != null ? c._lvlRun[fam] : 2);
-  const ks = fam => { const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)); return { ...RUN_LADDER[fam][i], wu: short ? 10 : 15, cd: short ? 5 : 10 }; };
-  const on = k => k.m && T ? Math.round(k.m / 1000 * T / k.p) : k.onS;            // distance reps: time at the target pace
-  const kdur = k => Math.round(k.wu + k.reps * (on(k) + k.offS) / 60 + k.cd);
-  const at = k => k.hill ? 'hard uphill (RPE 8)' : T ? `at ${pr(k.lo, k.hi)}` : `at ${k.p >= 1.02 ? `${b(1.0)}+ bpm by the end of each rep (RPE 8–9)` : k.p >= 0.96 ? `${hb(0.95, 1.00)} (RPE 7)` : `${hb(0.90, 0.94)} (RPE 6)`}`;
-  const what = k => k.sub ? `${k.reps} sets of ${k.sub.n} × (30 s fast, 30 s jog)${T ? ` (fast = ${pr(k.lo, k.hi)})` : ''} with ${_secTxt(k.offS)} jog between sets`
-    : k.hill ? `${k.reps} × ${_secTxt(k.onS)} ${at(k)} on a steady hill, jog back down (${_secTxt(k.offS)})`
-    : k.reps === 1 ? `${_secTxt(k.onS)} continuous ${at(k)}`
-    : `${k.reps} × ${k.m ? `${k.m} m` : _secTxt(k.onS)} ${at(k)} with ${_secTxt(k.offS)} jog`;
+  const LVW = c._lvlRunW || c._lvlRun;                     // B91: the plan's levels as of Monday (c._lvlRunW), else today's
+  const lvOf = fam => Math.max(1, LVW && LVW[fam] != null ? LVW[fam] : 2);
+  // B91 session formats: this week's format per family (c._rfmt, set by _coachPlan; classic without it), its variant
+  // (the format's count mod the variants at the level used; tests and previews may name one: c._rfmtVar); the short
+  // version is the step below in the same slot
+  const fmtOf = fam => { const O = RFMT_ORDER[fam]; return O && c._rfmt && O.includes(c._rfmt[fam]) ? c._rfmt[fam] : RFMT_CLASSIC[fam]; };
+  const ks = fam => {
+    if (!RFMT_ORDER[fam]) { const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)); return { ...RUN_LADDER[fam][i], wu: short ? 10 : 15, cd: short ? 5 : 10 }; }
+    const fm = fmtOf(fam), kk = Math.max(0, (c._rfmtK && c._rfmtK[fam]) || 0), vs = c._rfmtVar && c._rfmtVar[fam] != null ? c._rfmtVar[fam] : null;
+    const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)), V = RUN_VAR[fam][fm][i], vi = vs != null ? Math.min(vs, V.length - 1) : kk % V.length;
+    return { ..._rReal(V[vi], T), fmt: fm, vi, wu: short ? 10 : 15, cd: short ? 5 : 10 };
+  };
+  const kdur = k => Math.round(k.wu + _kMainS(k) / 60 + k.cd);
+  const tm = _secTxt;
+  // a target in words: pace with a threshold pace; else heart rate or feel by intensity (fast parts of 90 s or less by feel)
+  const atx = (p, lo, hi, sec) => T ? `at ${pr(lo, hi)}` : p >= 1.02 ? (sec <= 90 ? 'fast (RPE 8–9)' : `at ${b(1.0)}+ bpm by the end of each rep (RPE 8–9)`)
+    : p >= 0.96 ? `at ${hb(0.95, 1.00)} (RPE 7)` : p >= 0.895 ? `at ${hb(0.90, 0.94)} (RPE 6)` : p >= 0.85 ? `at ${hb(0.86, 0.90)} (RPE 5)` : `at ${hb(0.80, 0.86)} (RPE 4)`;
+  const part = p => T ? `at ${pr(p - 0.02, p + 0.02)}` : p >= 1.02 ? '(RPE 8)' : atx(p);       // a part inside a rep
+  const at = k => k.hill ? 'hard uphill (RPE 8)' : atx(k.p, k.lo, k.hi, k.onS);
+  const len = k => k.m ? `${k.m} m` : tm(k.onS);
+  const rp = k => k.reps > 1 ? `${k.reps} × ` : '';
+  const jg = k => k.reps > 1 && k.offS ? ` with ${tm(k.offS)} jog` : '';
+  const reps = k => k.reps === 1 ? `${tm(k.onS)} continuous ${at(k)}` : `${k.reps} × ${len(k)} ${at(k)} with ${tm(k.offS)} jog`;
+  const lst = (B, sec) => B.some(x => x.m) ? `${B.map(x => x.m).join('-')} m` : sec ? `${B.map(x => x.onS).join('-')} s` : `${B.map(x => x.onS / 60).join('-')} min`;
+  const what = k => {
+    const u = k.sub, B = k.blocks;
+    if (B) {
+      const A = B[0], Z = B[B.length - 1];
+      if (k.bk === 'sets') return `${B.length} sets of ${A.reps} × ${A.m} m ${at(A)} with ${tm(A.offS)} jog, ${tm(A.offS + k.gapS)} jog between sets`;
+      if (k.bk === 'pyr') { const sh = B.reduce((a, x) => x.onS < a.onS ? x : a), lg = B.reduce((a, x) => x.onS > a.onS ? x : a);
+        const tg = T ? (sh.p === lg.p ? `at ${pr(lg.lo, lg.hi)}` : `from ${pr(lg.lo, lg.hi)} on the longest reps to ${pr(sh.lo, sh.hi)} on the shortest`) : 'hard (RPE 8–9) with the short reps fastest';
+        return `a pyramid of ${lst(B)} ${tg}, jog half the rep time after each (at least 1 min)`; }
+      if (k.bk === 'vdesc' || k.bk === 'tdesc') { const n = B.findIndex((x, j) => j > 0 && x.onS > B[j - 1].onS), m = n > 0 ? n : B.length, x = B.slice(0, m);
+        const tg = T ? `from ${pr(x[0].lo, x[0].hi)} to ${pr(x[m - 1].lo, x[m - 1].hi)}` : k.bk === 'tdesc' ? `from ${hb(0.93, 0.97)} (RPE 6–7) to ${hb(0.97, 1.01)} (RPE 7–8)` : 'from hard (RPE 8) to very hard (RPE 9)';
+        return `${B.length > m ? `${B.length / m} × ` : ''}${lst(x)} getting faster ${tg}, ${tm(A.offS)} jog after each`; }
+      if (k.bk === 'mix' || k.bk === 'tfin') return `${reps(A)}, ${k.gapS ? `${tm(k.gapS)} more jog, ` : ''}then ${Z.reps} × ${len(Z)} ${at(Z)} with ${tm(Z.offS)} jog`;
+      if (k.bk === 'tstr') return `${reps(A)}, ${tm(k.gapS)} more jog, then ${Z.reps} × ${Z.onS} s strides (quick and relaxed) with ${tm(Z.offS)} walk or jog`;
+      if (k.bk === 'spr') return `${A.reps} × ${A.onS} s hill sprints (RPE 9) with a walk back down (${tm(A.offS)}), ${tm(k.gapS)} more jog, then ${Z.reps} × ${tm(Z.onS)} hard uphill (RPE 8) with a jog back down (${tm(Z.offS)})`;
+      const r = k.rounds || 1;
+      return `${lst(B.slice(0, B.length / r), true)} hard uphill (RPE 8) as a pyramid${r > 1 ? ' twice through' : ''}, jog back down after each (about one and a half times the climb)`;   // hpyr
+    }
+    if (u) {
+      if (u.kind === '3030' || u.kind === '6060') return `${k.reps > 1 ? `${k.reps} sets of ` : ''}${u.n} × (${tm(u.aS)} fast, ${tm(u.bS)} jog)${T ? ` (fast = ${pr(k.lo, k.hi)})` : ''}` +
+        `${k.reps > 1 ? ` with ${tm(k.offS)} jog between sets` : ''}`;
+      if (u.kind === 'rou') return `${rp(k)}${tm(k.onS)} over-unders of ${u.n} × (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} ${part(u.bP)})${jg(k)}`;
+      if (u.kind === 'ralt' || u.kind === 'rmp') return `${rp(k)}${tm(k.onS)} alternating ${tm(u.aS)} ${part(u.aP)} and ${tm(u.bS)} ${part(u.bP)}${jg(k)}`;
+      if (u.kind === 'rflt') return `${rp(k)}${u.n} × (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} float ${part(u.bP)})${k.reps > 1 ? ` with ${tm(k.offS)} jog between sets` : ''}`;
+      if (u.kind === 'rfart') return `${rp(k)}${tm(k.onS)} ${part(u.aP)} with a ${u.bS} s pickup ${part(u.bP)} every ${tm(u.aS + u.bS)}${jg(k)}`;
+      if (u.kind === 'circ') return `${k.reps} hill circuits of ${tm(u.aS)} hard uphill (RPE 8) then ${tm(u.bS)} steady ${part(u.bP)} on the way round, ${tm(k.offS)} easy at the bottom after each`;
+      return `${rp(k)}${tm(k.onS)} building up (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} ${part(u.bP)})${jg(k)}`;          // rprog, rtprog, rtthr
+    }
+    if (k.fmt === '6090') return `${k.reps} × ${tm(k.onS)} hard uphill (RPE 8–9) on a short steep hill, walk or jog back down (${tm(k.offS)})`;
+    if (k.hill && k.fmt === 'long') return `${k.reps} × ${tm(k.onS)} strong uphill (RPE 7–8) on a long steady hill, jog back down (${tm(k.offS)})`;
+    if (k.hill) return `${k.reps} × ${tm(k.onS)} ${at(k)} on a steady hill, jog back down (${tm(k.offS)})`;
+    if (k.fmt === 'cont' && k.reps > 1) return `${k.reps} × ${tm(k.onS)} ${at(k)} with only ${tm(k.offS)} jog between`;
+    return reps(k);
+  };
   const kdesc = (k, tail) => `${k.wu} min easy jog with 4 strides, ${what(k)}, ${k.cd} min easy jog.${tail ? ' ' + tail : ''}`;
-  const kst = k => ({ wu: k.wu, reps: k.reps, on: Math.max(1, Math.round(on(k) / 60)), off: Math.round(k.offS / 60), onS: on(k), offS: k.offS, cd: k.cd,
-                      p: k.p, lo: k.lo, hi: k.hi, ...(k.m ? { m: k.m } : {}), ...(k.hill ? { hill: true } : {}), ...(k.sub ? { sub: { ...k.sub } } : {}),
-                      tp: T || null, lthr: L, sport: 'run' });
+  const blk = x => ({ reps: x.reps, onS: x.onS, offS: x.offS, p: x.p, lo: x.lo, hi: x.hi, ...(x.m ? { m: x.m } : {}), ...(x.hill ? { hill: true } : {}), ...(x.sub ? { sub: { ...x.sub } } : {}) });
+  const kst = k => ({ wu: k.wu, ...blk(k), on: Math.max(1, Math.round(k.onS / 60)), off: Math.round(k.offS / 60), cd: k.cd,
+                      ...(k.blocks ? { blocks: k.blocks.map(blk), gapS: k.gapS || 0, bk: k.bk } : {}), ...(k.fmt ? { fmt: k.fmt } : {}), tp: T || null, lthr: L, sport: 'run' });
+  // name and why tail per format (long threshold: one block or broken; over-unders: or threshold / marathon pace)
+  const vr = k => k.fmt === 'cont' && k.reps > 1 ? 'broken' : k.fmt === 'ou' && k.sub && k.sub.kind === 'ralt' ? 'ralt' : k.fmt;
+  const fName = (fam, k) => fam === 'RVO2' && k.fmt === 'reps' && k.sub ? '30/30 run intervals' : RFMT_NAME[fam][vr(k)];
+  const fTail = (fam, k) => RFMT_TAIL[fam][vr(k)] || RFMT_TAIL[fam][k.fmt];
+  const ssV = k => !!(k.sub && ['3030', '6060'].includes(k.sub.kind)) && k.fmt !== 'reps';
   const K = fam => ks(fam);
   const lib = {
     RECR: () => ({ name: 'Recovery run', zone: 'Z1', zi: 0, dur: Math.max(20, Math.min(35, n || 30)), ifv: 0.65,
@@ -7351,23 +7445,28 @@ function _runSess(c, code, fEnd = 1, fLong = 1, short = false) {
       }
       return o;
     },
-    RVO2: () => { const k = K('RVO2'); return { name: k.sub ? '30/30 run intervals' : 'VO2max repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.86,
-      pace: pr(k.lo, k.hi), hr: `> ${L} bpm late in each rep`, targets: tgt(k.lo, k.hi, 1.0, null), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Last rep as fast as the first; on a track or a flat loop.') }; },
-    RTHR: () => { const k = K('RTHR'); return { name: 'Cruise intervals', zone: 'Z4', zi: 3, dur: kdur(k), ifv: 0.88,
-      pace: pr(k.lo, k.hi), hr: hb(0.95, 1.00), targets: tgt(k.lo, k.hi, 0.95, 1.00), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Comfortably hard: you could hold it for about an hour. Even pace, relaxed shoulders.') }; },
-    RTMP: () => { const k = K('RTMP'); return { name: 'Tempo run', zone: 'Z3', zi: 2, dur: kdur(k), ifv: 0.85,
-      pace: pr(k.lo, k.hi), hr: hb(0.90, 0.94), targets: tgt(k.lo, k.hi, 0.90, 0.94), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Steady and controlled (RPE 6), a pace you could race for about two hours.') }; },
-    RHIL: () => { const k = K('RHIL'); return { name: 'Hill repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.83,
-      pace: null, hr: 'by feel (RPE 8)', targets: tgt(null, null, null, null), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'A 4–8 % hill: drive the arms, quick steps, tall posture. Strength for running with less impact than speed work.') }; },
+    RVO2: () => { const k = K('RVO2'); return { name: fName('RVO2', k), zone: 'Z5', zi: 4, dur: kdur(k), ifv: RFMT_IF.RVO2[k.fmt],
+      pace: pr(k.lo, k.hi), hr: ssV(k) ? 'by feel: it lags on short efforts' : `> ${L} bpm late in each rep`, targets: tgt(k.lo, k.hi, 1.0, null), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RVO2', k)) }; },
+    RTHR: () => { const k = K('RTHR'); return { name: fName('RTHR', k), zone: 'Z4', zi: 3, dur: kdur(k), ifv: RFMT_IF.RTHR[k.fmt],
+      pace: pr(k.lo, k.hi), hr: hb(0.95, 1.00), targets: tgt(k.lo, k.hi, 0.95, 1.00), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RTHR', k)) }; },
+    RTMP: () => { const k = K('RTMP'); return { name: fName('RTMP', k), zone: 'Z3', zi: 2, dur: kdur(k), ifv: RFMT_IF.RTMP[k.fmt],
+      pace: pr(k.lo, k.hi), hr: hb(0.90, 0.94), targets: tgt(k.lo, k.hi, 0.90, 0.94), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RTMP', k)) }; },
+    RHIL: () => { const k = K('RHIL'); return { name: fName('RHIL', k), zone: 'Z5', zi: 4, dur: kdur(k), ifv: RFMT_IF.RHIL[k.fmt],
+      pace: null, hr: 'by feel (RPE 8)', targets: tgt(null, null, null, null), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RHIL', k)) }; },
   };
   const s0 = lib[base]();
   const s = { ...s0, code: base, base, sport: 'run', key: RUN_KEYC.includes(base) };
-  delete s.lv;
+  delete s.lv; delete s.k;
   if (s.key) { s.level = s0.lv; s.levelText = `${RUN_FAM_NAME[base]} level ${_progLvTxt(s0.lv)}`; if (short) { s.short = true; s.name += ' (short)'; } }
+  // B91 session format: id, short label, why this week has it (inside the plan), the variant
+  if (s.key && s0.k && s0.k.fmt) {
+    const lb = RFMT_LABEL[base][s0.k.fmt], w = c._rfmtWhy && c._rfmtWhy[base];
+    s.format = { id: s0.k.fmt, label: lb, why: w ? `${lb}: ${FMT_WHY[w]}.` : null, variant: s0.k.vi };
+  }
   if (s.levelText) s.desc += ` ${s.levelText}.`;
   s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
   return s;
@@ -7454,9 +7553,10 @@ function _briefDriver(R) {
 }
 // "3×12 min" from a key session's structure (null for sets of short efforts)
 function _briefReps(st) {
-  if (st && st.blocks && st.blocks.every(b => b.reps === 1 && !b.sub)) return `${st.blocks.map(b => b.onS / 60).join('-')} min`;   // pyramid, descending blocks
+  if (st && st.blocks && st.blocks.every(b => b.reps === 1 && !b.sub)) return st.blocks.every(b => b.m) ? `${st.blocks.map(b => b.m).join('-')} m`   // B91: run distances
+    : st.blocks.every(b => b.onS % 60 === 0) ? `${st.blocks.map(b => b.onS / 60).join('-')} min` : null;   // pyramid, descending blocks
   if (!st || !st.reps || st.sub || st.blocks) return null;
-  return `${st.reps}×${st.onS != null ? _secTxt(st.onS) : `${st.on} min`}`;
+  return `${st.reps}×${st.m ? `${st.m} m` : st.onS != null ? _secTxt(st.onS) : `${st.on} min`}`;
 }
 // the session's target in words: "at 279–298 W", "under 150 W", "over 172 bpm", "by feel"
 function _briefTarget(s, hr) {
@@ -7781,6 +7881,7 @@ function _model(c, todayIso) {
   c._progMon = mon === S.today ? c._prog : _progression(c, S, acts, mon);
   c._load = _sportLoad(c, S, acts); c._loadMon = mon;   // B85: fitness / fatigue per sport
   c._lvlRun = _runProg(c, acts, S.today, c._load.run.ctl);
+  c._lvlRunMon = mon === S.today ? c._lvlRun : _runProg(c, acts, mon, c._load.run.ctl);   // B91: the plan's run levels as of Monday
   c._runHist = acts.some(a => _isRun(a) && a.kind !== 'commute' && a.date >= _addDays(S.today, -42) && a.date <= S.today);   // runs in the last 6 weeks
   c._durab = _durability(c, S.today);            // B78: before the plan (it orders the gravel sessions)
   _fmtSetup(c, S.today);                         // session formats: limiter and rotation inputs (after durability)
@@ -8212,19 +8313,33 @@ function _wkPlanRun(s, o) {
   const jog = (sec, name) => step(name || 'Jog', sec, 'recovery', [0.65, 0.80], [0.70, 0.85]);
   const items = [];
   if (k && RUN_KEYC.includes(code)) {
-    const hrf = { RTHR: [0.95, 1.00], RTMP: [0.90, 0.94] }[code] || null;
-    const n = red ? Math.max(1, Math.round(k.reps * 2 / 3)) : k.reps;
+    // heart-rate band of a pace fraction (none for VO2max and faster: heart rate lags), the names of the parts of a rep (B91)
+    const hrf = p => p >= 1.02 ? null : p >= 0.96 ? [0.95, 1.00] : p >= 0.895 ? [0.90, 0.94] : p >= 0.85 ? [0.86, 0.90] : [0.80, 0.86];
+    const PN = { rou: ['Over', 'Under'], ralt: ['Threshold', 'Marathon pace'], rmp: ['Marathon pace', 'Tempo'], rflt: ['Fast', 'Float'], rfart: ['Tempo', 'Pickup'],
+                 rprog: ['Steady', 'Threshold'], rtprog: ['Tempo', 'Tempo +'], rtthr: ['Tempo', 'Threshold'], circ: ['Hill', 'Steady loop'] };
+    const pt = (name, sec, p, x) => step(name, sec, 'active', [+(p - 0.02).toFixed(3), +(p + 0.02).toFixed(3)], hrf(p), x);
+    const hill = (b, sec) => step(b.onS <= 20 ? 'Hill sprint' : 'Hill', sec, 'active', null, null, { open: true, lvl: b.p, note: b.onS <= 20 ? 'Sprint uphill (RPE 9)' : 'Hard uphill (RPE 8)' });
+    const parts = b => {                                  // one rep of a block
+      const u = b.sub;
+      if (!u) return [b.hill ? hill(b, b.onS) : step(b.p >= 1.12 && b.onS <= 30 ? 'Stride' : 'Work', b.onS, 'active', [b.lo, b.hi], hrf(b.p), b.m ? { note: `${b.m} m` } : {})];
+      if (u.kind === '3030' || u.kind === '6060') return [step('Fast', u.aS, 'interval', [b.lo, b.hi], null, { note: 'Fast and relaxed (RPE 8)' }), jog(u.bS)];
+      const [na, nb] = PN[u.kind] || ['Work', 'Work'];
+      return [u.kind === 'circ' ? hill({ ...b, onS: u.aS, p: u.aP }, u.aS) : pt(na, u.aS, u.aP), pt(nb, u.bS, u.bP)];
+    };
     items.push(step('Warm-up', k.wu * 60, 'warmup', [0.70, 0.85], [0.75, 0.85]));
-    if (k.sub) {
-      const A = step('Fast', k.sub.aS, 'interval', [k.lo, k.hi], null, { note: 'Fast and relaxed (RPE 8)' }), B = jog(k.sub.bS);
-      for (let i = n; i > 0; i--) { items.push({ repeat: k.sub.n, steps: [A, B] }); if (k.offS > 0 && i > 1) items.push(jog(k.offS)); }
-    } else {
-      const work = k.hill ? step('Hill', k.onS, 'active', null, null, { open: true, note: 'Hard uphill (RPE 8)' })
-                          : step('Work', k.onS, 'active', [k.lo, k.hi], hrf, k.m ? { note: `${k.m} m` } : {});
-      const rec = jog(k.offS, k.hill ? 'Jog down' : 'Jog');
-      if (n > 1 && k.offS > 0) items.push({ repeat: n, steps: [work, rec] }); else items.push(work);
-    }
-    items.push(step('Cool-down', k.cd * 60, 'cooldown', [0.65, 0.80], [0.70, 0.85]));
+    const B = k.blocks || [k], all1 = B.length > 1 && B.every(b => b.reps === 1);
+    const BB = red && all1 ? B.slice(0, Math.max(2, Math.ceil(B.length * 2 / 3))) : B;     // a pyramid or descending set loses its last third
+    BB.forEach((b, j) => {
+      const n = red && !all1 ? Math.max(1, Math.round(b.reps * 2 / 3)) : b.reps, P = parts(b);
+      const rec = jog(b.offS, b.hill ? (b.onS <= 20 ? 'Walk down' : 'Jog down') : 'Jog');
+      if (b.sub && b.sub.n > 1) {                          // sets: each set a repeat of its parts, jog between sets
+        for (let i = n; i > 0; i--) { items.push({ repeat: b.sub.n, steps: P }); if (b.offS > 0 && (i > 1 || j < BB.length - 1)) items.push(jog(b.offS)); }
+      } else { const U = b.offS > 0 ? [...P, rec] : P; if (n > 1) items.push({ repeat: n, steps: U }); else items.push(...U); }
+      if (j < BB.length - 1 && k.gapS > 0) items.push(jog(k.gapS, 'Easy jog'));
+    });
+    const used = items.reduce((a, it) => a + (it.repeat ? it.repeat * it.steps.reduce((x, t) => x + t.sec, 0) : it.sec), 0);
+    const cd = !red && minutes * 60 - used >= 120 ? minutes * 60 - used : k.cd * 60;
+    items.push(step('Cool-down', cd, 'cooldown', [0.65, 0.80], [0.70, 0.85]));
   } else if (code === 'RECR') items.push(step('Recovery run', minutes * 60, 'recovery', [0.65, 0.78], [0.70, 0.85]));
   else if (code === 'ENDR') items.push(easy('Easy run', minutes));
   else if (code === 'LONGR') {
@@ -8359,7 +8474,7 @@ function _wkProfile(s, o) {
   const run = !!plan.run, ftp = o.ftp > 0 ? o.ftp : 0, L = run ? Math.round(plan.lthr || 0) : o.lthr > 0 ? Math.round(o.lthr) : 0;
   const segs = []; let at = 0;
   const add = (st, extra) => {
-    const mid = st.pw ? (st.pw[0] + st.pw[1]) / 2 : st.int === 'interval' || st.open ? 1.10 : 0.80;
+    const mid = st.pw ? (st.pw[0] + st.pw[1]) / 2 : st.lvl != null ? st.lvl : st.int === 'interval' || st.open ? 1.10 : 0.80;   // B91: hill steps carry an effort level
     const lo = st.pw ? st.pw[0] : null, hi = st.pw ? st.pw[1] : null;
     const g = { name: st.name, int: st.int, start: +(at / 60).toFixed(3), min: +(st.sec / 60).toFixed(3), sec: st.sec, lvl: +mid.toFixed(3),
                 lo, hi, zi: _wkZi(mid), w: !run && ftp && st.pw ? [Math.round(ftp * lo), Math.round(ftp * hi)] : null,
@@ -9150,7 +9265,7 @@ return {
            return { ..._fmtWeek(c, fam, _mondayOf(monday), li), li, limiter: c._rfmtLim }; },
          rotationState: fam => ({ cr: Object.fromEntries(RFMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0, k: {} }),
          rotationStep: (st, fam, key, li) => _fmtStep(st, fam, { key, ev: null }, { key: null, dur: false }, li),
-         session: (c, code, level, rt, opts) => { const o = opts || {}, fam = String(code).replace(/\d+$/, '');
+         session: (c, code, level, rt, opts) => { const o = opts || {}, fam = String(code);
            return _runSess({ ...c, _rt: rt || _runThr(c, c.generated || _iso(new Date()), _prefs(c)), _lvlRun: Object.fromEntries(RUN_FAMS.map(f => [f, level || 2])), _lvlRunW: null,
                              _rfmt: o.fmt ? { [fam]: o.fmt } : null, _rfmtK: null, _rfmtWhy: null, _rfmtVar: o.variant != null ? { [fam]: o.variant } : null }, code, 1, 1, !!o.short); } },
   // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
