@@ -4534,15 +4534,17 @@ const FMT_GRID = {
 const _kUnits = k => k.blocks ? k.blocks.map(b => [b.reps, b.onS]) : [[k.reps, k.onS != null ? k.onS : k.on * 60]];
 const _kPat = k => k.blocks ? k.blocks.map(b => (b.sub ? 's' : 'b')).join('') : !k.sub ? ''
   : ['ou', 'cc', 'sstu', 'rou', 'ralt', 'rmp', 'circ', 'rflt', 'rfart'].includes(k.sub.kind) ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
-  : ['prog', 'rtprog'].includes(k.sub.kind) ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}` : '';   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
+  : ['prog', 'rtprog'].includes(k.sub.kind) ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}`
+  : ['rprog', 'rtthr'].includes(k.sub.kind) ? `f${Math.round(k.sub.bS / (k.sub.aS + k.sub.bS) * 8)}` : '';   // B91: the finish's share in eighths   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
 const _rel = (a, b) => Math.abs(a - b) / Math.max(a, b);
 // near-identical (the 12-week rule): same pattern, same reps or sets in every unit, every length within ±15 %
 const _kNear = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
   return _kPat(s) === _kPat(t) && (s.sub && s.sub.kind) === (t.sub && t.sub.kind) && A.length === B.length && A.every(([r, l], i) => r === B[i][0] && _rel(l, B[i][1]) <= 0.15); };
 // meaningfully different (variants of one level): another pattern or block count, or a unit with another rep count and a
 // rep (set, block) length at least 20 % different (a single block: the length alone)
-const _kDiffers = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
-  return _kPat(s) !== _kPat(t) || A.length !== B.length || A.some(([r, l], i) => (r !== B[i][0] || r === 1) && _rel(l, B[i][1]) >= 0.2); };
+// (runs, B91: a rep length more than 15 % different, so 1000 and 1200 m reps or 8 and 10 min blocks are different workouts)
+const _kDiffers = (s, t, th = 0.2) => { const A = _kUnits(s), B = _kUnits(t);
+  return _kPat(s) !== _kPat(t) || A.length !== B.length || A.some(([r, l], i) => (r !== B[i][0] || r === 1) && _rel(l, B[i][1]) >= th); };
 // Runs (B91): the classic ladder is RUN_LADDER, the main set need not be whole minutes (distance reps), and X collects the
 // variants of the family's other formats: a run variant is never near-identical to one of them within FMT_NEAR_LV steps.
 function _fmtVariants(fam, fmt, X) {
@@ -4560,7 +4562,7 @@ function _fmtVariants(fam, fmt, X) {
   });
   // round robin over the levels: a variant differs meaningfully from the others of its level and is not near-identical to
   // any variant of this format within two levels (levels move about half a step a week, so 12 weeks span a few steps)
-  const fits = (x, i, s) => x.out.every(t => _kDiffers(s, t)) && chosen.every(c => _kSig(c.s) !== _kSig(s) && (Math.abs(c.i - i) > FMT_NEAR_LV || !_kNear(s, c.s)));
+  const fits = (x, i, s) => x.out.every(t => _kDiffers(s, t, R ? 0.151 : 0.2)) && chosen.every(c => _kSig(c.s) !== _kSig(s) && (Math.abs(c.i - i) > FMT_NEAR_LV || !_kNear(s, c.s)));
   for (let r = classic ? 1 : 0; r < K; r++) L.forEach((x, i) => {
     if (x.out.length < r) return;                          // this level ran out
     const pick = x.ok.find(({ s }) => fits(x, i, s));
@@ -7306,12 +7308,12 @@ const RFMT_GRID = {
       .filter(n => n * (a + b) >= 600 && n * (a + b) <= 1800 && n * (a + b) % 60 === 0).map(n => _rSub(r, n, a, 1.05, b, 0.82, 'rflt', 180)))))),
   },
   RTHR: {
-    cruise: () => _flat([5, 6, 8, 10].map(on => _rg(2, 8).map(r => _rS(r, on * 60, on <= 6 ? 90 : 120, 0.99, 0.97, 1.01)))),
-    km: () => _flat([1000, 1600, 2000].map(m => _rg(2, 10).map(r => _rD(r, m, m <= 1000 ? 60 : 90, 0.99, 0.97, 1.01)))),
+    cruise: () => _flat([6, 8, 10].map(on => _rg(2, 8).map(r => _rS(r, on * 60, on <= 6 ? 90 : 120, 0.99, 0.97, 1.01)))),
+    km: () => _flat([1000, 1200, 1600, 2000, 2400, 3000].map(m => _rg(2, 10).map(r => _rD(r, m, m <= 1200 ? 60 : m <= 2000 ? 90 : 120, 0.99, 0.97, 1.01)))),
     // long threshold: one continuous block (15-40 min) or 2-3 long blocks broken by a 1-min jog
-    cont: () => [..._rg(15, 40).map(on => _rS(1, on * 60, 0, 0.99, 0.97, 1.01)), ..._flat(_rg(12, 20).map(on => _rg(2, 3).map(r => _rS(r, on * 60, 60, 0.99, 0.97, 1.01))))],
+    cont: () => [..._rg(15, 40).map(on => _rS(1, on * 60, 0, 0.99, 0.97, 1.01)), ..._flat(_rg(10, 20).map(on => _rg(2, 4).map(r => _rS(r, on * 60, 60, 0.99, 0.97, 1.01))))],
     // descending threshold blocks: even drops, a little faster each block
-    desc: () => [[12, 9, 6], [15, 10, 5], [10, 8, 6, 4], [16, 12, 8, 4], [12, 10, 8, 6], [20, 15, 10, 5], [14, 10, 6], [18, 12, 6], [9, 7, 5], [8, 6, 4], [15, 12, 9, 6], [20, 16, 12, 8]]
+    desc: () => _flat(_rg(8, 24).map(a => _flat(_rg(2, 6).map(d => [3, 4].map(n => Array.from({ length: n }, (_, i) => a - i * d)).filter(L => L[L.length - 1] >= 4)))))
       .map(L => _PB(0, 'tdesc', L.map((m, i) => { const p = +(0.97 + 0.05 * i / (L.length - 1)).toFixed(2); return { reps: 1, onS: m * 60, offS: 120, p, lo: +(p - 0.02).toFixed(2), hi: +(p + 0.02).toFixed(2) }; }), 0)),
     // threshold, then a few fast minutes on tired legs
     fin: () => _flat(_rg(1, 3).map(r => _flat([8, 10, 12, 15, 20].map(m => [[4, 60], [6, 60], [8, 60], [3, 120], [4, 120]].map(([k, f]) =>
@@ -7353,7 +7355,7 @@ const RFMT_GRID = {
     circ: () => _flat([60, 90, 120, 150].map(a => _flat([120, 180, 240].map(b => _rg(3, 12).map(r => ({ ..._rSub(r, 1, a, 1.10, b, 0.90, 'circ', 60), hill: true })))))),
   },
 };
-const RFMT_ORDER = { RVO2: ['reps', '3030', '6060', 'short', 'time', 'pyr', 'vdesc', 'long', 'mix', 'float'], RTHR: ['cruise', 'km', 'cont', 'ou', 'prog', 'desc', 'fin'],
+const RFMT_ORDER = { RVO2: ['reps', '3030', '6060', 'short', 'time', 'pyr', 'vdesc', 'long', 'mix', 'float'], RTHR: ['cruise', 'cont', 'km', 'ou', 'prog', 'desc', 'fin'],
   RTMP: ['steady', 'mp', 'prog', 'fart', 'reps', 'tthr', 'tstr'], RHIL: ['reps', '6090', 'long', 'spr', 'circ', 'hpyr'] };
 const RFMT_CLASSIC = { RVO2: 'reps', RTHR: 'cruise', RTMP: 'steady', RHIL: 'reps' };
 const RFMT_CAT = { RVO2: [['3030', '6060', 'short', 'float'], ['reps', 'time', 'pyr', 'vdesc', 'long', 'mix']], RTHR: [['ou', 'prog', 'fin'], ['cruise', 'km', 'cont', 'desc']], RTMP: [],
@@ -7480,6 +7482,7 @@ function _rkMix(st) {
 // holds it, a run without the work (too easy) or a missed key run costs half a level. The long run level comes from the
 // longest run of those weeks; scored long runs only hold it or lower it (the longest run already counts the good ones).
 function _runProg(c, acts, today, runCtl) {
+  if (c._runLvPin) return { RVO2: 2, RTHR: 2, RTMP: 2, RHIL: 2, RLONG: 2, ...c._runLvPin };   // tests only: fixed run levels
   const from = _addDays(today, -56), H = c._compHist || [], rec = new Set(H.filter(r => r.id != null && !r.swap).map(r => r.id));
   const runs = acts.filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= from && a.date < today);
   const L = c._rt.lthr, hard = runs.filter(a => !rec.has(a.id) && a.hr && a.mt >= 1200 && a.hr >= 0.9 * L).length;
