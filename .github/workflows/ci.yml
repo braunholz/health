@@ -94,6 +94,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_gravel.mjs
       - name: "Session formats (variety): format ladders, load equivalence, weekly rotation, race demand and limiter, blocks in files and compliance"
         run: TZ=Europe/Berlin node tests/test_coach_variety.mjs
+      - name: "Run session formats (B91): run format ladders, load equivalence, rotation by race distance and limiter, no repeat in 12 weeks"
+        run: TZ=Europe/Berlin node tests/test_coach_run_variety.mjs
       - name: "Design tokens: Tokens.swift and tokens.css match design/tokens.json, WCAG contrast (text 4.5:1, graphics 3:1)"
         run: |
           python3 scripts/gen_tokens.py --check
