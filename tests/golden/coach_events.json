@@ -5,7 +5,7 @@
   "phase": "Race week: 6 days to Gravel Epic (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue SST 65 short",
+   "Tue SST 67 short",
    "Wed END 60 +core [easy]",
    "Thu THR 60 short [tkey]",
    "Fri REST [rest]",
@@ -29,12 +29,12 @@
   "phase": "Peak: 3 weeks to Road Classic (Sun 13 Dec)",
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
+   "Tue VO2 70",
    "Wed END 90",
-   "Thu THR 75",
+   "Thu THR 76",
    "Fri REC 40 +core",
    "Sat LONG 180",
-   "Sun END 75"
+   "Sun END 60"
   ],
   "notes": [],
   "why": [
@@ -70,7 +70,7 @@
   "phase": "Build: 8 weeks to Winter Gravel (Sun 17 Jan)",
   "days": [
    "Mon REST +core",
-   "Tue SST 97",
+   "Tue SST 82",
    "Wed END 105",
    "Thu GRV 75",
    "Fri REC 40 +core",
@@ -78,6 +78,7 @@
    "Sun END 120"
   ],
   "notes": [
+   "Tue: Same targets as last time (partly done on Thu 19 Nov). Finish every interval before the targets go up.",
    "Sat: Race focus for Winter Gravel: in the last hour, 2 × 15 min at sweet spot (186–198 W) to train durability on tired legs; eat and drink as planned for race day (80–90 g carbs per hour)."
   ],
   "why": [
@@ -94,7 +95,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 79",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"
@@ -111,7 +112,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue THR 75",
+   "Tue THR 72",
    "Wed END 105 +core",
    "Thu END 45 [easy]",
    "Fri PRE 40 [opener]",
@@ -134,7 +135,7 @@
   "phase": null,
   "days": [
    "Mon REST +core",
-   "Tue VO2 61",
+   "Tue VO2 65",
    "Wed END 105 +core",
    "Thu RACE 40 [race]",
    "Fri REC 40 [recovery]",
@@ -179,7 +180,7 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 54 short",
+   "Tue THR 53 short",
    "Wed END 60 +core [easy]",
    "Thu VO2 63 short [tkey]",
    "Fri REST [rest]",
@@ -258,7 +259,7 @@
   "phase": "Race week: 6 days to Big Race (Sun 29 Nov)",
   "days": [
    "Mon REST +core",
-   "Tue THR 54 short",
+   "Tue THR 53 short",
    "Wed END 60 +core [easy]",
    "Thu REST [tkey]",
    "Fri PRE 40 [rest]",
@@ -308,7 +309,7 @@
    "Mon REST +core",
    "Tue THR 75",
    "Wed END 105",
-   "Thu VO2 61",
+   "Thu VO2 77",
    "Fri REC 40 +core",
    "Sat LONG 180",
    "Sun END 120"

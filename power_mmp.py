@@ -208,3 +208,23 @@ def coach_durability(power):
         rows.append([a["date"], a["kj"], at(a["p"], i5), at(a["p"], i20),
                      k[j5] if k else None, k[j20] if k else None])
     return {"v": 1, "days": DURAB_DAYS, "rows": rows}
+
+
+# Session formats (variety): the 90-day bests for 1, 5 and 20 min for coach.json (`peaks`); the engine compares them with
+# FTP to find the limiter. Derived from power.json, nothing new is stored. Port of cloud/src/model/power_mmp.js coachPeaks.
+PEAKS_DAYS = 90
+
+
+def coach_peaks(power):
+    today = power["generated"]
+    start = (date.fromisoformat(today) - timedelta(days=PEAKS_DAYS - 1)).isoformat()
+    acts = [a for a in power["activities"] if start <= a["date"] <= today]
+
+    def best(d):
+        i, m = MMP_DURS.index(d), None
+        for a in acts:
+            w = a["p"][i] if i < len(a["p"]) else None
+            if w is not None and (m is None or w > m):
+                m = w
+        return m
+    return {"v": 1, "days": PEAKS_DAYS, "p60": best(60), "p300": best(300), "p1200": best(1200)}

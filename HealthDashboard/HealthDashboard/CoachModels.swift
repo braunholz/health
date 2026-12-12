@@ -397,6 +397,7 @@ struct CoachSession: Decodable {
     var pace: String? = nil               // B85: run pace range "5:10–5:50 /km"
     var targets: CoachTargets? = nil      // B85: pace and heart-rate ranges as numbers
     var brick: CoachBrick? = nil          // B85: the ride ends with a short run
+    var format: CoachFormat? = nil        // session format (variety): id, label, why (engine 34+)
 
     /// bike | run | multi; nil on rest days. A brick counts as both.
     var sportKind: String? { code == "REST" ? nil : brick != nil ? "multi" : (sport ?? "bike") }
@@ -447,6 +448,25 @@ struct CoachStruct: Decodable {
     var lthr: Int? = nil
     var hill: Bool? = nil
     var m: Int? = nil
+    var fmt: String? = nil                // session format (variety): long, 3015, 3030, 4020, hs, mix, ou, desc, surge, sup, steady, burst, prog
+    var blocks: [CoachStructBlock]? = nil // mixed formats (pyramid, 30/30 set + 3-min reps, descending blocks); reps / on / off above are the aggregate
+    var gapS: Int? = nil                  // easy seconds between blocks
+}
+
+/// One block of a mixed session (variety): reps × (onS at p, offS easy), optionally each rep as a sub set.
+struct CoachStructBlock: Decodable {
+    let reps: Int, onS: Int, offS: Int
+    let p: Double
+    var lo: Double? = nil
+    var hi: Double? = nil
+    var sub: CoachStructSub? = nil
+}
+
+/// The session's format (variety): id, short label and why this week has it (engine 34+).
+struct CoachFormat: Decodable {
+    let id: String
+    var label: String? = nil
+    var why: String? = nil
 }
 
 /// Durability (B78, coach_engine.js _durOut): best 20 / 5 min power after 2000 kJ as % of the fresh best, last 90 days.

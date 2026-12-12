@@ -158,3 +158,14 @@ export function coachDurability(power) {
   });
   return { v: 1, days: DURAB_DAYS, rows };
 }
+
+// Session formats (variety): the 90-day bests for 1, 5 and 20 min for coach.json (`peaks`); the engine compares them with
+// FTP to find the limiter (CoachEngine `_fmtLimiter`). Derived from power.json, nothing new is stored. Port: power_mmp.py coach_peaks.
+export const PEAKS_DAYS = 90;
+export function coachPeaks(power) {
+  const today = power.generated;
+  const from = new Date(Date.parse(today + 'T12:00:00Z') - (PEAKS_DAYS - 1) * 864e5).toISOString().slice(0, 10);
+  const A = power.activities.filter((a) => a.date >= from && a.date <= today);
+  const best = (d) => { const i = MMP_DURS.indexOf(d); let m = null; for (const a of A) { const w = a.p[i]; if (w != null && (m == null || w > m)) m = w; } return m; };
+  return { v: 1, days: PEAKS_DAYS, p60: best(60), p300: best(300), p1200: best(1200) };
+}

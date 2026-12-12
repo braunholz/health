@@ -36,7 +36,7 @@ const lowHrv = (i, r) => { const o = base(i, r); if (i < 7) o.hrvn *= 0.72; retu
 const shortNight = (i, r) => { const o = base(i, r); if (i === 0) o.sleep = 6.2; if (i > 0 && i < 7) o.sleep = 6.6; return o; };
 const pref = (type, value) => ({ id: `p-${type}`, type, created: '2026-11-01T10:00:00Z', value });
 const run = ({ health = series(base), feedback = [], day = TODAY, lang, events } = {}) =>
-  E.model({ ...FIX, health, feedback: [...(FIX.feedback || []), ...feedback], ...(events ? { events } : {}) }, day, lang ? { lang } : undefined);
+  E.model({ ...FIX, _fmtPin: true, health, feedback: [...(FIX.feedback || []), ...feedback], ...(events ? { events } : {}) }, day, lang ? { lang } : undefined);
 const B = (o) => { const b = run(o).brief; if (process.env.SHOW) console.log(JSON.stringify([b.title, ...b.lines])); return b; };
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);

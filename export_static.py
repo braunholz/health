@@ -26,7 +26,7 @@ from dedupe import duplicate_map
 from exclusions import excluded_list, mark_map, suspect_ids
 from merge_activities import merge_groups, merge_rows, merged_watts, part_ids
 from load_model import LoadModel, feedback_settings
-from power_mmp import build_power, coach_durability
+from power_mmp import build_power, coach_durability, coach_peaks
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 FTP_HOST       = env("FTP_HOST", required=True)
@@ -1365,6 +1365,7 @@ def main():
     print("  coach…")
     coach = fetch_coach(analytics)
     coach["durab"] = coach_durability(power)      # B78: durability summary for the engine (model.durability)
+    coach["peaks"] = coach_peaks(power)           # session formats: 90-day bests (1, 5, 20 min) for the limiter
     print(f"  {len(coach['activities'])} activities since {coach['window_start']} · "
           f"LTHR {coach['lthr']} bpm ({coach['lthr_method']}) · {coach['power_rides_60d']} power rides in 60 d")
 

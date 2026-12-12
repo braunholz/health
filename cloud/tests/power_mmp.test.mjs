@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { NodeSql } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
 import { storeStream } from '../src/strava.js';
-import { buildPower, durability, fillPowerMmp, KJ_DURS, MMP_DURS, MMP_VER, mmp } from '../src/model/power_mmp.js';
+import { buildPower, coachPeaks, durability, fillPowerMmp, KJ_DURS, MMP_DURS, MMP_VER, mmp } from '../src/model/power_mmp.js';
 
 const FIX = JSON.parse(fs.readFileSync(new URL('../../tests/fixtures/power_mmp.json', import.meta.url), 'utf8'));
 
@@ -97,4 +97,13 @@ test('power.json: compact arrays, hidden rides out, merged parts folded into the
   assert.equal(r.kj, 1800);
   assert.deepEqual(data.weight.series, [['2026-09-01', 71.5], ['2026-10-01', 70.8]]);
   assert.equal(data.weight.source, 'health');
+});
+
+test('coachPeaks: 90-day bests for 1, 5 and 20 min (session formats), short p arrays and older rides ignored', () => {
+  const P = (date, w60, w300, w1200) => { const p = MMP_DURS.map(() => null);
+    p[MMP_DURS.indexOf(60)] = w60; p[MMP_DURS.indexOf(300)] = w300; if (w1200 != null) p[MMP_DURS.indexOf(1200)] = w1200;
+    return { date, p: p.slice(0, w1200 != null ? MMP_DURS.indexOf(1200) + 1 : MMP_DURS.indexOf(300) + 1) }; };
+  const power = { generated: '2026-11-20', activities: [P('2026-11-10', 400, 300, 260), P('2026-08-01', 500, 350, 280), P('2026-10-01', 420, 290)] };
+  assert.deepEqual(coachPeaks(power), { v: 1, days: 90, p60: 420, p300: 300, p1200: 260 });
+  assert.deepEqual(coachPeaks({ generated: '2026-11-20', activities: [] }), { v: 1, days: 90, p60: null, p300: null, p1200: null });
 });

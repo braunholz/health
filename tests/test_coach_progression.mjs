@@ -37,9 +37,11 @@ t('ladders: 6–10 steps per family, levels rising from 1.0 to 10.0', () => {
     lv.slice(1).forEach((x, i) => assert.ok(x > lv[i], `${f} rising`));
   }
   assert.deepEqual(J(L.VO2.map((s) => E.progression.label('VO2', s))),
-    ['4 × 3 min', '5 × 3 min', '4 × 4 min', '5 × 4 min', '4 × 5 min', '6 × 4 min', '5 × 5 min', '3 × 10 × 30/15 s', '6 × 5 min']);
-  assert.match(E.progression.label('THR', L.THR[5]), /over-unders/);
-  assert.match(E.progression.label('SST', L.SST[6]), /bursts/);
+    ['4 × 3 min', '5 × 3 min', '4 × 4 min', '5 × 4 min', '4 × 5 min', '6 × 4 min', '5 × 5 min', '7 × 4 min', '6 × 5 min']);
+  // session formats (variety): over-unders, bursts and 30/15s are formats with their own ladders (tests/test_coach_variety.mjs)
+  assert.match(E.progression.label('THR', E.progression.formats.THR.ou[5]), /over-unders/);
+  assert.match(E.progression.label('SST', E.progression.formats.SST.burst[6]), /bursts/);
+  assert.match(E.progression.label('VO2', E.progression.formats.VO2['3015'][7]), /30\/15 s/);
   // the longer threshold and sweet spot steps never ask for less work than the ones below
   for (const f of ['THR', 'SST']) {                               // (over-unders and bursts are harder per minute: skipped)
     const plain = L[f].filter((s) => !s.sub);
@@ -129,8 +131,9 @@ t('the plan picks the step at the level; level text on the session and the day c
     const long = m.plan.days.find((d) => d.sess && d.sess.code === 'LONG');
     if (long) assert.match(long.sess.levelText, /^Long ride level/);
   }
-  // with history: the planned step is the one at the athlete's level (or +0.5 on a fresh week)
-  const m = J(E.model(J(FIX), TODAY)), p = m.progression;
+  // with history: the planned step is the one at the athlete's level as of Monday (or +0.5 on a fresh week); the plan
+  // keeps the Monday level all week, so a ride during the week does not change this week's sessions (session variants)
+  const m = J(E.model(J(FIX), TODAY)), p = J(E.model(J(FIX), add(TODAY, -((new Date(TODAY + 'T12:00:00').getDay() + 6) % 7)))).progression;
   for (const d of m.plan.days.filter((x) => x.sess && x.sess.key && x.sess.level && !x.sess.short)) {
     const lv = p[d.sess.code.toLowerCase()].level;
     assert.ok(d.sess.level <= lv + 0.5 + 1e-9 && d.sess.level > lv - 2, `${d.sess.code} ${d.sess.level} vs level ${lv}`);

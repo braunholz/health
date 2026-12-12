@@ -78,7 +78,7 @@ enum BriefText {
             let b = Int((Double(model.ftp) * hi).rounded())
             range = "\(a)\u{2013}\(b) W"
         }
-        if let st = s.struct, ["VO2", "THR", "SST"].contains(s.code), let range {
+        if let st = s.struct, st.blocks == nil, ["VO2", "THR", "SST"].contains(s.code), let range {   // mixed formats: no single reps × min
             return "\(st.reps)\u{00D7}\(st.on) min at \(range)"
         }
         return range.map { "at \($0)" }
