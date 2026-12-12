@@ -22,7 +22,7 @@ const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 const P = E.progression, F = P.formats, ORDER = P.formatOrder;
 const CLASSIC = { VO2: 'long', THR: 'long', SST: 'steady' };
 const FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85 };            // the family's lower bound (fraction of FTP)
-const SHORT = ['3015', '3030', '4020'];
+const SHORT = ['3015', '3030', '4020', '6060'];
 const sess = (fam, fmt, lv, o = {}) => P.session(FIX, fam, lv, { fmt, ...o });
 const prof = (s, o = {}) => E.workout.profile({ ...s, minutes: s.dur }, { ftp: FTP, lthr: 170, mode: 'power', ...o });
 // time-in-zone work: seconds above the family's floor, weighted by intensity
@@ -48,7 +48,7 @@ const VAR = P.variants, SLOTS = P.slots;
 t('load equivalence: every variant of every format within ±20 % work and ±15 min of the classic step at every level', () => {
   for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) for (const [i, lv] of LV[fam].entries()) {
     const b = sess(fam, CLASSIC[fam], lv);
-    assert.ok(VAR[fam][f][i].length >= SLOTS[fam][f]);
+    assert.ok(VAR[fam][f][i].length >= SLOTS[fam][f] && SLOTS[fam][f] >= 1);
     for (let v = 0; v < VAR[fam][f][i].length; v++) {
       const a = sess(fam, f, lv, { variant: v }), r = work(fam, a) / work(fam, b);
       assert.ok(r >= 0.8 && r <= 1.2, `${fam} ${f} level ${lv} variant ${v}: work ratio ${r.toFixed(2)}`);
@@ -72,12 +72,11 @@ t('near-identical sessions: the fuzzy signature of the 12-week rule', () => {
   for (const [a, b] of apart) assert.ok(!P.near(a, b), JSON.stringify([a, b]));
 });
 
-t('variants of one level differ meaningfully; no near-identical variant in another slot at the same or a neighbouring level', () => {
+t('variants of one level differ meaningfully; no near-identical variants of a format at neighbouring levels', () => {
   for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) VAR[fam][f].forEach((L, i) => {
     L.forEach((a, x) => L.slice(x + 1).forEach((b) => assert.ok(P.differs(a, b), `${fam} ${f} ${a.lv}: ${P.label(fam, a)} vs ${P.label(fam, b)}`)));
-    for (const j of [i - 1, i + 1]) if (VAR[fam][f][j]) VAR[fam][f][j].forEach((b, y) => L.forEach((a, x) => {
-      if (x !== y) assert.ok(!P.near({ ...a, fmt: f }, { ...b, fmt: f }), `${fam} ${f}: ${P.label(fam, a)} (${a.lv}/${x}) ~ ${P.label(fam, b)} (${b.lv}/${y})`);
-    }));
+    if (VAR[fam][f][i + 1]) VAR[fam][f][i + 1].forEach((b) => L.forEach((a) =>
+      assert.ok(!P.near({ ...a, fmt: f }, { ...b, fmt: f }), `${fam} ${f}: ${P.label(fam, a)} (${a.lv}) ~ ${P.label(fam, b)} (${b.lv})`)));
   });
 });
 
@@ -91,25 +90,26 @@ t('shapes a coach would write: descending blocks, hard starts', () => {
   for (const L of VAR.VO2.hs) for (const s of L) assert.ok(s.sub.aS <= s.onS / 3, `${s.sub.aS} s start in ${s.onS} s`);
 });
 
-t('variants: structurally different (no structure twice in a format ladder), enough slots for 13 weeks per family', () => {
+const POOL = Object.fromEntries(Object.keys(ORDER).map((fam) => [fam, LV[fam].map((_, i) => ORDER[fam].reduce((a, f) => a + VAR[fam][f][i].length, 0))]));
+t('pool: at least 28 different workouts per family at every level; no structure twice in a format ladder; caps cover 13 weeks', () => {
   for (const fam of Object.keys(ORDER)) {
     let tot = 0;
     for (const f of ORDER[fam]) {
       const sigs = VAR[fam][f].flat().map((s) => P.signature(s));
       assert.equal(new Set(sigs).size, sigs.length, `${fam} ${f}: a structure twice`);
-      assert.ok(SLOTS[fam][f] >= 2, `${fam} ${f}: ${SLOTS[fam][f]} slots`);
       VAR[fam][f].forEach((L, i) => assert.equal(P.signature(L[0]), P.signature(F[fam][f][i]), 'slot 0 is the ladder step'));
       tot += SLOTS[fam][f];
     }
-    // the 12 weeks before plus this one: a family never runs out of unused variants, so the least-recently-used fallback
-    // (tested below) never repeats a bike key session within 12 weeks
-    assert.ok(tot >= 13, `${fam}: ${tot} slots`);
+    POOL[fam].forEach((n, i) => assert.ok(n >= 28, `${fam} level ${LV[fam][i]}: ${n} workouts`));
+    // a format comes at most SLOTS times in 13 weeks; together they cover the 12 weeks before plus this one, so the
+    // least-recently-used fallback (tested below) never repeats a bike key session within 12 weeks
+    assert.ok(tot >= 13, `${fam}: ${tot}`);
   }
 });
 
 t('profile: the segments add up to the session minutes for every format, level, mode, venue and the short version', () => {
   for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) for (const lv of LV[fam]) for (const mode of ['power', 'hr'])
-    for (const venue of [null, 'indoor', 'outdoor']) for (const short of [false, true]) for (let variant = 0; variant < SLOTS[fam][f]; variant++) {
+    for (const venue of [null, 'indoor', 'outdoor']) for (const short of [false, true]) for (let variant = 0; variant < VAR[fam][f][LV[fam].indexOf(lv)].length; variant++) {
       const s = sess(fam, f, lv, { mode, venue, short, variant }), p = prof(s, { mode });
       assert.equal(p.seconds, s.dur * 60, `${fam} ${f} ${lv} ${mode} ${venue} ${short}`);
       assert.equal(p.segs.reduce((a, g) => a + g.sec, 0), s.dur * 60);
@@ -119,22 +119,20 @@ t('profile: the segments add up to the session minutes for every format, level, 
 });
 
 t('names, labels and struct: each format has its own name; blocks carry an aggregate for older readers', () => {
-  const names = new Set();
-  for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) names.add(sess(fam, f, 3).name.replace(/ [\d-]+$/, ''));
-  names.add(sess('VO2', 'mix', 2).name);
+  const names = new Set(), all = (fam, f) => LV[fam].flatMap((lv, i) => VAR[fam][f][i].map((_, v) => sess(fam, f, lv, { variant: v })));
+  for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) all(fam, f).forEach((s) => names.add(s.name.replace(/ [\d-]+$/, '')));
   assert.equal(names.size, ORDER.VO2.length + ORDER.THR.length + ORDER.SST.length + 1);   // VO2 mix: mixed set and pyramid
-  assert.equal(sess('THR', 'desc', 3).name, 'Threshold 15-10-6');
-  assert.equal(sess('VO2', 'mix', 3).name, 'VO2max pyramid'); assert.equal(sess('VO2', 'mix', 2).name, 'VO2max mixed set');
-  for (const [fam, f] of [['VO2', 'mix'], ['THR', 'desc']]) for (const lv of LV[fam]) {
-    const st = sess(fam, f, lv).struct;
+  assert.ok(all('THR', 'desc').every((s) => /^Threshold \d+(-\d+)+$/.test(s.name)));
+  assert.ok(all('VO2', 'mix').some((s) => s.name === 'VO2max pyramid') && all('VO2', 'mix').some((s) => s.name === 'VO2max mixed set'));
+  for (const [fam, f] of [['VO2', 'mix'], ['THR', 'desc'], ['VO2', 'vdesc'], ['VO2', 'tv'], ['THR', 'tprog'], ['THR', 'tv2']]) for (const s of all(fam, f)) {
+    const st = s.struct;
     assert.ok(Array.isArray(st.blocks) && st.blocks.length >= 2 && st.gapS >= 0);
     assert.equal(st.reps, st.blocks.reduce((a, b) => a + b.reps, 0));
     assert.ok(Number.isInteger(st.on) && Number.isInteger(st.off) && st.on >= 1, 'aggregate on / off are whole minutes');
     assert.ok(st.lo <= st.p && st.p <= st.hi);
   }
-  assert.match(P.label('VO2', F.VO2.mix[2]), /^1-2-3-4-3-2-1 min pyramid$/);
-  assert.match(P.label('THR', F.THR.desc[2]), /^15-10-6 min$/);
-  assert.match(P.label('VO2', F.VO2['4020'][0]), /40\/20 s/);
+  assert.match(P.label('VO2', F.VO2['4020'][0]), /40\/20 s/); assert.match(P.label('VO2', F.VO2['6060'][0]), /60\/60 s/);
+  assert.match(P.label('THR', F.THR.tprog[0]), /progressive$/); assert.match(P.label('SST', F.SST.cad[0]), /60–70 rpm$/);
 });
 
 t('heart-rate mode: the short-short VO2max formats are by feel; descending blocks keep heart-rate bands', () => {
@@ -145,13 +143,13 @@ t('heart-rate mode: the short-short VO2max formats are by feel; descending block
   const p = sess('VO2', '3030', 5);                               // power mode: the HR check says by feel too
   assert.match(p.hr, /^by feel/);
   const d = sess('THR', 'desc', 5, { mode: 'hr' });
-  assert.equal((d.desc.match(/\d+–\d+ bpm/g) || []).length, 3, d.desc);
+  assert.equal((d.desc.match(/\d+–\d+ bpm/g) || []).length, d.struct.blocks.length, d.desc);
   assert.match(sess('VO2', 'hs', 5, { mode: 'hr' }).desc, /very hard \(RPE 9\), then hard/);
 });
 
 t('outdoors: blocks keep their structure; sets with 30/30s get the clock note', () => {
   const m = sess('VO2', 'mix', 2, { venue: 'outdoor' }), d = sess('THR', 'desc', 3, { venue: 'outdoor' });
-  assert.match(m.desc, /30 s at .* then 3 × 3 min/); assert.match(m.desc, /time the efforts by the clock/);
+  assert.match(m.desc, /30 s at .* then \d+ × \d+ min/); assert.match(m.desc, /time the efforts by the clock/);
   assert.doesNotMatch(d.desc, /efforts of/); assert.match(d.desc, /stay inside the range/);
 });
 
@@ -216,8 +214,9 @@ t('12 build / maintain weeks: no format twice in a row, at least 3 formats in an
     const v = V.slice(i, i + 4), th = T.slice(i, i + 4);
     assert.ok(new Set(v).size >= 3 && new Set(th).size >= 3, `${v} / ${th}`);
     assert.ok(v.some((f) => SHORT.includes(f)), `VO2 short-short in ${v}`);
-    assert.ok(v.some((f) => ['long', 'hs', 'mix'].includes(f)), `VO2 long reps or hard starts in ${v}`);
-    assert.ok(th.includes('ou') && th.some((f) => ['desc', 'surge'].includes(f)), `THR over-unders and a mixed one in ${th}`);
+    assert.ok(v.some((f) => ['long', 'hs', 'mix', 'kick', 'vdesc', 'tv'].includes(f)), `VO2 long reps or hard starts in ${v}`);
+    // over-unders (or criss-cross, the long over-under) and a mixed one (descending, surges, progressive blocks, VO2max finisher)
+    assert.ok(th.some((f) => ['ou', 'cc'].includes(f)) && th.some((f) => ['desc', 'surge', 'tprog', 'tv2'].includes(f)), `THR over-unders and a mixed one in ${th}`);
   }
   assert.ok(new Set(V).size >= 5 && new Set(T).size >= 4);
 });
@@ -236,30 +235,36 @@ t('stable across reloads; the Plan tab shows varied future weeks; a second sessi
 // ── race demand and the limiter ────────────────────────────────────────────────
 const ev = (sport, h, km, elev) => ({ id: 'e1', type: 'event', created: '2026-11-01T10:00:00Z', date: '2027-02-07', name: 'Test race', priority: 'A', value: 'A',
   sport, duration_h: h, ...(km ? { distance_km: km, elevation_m: elev } : {}) });
-const mix8 = (extra, fam) => weeks(8).map((mon) => P.rotation({ ...J(FIX), _noComp: true, ...extra }, fam, mon, mon).f);
+const mixN = (k) => (extra, fam) => weeks(k).map((mon) => P.rotation({ ...J(FIX), _noComp: true, ...extra }, fam, mon, mon).f);
+const mix8 = mixN(8), mix12 = mixN(12);
 const count = (L, set) => L.filter((f) => set.includes(f)).length;
 const RACES = { punchy: ev('road', 1.2), tt: ev('tt', 1), climbs: ev('granfondo', 5, 140, 3000) };
 const MIX = Object.fromEntries(Object.entries(RACES).map(([k, e]) => [k, { VO2: mix8({ feedback: [...(FIX.feedback || []), e] }, 'VO2'),
                                                                            THR: mix8({ feedback: [...(FIX.feedback || []), e] }, 'THR') }]));
-t('race demand: race kinds and the reason named; under the 12-week rule the weights only order the free choices', () => {
+t('race demand: a punchy short road race, a time trial and a hilly gran fondo give clearly different mixes over 8 weeks', () => {
   assert.equal(P.raceKind({ sport: 'road', hours: 1.2 }), 'punchy'); assert.equal(P.raceKind({ sport: 'tt', hours: 1 }), 'tt');
   assert.equal(P.raceKind({ sport: 'granfondo', hours: 5, km: 140, elev: 3000 }), 'climbs');
   assert.equal(P.raceKind({ sport: 'gravel', hours: 6, km: 150, elev: 600 }), 'flatlong');
-  // With no session twice in 12 weeks (13-15 workouts per family at every level), only one or two (format, variant)
-  // pairs are free in a week: the race weights order those, they no longer shape the mix (see DECISIONS, 2026-12-10).
-  for (const k of Object.keys(MIX)) for (const fam of ['VO2', 'THR']) MIX[k][fam].slice(1).forEach((f, i) => assert.notEqual(f, MIX[k][fam][i]));
+  const { punchy: pu, tt, climbs: cl } = MIX, SS = ['3015', '3030', '4020', '6060'];
+  assert.ok(count(pu.VO2, SS) >= 2 * Math.max(1, count(tt.VO2, SS)), `short-short punchy vs TT: ${JSON.stringify(MIX)}`);
+  assert.ok(count(pu.VO2, [...SS, 'kick', 'mix']) >= count(tt.VO2, [...SS, 'kick', 'mix']) + 3, JSON.stringify(MIX));
+  assert.ok(count(tt.VO2, ['long', 'hs', 'vdesc', 'tv']) >= count(pu.VO2, ['long', 'hs', 'vdesc', 'tv']) + 2, JSON.stringify(MIX));
+  assert.ok(count(pu.THR, ['surge', 'tv2']) >= count(tt.THR, ['surge', 'tv2']) + 2, JSON.stringify(MIX));
+  assert.ok(count(tt.THR, ['long', 'sup', 'tprog', 'ttt']) >= count(pu.THR, ['long', 'sup', 'tprog', 'ttt']) + 2, JSON.stringify(MIX));
+  assert.ok(count(cl.THR, ['long', 'desc', 'sup', 'tprog', 'ttt']) >= count(pu.THR, ['long', 'desc', 'sup', 'tprog', 'ttt']) + 2, JSON.stringify(MIX));
+  assert.ok(count(tt.THR, ['surge']) <= 1 && count(cl.THR, ['surge']) <= 1, JSON.stringify(MIX));
   const f = ['2027-01-11', '2027-01-18'].flatMap((mon) => J(E.model({ ...J(FIX), _noComp: true, feedback: [...(FIX.feedback || []), RACES.punchy] }, mon))
     .plan.days.map((d) => d.sess && d.sess.format).filter(Boolean));                                        // peak weeks
   assert.ok(f.some((x) => /your race has short climbs and attacks/.test(x.why)), JSON.stringify(f));
 });
 
 const peaks = (r5) => ({ v: 1, days: 90, p60: Math.round(FTP * r5 * 1.73), p300: Math.round(FTP * r5), p1200: Math.round(FTP * 1.02) });
-const LIM = { low: mix8({ peaks: peaks(1.08) }, 'VO2'), high: mix8({ peaks: peaks(1.32) }, 'VO2'), none: mix8({}, 'VO2') };
-t('limiter: classified from 5-min and 1-min power against FTP, only with a recent all-out 20 min', () => {
+const LIM = { low: mix12({ peaks: peaks(1.08) }, 'VO2'), high: mix12({ peaks: peaks(1.32) }, 'VO2'), none: mix12({}, 'VO2') };
+t('limiter: low 5-min power against FTP gets more long reps and hard starts than a strong 5-min power over 12 weeks', () => {
   assert.equal(P.rotation({ ...J(FIX), peaks: peaks(1.08), _noComp: true }, 'VO2', MON0, MON0).limiter.key, 'vo2');
   assert.equal(P.rotation({ ...J(FIX), peaks: peaks(1.32), _noComp: true }, 'VO2', MON0, MON0).limiter.key, 'thr');
   assert.equal(P.rotation({ ...J(FIX), peaks: { ...peaks(1.2), p60: Math.round(FTP * 1.2 * 1.45) }, _noComp: true }, 'VO2', MON0, MON0).limiter.key, 'ana');
-  assert.ok(LIM.low.length === 8 && LIM.high.length === 8);   // the mix itself: see the race test (12-week rule)
+  assert.ok(count(LIM.low, ['long', 'hs']) >= count(LIM.high, ['long', 'hs']) + 2, JSON.stringify(LIM));
   // a stale curve (no 20-min effort near FTP) names no limiter
   assert.equal(P.rotation({ ...J(FIX), peaks: { ...peaks(1.08), p1200: Math.round(FTP * 0.85) }, _noComp: true }, 'VO2', MON0, MON0).limiter.key, null);
   const w = J(E.model({ ...J(FIX), peaks: peaks(1.08), _noComp: true }, MON0)).plan.days.map((d) => d.sess && d.sess.format).filter(Boolean);
@@ -268,7 +273,7 @@ t('limiter: classified from 5-min and 1-min power against FTP, only with a recen
 
 t('no profile data: phase and race weighting only, no errors, German texts complete', () => {
   const c = { ...J(FIX), _noComp: true }; delete c.peaks; delete c.durab; delete c.power;
-  assert.deepEqual(mix8(c, 'VO2'), LIM.none);
+  assert.deepEqual(mix12(c, 'VO2'), LIM.none);
   const EN = /\b(the|with|easy|each|then|your|week|rotation|race|after|between|warm-up|cool-down|hard starts|pyramid|surges)\b/;
   for (const mon of weeks(8)) for (const fb of [[], [RACES.punchy], [RACES.climbs]]) {
     const cc = { ...c, feedback: [...(FIX.feedback || []), ...fb] };
@@ -312,22 +317,22 @@ t('the same week keeps the same sessions on every reload and later in the week; 
   assert.deepEqual(withRide.map((s) => `${s.code}|${s.struct.fmt}|${s.format.variant}`), before.map((s) => `${s.code}|${s.struct.fmt}|${s.format.variant}`));
 });
 
-t('taper weeks keep the classic format in a variant not used for 12 weeks; with its variants used up, the least recently used other one', () => {
+t('taper weeks keep the classic format while it has variants free; then another format (flagged); a format never exceeds its cap', () => {
   const st = P.rotationState('THR'), picks = [];
   for (let i = 0; i < 8; i++) picks.push(J(P.rotationStep(st, 'THR', 'taper')));
   const nL = SLOTS.THR.long;
-  assert.deepEqual(picks.slice(0, nL).map((x) => `${x.f}|${x.s}`), Array.from({ length: nL }, (_, i) => `long|${i}`));
+  assert.ok(picks.slice(0, nL).every((x, i) => x.f === 'long' && x.k === i));
   for (const x of picks.slice(nL)) { assert.equal(x.lru, true); assert.notEqual(x.f, 'long'); }
-  const keys = picks.map((x) => `${x.f}|${x.s}`);
-  assert.equal(new Set(keys).size, keys.length, 'still no repeat');
-  for (let i = 0; i < 30; i++) { const x = J(P.rotationStep(st, 'THR', 'none')); keys.push(`${x.f}|${x.s}`); }
-  keys.forEach((k, i) => assert.ok(!keys.slice(Math.max(0, i - 12), i).includes(k), `repeat at ${i}: ${k}`));
+  for (let i = 0; i < 40; i++) picks.push(J(P.rotationStep(st, 'THR', 'none')));
+  picks.forEach((x, i) => { const w = picks.slice(Math.max(0, i - 12), i + 1).filter((y) => y.f === x.f);
+    assert.ok(w.length <= SLOTS.THR[x.f], `${x.f} ${w.length} times in 13 weeks`);
+    assert.deepEqual(w.map((y) => y.k), w.map((_, j) => w[0].k + j), 'consecutive counts, so different variants at one level'); });
 });
 
 t('morning brief: a pyramid or descending set reads as its block list, in German too', () => {
   const c = { ...J(FIX), _fmtPin: { THR: 'desc', VO2: 'mix' } };
   const en = J(E.model(c, '2026-11-21')).brief, de = J(E.model(c, '2026-11-21', { lang: 'de' })).brief;
-  assert.match(en.title, /Threshold \d+-\d+-\d+ min$/); assert.match(de.title, /Schwelle \d+-\d+-\d+ min$/);
+  assert.match(en.title, /Threshold \d+(-\d+)+ min$/); assert.match(de.title, /Schwelle \d+(-\d+)+ min$/);
   for (const l of de.lines) assert.doesNotMatch(l, /\b(at|the|your)\b/, l);
 });
 

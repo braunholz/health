@@ -131,8 +131,9 @@ t('the plan picks the step at the level; level text on the session and the day c
     const long = m.plan.days.find((d) => d.sess && d.sess.code === 'LONG');
     if (long) assert.match(long.sess.levelText, /^Long ride level/);
   }
-  // with history: the planned step is the one at the athlete's level (or +0.5 on a fresh week)
-  const m = J(E.model(J(FIX), TODAY)), p = m.progression;
+  // with history: the planned step is the one at the athlete's level as of Monday (or +0.5 on a fresh week); the plan
+  // keeps the Monday level all week, so a ride during the week does not change this week's sessions (session variants)
+  const m = J(E.model(J(FIX), TODAY)), p = J(E.model(J(FIX), add(TODAY, -((new Date(TODAY + 'T12:00:00').getDay() + 6) % 7)))).progression;
   for (const d of m.plan.days.filter((x) => x.sess && x.sess.key && x.sess.level && !x.sess.short)) {
     const lv = p[d.sess.code.toLowerCase()].level;
     assert.ok(d.sess.level <= lv + 0.5 + 1e-9 && d.sess.level > lv - 2, `${d.sess.code} ${d.sess.level} vs level ${lv}`);

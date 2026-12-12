@@ -251,10 +251,10 @@ for (const { name, today, c } of SC) {
   // the Tue 17 ride was ridden but too easy: "Too easy", not "Missed"
   const tue = m.compliance.sessions.find(r => r.date === '2026-11-17');
   assert.equal(tue.status, 'tooeasy'); assert.equal(tue.label, 'Too easy'); assert.equal(tue.level, 'a');
-  assert.equal(tue.short, '45 of 70 min · too easy for threshold');   // B76: that morning's threshold step was 70 min
+  assert.equal(tue.short, '45 of 65 min · too easy for threshold');   // B76: that week's threshold step (level as of Monday) was 65 min
   // 82 of 70 min reads "82 min (planned 70)"
   const over = m.compliance.sessions.find(r => /^82 min/.test(r.line));
-  assert.ok(over, 'over-length ride'); assert.match(over.line, /^82 min \(planned 70\), ridden as hard work/); assert.equal(over.short, '82 min (planned 70), hard · no power for interval check');
+  assert.ok(over, 'over-length ride'); assert.match(over.line, /^82 min \(planned 57\), ridden as hard work/); assert.equal(over.short, '82 min (planned 57), hard · no power for interval check');
   assert.deepEqual(m.insights.map(x => [x.key, x.level, x.route]), [['mix', 'r', 'form'], ['missed', 'a', 'day:2026-11-17']]);
   assert.equal(m.insights[0].text, '31% of 6 weeks in Z3 (aim for 10%). Keep easy days under 158 W.');
   assert.ok(m.weeks.every(w => Array.isArray(w.chips)));
