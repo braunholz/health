@@ -2793,6 +2793,160 @@ Object.assign(_DE_RAW, {
       if (o[lk] === undefined && _DE_RAW[lk] === undefined) o[lk] = o[k] !== undefined ? o[k] : _DE_RAW[k]; } }
   for (const k of Object.keys(o)) if (o[k] && _DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
 })();
+// B91 run session formats: names, labels, why sentences, tails, and the pieces of the descriptions (a run description is
+// translated piece by piece, split at ", "), then the new names in every sentence that names a run session
+(() => {
+  const o = {}, v2 = t => t.replace(/VO2max/g, 'VO#max');
+  const AT = [['at #:#–#:# /km', 'in #:#–#:# /km'], ['at #–# bpm (RPE #)', 'bei #–# bpm (RPE #)'], ['at #–# bpm (RPE #–#)', 'bei #–# bpm (RPE #–#)'],
+              ['at #+ bpm by the end of each rep (RPE #–#)', 'mit über # bpm am Ende jeder Wiederholung (RPE #–#)'], ['fast (RPE #–#)', 'schnell (RPE #–#)']];
+  const PT = [['at #:#–#:# /km', 'in #:#–#:# /km'], ['(RPE #)', '(RPE #)'], ['at #–# bpm (RPE #)', 'bei #–# bpm (RPE #)']];
+  const U = ['min', 's', 'm'], RP = [['', ''], ['# × ', '# × ']], J = [['', ''], [' with # min jog', ' mit # min Trabpause']];
+  for (const [a, ad] of AT) {
+    for (const u of U) {
+      o[`# × # ${u} ${a} with # min jog`] = `# × # ${u} ${ad} mit # min Trabpause`;
+      o[`then # × # ${u} ${a} with # min jog`] = `dann # × # ${u} ${ad} mit # min Trabpause`;
+    }
+    o[`# min continuous ${a}`] = `# min am Stück ${ad}`;
+    o[`# sets of # × # m ${a} with # min jog`] = `# Serien zu # × # m ${ad} mit # min Trabpause`;
+    o[`# × # min ${a} with only # min jog between`] = `# × # min ${ad} mit nur # min Trabpause dazwischen`;
+  }
+  for (const [r, rd] of RP) for (const [p, pd] of PT) for (const [q, qd] of PT) for (const u1 of ['min', 's']) for (const u2 of ['min', 's']) {
+    for (const [j, jd] of J) {
+      o[`${r}# min over-unders of # × (# ${u1} ${p} then # ${u2} ${q})${j}`] = `${rd}# min Over-Unders aus # × (# ${u1} ${pd} und # ${u2} ${qd})${jd}`;
+      o[`${r}# min alternating # ${u1} ${p} and # ${u2} ${q}${j}`] = `${rd}# min im Wechsel # ${u1} ${pd} und # ${u2} ${qd}${jd}`;
+      o[`${r}# min building up (# ${u1} ${p} then # ${u2} ${q})${j}`] = `${rd}# min steigernd (# ${u1} ${pd}, dann # ${u2} ${qd})${jd}`;
+      o[`${r}# min ${p} with a # s pickup ${q} every # min${j}`] = `${rd}# min ${pd} mit einer #-s-Tempoverschärfung ${qd} alle # min${jd}`;
+    }
+    for (const [j, jd] of [['', ''], [' with # min jog between sets', ' mit # min Trabpause zwischen den Serien']])
+      o[`${r}# × (# ${u1} ${p} then # ${u2} float ${q})${j}`] = `${rd}# × (# ${u1} ${pd}, dann # ${u2} im Fließtempo ${qd})${jd}`;
+    o[`# hill circuits of # ${u1} hard uphill (RPE #) then # ${u2} steady ${q} on the way round`] = `# Bergrunden aus # ${u1} hart bergauf (RPE #) und # ${u2} gleichmäßig ${qd} auf dem Rückweg`;
+  }
+  for (const u of ['s', 'min']) {                              // 30/30s and 60/60s: the parts around the comma inside the brackets
+    o[`# sets of # × (# ${u} fast`] = `# Serien zu # × (# ${u} schnell`; o[`# × (# ${u} fast`] = `# × (# ${u} schnell`;
+    for (const [f, fd] of [['', ''], [' (fast = #:#–#:# /km)', ' (schnell = #:#–#:# /km)']]) for (const [j, jd] of [['', ''], [' with # min jog between sets', ' mit # min Trabpause zwischen den Serien']])
+      o[`# ${u} jog)${f}${j}`] = `# ${u} traben)${fd}${jd}`;
+    o[`# × # ${u} hard uphill (RPE #–#) on a short steep hill`] = `# × # ${u} hart bergauf (RPE #–#) an einem kurzen, steilen Anstieg`;
+    o[`# × # ${u} strong uphill (RPE #–#) on a long steady hill`] = `# × # ${u} kräftig bergauf (RPE #–#) an einem langen, gleichmäßigen Anstieg`;
+    o[`# × # ${u} hard uphill (RPE #) on a steady hill`] = `# × # ${u} hart bergauf (RPE #) an einem gleichmäßigen Anstieg`;
+    o[`walk or jog back down (# ${u})`] = `zurück gehen oder traben (# ${u})`; o[`jog back down (# ${u})`] = `locker zurücktraben (# ${u})`;
+    o[`# × # s hill sprints (RPE #) with a walk back down (# ${u})`] = `# × # s Bergsprints (RPE #), zurück gehen (# ${u})`;
+    o[`then # × # ${u} hard uphill (RPE #) with a jog back down (# ${u})`] = `dann # × # ${u} hart bergauf (RPE #), locker zurücktraben (# ${u})`;
+  }
+  const DT = [['from #:#–#:# /km to #:#–#:# /km', 'von #:#–#:# /km bis #:#–#:# /km'], ['from hard (RPE #) to very hard (RPE #)', 'von hart (RPE #) bis sehr hart (RPE #)'],
+              ['from #–# bpm (RPE #–#) to #–# bpm (RPE #–#)', 'von #–# bpm (RPE #–#) bis #–# bpm (RPE #–#)']];
+  for (let n = 2; n <= 15; n++) {
+    const P = Array(n).fill('#').join('-');
+    for (const u of ['m', 'min']) {
+      o[`a pyramid of ${P} ${u} at #:#–#:# /km`] = `eine Pyramide aus ${P} ${u} in #:#–#:# /km`;
+      o[`a pyramid of ${P} ${u} from #:#–#:# /km on the longest reps to #:#–#:# /km on the shortest`] = `eine Pyramide aus ${P} ${u} von #:#–#:# /km bei den längsten bis #:#–#:# /km bei den kürzesten Wiederholungen`;
+      o[`a pyramid of ${P} ${u} hard (RPE #–#) with the short reps fastest`] = `eine Pyramide aus ${P} ${u} hart (RPE #–#), die kurzen Wiederholungen am schnellsten`;
+      for (const pre of ['', '# × ']) for (const [d, dd] of DT) o[`${pre}${P} ${u} getting faster ${d}`] = `${pre}${P} ${u} immer schneller ${dd}`;
+      o[`${P} ${u} pyramid`] = `${P} ${u} Pyramide`; o[`${P} ${u}`] = `${P} ${u}`;
+    }
+    o[`${P} s hard uphill (RPE #) as a pyramid`] = `${P} s hart bergauf (RPE #) als Pyramide`;
+    o[`${P} s hard uphill (RPE #) as a pyramid twice through`] = `${P} s hart bergauf (RPE #) als Pyramide, zweimal hintereinander`;
+    o[`${P} s hill pyramid`] = `${P} s Bergpyramide`;
+  }
+  Object.assign(o, {
+    '# min easy jog with # strides': '# min lockeres Einlaufen mit # Steigerungen', '# min easy jog': '# min lockeres Auslaufen', '# min more jog': '# min zusätzlich traben',
+    '# min jog after each': 'nach jeder # min Trabpause', '# min jog between sets': '# min Trabpause zwischen den Serien',
+    'jog half the rep time after each (at least # min)': 'nach jeder Wiederholung halb so lange traben (mindestens # min)',
+    'jog back down after each (about one and a half times the climb)': 'nach jedem Anstieg locker zurücktraben (etwa anderthalbmal so lange wie der Anstieg)',
+    '# min easy at the bottom after each': 'unten jeweils # min locker',
+    'then # × # s strides (quick and relaxed) with # min walk or jog': 'dann # × # s Steigerungen (schnell und locker) mit # min Gehen oder Traben',
+    // short labels of the steps
+    '# hill circuits': '# Bergrunden', '# × # s sprints + # × # min': '# × # s Sprints + # × # min', '# × # × # m': '# × # × # m', '# × # m': '# × # m',
+    '# × # m + # × # m': '# × # m + # × # m', '# m + # × # m': '# m + # × # m', '# min + # × # s': '# min + # × # s', '# × # min + # × # s': '# × # min + # × # s',
+    '# min + # × # min': '# min + # × # min', '# × # × #/# s': '# × # × #/# s',
+    '# min alternating': '# min im Wechsel', '# min building up': '# min steigernd', '# min over-unders': '# min Over-Unders', '# min with pickups': '# min mit Tempoverschärfungen',
+    '# × # min alternating': '# × # min im Wechsel', '# × # min building up': '# × # min steigernd', '# × # min over-unders': '# × # min Over-Unders',
+    '# × # min with pickups': '# × # min mit Tempoverschärfungen', '# × # × #/# s float': '# × # × #/# s im Fließtempo', '# × #/# s float': '# × #/# s im Fließtempo',
+    // names, labels, why sentences, tails
+    'Short VO2max repeats': 'VO2max-Kurzintervalle', 'Timed VO2max repeats': 'VO2max-Zeitintervalle', 'Run pyramid': 'Lauf-Pyramidenintervalle',
+    'Descending VO2max repeats': 'VO2max-Stufenintervalle', 'Long VO2max repeats': 'VO2max-Langintervalle', 'Mixed VO2max repeats': 'VO2max-Mischintervalle',
+    'VO2max float reps': 'VO2max-Fließintervalle', 'Threshold repeats': 'Schwellenwiederholungen', 'Continuous threshold run': 'Schwellen-Dauerblöcke',
+    'Broken threshold run': 'Schwellen-Langblöcke', 'Run over-unders': 'Lauf-Over-Unders', 'Threshold and marathon pace': 'Schwellen-Marathon-Wechselintervalle',
+    'Progression run to threshold': 'Steigerungsintervalle bis zur Schwelle', 'Descending threshold run': 'Schwellen-Stufenblöcke',
+    'Threshold with a fast finish': 'Schwellenintervalle mit schnellem Finale', 'Tempo with marathon-pace blocks': 'Tempolauf mit Marathontempo-Blöcken',
+    'Progression tempo run': 'Tempo-Steigerungslauf', 'Tempo with pickups': 'Tempolauf mit Tempoverschärfungen', 'Tempo repeats': 'Tempo-Intervalllauf',
+    'Tempo with a threshold finish': 'Tempolauf mit Schwellenfinale', 'Tempo run and strides': 'Tempolauf mit Steigerungen', 'Short hill repeats': 'Steilhang-Sprints',
+    'Long hill repeats': 'Berg-Langintervalle', 'Hill sprints and repeats': 'Bergsprints und -intervalle', 'Hill circuits': 'Bergrunden', 'Hill pyramid': 'Berg-Pyramidenintervalle',
+    'Track reps': 'Bahnintervalle', '30/30s': '30/30', '60/60s': '60/60', 'Short reps': 'Kurze Wiederholungen', 'Timed reps': 'Wiederholungen nach Zeit',
+    'Long reps': 'Lange Wiederholungen', 'Float reps': 'Fließpausen', 'Cruise intervals': 'Schwellenintervalle (Lauf)', 'Distance reps': 'Wiederholungen nach Strecke',
+    'Progression': 'Steigerung', 'Fast finish': 'Schnelles Finale', 'Marathon-pace blocks': 'Marathontempo-Blöcke', 'Pickups': 'Tempoverschärfungen',
+    'Tempo reps': 'Tempowiederholungen', 'Tempo and strides': 'Tempo und Steigerungen', 'Hill reps': 'Bergintervalle', 'Short hill reps': 'Kurze Bergintervalle',
+    'Long hill reps': 'Lange Bergintervalle', 'Sprints': 'Sprints', 'Circuits': 'Bergrunden',
+    'your race is short and fast': 'dein Rennen ist kurz und schnell', 'your race is a half marathon': 'dein Rennen ist ein Halbmarathon',
+    'your race is a marathon': 'dein Rennen ist ein Marathon', 'your race is a trail run with climbs': 'dein Rennen ist ein Traillauf mit Anstiegen',
+    'your longer races are strong for your #k pace, so speed is the limiter': 'deine längeren Rennen sind stark für dein #-km-Tempo, also ist die Geschwindigkeit der limitierende Faktor',
+    'you slow more than usual over longer races, so endurance is the limiter': 'du wirst auf längeren Strecken stärker langsamer als üblich, also ist die Ausdauer der limitierende Faktor',
+    'Quick and relaxed, not a sprint: every set as even as the first': 'Schnell und locker, kein Sprint: jede Serie so gleichmäßig wie die erste',
+    'One minute on, one minute off: the same pace on every rep, from the first to the last': 'Eine Minute schnell, eine Minute locker: dasselbe Tempo bei jeder Wiederholung, von der ersten bis zur letzten',
+    'Short and fast with short jogs: quick, light steps, the last rep as fast as the first': 'Kurz und schnell mit kurzen Trabpausen: schnelle, leichte Schritte, die letzte Wiederholung so schnell wie die erste',
+    'Timed reps work on any flat loop: the last rep as strong as the first': 'Wiederholungen nach Zeit gehen auf jeder flachen Runde: die letzte so stark wie die erste',
+    'Pace the long reps in the middle so the way down is as fast as the way up': 'Teile dir die langen Wiederholungen in der Mitte so ein, dass der Weg nach unten so schnell ist wie der nach oben',
+    'Shorter reps, faster pace: start controlled, the last ones are the fastest': 'Kürzere Wiederholungen, schnelleres Tempo: kontrolliert beginnen, die letzten sind die schnellsten',
+    'Long reps at #k to #k effort: even pace, relaxed shoulders': 'Lange Wiederholungen mit #-km- bis #-km-Einsatz: gleichmäßiges Tempo, lockere Schultern',
+    'The long reps first, then the short ones a little faster, like a hard middle part and a fast finish': 'Erst die langen Wiederholungen, dann die kurzen etwas schneller, wie ein harter Mittelteil und ein schnelles Finale',
+    'The floats are steady running, not a jog: they keep the effort going between the fast parts': 'Die Fließpausen sind gleichmäßiges Laufen, kein Traben: Sie halten die Belastung zwischen den schnellen Teilen aufrecht',
+    'Threshold by distance: even splits on every rep, short jogs between': 'Schwelle nach Strecke: gleichmäßige Zwischenzeiten bei jeder Wiederholung, kurze Trabpausen dazwischen',
+    'One steady block at threshold: settle into the pace in the first minutes, then hold it': 'Ein gleichmäßiger Block an der Schwelle: Finde in den ersten Minuten ins Tempo und halte es dann',
+    'The short jogs keep it close to one long block: hold the pace, no rushed restarts': 'Die kurzen Trabpausen halten es nah an einem langen Block: Halte das Tempo, kein hastiger Neustart',
+    'The faster parts build up fatigue; the steadier parts teach you to clear it while still running hard': 'Die schnelleren Teile bauen Ermüdung auf; in den ruhigeren lernst du, sie abzubauen, während du weiter hart läufst',
+    'Threshold and marathon pace in turns: change pace smoothly, no surges': 'Schwelle und Marathontempo im Wechsel: Wechsle das Tempo fließend, ohne Antritte',
+    'Start at marathon pace and finish at threshold: the last part is the hardest, so start controlled': 'Beginne im Marathontempo und ende an der Schwelle: Der letzte Teil ist der härteste, also starte kontrolliert',
+    'Shorter blocks, a little faster each time: finish the last one strongest': 'Kürzere Blöcke, jedes Mal etwas schneller: Lauf den letzten am stärksten',
+    'Threshold first, then a few fast minutes on tired legs, like the end of a race': 'Erst Schwelle, dann ein paar schnelle Minuten auf müden Beinen, wie am Ende eines Rennens',
+    'Marathon pace and tempo in turns: smooth changes, relaxed breathing': 'Marathontempo und Tempo im Wechsel: fließende Wechsel, ruhige Atmung',
+    'Start just under tempo and finish at the top of the range': 'Beginne knapp unter dem Tempo und ende am oberen Ende des Bereichs',
+    'Short pickups in a steady run: back to tempo straight after each': 'Kurze Tempoverschärfungen in einem gleichmäßigen Lauf: danach sofort zurück ins Tempo',
+    'Tempo in reps with short jogs: even pace on every rep': 'Tempo in Wiederholungen mit kurzen Trabpausen: gleichmäßiges Tempo bei jeder Wiederholung',
+    'Tempo that finishes at threshold: the last minutes of each block are the hardest': 'Tempo, das an der Schwelle endet: Die letzten Minuten jedes Blocks sind die härtesten',
+    'Strides after the tempo: quick and relaxed, not a sprint, with a full recovery between': 'Steigerungen nach dem Tempo: schnell und locker, kein Sprint, dazwischen volle Erholung',
+    'A short, steep hill: drive the arms, quick steps, walk down if you need to': 'Ein kurzer, steiler Anstieg: kräftiger Armeinsatz, schnelle Schritte, bei Bedarf hinunter gehen',
+    'A long, steady hill: strong and even, like a climb in a race': 'Ein langer, gleichmäßiger Anstieg: kräftig und gleichmäßig, wie ein Anstieg im Rennen',
+    'Jog down easy': 'Locker hinuntertraben',
+    'Sprints first while you are fresh: full effort but short, walk down for a full recovery': 'Zuerst die Sprints, solange du frisch bist: voller Einsatz, aber kurz, zur vollen Erholung hinunter gehen',
+    'Then the reps on the same hill': 'Dann die Wiederholungen am selben Anstieg',
+    'Hard up, steady over the top and round: strength and running on tired legs': 'Hart hinauf, gleichmäßig über die Kuppe und die Runde zurück: Kraft und Laufen auf müden Beinen',
+    'Up and down the lengths of one hill: the same effort on every climb, the longest ones in the middle': 'Verschiedene Längen am selben Anstieg: derselbe Einsatz bei jedem Anstieg, die längsten in der Mitte',
+  });
+  // morning brief: distance reps and run pyramids in the title and the line
+  const R = { '#×# m': '#×# m' };
+  for (let n = 2; n <= 15; n++) { const x = `${Array(n).fill('#').join('-')} m`; R[x] = x; }
+  const T = { 'at': 'bei', 'under': 'unter', 'over': 'über' }, UU = ['# W', '#–# W', '# bpm', '#–# bpm', '#:# /km', '#:#–#:# /km'];
+  const KT = { 'VO2max': 'VO2max', 'Threshold': 'Schwelle', 'Tempo': 'Tempo', 'Hill': 'Berg' };
+  for (const r of Object.keys(R)) { o[r] = R[r]; o[`${r} by feel`] = `${R[r]} nach Gefühl`; for (const [t, tv] of Object.entries(T)) for (const u of UU) o[`${r} ${t} ${u}`] = `${R[r]} ${tv} ${u}`;
+    for (const [k, v] of Object.entries(KT)) o[`${k} ${r}`] = `${v} ${R[r]}`; }
+  for (const k of Object.keys(o)) if (_DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
+  // the new names in every sentence that names a run session (same place among the numbers; sentences lower-case names)
+  const VAR = [['VO#max repeats', 'VO#max-Wiederholungen', [['Short VO#max repeats', 'VO#max-Kurzintervalle'], ['Timed VO#max repeats', 'VO#max-Zeitintervalle'],
+                 ['Run pyramid', 'Lauf-Pyramidenintervalle'], ['Descending VO#max repeats', 'VO#max-Stufenintervalle'], ['Long VO#max repeats', 'VO#max-Langintervalle'],
+                 ['Mixed VO#max repeats', 'VO#max-Mischintervalle'], ['VO#max float reps', 'VO#max-Fließintervalle']]],
+               ['Cruise intervals', 'Schwellenintervalle', [['Threshold repeats', 'Schwellenwiederholungen'], ['Continuous threshold run', 'Schwellen-Dauerblöcke'],
+                 ['Broken threshold run', 'Schwellen-Langblöcke'], ['Run over-unders', 'Lauf-Over-Unders'], ['Threshold and marathon pace', 'Schwellen-Marathon-Wechselintervalle'],
+                 ['Progression run to threshold', 'Steigerungsintervalle bis zur Schwelle'], ['Descending threshold run', 'Schwellen-Stufenblöcke'],
+                 ['Threshold with a fast finish', 'Schwellenintervalle mit schnellem Finale']]],
+               ['Tempo run', 'Tempolauf', [['Tempo with marathon-pace blocks', 'Tempolauf mit Marathontempo-Blöcken'], ['Progression tempo run', 'Tempo-Steigerungslauf'],
+                 ['Tempo with pickups', 'Tempolauf mit Tempoverschärfungen'], ['Tempo repeats', 'Tempo-Intervalllauf'], ['Tempo with a threshold finish', 'Tempolauf mit Schwellenfinale'],
+                 ['Tempo run and strides', 'Tempolauf mit Steigerungen']]],
+               ['Hill repeats', 'Bergsprints', [['Short hill repeats', 'Steilhang-Sprints'], ['Long hill repeats', 'Berg-Langintervalle'], ['Hill sprints and repeats', 'Bergsprints und -intervalle'],
+                 ['Hill circuits', 'Bergrunden'], ['Hill pyramid', 'Berg-Pyramidenintervalle']]]];
+  const lc = t => /^VO/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+  const hashes = t => (t.match(/#/g) || []).length, esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), add = {};
+  for (const [en, de, list] of VAR) for (const E1 of [...new Set([en, lc(en)])]) {
+    const rx = new RegExp(`(^|[^A-Za-z-])${esc(E1)}(?![A-Za-z-])`), rd = new RegExp(`(^|[^A-Za-zÄÖÜäöüß-])${esc(de)}(?![A-Za-zÄÖÜäöüß-])`);
+    for (const k of Object.keys(_DE_RAW)) {
+      const v = _DE_RAW[k], mk = rx.exec(k), md = typeof v === 'string' ? rd.exec(v) : null;
+      if (!mk || !md || hashes(k.slice(0, mk.index)) !== hashes(v.slice(0, md.index))) continue;
+      for (const [e2, d2] of list) for (const e3 of E1 === en && mk.index > 0 ? [e2, lc(e2)] : E1 === en ? [e2] : [lc(e2)]) {
+        const nk = k.slice(0, mk.index + mk[1].length) + e3 + k.slice(mk.index + mk[0].length);
+        if (_DE_RAW[nk] === undefined && add[nk] === undefined) add[nk] = v.slice(0, md.index + md[1].length) + d2 + v.slice(md.index + md[0].length);
+      }
+    }
+  }
+  Object.assign(_DE_RAW, add);
+})();
 // DE_TABLE>>
 const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
