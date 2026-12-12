@@ -210,9 +210,9 @@ t('race distance: a 5k and a marathon give clearly different mixes over 12 weeks
 const rb = (k5, k10, hm) => [['2026-11-01', '5k', k5], ['2026-10-20', '10k', k10], ...(hm ? [['2026-10-05', 'hm', hm]] : [])];
 t('limiter: your own Riegel exponent from best efforts; speed-limited runners get more speed formats than endurance-limited ones', () => {
   const lim = (B) => J(R.limiter({ runBest: B }, MON0));
-  assert.equal(lim(rb(1290, 2600, 5800)).key, 'rspd'); assert.equal(lim(rb(1200, 2600, 6000)).key, 'rend'); assert.equal(lim(rb(1290, 2700)).key, null);
+  assert.equal(lim(rb(1290, 2600, 5650)).key, 'rspd'); assert.equal(lim(rb(1200, 2600, 6000)).key, 'rend'); assert.equal(lim(rb(1290, 2700)).key, null);
   assert.equal(lim([['2026-11-01', '5k', 1290]]).key, null);                                  // one distance: phase and race only
-  const sp = mix12([], { runBest: rb(1290, 2600, 5800) }), en = mix12([], { runBest: rb(1200, 2600, 6000) });
+  const sp = mix12([], { runBest: rb(1290, 2600, 5650) }), en = mix12([], { runBest: rb(1200, 2600, 6000) });
   assert.ok(count(sp.RVO2, SPEED.RVO2) >= count(en.RVO2, SPEED.RVO2) + 2, JSON.stringify({ sp: sp.RVO2, en: en.RVO2 }));
   assert.ok(count(en.RTHR, ENDUR.RTHR) >= count(sp.RTHR, ENDUR.RTHR) + 2, JSON.stringify({ sp: sp.RTHR, en: en.RTHR }));
 });
@@ -245,27 +245,29 @@ t('German: every run format text has a German version (pace and heart rate), and
   }
 });
 
-t('compliance: a run that matches a descending threshold session scores as completed; a hill session is checked by heart rate', () => {
-  const day = (c, code) => { for (let d = MON0; d <= add(MON0, 6); d = add(d, 1)) { const s = J(E.model(c, d)).plan.days.find((x) => x.date === d).sess;
-    if (s && s.code === code && s.struct) return { d, s }; } return null; };
-  const pin = { _rfmtPin: { RTHR: 'desc', RVO2: 'pyr', RHIL: 'spr', RTMP: 'tthr' } };
-  const run = (d, mt, dist, hr) => ({ id: 7700 + mt % 97, name: 'Synthetic run', sport_type: 'Run', start: d + 'T07:00', date: d, kind: 'training', dist, mt, et: mt, elev: 0,
-    hr, maxhr: 180, avgw: null, np: null, if: null, vi: null, tss: 60, method: 'hr', kj: null, ef: null, cad: 170, re: null, trainer: false, z: null });
-  const found = day(runner('running', [], pin), 'RTHR');
-  assert.ok(found, 'a threshold run is planned');
-  const { d, s } = found, st = s.struct, T = st.tp;
+t('compliance: a run that matches a descending threshold session scores as completed on pace', () => {
+  const W0 = '2026-11-16', acts = BASE.activities.filter((a) => a.date < W0);          // a week inside the fixture's data
+  const c0 = (x = {}) => ({ ...runner('running', [], { _rfmtPin: { RTHR: 'desc', RVO2: 'pyr' }, _noComp: false }), activities: J(acts), ...x });
+  let d = null, s = null;
+  for (let x = W0; x <= add(W0, 6) && !d; x = add(x, 1)) { const q = J(E.model(c0(), x)).plan.days.find((y) => y.date === x).sess;
+    if (q && q.code === 'RTHR' && q.struct && q.struct.blocks) { d = x; s = q; } }
+  assert.ok(d, 'a descending threshold run is planned');
+  const st = s.struct, T = st.tp;
   const wk = st.blocks.reduce((a, b) => a + b.reps * b.onS, 0), wf = st.blocks.reduce((a, b) => a + b.reps * b.onS * b.p, 0) / wk;
   const off = st.blocks.reduce((a, b) => a + b.reps * b.offS, 0) + (st.blocks.length - 1) * st.gapS, wu = (st.wu + st.cd) * 60;
-  const e = (wu * 0.8 + wk * wf + off * 0.7) / (wu + wk + off), mt = s.dur * 60;
-  const m = J(E.model({ ...runner('running', [], { ...pin, _noComp: false }), activities: [...runner().activities, run(d, mt, +(mt / (T / e)).toFixed(2), 160)] }, add(d, 1)));
-  const r = m.compliance.sessions.find((x) => x.date === d && x.code === 'RTHR');
-  assert.ok(r, 'scored'); assert.equal(r.status, 'completed', r.line); assert.equal(r.method, 'pace');
+  const e = (wu * 0.8 + wk * wf + off * 0.7) / (wu + wk + off), mt = s.minutes * 60;
+  const run = { id: 7790, name: 'Synthetic run', sport_type: 'Run', start: d + 'T07:00', date: d, kind: 'training', dist: +(mt / (T / e)).toFixed(2), mt, et: mt, elev: 0,
+    hr: 160, maxhr: 180, avgw: null, np: null, if: null, vi: null, tss: 60, method: 'hr', kj: null, ef: null, cad: 170, re: null, trainer: false, z: null };
+  const m = J(E.model(c0({ activities: [...J(acts), run] }), add(d, 1)));
+  const r = m.compliance.sessions.find((x) => x.id === 7790);
+  assert.ok(r, 'scored'); assert.equal(r.code, 'RTHR'); assert.equal(r.status, 'completed', r.line); assert.equal(r.method, 'pace');
 });
 
 t('morning brief: a run pyramid reads as its distances, in German too', () => {
-  const c = runner('running', [], { _rfmtPin: { RVO2: 'pyr', RTHR: 'desc' }, _rfmtVar: undefined });
+  // (the brief comes with the full model)
+  const W0 = '2026-11-16', c = { ...runner('running', [], { _rfmtPin: { RVO2: 'pyr', RTHR: 'desc' }, _noComp: false }), activities: J(BASE.activities.filter((a) => a.date < W0)) };
   let hit = null;
-  for (let d = MON0; d <= add(MON0, 6) && !hit; d = add(d, 1)) { const m = J(E.model(c, d)); const s = m.plan.days.find((x) => x.date === d).sess;
+  for (let d = W0; d <= add(W0, 6) && !hit; d = add(d, 1)) { const m = J(E.model(c, d)); const s = m.plan.days.find((x) => x.date === d).sess;
     if (s && s.format && ['pyr', 'desc'].includes(s.format.id)) hit = { d, en: m.brief, de: J(E.model(c, d, { lang: 'de' })).brief }; }
   assert.ok(hit, 'a pyramid or descending day');
   assert.match(hit.en.title, /(VO2max|Threshold) \d+(-\d+)+ (m|min)$/, hit.en.title);

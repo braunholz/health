@@ -7394,10 +7394,10 @@ const RFMT_RACE = {
            RHIL: { reps: 1.2, '6090': 1, long: 2.6, spr: 0.8, circ: 2.6, hpyr: 1.8 } },
 };
 const RFMT_LIM = {
-  rspd: { RVO2: { reps: 1.2, '3030': 1.4, '6060': 1.3, short: 1.6, pyr: 1.3, mix: 1.4, long: 0.7, float: 0.8 }, RTHR: { ou: 1.3, km: 1.2, fin: 1.4, cont: 0.8, prog: 0.8 },
-          RTMP: { fart: 1.4, tstr: 1.4 }, RHIL: { spr: 1.5, '6090': 1.4, long: 0.8 } },
-  rend: { RVO2: { long: 1.6, vdesc: 1.3, time: 1.3, float: 1.5, short: 0.7, '3030': 0.8 }, RTHR: { cont: 1.6, prog: 1.5, desc: 1.3, alt: 1.4, ou: 0.9, fin: 0.8 },
-          RTMP: { steady: 1.3, mp: 1.4, prog: 1.3, tthr: 1.3, fart: 0.8 }, RHIL: { long: 1.4, circ: 1.3, spr: 0.8 } },
+  rspd: { RVO2: { reps: 1.2, '3030': 1.6, '6060': 1.5, short: 2, pyr: 1.4, mix: 1.6, long: 0.5, float: 0.6, time: 0.8, vdesc: 0.8 },
+          RTHR: { ou: 1.5, km: 1.4, fin: 1.6, cont: 0.6, alt: 0.6, prog: 0.6 }, RTMP: { fart: 1.6, tstr: 1.6, reps: 1.2, mp: 0.7 }, RHIL: { spr: 1.6, '6090': 1.5, long: 0.6, circ: 0.8 } },
+  rend: { RVO2: { long: 2, float: 1.8, vdesc: 1.5, time: 1.5, short: 0.5, '3030': 0.6, '6060': 0.7, mix: 0.7 }, RTHR: { cont: 1.8, prog: 1.6, desc: 1.4, alt: 1.6, ou: 0.7, fin: 0.6, km: 0.8 },
+          RTMP: { steady: 1.4, mp: 1.6, prog: 1.4, tthr: 1.4, cut: 1.2, fart: 0.6, tstr: 0.6 }, RHIL: { long: 1.6, circ: 1.5, spr: 0.6, '6090': 0.7 } },
   dur: {},
 };
 Object.assign(FMT_WHY, { short: 'your race is short and fast', half: 'your race is a half marathon', mara: 'your race is a marathon', trail: 'your race is a trail run with climbs',
@@ -9399,7 +9399,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 34;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter)
+const ENGINE_VERSION = 35;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91)
 const API_COMPAT = 1;
 
 return {
