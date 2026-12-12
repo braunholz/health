@@ -2793,6 +2793,161 @@ Object.assign(_DE_RAW, {
       if (o[lk] === undefined && _DE_RAW[lk] === undefined) o[lk] = o[k] !== undefined ? o[k] : _DE_RAW[k]; } }
   for (const k of Object.keys(o)) if (o[k] && _DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
 })();
+// B91 run session formats: names, labels, why sentences, tails, and the pieces of the descriptions (a run description is
+// translated piece by piece, split at ", "), then the new names in every sentence that names a run session
+(() => {
+  const o = {}, v2 = t => t.replace(/VO2max/g, 'VO#max');
+  const AT = [['at #:#–#:# /km', 'in #:#–#:# /km'], ['at #–# bpm (RPE #)', 'bei #–# bpm (RPE #)'], ['at #–# bpm (RPE #–#)', 'bei #–# bpm (RPE #–#)'],
+              ['at #+ bpm by the end of each rep (RPE #–#)', 'mit über # bpm am Ende jeder Wiederholung (RPE #–#)'], ['fast (RPE #–#)', 'schnell (RPE #–#)']];
+  const PT = [['at #:#–#:# /km', 'in #:#–#:# /km'], ['(RPE #)', '(RPE #)'], ['at #–# bpm (RPE #)', 'bei #–# bpm (RPE #)']];
+  const U = ['min', 's', 'm'], RP = [['', ''], ['# × ', '# × ']], J = [['', ''], [' with # min jog', ' mit # min Trabpause']];
+  for (const [a, ad] of AT) {
+    for (const u of U) {
+      o[`# × # ${u} ${a} with # min jog`] = `# × # ${u} ${ad} mit # min Trabpause`;
+      o[`then # × # ${u} ${a} with # min jog`] = `dann # × # ${u} ${ad} mit # min Trabpause`;
+    }
+    o[`# min continuous ${a}`] = `# min am Stück ${ad}`;
+    o[`# sets of # × # m ${a} with # min jog`] = `# Serien zu # × # m ${ad} mit # min Trabpause`;
+    o[`# × # min ${a} with only # min jog between`] = `# × # min ${ad} mit nur # min Trabpause dazwischen`;
+  }
+  for (const [r, rd] of RP) for (const [p, pd] of PT) for (const [q, qd] of PT) for (const u1 of ['min', 's']) for (const u2 of ['min', 's']) {
+    for (const [j, jd] of J) {
+      o[`${r}# min over-unders of # × (# ${u1} ${p} then # ${u2} ${q})${j}`] = `${rd}# min Over-Unders aus # × (# ${u1} ${pd} und # ${u2} ${qd})${jd}`;
+      o[`${r}# min alternating # ${u1} ${p} and # ${u2} ${q}${j}`] = `${rd}# min im Wechsel # ${u1} ${pd} und # ${u2} ${qd}${jd}`;
+      o[`${r}# min building up (# ${u1} ${p} then # ${u2} ${q})${j}`] = `${rd}# min steigernd (# ${u1} ${pd}, dann # ${u2} ${qd})${jd}`;
+      o[`${r}# min ${p} with a # s pickup ${q} every # min${j}`] = `${rd}# min ${pd} mit einer #-s-Tempoverschärfung ${qd} alle # min${jd}`;
+    }
+    for (const [j, jd] of [['', ''], [' with # min jog between sets', ' mit # min Trabpause zwischen den Serien']])
+      o[`${r}# × (# ${u1} ${p} then # ${u2} float ${q})${j}`] = `${rd}# × (# ${u1} ${pd}, dann # ${u2} im Fließtempo ${qd})${jd}`;
+    o[`# hill circuits of # ${u1} hard uphill (RPE #) then # ${u2} steady ${q} on the way round`] = `# Bergrunden aus # ${u1} hart bergauf (RPE #) und # ${u2} gleichmäßig ${qd} auf dem Rückweg`;
+  }
+  for (const u of ['s', 'min']) {                              // 30/30s and 60/60s: the parts around the comma inside the brackets
+    o[`# sets of # × (# ${u} fast`] = `# Serien zu # × (# ${u} schnell`; o[`# × (# ${u} fast`] = `# × (# ${u} schnell`;
+    for (const [f, fd] of [['', ''], [' (fast = #:#–#:# /km)', ' (schnell = #:#–#:# /km)']]) for (const [j, jd] of [['', ''], [' with # min jog between sets', ' mit # min Trabpause zwischen den Serien']])
+      o[`# ${u} jog)${f}${j}`] = `# ${u} traben)${fd}${jd}`;
+    o[`# × # ${u} hard uphill (RPE #–#) on a short steep hill`] = `# × # ${u} hart bergauf (RPE #–#) an einem kurzen, steilen Anstieg`;
+    o[`# × # ${u} strong uphill (RPE #–#) on a long steady hill`] = `# × # ${u} kräftig bergauf (RPE #–#) an einem langen, gleichmäßigen Anstieg`;
+    o[`# × # ${u} hard uphill (RPE #) on a steady hill`] = `# × # ${u} hart bergauf (RPE #) an einem gleichmäßigen Anstieg`;
+    o[`walk or jog back down (# ${u})`] = `zurück gehen oder traben (# ${u})`; o[`jog back down (# ${u})`] = `locker zurücktraben (# ${u})`;
+    o[`# × # s hill sprints (RPE #) with a walk back down (# ${u})`] = `# × # s Bergsprints (RPE #), zurück gehen (# ${u})`;
+    o[`then # × # ${u} hard uphill (RPE #) with a jog back down (# ${u})`] = `dann # × # ${u} hart bergauf (RPE #), locker zurücktraben (# ${u})`;
+  }
+  const DT = [['from #:#–#:# /km to #:#–#:# /km', 'von #:#–#:# /km bis #:#–#:# /km'], ['from hard (RPE #) to very hard (RPE #)', 'von hart (RPE #) bis sehr hart (RPE #)'],
+              ['from #–# bpm (RPE #–#) to #–# bpm (RPE #–#)', 'von #–# bpm (RPE #–#) bis #–# bpm (RPE #–#)'], ['from #–# bpm (RPE #) to #–# bpm (RPE #–#)', 'von #–# bpm (RPE #) bis #–# bpm (RPE #–#)']];
+  for (let n = 2; n <= 15; n++) {
+    const P = Array(n).fill('#').join('-');
+    for (const u of ['m', 'min']) {
+      o[`a pyramid of ${P} ${u} at #:#–#:# /km`] = `eine Pyramide aus ${P} ${u} in #:#–#:# /km`;
+      o[`a pyramid of ${P} ${u} from #:#–#:# /km on the longest reps to #:#–#:# /km on the shortest`] = `eine Pyramide aus ${P} ${u} von #:#–#:# /km bei den längsten bis #:#–#:# /km bei den kürzesten Wiederholungen`;
+      o[`a pyramid of ${P} ${u} hard (RPE #–#) with the short reps fastest`] = `eine Pyramide aus ${P} ${u} hart (RPE #–#), die kurzen Wiederholungen am schnellsten`;
+      for (const pre of ['', '# × ']) for (const [d, dd] of DT) o[`${pre}${P} ${u} getting faster ${d}`] = `${pre}${P} ${u} immer schneller ${dd}`;
+      o[`${P} ${u} pyramid`] = `${P} ${u} Pyramide`; o[`${P} ${u}`] = `${P} ${u}`;
+    }
+    o[`${P} s hard uphill (RPE #) as a pyramid`] = `${P} s hart bergauf (RPE #) als Pyramide`;
+    o[`${P} s hard uphill (RPE #) as a pyramid twice through`] = `${P} s hart bergauf (RPE #) als Pyramide, zweimal hintereinander`;
+    o[`${P} s hill pyramid`] = `${P} s Bergpyramide`;
+  }
+  Object.assign(o, {
+    '# min easy jog with # strides': '# min lockeres Einlaufen mit # Steigerungen', '# min easy jog': '# min lockeres Auslaufen', '# min more jog': '# min zusätzlich traben',
+    '# min jog after each': 'nach jeder # min Trabpause', '# min jog between sets': '# min Trabpause zwischen den Serien',
+    'jog half the rep time after each (at least # min)': 'nach jeder Wiederholung halb so lange traben (mindestens # min)',
+    'jog back down after each (about one and a half times the climb)': 'nach jedem Anstieg locker zurücktraben (etwa anderthalbmal so lange wie der Anstieg)',
+    '# min easy at the bottom after each': 'unten jeweils # min locker',
+    'then # × # s strides (quick and relaxed) with # min walk or jog': 'dann # × # s Steigerungen (schnell und locker) mit # min Gehen oder Traben',
+    // short labels of the steps
+    '# hill circuits': '# Bergrunden', '# × # s sprints + # × # min': '# × # s Sprints + # × # min', '# × # × # m': '# × # × # m', '# × # m': '# × # m',
+    '# × # m + # × # m': '# × # m + # × # m', '# m + # × # m': '# m + # × # m', '# min + # × # s': '# min + # × # s', '# × # min + # × # s': '# × # min + # × # s',
+    '# min + # × # min': '# min + # × # min', '# × # × #/# s': '# × # × #/# s',
+    '# min alternating': '# min im Wechsel', '# min building up': '# min steigernd', '# min over-unders': '# min Over-Unders', '# min with pickups': '# min mit Tempoverschärfungen',
+    '# × # min alternating': '# × # min im Wechsel', '# × # min building up': '# × # min steigernd', '# × # min over-unders': '# × # min Over-Unders',
+    '# × # min with pickups': '# × # min mit Tempoverschärfungen', '# × # × #/# s float': '# × # × #/# s im Fließtempo', '# × #/# s float': '# × #/# s im Fließtempo',
+    // names, labels, why sentences, tails
+    'Short VO2max repeats': 'VO2max-Kurzintervalle', 'Timed VO2max repeats': 'VO2max-Zeitintervalle', 'Run pyramid': 'Lauf-Pyramidenintervalle',
+    'Descending VO2max repeats': 'VO2max-Stufenintervalle', 'Long VO2max repeats': 'VO2max-Langintervalle', 'Mixed VO2max repeats': 'VO2max-Mischintervalle',
+    'VO2max float reps': 'VO2max-Fließintervalle', 'Threshold repeats': 'Schwellenwiederholungen', 'Continuous threshold run': 'Schwellen-Dauerblöcke',
+    'Broken threshold run': 'Schwellen-Langblöcke', 'Run over-unders': 'Lauf-Over-Unders', 'Threshold and marathon pace': 'Schwellen-Marathon-Wechselintervalle',
+    'Progression run to threshold': 'Steigerungsintervalle bis zur Schwelle', 'Descending threshold run': 'Schwellen-Stufenblöcke',
+    'Threshold with a fast finish': 'Schwellenintervalle mit schnellem Finale', 'Tempo with marathon-pace blocks': 'Tempolauf mit Marathontempo-Blöcken',
+    'Progression tempo run': 'Tempo-Steigerungslauf', 'Tempo with pickups': 'Tempolauf mit Tempoverschärfungen', 'Tempo repeats': 'Tempo-Intervalllauf',
+    'Tempo with a threshold finish': 'Tempolauf mit Schwellenfinale', 'Tempo run and strides': 'Tempolauf mit Steigerungen', 'Cut-down tempo run': 'Tempo-Stufenlauf', 'Cut-downs': 'Stufen',
+    'Each block a little shorter and a little faster: finish the last one at the top of the range': 'Jeder Block etwas kürzer und etwas schneller: Lauf den letzten am oberen Ende des Bereichs', 'Short hill repeats': 'Steilhang-Sprints',
+    'Long hill repeats': 'Berg-Langintervalle', 'Hill sprints and repeats': 'Bergsprints und -intervalle', 'Hill circuits': 'Bergrunden', 'Hill pyramid': 'Berg-Pyramidenintervalle',
+    'Track reps': 'Bahnintervalle', '30/30s': '30/30', '60/60s': '60/60', 'Short reps': 'Kurze Wiederholungen', 'Timed reps': 'Wiederholungen nach Zeit',
+    'Long reps': 'Lange Wiederholungen', 'Float reps': 'Fließpausen', 'Cruise intervals': 'Schwellenintervalle (Lauf)', 'Distance reps': 'Wiederholungen nach Strecke',
+    'Progression': 'Steigerung', 'Fast finish': 'Schnelles Finale', 'Marathon-pace changes': 'Wechsel mit Marathontempo', 'Marathon-pace blocks': 'Marathontempo-Blöcke', 'Pickups': 'Tempoverschärfungen',
+    'Tempo reps': 'Tempowiederholungen', 'Tempo and strides': 'Tempo und Steigerungen', 'Hill reps': 'Bergintervalle', 'Short hill reps': 'Kurze Bergintervalle',
+    'Long hill reps': 'Lange Bergintervalle', 'Sprints': 'Sprints', 'Circuits': 'Bergrunden',
+    'your race is short and fast': 'dein Rennen ist kurz und schnell', 'your race is a half marathon': 'dein Rennen ist ein Halbmarathon',
+    'your race is a marathon': 'dein Rennen ist ein Marathon', 'your race is a trail run with climbs': 'dein Rennen ist ein Traillauf mit Anstiegen',
+    'your longer races are strong for your #k pace, so speed is the limiter': 'deine längeren Rennen sind stark für dein #-km-Tempo, also ist die Geschwindigkeit der limitierende Faktor',
+    'you slow more than usual over longer races, so endurance is the limiter': 'du wirst auf längeren Strecken stärker langsamer als üblich, also ist die Ausdauer der limitierende Faktor',
+    'Quick and relaxed, not a sprint: every set as even as the first': 'Schnell und locker, kein Sprint: jede Serie so gleichmäßig wie die erste',
+    'One minute on, one minute off: the same pace on every rep, from the first to the last': 'Eine Minute schnell, eine Minute locker: dasselbe Tempo bei jeder Wiederholung, von der ersten bis zur letzten',
+    'Short and fast with short jogs: quick, light steps, the last rep as fast as the first': 'Kurz und schnell mit kurzen Trabpausen: schnelle, leichte Schritte, die letzte Wiederholung so schnell wie die erste',
+    'Timed reps work on any flat loop: the last rep as strong as the first': 'Wiederholungen nach Zeit gehen auf jeder flachen Runde: die letzte so stark wie die erste',
+    'Pace the long reps in the middle so the way down is as fast as the way up': 'Teile dir die langen Wiederholungen in der Mitte so ein, dass der Weg nach unten so schnell ist wie der nach oben',
+    'Shorter reps, faster pace: start controlled, the last ones are the fastest': 'Kürzere Wiederholungen, schnelleres Tempo: kontrolliert beginnen, die letzten sind die schnellsten',
+    'Long reps at #k to #k effort: even pace, relaxed shoulders': 'Lange Wiederholungen mit #-km- bis #-km-Einsatz: gleichmäßiges Tempo, lockere Schultern',
+    'The long reps first, then the short ones a little faster, like a hard middle part and a fast finish': 'Erst die langen Wiederholungen, dann die kurzen etwas schneller, wie ein harter Mittelteil und ein schnelles Finale',
+    'The floats are steady running, not a jog: they keep the effort going between the fast parts': 'Die Fließpausen sind gleichmäßiges Laufen, kein Traben: Sie halten die Belastung zwischen den schnellen Teilen aufrecht',
+    'Threshold by distance: even splits on every rep, short jogs between': 'Schwelle nach Strecke: gleichmäßige Zwischenzeiten bei jeder Wiederholung, kurze Trabpausen dazwischen',
+    'One steady block at threshold: settle into the pace in the first minutes, then hold it': 'Ein gleichmäßiger Block an der Schwelle: Finde in den ersten Minuten ins Tempo und halte es dann',
+    'The short jogs keep it close to one long block: hold the pace, no rushed restarts': 'Die kurzen Trabpausen halten es nah an einem langen Block: Halte das Tempo, kein hastiger Neustart',
+    'The faster parts build up fatigue; the steadier parts teach you to clear it while still running hard': 'Die schnelleren Teile bauen Ermüdung auf; in den ruhigeren lernst du, sie abzubauen, während du weiter hart läufst',
+    'Threshold and marathon pace in turns: change pace smoothly, no surges': 'Schwelle und Marathontempo im Wechsel: Wechsle das Tempo fließend, ohne Antritte',
+    'Start at marathon pace and finish at threshold: the last part is the hardest, so start controlled': 'Beginne im Marathontempo und ende an der Schwelle: Der letzte Teil ist der härteste, also starte kontrolliert',
+    'Shorter blocks, a little faster each time: finish the last one strongest': 'Kürzere Blöcke, jedes Mal etwas schneller: Lauf den letzten am stärksten',
+    'Threshold first, then a few fast minutes on tired legs, like the end of a race': 'Erst Schwelle, dann ein paar schnelle Minuten auf müden Beinen, wie am Ende eines Rennens',
+    'Marathon pace and tempo in turns: smooth changes, relaxed breathing': 'Marathontempo und Tempo im Wechsel: fließende Wechsel, ruhige Atmung',
+    'Start just under tempo and finish at the top of the range': 'Beginne knapp unter dem Tempo und ende am oberen Ende des Bereichs',
+    'Short pickups in a steady run: back to tempo straight after each': 'Kurze Tempoverschärfungen in einem gleichmäßigen Lauf: danach sofort zurück ins Tempo',
+    'Tempo in reps with short jogs: even pace on every rep': 'Tempo in Wiederholungen mit kurzen Trabpausen: gleichmäßiges Tempo bei jeder Wiederholung',
+    'Tempo that finishes at threshold: the last minutes of each block are the hardest': 'Tempo, das an der Schwelle endet: Die letzten Minuten jedes Blocks sind die härtesten',
+    'Strides after the tempo: quick and relaxed, not a sprint, with a full recovery between': 'Steigerungen nach dem Tempo: schnell und locker, kein Sprint, dazwischen volle Erholung',
+    'A short, steep hill: drive the arms, quick steps, walk down if you need to': 'Ein kurzer, steiler Anstieg: kräftiger Armeinsatz, schnelle Schritte, bei Bedarf hinunter gehen',
+    'A long, steady hill: strong and even, like a climb in a race': 'Ein langer, gleichmäßiger Anstieg: kräftig und gleichmäßig, wie ein Anstieg im Rennen',
+    'Jog down easy': 'Locker hinuntertraben',
+    'Sprints first while you are fresh: full effort but short, walk down for a full recovery': 'Zuerst die Sprints, solange du frisch bist: voller Einsatz, aber kurz, zur vollen Erholung hinunter gehen',
+    'Then the reps on the same hill': 'Dann die Wiederholungen am selben Anstieg',
+    'Hard up, steady over the top and round: strength and running on tired legs': 'Hart hinauf, gleichmäßig über die Kuppe und die Runde zurück: Kraft und Laufen auf müden Beinen',
+    'Up and down the lengths of one hill: the same effort on every climb, the longest ones in the middle': 'Verschiedene Längen am selben Anstieg: derselbe Einsatz bei jedem Anstieg, die längsten in der Mitte',
+  });
+  // morning brief: distance reps and run pyramids in the title and the line
+  const R = { '#×# m': '#×# m' };
+  for (let n = 2; n <= 15; n++) { const x = `${Array(n).fill('#').join('-')} m`; R[x] = x; }
+  const T = { 'at': 'bei', 'under': 'unter', 'over': 'über' }, UU = ['# W', '#–# W', '# bpm', '#–# bpm', '#:# /km', '#:#–#:# /km'];
+  const KT = { 'VO2max': 'VO2max', 'Threshold': 'Schwelle', 'Tempo': 'Tempo', 'Hill': 'Berg' };
+  for (const r of Object.keys(R)) { o[r] = R[r]; o[`${r} by feel`] = `${R[r]} nach Gefühl`; for (const [t, tv] of Object.entries(T)) for (const u of UU) o[`${r} ${t} ${u}`] = `${R[r]} ${tv} ${u}`;
+    for (const [k, v] of Object.entries(KT)) o[`${k} ${r}`] = `${v} ${R[r]}`; }
+  for (const k of Object.keys(o)) if (_DE_RAW[v2(k)] === undefined) _DE_RAW[v2(k)] = v2(o[k]);
+  // the new names in every sentence that names a run session (same place among the numbers; sentences lower-case names)
+  const VAR = [['VO#max repeats', 'VO#max-Wiederholungen', [['Short VO#max repeats', 'VO#max-Kurzintervalle'], ['Timed VO#max repeats', 'VO#max-Zeitintervalle'],
+                 ['Run pyramid', 'Lauf-Pyramidenintervalle'], ['Descending VO#max repeats', 'VO#max-Stufenintervalle'], ['Long VO#max repeats', 'VO#max-Langintervalle'],
+                 ['Mixed VO#max repeats', 'VO#max-Mischintervalle'], ['VO#max float reps', 'VO#max-Fließintervalle']]],
+               ['Cruise intervals', 'Schwellenintervalle', [['Threshold repeats', 'Schwellenwiederholungen'], ['Continuous threshold run', 'Schwellen-Dauerblöcke'],
+                 ['Broken threshold run', 'Schwellen-Langblöcke'], ['Run over-unders', 'Lauf-Over-Unders'], ['Threshold and marathon pace', 'Schwellen-Marathon-Wechselintervalle'],
+                 ['Progression run to threshold', 'Steigerungsintervalle bis zur Schwelle'], ['Descending threshold run', 'Schwellen-Stufenblöcke'],
+                 ['Threshold with a fast finish', 'Schwellenintervalle mit schnellem Finale']]],
+               ['Tempo run', 'Tempolauf', [['Tempo with marathon-pace blocks', 'Tempolauf mit Marathontempo-Blöcken'], ['Progression tempo run', 'Tempo-Steigerungslauf'],
+                 ['Tempo with pickups', 'Tempolauf mit Tempoverschärfungen'], ['Tempo repeats', 'Tempo-Intervalllauf'], ['Tempo with a threshold finish', 'Tempolauf mit Schwellenfinale'],
+                 ['Tempo run and strides', 'Tempolauf mit Steigerungen'], ['Cut-down tempo run', 'Tempo-Stufenlauf']]],
+               ['Hill repeats', 'Bergsprints', [['Short hill repeats', 'Steilhang-Sprints'], ['Long hill repeats', 'Berg-Langintervalle'], ['Hill sprints and repeats', 'Bergsprints und -intervalle'],
+                 ['Hill circuits', 'Bergrunden'], ['Hill pyramid', 'Berg-Pyramidenintervalle']]]];
+  const lc = t => /^VO/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+  const hashes = t => (t.match(/#/g) || []).length, esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), add = {};
+  for (const [en, de, list] of VAR) for (const E1 of [...new Set([en, lc(en)])]) {
+    const rx = new RegExp(`(^|[^A-Za-z-])${esc(E1)}(?![A-Za-z-])`), rd = new RegExp(`(^|[^A-Za-zÄÖÜäöüß-])${esc(de)}(?![A-Za-zÄÖÜäöüß-])`);
+    for (const k of Object.keys(_DE_RAW)) {
+      const v = _DE_RAW[k], mk = rx.exec(k), md = typeof v === 'string' ? rd.exec(v) : null;
+      if (!mk || !md || hashes(k.slice(0, mk.index)) !== hashes(v.slice(0, md.index))) continue;
+      for (const [e2, d2] of list) for (const e3 of E1 === en && mk.index > 0 ? [e2, lc(e2)] : E1 === en ? [e2] : [lc(e2)]) {
+        const nk = k.slice(0, mk.index + mk[1].length) + e3 + k.slice(mk.index + mk[0].length);
+        if (_DE_RAW[nk] === undefined && add[nk] === undefined) add[nk] = v.slice(0, md.index + md[1].length) + d2 + v.slice(md.index + md[0].length);
+      }
+    }
+  }
+  Object.assign(_DE_RAW, add);
+})();
 // DE_TABLE>>
 const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
@@ -4379,22 +4534,30 @@ const FMT_GRID = {
 // more rest do not make a different workout.
 const _kUnits = k => k.blocks ? k.blocks.map(b => [b.reps, b.onS]) : [[k.reps, k.onS != null ? k.onS : k.on * 60]];
 const _kPat = k => k.blocks ? k.blocks.map(b => (b.sub ? 's' : 'b')).join('') : !k.sub ? ''
-  : ['ou', 'cc', 'sstu'].includes(k.sub.kind) ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
-  : k.sub.kind === 'prog' ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}` : '';   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
+  : ['ou', 'cc', 'sstu', 'rou', 'ralt', 'rmp', 'circ', 'rflt', 'rfart'].includes(k.sub.kind) ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
+  : ['prog', 'rtprog'].includes(k.sub.kind) ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}`
+  : ['rprog', 'rtthr'].includes(k.sub.kind) ? `f${Math.round(k.sub.bS / (k.sub.aS + k.sub.bS) * 8)}` : '';   // B91: the finish's share in eighths   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
 const _rel = (a, b) => Math.abs(a - b) / Math.max(a, b);
 // near-identical (the 12-week rule): same pattern, same reps or sets in every unit, every length within ±15 %
 const _kNear = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
-  return _kPat(s) === _kPat(t) && A.length === B.length && A.every(([r, l], i) => r === B[i][0] && _rel(l, B[i][1]) <= 0.15); };
+  return _kPat(s) === _kPat(t) && (s.sub && s.sub.kind) === (t.sub && t.sub.kind) && A.length === B.length && A.every(([r, l], i) => r === B[i][0] && _rel(l, B[i][1]) <= 0.15); };
 // meaningfully different (variants of one level): another pattern or block count, or a unit with another rep count and a
 // rep (set, block) length at least 20 % different (a single block: the length alone)
-const _kDiffers = (s, t) => { const A = _kUnits(s), B = _kUnits(t);
-  return _kPat(s) !== _kPat(t) || A.length !== B.length || A.some(([r, l], i) => (r !== B[i][0] || r === 1) && _rel(l, B[i][1]) >= 0.2); };
-function _fmtVariants(fam, fmt) {
-  const C = PROG_FMT[fam][FMT_CLASSIC[fam]], K = FMT_K[fam], classic = fmt === FMT_CLASSIC[fam];
-  const cands = FMT_GRID[fam][fmt](), chosen = [];
+// (runs, B91: a rep length more than 15 % different, so 1000 and 1200 m reps or 8 and 10 min blocks are different workouts)
+const _kDiffers = (s, t, th = 0.2) => { const A = _kUnits(s), B = _kUnits(t);
+  return _kPat(s) !== _kPat(t) || A.length !== B.length || A.some(([r, l], i) => (r !== B[i][0] || r === 1) && _rel(l, B[i][1]) >= th); };
+// Runs (B91): the classic ladder is RUN_LADDER, the main set need not be whole minutes (distance reps), and X collects the
+// variants of the family's other formats: a run variant is never near-identical to one of them at any level (both by
+// distance or both by time: 5 × 1000 m on a track and 5 × 4 min on any loop are different workouts).
+const _kDist = k => !!(k.m || (k.blocks && k.blocks.some(b => b.m)));
+function _fmtVariants(fam, fmt, X) {
+  const R = fam[0] === 'R', CL = R ? RFMT_CLASSIC : FMT_CLASSIC;
+  const C = R ? RUN_LADDER[fam] : PROG_FMT[fam][CL[fam]], K = FMT_K[fam], classic = fmt === CL[fam];
+  const cands = (R ? RFMT_GRID : FMT_GRID)[fam][fmt](), chosen = [];
   const L = C.map((c, i) => {
     const wR = _kWork(fam, c), dR = _kMainS(c);
-    const ok = cands.filter(s => Math.abs(_kWork(fam, s) / wR - 1) <= 0.19 && Math.abs(_kMainS(s) - dR) <= 840 && _kMainS(s) % 60 === 0)
+    const ok = cands.filter(s => Math.abs(_kWork(fam, s) / wR - 1) <= 0.19 && Math.abs(_kMainS(s) - dR) <= 840 && (R || _kMainS(s) % 60 === 0) &&
+                                 !(X && X.some(x => _kDist(x.s) === _kDist(s) && _kNear(s, x.s))))
       .map(s => ({ s, d: Math.abs(_kWork(fam, s) / wR - 1) + Math.abs(_kMainS(s) - dR) / 3600 + (Math.abs(_kWork(fam, s) / wR - 1) > 0.15 ? 1 : 0) }))
       .sort((x, y) => x.d - y.d || _kSig(x.s).localeCompare(_kSig(y.s)));
     if (classic) chosen.push({ i, s: c });
@@ -4402,13 +4565,16 @@ function _fmtVariants(fam, fmt) {
   });
   // round robin over the levels: a variant differs meaningfully from the others of its level and is not near-identical to
   // any variant of this format within two levels (levels move about half a step a week, so 12 weeks span a few steps)
-  const fits = (x, i, s) => x.out.every(t => _kDiffers(s, t)) && chosen.every(c => _kSig(c.s) !== _kSig(s) && (Math.abs(c.i - i) > FMT_NEAR_LV || !_kNear(s, c.s)));
-  for (let r = classic ? 1 : 0; r < K; r++) L.forEach((x, i) => {
+  const fits = (x, i, s) => x.out.every(t => _kDiffers(s, t, R ? 0.151 : 0.2)) && chosen.every(c => _kSig(c.s) !== _kSig(s) && (Math.abs(c.i - i) > (R ? RFMT_NEAR_LV : FMT_NEAR_LV) || !_kNear(s, c.s)));
+  // (runs: the top levels first, where the grids end and fewer shapes fit)
+  const LO = R ? L.map((x, i) => [x, i]).reverse() : L.map((x, i) => [x, i]);
+  for (let r = classic ? 1 : 0; r < K; r++) LO.forEach(([x, i]) => {
     if (x.out.length < r) return;                          // this level ran out
     const pick = x.ok.find(({ s }) => fits(x, i, s));
     if (!pick) return;
     chosen.push({ i, s: pick.s }); x.out.push({ ...pick.s, lv: x.lv, fmt });
   });
+  if (X) chosen.forEach(x => X.push(x));
   return L.map(x => x.out);
 }
 const PROG_VAR = Object.fromEntries(FMT_FAMS.map(fam => [fam, Object.fromEntries(FMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f)]))]));
@@ -4417,7 +4583,8 @@ FMT_FAMS.forEach(fam => FMT_ORDER[fam].forEach(f => { PROG_FMT[fam][f] = PROG_VA
 const FMT_SLOTS = Object.fromEntries(FMT_FAMS.map(fam => [fam, Object.fromEntries(FMT_ORDER[fam].map(f => [f, Math.min(...PROG_VAR[fam][f].map(v => v.length))]))]));
 // the cap at ladder step i: the variants there and one step below (the short version), so a level-stuck athlete gets the
 // whole pool of their level
-const _fmtCap = (fam, f, i) => { const V = PROG_VAR[fam][f]; return i == null ? FMT_SLOTS[fam][f] : Math.min(V[i].length, V[Math.max(0, i - 1)].length); };
+const _fmtCap = (fam, f, i) => { const R = fam[0] === 'R', V = (R ? RUN_VAR : PROG_VAR)[fam][f];
+  return i == null ? (R ? RUN_SLOTS : FMT_SLOTS)[fam][f] : Math.min(V[i].length, V[Math.max(0, i - 1)].length); };
 // Race demand of an event: punchy | climbs | tt | flatlong, or null (runs, multisport other than triathlon, other)
 function _fmtRaceKind(e) {
   if (!e) return null;
@@ -4470,11 +4637,12 @@ function _fmtCtx(c, mon) {
   return PH && ['base', 'build', 'peak'].includes(PH.key) ? { key: PH.key, ev: PH.ev } : { key: 'none', ev: null };
 }
 function _fmtWeights(fam, ctx, L) {
-  const ph = (ctx.key === 'base' ? FMT_PHASE.base : FMT_PHASE.general)[fam];
-  const rk = ctx.key === 'build' || ctx.key === 'peak' ? _fmtRaceKind(ctx.ev) : null, ex = ctx.key === 'peak' ? 1 : 0.75;
-  const R = rk ? FMT_RACE[rk][fam] : null, M = L.key ? FMT_LIM[L.key][fam] : null, Du = L.dur ? FMT_LIM.dur[fam] : null;
+  const RN = fam[0] === 'R', PH = RN ? RFMT_PHASE : FMT_PHASE, RC = RN ? RFMT_RACE : FMT_RACE, LM = RN ? RFMT_LIM : FMT_LIM;   // B91: run tables
+  const ph = (ctx.key === 'base' ? PH.base : PH.general)[fam];
+  const rk = ctx.key === 'build' || ctx.key === 'peak' ? (RN ? _rfmtRaceKind : _fmtRaceKind)(ctx.ev) : null, ex = ctx.key === 'peak' ? 1 : 0.75;
+  const R = rk ? RC[rk][fam] : null, M = L.key ? LM[L.key][fam] : null, Du = L.dur ? LM.dur[fam] : null;
   const w = {}, why = {};
-  for (const f of FMT_ORDER[fam]) {
+  for (const f of (RN ? RFMT_ORDER : FMT_ORDER)[fam]) {
     const r = R ? Math.pow(R[f], ex) : 1, m1 = (M && M[f]) || 1, m2 = (Du && Du[f]) || 1;
     w[f] = ph[f] * r * m1 * m2;
     // the reason named: the limiter where it lifts this format (a strong 5-min power is named on threshold sessions only)
@@ -4487,7 +4655,7 @@ function _fmtWeights(fam, ctx, L) {
 // Never the format of last week; any four weeks in a row have at least three formats; the format of two weeks ago only
 // when it leads clearly. A new context (phase or race) starts the credits afresh, so its weights apply from its first week.
 function _fmtStep(st, fam, ctx, L, li) {
-  const F = FMT_ORDER[fam], C = FMT_CLASSIC[fam];
+  const RN = fam[0] === 'R', F = (RN ? RFMT_ORDER : FMT_ORDER)[fam], C = (RN ? RFMT_CLASSIC : FMT_CLASSIC)[fam];
   // no repeat within 12 weeks: a format comes at most FMT_SLOTS[fam][f] times in 13 weeks; its n-th time takes variant
   // n mod (variants at the week's level), so two times within 12 weeks at one level are two different variants, and the
   // variants of neighbouring levels are not near-identical by construction
@@ -4506,7 +4674,7 @@ function _fmtStep(st, fam, ctx, L, li) {
   F.forEach(f => { st.cr[f] += w[f]; });
   const l3 = st.last.slice(-3), l1 = l3[l3.length - 1], l2 = l3[l3.length - 2], free = F.filter(open);
   let ok = free.filter(f => f !== l1 && new Set([...l3, f]).size >= Math.min(3, l3.length + 1));
-  for (const cat of FMT_CAT[fam]) {
+  for (const cat of (RN ? RFMT_CAT : FMT_CAT)[fam]) {
     if (cat.reduce((a, f) => a + w[f], 0) / tot < 0.2 || l3.some(f => cat.includes(f))) continue;
     const x = ok.filter(f => cat.includes(f));
     if (x.length) { ok = x; break; }
@@ -4523,16 +4691,16 @@ const _fmtMemo = new Map();
 // li = the family's ladder step this week (level as of Monday): the replay runs with that step's caps, so the same
 // week gives the same answer all week and a level-stuck athlete gets the full pool of their level
 function _fmtWeek(c, fam, mon, li) {
-  const C = FMT_CLASSIC[fam];
+  const RN = fam[0] === 'R', C = (RN ? RFMT_CLASSIC : FMT_CLASSIC)[fam], O = (RN ? RFMT_ORDER : FMT_ORDER)[fam];
   if (mon < FMT_EPOCH) return { f: C, k: 0, alt: C, k2: 0, why: 'rot' };
   const k = fam + '|' + li + '|' + (c._fmtSig || '');
   let M = _fmtMemo.get(k);
   if (!M) {
     if (_fmtMemo.size > 200) _fmtMemo.clear();
-    M = { st: { cr: Object.fromEntries(FMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0, k: {} }, next: FMT_EPOCH, by: {} };
+    M = { st: { cr: Object.fromEntries(O.map(f => [f, 0])), last: [], hist: [], use: {}, n: 0, k: {} }, next: FMT_EPOCH, by: {} };
     _fmtMemo.set(k, M);
   }
-  const L = c._fmtLim || { key: null, dur: false };
+  const L = (RN ? c._rfmtLim : c._fmtLim) || { key: null, dur: false };
   while (M.next <= mon) { M.by[M.next] = _fmtStep(M.st, fam, _fmtCtx(c, M.next), L, li); M.next = _addDays(M.next, 7); }
   return M.by[mon] || { f: C, k: 0, alt: C, k2: 0, why: 'rot' };
 }
@@ -4540,7 +4708,8 @@ function _fmtWeek(c, fam, mon, li) {
 function _fmtSetup(c, today) {
   const L = _fmtLimiter(c, today);
   c._fmtLim = L;
-  c._fmtSig = JSON.stringify([L.key, L.dur, (c._events || []).map(e => [e.id, e.date, e.prio, e.sport, e.hours, e.km, e.elev, e.tss, e.raceDistance || null])]);
+  c._rfmtLim = _rfmtLimiter(c, today);                    // B91: the run limiter from best efforts
+  c._fmtSig = JSON.stringify([L.key, L.dur, c._rfmtLim.key, (c._events || []).map(e => [e.id, e.date, e.prio, e.sport, e.hours, e.km, e.elev, e.tss, e.raceDistance || null])]);
 }
 
 function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
@@ -5014,11 +5183,11 @@ function _compScoreRun(cx, s, a) {
   const gp = a.sport_type === 'TrailRun' ? null : _gPace(a);
   const usePace = !!(T && gp), pt = x => `${_paceTxt(x)} /km`;
   if (s.key) {
-    const sub = st && st.sub, fOn = sub ? (sub.aP * sub.aS + sub.bP * sub.bS) / (sub.aS + sub.bS) : st && st.p;
+    const mx = _rkMix(st);                                 // B91: work and easy parts of any format; null on hills (no pace to check)
     let line, short, status, score, method = 'time', r = null;
-    if (usePace && st && fOn) {
-      const wu = (st.wu + st.cd) * 60, work = st.reps * st.onS, off = st.reps * st.offS;
-      const e = (wu * 0.80 + work * fOn + off * 0.70) / (wu + work + off), need = T / e;
+    if (usePace && st && mx) {
+      const wu = (st.wu + st.cd) * 60, work = mx.work, off = mx.off;
+      const e = (wu * 0.80 + work * mx.f + off * 0.70) / (wu + work + off), need = T / e;
       r = (T / gp) / e; method = 'pace';
       const pace = `average pace ${pt(gp)}`;
       status = r < 0.88 ? 'tooeasy' : dur >= 0.85 && r >= 0.94 ? 'completed' : 'partly';
@@ -6035,6 +6204,18 @@ function _coachPlan(c, S, acts, weeks, d6) {
     const x = type === 'taper' && !pin && r.f !== FMT_CLASSIC[f] ? { ...r, f: FMT_CLASSIC[f], why: 'taper' } : r;
     c._fmt[f] = x.f; c._fmt2[f] = x.alt; c._fmtWhy[f] = x.why; c._fmtK[f] = x.k; c._fmtK2[f] = x.k2;
   }
+  // B91 run formats: the same rotation per run family, on the run level as of Monday (c._lvlRunW); its own state, so a
+  // week with bike and run key sessions (both mode) rotates each sport on its own. Tests pin formats with c._rfmtPin.
+  c._lvlRunW = c._lvlRunMon || c._lvlRun || null;
+  c._rfmt = {}; c._rfmt2 = {}; c._rfmtWhy = {}; c._rfmtK = {}; c._rfmtK2 = {};
+  const LVW = { [mon]: c._lvlRunW };                       // run levels by Monday (this week: as planned)
+  for (const f of RUN_FMT_FAMS) {
+    const P = c._rfmtPin !== undefined ? c._rfmtPin : null;
+    const pin = P ? (P === true ? RFMT_CLASSIC : { ...RFMT_CLASSIC, ...P })[f] : null;
+    const r = pin ? { f: pin, k: 0, alt: pin, k2: 0, why: 'rot' } : _rfmtWeek(c, acts, f, mon, 8, LVW);
+    const x = type === 'taper' && !pin && r.f !== RFMT_CLASSIC[f] ? { ...r, f: RFMT_CLASSIC[f], why: 'taper' } : r;
+    c._rfmt[f] = x.f; c._rfmt2[f] = x.alt; c._rfmtWhy[f] = x.why; c._rfmtK[f] = x.k; c._rfmtK2[f] = x.k2;
+  }
   // How did the last key sessions feel? (newest rating per kind, last 3 weeks)
   c._kf = {};
   const rated = {};
@@ -6447,8 +6628,16 @@ function _coachPlan(c, S, acts, weeks, d6) {
 
   // Weather (B16): move an unfit outdoor ride to a dry day nearby when hard and easy days stay apart.
   // a second session of one family this week takes the next format of the rotation
-  const cOf = i => FMT_FAMS.includes(slots[i]) && slots.slice(firstPlan, i).includes(slots[i])
-    ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtK: { ...c._fmtK, [slots[i]]: c._fmtK2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
+  // B91: the same for run families (both mode: run codes; running mode: the bike codes become runs)
+  const rfOf = x => !x ? null : _isRunCode(x) ? x.replace(/\d+$/, '') === 'RVO' ? 'RVO2' : x : c._sport === 'running' ? RUN_OF[x] || null : null;
+  const cOf = i => {
+    let o = FMT_FAMS.includes(slots[i]) && slots.slice(firstPlan, i).includes(slots[i])
+      ? { ...c, _fmt: { ...c._fmt, [slots[i]]: c._fmt2[slots[i]] }, _fmtK: { ...c._fmtK, [slots[i]]: c._fmtK2[slots[i]] }, _fmtWhy: { ...c._fmtWhy, [slots[i]]: 'rot' } } : c;
+    const rf = rfOf(slots[i]);
+    if (RUN_FMT_FAMS.includes(rf) && slots.slice(firstPlan, i).some(x => rfOf(x) === rf))
+      o = { ...o, _rfmt: { ...c._rfmt, [rf]: c._rfmt2[rf] }, _rfmtK: { ...c._rfmtK, [rf]: c._rfmtK2[rf] }, _rfmtWhy: { ...c._rfmtWhy, [rf]: 'rot' } };
+    return o;
+  };
   const finOf = i => !slots[i] ? null : slots[i] === 'RACE' ? raceS[i]
     : locked[i] ? _fit(cOf(i), _sess(cOf(i), slots[i], 1, 1, isShort(i), vOf(i, slots[i])), cap[i], 1, 1)
     : _fit(cOf(i), _sess(cOf(i), slots[i], fEnd, fLong, isShort(i), vOf(i, slots[i])), cap[i], fEnd, fLong);
@@ -7021,7 +7210,7 @@ const _RS = (lv, reps, on, off, p, lo, hi, x) => ({ lv, reps, onS: Math.round(on
 const _RV = (lv, reps, m, off) => _RS(lv, reps, m / 250, off, 1.06, 1.03, 1.10, { m });       // nominal 4:10 /km when there is no pace
 const _RT = (lv, reps, on, off) => _RS(lv, reps, on, off, 0.99, 0.97, 1.01);
 const _RP = (lv, reps, on, off) => _RS(lv, reps, on, off, 0.91, 0.88, 0.94);
-const _RH = (lv, reps, on, off) => _RS(lv, reps, on, off, null, null, null, { hill: true });
+const _RH = (lv, reps, on, off) => _RS(lv, reps, on, off, 1.10, 1.08, 1.12, { hill: true });   // effort equivalent (B91: no pace target on hills)
 const RUN_LADDER = {
   RVO2: [_RS(1, 2, 8, 3, 1.10, 1.06, 1.14, { sub: { n: 8, aS: 30, aP: 1.10, bS: 30, bP: 0.70, kind: '3030' } }), _RV(2, 5, 800, 2), _RV(3, 6, 800, 2),
          _RV(4, 4, 1000, 2.5), _RV(5, 5, 1000, 2.5), _RV(6, 4, 1200, 3), _RV(7, 6, 1000, 2.5), _RV(8.5, 5, 1200, 3), _RV(10, 6, 1200, 3)],
@@ -7042,14 +7231,282 @@ function _runIdx(fam, level, maxDur) {
   RUN_LADDER[fam].forEach((s, j) => { if (s.lv <= level + 1e-9 && (maxDur == null || s.dur == null || s.dur <= maxDur)) i = j; });
   return i;
 }
-const _runLabel = (fam, s) => fam === 'RLONG' ? _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.min} min ${s.late.kind === 'fast' ? 'fast finish' : 'progression'}` : '')
-  : s.sub ? `${s.reps} × ${s.sub.n} × 30/30 s` : s.m ? `${s.reps} × ${s.m} m` : s.reps > 1 ? `${s.reps} × ${_secTxt(s.onS)}` : _secTxt(s.onS);
+const _runLabel = (fam, s) => {
+  if (fam === 'RLONG') return _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.min} min ${s.late.kind === 'fast' ? 'fast finish' : 'progression'}` : '');
+  const B = s.blocks, u = s.sub, len = x => x.m ? `${x.m} m` : _secTxt(x.onS), rp = x => x.reps > 1 ? `${x.reps} × ` : '';   // B91: every format
+  if (B) {
+    const L = B.some(x => x.m) ? `${B.map(x => x.m).join('-')} m` : `${B.map(x => x.onS / 60).join('-')} min`;
+    if (s.bk === 'pyr') return `${L} pyramid`;
+    if (s.bk === 'hpyr') return `${B.map(x => x.onS).join('-')} s hill pyramid`;
+    if (s.bk === 'sets') return `${B.length} × ${B[0].reps} × ${B[0].m} m`;
+    if (s.bk === 'vdesc' || s.bk === 'tdesc' || s.bk === 'cdesc') return L;
+    if (s.bk === 'spr') return `${B[0].reps} × ${B[0].onS} s sprints + ${B[1].reps} × ${_secTxt(B[1].onS)}`;
+    return `${rp(B[0])}${len(B[0])} + ${B[1].reps} × ${len(B[1])}`;                 // mixed set, fast finish, tempo and strides
+  }
+  if (u) {
+    if (u.kind === '3030' || u.kind === '6060') return `${s.reps} × ${u.n} × ${u.aS}/${u.bS} s`;
+    if (u.kind === 'rou') return `${rp(s)}${_secTxt(s.onS)} over-unders`;
+    if (u.kind === 'ralt' || u.kind === 'rmp') return `${rp(s)}${_secTxt(s.onS)} alternating`;
+    if (u.kind === 'rflt') return `${rp(s)}${u.n} × ${u.aS}/${u.bS} s float`;
+    if (u.kind === 'rfart') return `${rp(s)}${_secTxt(s.onS)} with pickups`;
+    if (u.kind === 'circ') return `${s.reps} hill circuits`;
+    return `${rp(s)}${_secTxt(s.onS)} building up`;
+  }
+  return s.m ? `${s.reps} × ${s.m} m` : s.reps > 1 ? `${s.reps} × ${_secTxt(s.onS)}` : _secTxt(s.onS);
+};
+// ── Run session formats (B91) ─────────────────────────────────────────────────
+// B90's weekly rotation for the four run key families (RVO2, RTHR, RTMP, RHIL; the long run keeps its own ladder). Each
+// family has formats with their own ladders on the shared level scale; the classic format is RUN_LADDER (slot 0). Variants
+// come from the same machinery as the bike (_fmtVariants: within ±15 % (±19 % where the grid has nothing closer) of the
+// classic step's work above the family's floor and 14 min of its main set). Work and length are taken at a nominal
+// threshold pace of 4:14 /km (RTNOM, the classic ladder's 250 m a minute at 106 %), so distance and time reps compare;
+// two distance-based sessions compare the same at any pace. Hill efforts have no pace target: their work counts with an
+// effort equivalent p (hill sprints 1.30, 45-90 s reps 1.12, 1-3 min reps 1.10, 3-5 min reps 1.06, as a fraction of
+// threshold speed). A run variant is never near-identical to a variant of another format of its family within one ladder
+// step (X in _fmtVariants), so the 12-week rule holds across formats too. Rotation: _fmtStep / _fmtWeek with the tables
+// below (phase × run race kind _rfmtRaceKind × limiter _rfmtLimiter); bike and run families keep separate states.
+const RUN_FMT_FAMS = ['RVO2', 'RTHR', 'RTMP', 'RHIL'];
+const RFMT_NEAR_LV = 2;                                  // no near-identical variant of a run format within this many ladder steps
+const RTNOM = 254.4;                                                    // nominal threshold pace, s/km
+const _rOn = (m, p) => Math.round(m / 1000 * RTNOM / p);              // nominal seconds of a distance rep
+const _rJogM = m => Math.min(180, Math.max(60, Math.round(m * 0.15 / 30) * 30));                 // 400 m: 1 min … 1200 m: 3 min
+const _rJogT = s => s <= 90 ? s : Math.min(180, Math.max(90, Math.round(s * 0.75 / 30) * 30));   // 1 : 1 up to 90 s, then about 3 : 4
+const _rS = (reps, onS, offS, p, lo, hi, x) => ({ reps, onS: Math.round(onS), offS: Math.round(offS), p, lo, hi, ...(x || {}) });
+const _rD = (reps, m, offS, p, lo, hi, x) => _rS(reps, _rOn(m, p), offS, p, lo, hi, { m, ...(x || {}) });
+const _rH = (reps, onS, offS, e, x) => _rS(reps, onS, offS, e, +(e - 0.02).toFixed(2), +(e + 0.02).toFixed(2), { hill: true, ...(x || {}) });
+// VO2max targets by rep length: short reps (up to 75 s or 400 m) faster, long reps (over 150 s or 600 m) at 3k–5k pace
+const _rvT = (s, m) => (m ? m <= 400 : s <= 75) ? [1.10, 1.07, 1.13] : (m ? m <= 600 : s <= 150) ? [1.08, 1.05, 1.11] : [1.06, 1.03, 1.09];
+const _rSub = (reps, n, a, aP, b, bP, kind, off, x) => _rS(reps, n * (a + b), off, +((a * aP + b * bP) / (a + b)).toFixed(3),
+  +(Math.min(aP, bP) - 0.02).toFixed(2), +(Math.max(aP, bP) + 0.02).toFixed(2), { sub: { n, aS: a, aP, bS: b, bP, kind }, ...(x || {}) });
+// a pyramid or a descending set: one block per rep, jog half the rep after each (at least 1 min)
+const _rPyr = (L, unit) => _PB(0, 'pyr', L.map(v => { const [p, lo, hi] = unit === 'm' ? _rvT(0, v) : _rvT(v * 60);
+  const on = unit === 'm' ? _rOn(v, p) : v * 60; return { reps: 1, onS: on, offS: Math.max(60, Math.round(on / 2 / 15) * 15), p, lo, hi, ...(unit === 'm' ? { m: v } : {}) }; }), 0);
+const _rDesc = (L, unit, rounds) => { const n = L.length;
+  return _PB(0, 'vdesc', _flat(Array.from({ length: rounds }, () => L.map((v, i) => { const p = +(1.04 + 0.08 * i / (n - 1)).toFixed(2), on = unit === 'm' ? _rOn(v, p) : v * 60;
+    return { reps: 1, onS: on, offS: Math.max(60, Math.round(on / 2 / 15) * 15), p, lo: +(p - 0.03).toFixed(2), hi: +(p + 0.03).toFixed(2), ...(unit === 'm' ? { m: v } : {}) }; }))), 0); };
+const RFMT_GRID = {
+  RVO2: {
+    reps: () => _flat([800, 1000, 1200].map(m => _rg(3, 10).map(r => _rD(r, m, _rJogM(m), 1.06, 1.03, 1.10)))),
+    '3030': () => _flat(_rg(2, 6).map(s => _rg(6, 16).map(n => _rS(s, 60 * n, 180, 1.10, 1.06, 1.14, { sub: { n, aS: 30, aP: 1.10, bS: 30, bP: 0.70, kind: '3030' } })))),
+    '6060': () => _flat(_rg(1, 5).map(s => _rg(3, 10).map(n => _rS(s, 120 * n, 180, 1.08, 1.05, 1.11, { sub: { n, aS: 60, aP: 1.08, bS: 60, bP: 0.70, kind: '6060' } })))),
+    short: () => [..._flat([400, 500, 600].map(m => _rg(6, 20).map(r => _rD(r, m, _rJogM(m), ..._rvT(0, m))))),
+                  ..._flat([400, 500].map(m => _flat(_rg(2, 3).map(k => _rg(4, 8).map(n => _PB(0, 'sets', Array.from({ length: k }, () => _rD(n, m, _rJogM(m), ..._rvT(0, m))), 120))))))],
+    time: () => _flat([120, 150, 180, 240].map(on => _rg(3, 10).map(r => _rS(r, on, _rJogT(on), ..._rvT(on))))),
+    pyr: () => [...[[1, 2, 3, 2, 1], [1, 2, 3, 4, 3, 2, 1], [2, 3, 4, 3, 2], [1, 2, 3, 4, 5, 4, 3, 2, 1], [2, 3, 4, 5, 4, 3, 2], [1, 2, 1], [1, 2, 3, 2, 1, 2, 3, 2, 1], [2, 4, 6, 4, 2], [3, 4, 5, 4, 3],
+                    [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]].map(L => _rPyr(L, 'min')),
+                ...[[400, 800, 1200, 800, 400], [200, 400, 600, 800, 600, 400, 200], [400, 800, 1200, 1600, 1200, 800, 400], [600, 1000, 1400, 1000, 600],
+                    [800, 1200, 1600, 1200, 800], [400, 600, 800, 1000, 800, 600, 400], [400, 800, 400], [200, 400, 800, 400, 200],
+                    [1000, 1600, 2000, 1600, 1000], [400, 800, 1200, 1600, 2000, 1600, 1200, 800, 400]].map(L => _rPyr(L, 'm'))],
+    // descending: every drop the same (5-4-3-2-1 min, 1200-1000-800-600-400 m), once or twice through
+    vdesc: () => { const o = [];
+      for (const L of [[5, 4, 3, 2, 1], [4, 3, 2, 1], [6, 4, 2], [6, 5, 4, 3], [5, 4, 3, 2], [4, 3, 2], [3, 2, 1], [8, 6, 4, 2], [6, 5, 4, 3, 2, 1]])
+        for (const k of [1, 2]) if (k * L.reduce((a, b) => a + b, 0) <= 30) o.push(_rDesc(L, 'min', k));
+      for (const L of [[1200, 1000, 800, 600, 400], [1600, 1200, 800, 400], [1000, 800, 600, 400], [2000, 1600, 1200, 800, 400], [1200, 1000, 800], [1000, 800, 600, 400, 200], [800, 600, 400, 200], [1600, 1400, 1200, 1000]])
+        for (const k of [1, 2]) if (k * L.reduce((a, b) => a + b, 0) <= 6000) o.push(_rDesc(L, 'm', k));
+      return o; },
+    long: () => [..._flat([1600, 2000, 2400].map(m => _rg(1, 6).map(r => _rD(r, m, Math.max(180, Math.round(_rOn(m, 1.04) * 0.45 / 30) * 30), 1.04, 1.01, 1.07)))),
+                 ..._flat([300, 360, 420, 480].map(on => _rg(1, 6).map(r => _rS(r, on, on >= 420 ? 210 : 180, 1.04, 1.01, 1.07))))],
+    // long reps first, then short faster ones (like a hard middle part and a fast finish)
+    mix: () => _flat([800, 1000, 1200, 1600].map(m1 => _flat(_rg(2, 5).map(r1 => _flat([200, 300, 400].map(m2 => _rg(4, 8).map(r2 =>
+      _PB(0, 'mix', [_rD(r1, m1, _rJogM(m1), 1.06, 1.03, 1.09), _rD(r2, m2, _rJogM(m2), 1.10, 1.07, 1.13)], 120)))))))),
+    // float reps: the recovery is a steady float, not a jog
+    float: () => _flat([[60, 60], [90, 60], [120, 60], [120, 90], [180, 90], [150, 90]].map(([a, b]) => _flat(_rg(1, 2).map(r => _rg(3, 14)
+      .filter(n => n * (a + b) >= 600 && n * (a + b) <= 1800 && n * (a + b) % 60 === 0).map(n => _rSub(r, n, a, 1.05, b, 0.82, 'rflt', 180)))))),
+  },
+  RTHR: {
+    cruise: () => _flat([6, 8, 10].map(on => _rg(2, 8).map(r => _rS(r, on * 60, on <= 6 ? 90 : 120, 0.99, 0.97, 1.01)))),
+    km: () => _flat([1000, 1200, 1600, 2000, 2400, 3000].map(m => _rg(2, 10).map(r => _rD(r, m, m <= 1200 ? 60 : m <= 2000 ? 90 : 120, 0.99, 0.97, 1.01)))),
+    // long threshold: one continuous block (15-40 min) or 2-3 long blocks broken by a 1-min jog
+    cont: () => [..._rg(15, 40).map(on => _rS(1, on * 60, 0, 0.99, 0.97, 1.01)), ..._flat(_rg(10, 20).map(on => _rg(2, 4).map(r => _rS(r, on * 60, 60, 0.99, 0.97, 1.01))))],
+    // descending threshold blocks: even drops, a little faster each block
+    desc: () => _flat(_rg(8, 24).map(a => _flat(_rg(2, 6).map(d => [3, 4].map(n => Array.from({ length: n }, (_, i) => a - i * d)).filter(L => L[L.length - 1] >= 4)))))
+      .map(L => _PB(0, 'tdesc', L.map((m, i) => { const p = +(0.97 + 0.05 * i / (L.length - 1)).toFixed(2); return { reps: 1, onS: m * 60, offS: 120, p, lo: +(p - 0.02).toFixed(2), hi: +(p + 0.02).toFixed(2) }; }), 0)),
+    // threshold, then a few fast minutes on tired legs
+    fin: () => _flat(_rg(1, 3).map(r => _flat([8, 10, 12, 15, 20].map(m => [[4, 60], [6, 60], [8, 60], [3, 120], [4, 120]].map(([k, f]) =>
+      _PB(0, 'tfin', [_rS(r, m * 60, 120, 0.99, 0.97, 1.01), _rS(k, f, f, 1.08, 1.05, 1.11)], 0)))))),
+    // over-unders around threshold (1-3 min parts) and threshold / marathon pace in turns (3-8 min parts)
+    ou: () => _flat([[60, 60], [90, 90], [120, 60], [120, 120], [180, 60], [180, 120]].map(([a, b]) => _flat(_rg(1, 3).map(r => _rg(2, 20)
+      .filter(n => n * (a + b) >= 600 && n * (a + b) <= 2100 && n * (a + b) % 60 === 0).map(n => _rSub(r, n, a, 1.03, b, 0.93, 'rou', 180)))))),
+    alt: () => _flat([[240, 240], [300, 300], [300, 180], [360, 240], [480, 240], [180, 180], [240, 120], [360, 360]].map(([a, b]) => _flat(_rg(1, 3).map(r => _rg(2, 20)
+      .filter(n => n * (a + b) >= 600 && n * (a + b) <= 2400 && n * (a + b) % 60 === 0).map(n => _rSub(r, n, a, 0.99, b, 0.90, 'ralt', 180)))))),
+    // progression run: from just above marathon pace to threshold, the threshold part at most a third
+    prog: () => _flat(_rg(1, 2).map(r => _flat(_rg(20, 50).map(on => _rg(5, 15).filter(f => f <= on / 3).map(f => _rSub(r, 1, (on - f) * 60, 0.90, f * 60, 0.99, 'rprog', 180)))))),
+  },
+  RTMP: {
+    steady: () => _flat(_rg(15, 50).map(on => _rg(1, 3).filter(r => r === 1 || on <= 30).map(r => _rS(r, on * 60, r > 1 ? 180 : 0, 0.91, 0.88, 0.94)))),
+    mp: () => _flat([[600, 300], [480, 240], [300, 300], [900, 300], [360, 240], [720, 240]].map(([a, b]) => _flat(_rg(1, 2).map(r => _rg(1, 10)
+      .filter(n => n * (a + b) >= 900 && n * (a + b) <= 3000).map(n => _rSub(r, n, a, 0.88, b, 0.93, 'rmp', 180)))))),
+    prog: () => _flat(_rg(1, 2).map(r => _flat(_rg(15, 50).map(on => [1 / 2, 2 / 3].map(q => _rSub(r, 1, Math.round(on * q) * 60, 0.88, (on - Math.round(on * q)) * 60, 0.94, 'rtprog', 180)))))),
+    fart: () => _flat([4, 5, 6].map(cy => _flat([30, 45, 60].map(b => _flat(_rg(1, 2).map(r => _rg(2, 12).filter(n => n * cy >= 15 && n * cy <= 45)
+      .map(n => _rSub(r, n, cy * 60 - b, 0.90, b, 1.05, 'rfart', 180)))))))),
+    reps: () => _flat([5, 6, 8, 10, 12, 15].map(on => _rg(2, 8).map(r => _rS(r, on * 60, 60, 0.91, 0.88, 0.94)))),
+    // tempo that finishes at threshold (the threshold part at most a third)
+    tthr: () => _flat(_rg(1, 2).map(r => _flat(_rg(15, 40).map(on => _rg(3, 10).filter(f => f <= on / 3).map(f => _rSub(r, 1, (on - f) * 60, 0.90, f * 60, 0.98, 'rtthr', 180)))))),
+    // tempo, then strides for leg speed
+    // cut-down tempo: even drops, from just under tempo to the top of the range
+    cut: () => _flat(_rg(10, 24).map(a => _flat(_rg(2, 6).map(d => [3, 4].map(n => Array.from({ length: n }, (_, i) => a - i * d)).filter(L => L[L.length - 1] >= 4)))))
+      .map(L => _PB(0, 'cdesc', L.map((m, i) => { const p = +(0.88 + 0.06 * i / (L.length - 1)).toFixed(2); return { reps: 1, onS: m * 60, offS: 120, p, lo: +(p - 0.02).toFixed(2), hi: +(p + 0.02).toFixed(2) }; }), 0)),
+    tstr: () => _flat(_rg(1, 2).map(r => _flat(_rg(15, 40).filter(on => r === 1 || on <= 25).map(on => [4, 6, 8].map(n =>
+      _PB(0, 'tstr', [_rS(r, on * 60, r > 1 ? 180 : 0, 0.91, 0.88, 0.94), _rS(n, 20, 60, 1.15, 1.10, 1.20)], 120)))))),
+  },
+  RHIL: {
+    reps: () => _flat([60, 90, 120, 180].map(on => _rg(4, 12).map(r => _rH(r, on, on + 60, 1.10)))),
+    '6090': () => _flat([45, 60, 90].map(on => _rg(4, 20).map(r => _rH(r, on, { 45: 90, 60: 120, 90: 150 }[on], 1.12)))),
+    long: () => _flat([180, 240, 300, 360].map(on => _rg(2, 10).map(r => _rH(r, on, on, 1.06)))),
+    // a hill pyramid: up and back down the lengths of the same hill, jog down about one and a half times the climb
+    hpyr: () => _flat([[60, 90, 120, 90, 60], [45, 60, 90, 120, 90, 60, 45], [60, 120, 180, 120, 60], [90, 120, 180, 120, 90], [60, 90, 60], [45, 90, 120, 90, 45],
+                       [60, 120, 60], [90, 180, 90], [120, 180, 240, 180, 120], [45, 90, 45], [45, 60, 90, 60, 45]].map(L => [1, 2].map(k => ({ ..._PB(0, 'hpyr', _flat(Array.from({ length: k }, () => L.map(on =>
+      _rH(1, on, Math.round(on * 1.5 / 30) * 30, on <= 90 ? 1.12 : on <= 180 ? 1.10 : 1.06)))), 0), rounds: k })))),
+    // hill sprints first (10-15 s, walk down), then hill reps on the same hill
+    spr: () => _flat(_rg(4, 12, 2).map(s => _flat([10, 15].map(sp => _flat(_rg(3, 12).map(r => [60, 90, 120, 180].map(on =>
+      _PB(0, 'spr', [_rH(s, sp, 90, 1.30), _rH(r, on, on + 60, 1.10)], 120)))))))),
+    // hill circuits: hard up, a steady loop over the top and back down, a minute easy at the bottom
+    circ: () => _flat([60, 90, 120, 150].map(a => _flat([120, 180, 240].map(b => _rg(2, 12).map(r => ({ ..._rSub(r, 1, a, 1.10, b, 0.90, 'circ', 60), hill: true })))))),
+  },
+};
+const RFMT_ORDER = { RVO2: ['reps', '3030', '6060', 'short', 'time', 'pyr', 'vdesc', 'long', 'mix', 'float'], RTHR: ['cruise', 'cont', 'km', 'ou', 'alt', 'prog', 'desc', 'fin'],
+  RTMP: ['steady', 'mp', 'prog', 'fart', 'reps', 'tthr', 'tstr', 'cut'], RHIL: ['reps', '6090', 'long', 'spr', 'circ', 'hpyr'] };
+const RFMT_CLASSIC = { RVO2: 'reps', RTHR: 'cruise', RTMP: 'steady', RHIL: 'reps' };
+const RFMT_CAT = { RVO2: [['3030', '6060', 'short', 'float'], ['reps', 'time', 'pyr', 'vdesc', 'long', 'mix']], RTHR: [['ou', 'alt', 'prog', 'fin'], ['cruise', 'km', 'cont', 'desc']], RTMP: [],
+  RHIL: [['spr', '6090'], ['long', 'circ', 'hpyr']] };
+Object.assign(FMT_FLOOR, { RVO2: 1.0, RTHR: 0.90, RTMP: 0.85, RHIL: 1.0 });
+Object.assign(FMT_K, { RVO2: 8, RTHR: 8, RTMP: 8, RHIL: 8 });
+// Weights: phase (base: controlled, aerobic formats), run race kind (short: 5k / 10k; half; mara: marathon; trail) and limiter
+const RFMT_PHASE = {
+  general: { RVO2: { reps: 1, '3030': 1, '6060': 1, short: 1, time: 1, pyr: 1, vdesc: 0.9, long: 0.9, mix: 1, float: 1 }, RTHR: { cruise: 1, km: 1, cont: 1, ou: 1, alt: 1, prog: 1, desc: 1, fin: 0.9 },
+             RTMP: { steady: 1, mp: 1, prog: 1, fart: 1, reps: 1, tthr: 1, tstr: 1, cut: 1 }, RHIL: { reps: 1, '6090': 1, long: 1, spr: 1, circ: 1, hpyr: 1 } },
+  base: { RVO2: { reps: 0.8, '3030': 1.4, '6060': 1.3, short: 0.8, time: 1.2, pyr: 0.8, vdesc: 0.6, long: 0.6, mix: 0.6, float: 1.3 },
+          RTHR: { cruise: 1.4, km: 1.2, cont: 1.1, ou: 0.7, alt: 0.9, prog: 1, desc: 0.7, fin: 0.5 }, RTMP: { steady: 1.4, mp: 0.8, prog: 1.1, fart: 0.8, reps: 1.2, tthr: 0.7, tstr: 1.3, cut: 0.8 },
+          RHIL: { reps: 1.2, '6090': 0.9, long: 1, spr: 1.4, circ: 1.1, hpyr: 0.9 } },
+};
+const RFMT_RACE = {
+  short: { RVO2: { reps: 1.4, '3030': 1.8, '6060': 1.6, short: 2.4, time: 1.1, pyr: 1.6, vdesc: 1.4, long: 0.5, mix: 2, float: 1 },
+           RTHR: { cruise: 1.2, km: 1.6, cont: 0.5, ou: 2.2, alt: 0.4, prog: 0.4, desc: 0.8, fin: 2.4 }, RTMP: { steady: 0.6, mp: 0.4, prog: 1, fart: 2.4, reps: 1.6, tthr: 1, tstr: 2.2, cut: 1.2 },
+           RHIL: { reps: 1.4, '6090': 2.4, long: 0.5, spr: 2.2, circ: 0.9, hpyr: 1.4 } },
+  half: { RVO2: { reps: 1.2, '3030': 0.7, '6060': 0.9, short: 0.6, time: 1.3, pyr: 1.1, vdesc: 1.2, long: 1.6, mix: 0.9, float: 1.5 },
+          RTHR: { cruise: 1.6, km: 1.6, cont: 1.8, ou: 1.2, alt: 1.6, prog: 1.6, desc: 1.4, fin: 0.8 }, RTMP: { steady: 1.6, mp: 1.6, prog: 1.6, fart: 0.8, reps: 1.1, tthr: 1.6, tstr: 0.7, cut: 1.4 },
+          RHIL: { reps: 1, '6090': 0.7, long: 1.8, spr: 0.6, circ: 1.4, hpyr: 1 } },
+  mara: { RVO2: { reps: 1.1, '3030': 0.4, '6060': 0.6, short: 0.3, time: 1.4, pyr: 0.9, vdesc: 1.4, long: 2.2, mix: 0.5, float: 2 },
+          RTHR: { cruise: 1.3, km: 1.1, cont: 2.2, ou: 0.8, alt: 2.6, prog: 2.6, desc: 1.6, fin: 0.4 }, RTMP: { steady: 2, mp: 2.8, prog: 2.2, fart: 0.4, reps: 0.8, tthr: 2, tstr: 0.4, cut: 1.2 },
+          RHIL: { reps: 0.9, '6090': 0.4, long: 2.2, spr: 0.4, circ: 1.8, hpyr: 0.8 } },
+  trail: { RVO2: { reps: 0.6, '3030': 0.8, '6060': 1, short: 0.5, time: 1.8, pyr: 1.2, vdesc: 1.2, long: 1.2, mix: 0.8, float: 1.6 },
+           RTHR: { cruise: 1, km: 0.5, cont: 1.6, ou: 1.2, alt: 1.4, prog: 1.8, desc: 1.2, fin: 1 }, RTMP: { steady: 1.4, mp: 0.8, prog: 1.6, fart: 1.6, reps: 1, tthr: 1.4, tstr: 0.6, cut: 1 },
+           RHIL: { reps: 1.2, '6090': 1, long: 2.6, spr: 0.8, circ: 2.6, hpyr: 1.8 } },
+};
+const RFMT_LIM = {
+  rspd: { RVO2: { reps: 1.2, '3030': 1.6, '6060': 1.5, short: 2, pyr: 1.4, mix: 1.6, long: 0.5, float: 0.6, time: 0.8, vdesc: 0.8 },
+          RTHR: { ou: 1.5, km: 1.4, fin: 1.6, cont: 0.6, alt: 0.6, prog: 0.6 }, RTMP: { fart: 1.6, tstr: 1.6, reps: 1.2, mp: 0.7 }, RHIL: { spr: 1.6, '6090': 1.5, long: 0.6, circ: 0.8 } },
+  rend: { RVO2: { long: 2, float: 1.8, vdesc: 1.5, time: 1.5, short: 0.5, '3030': 0.6, '6060': 0.7, mix: 0.7 }, RTHR: { cont: 1.8, prog: 1.6, desc: 1.4, alt: 1.6, ou: 0.7, fin: 0.6, km: 0.8 },
+          RTMP: { steady: 1.4, mp: 1.6, prog: 1.4, tthr: 1.4, cut: 1.2, fart: 0.6, tstr: 0.6 }, RHIL: { long: 1.6, circ: 1.5, spr: 0.6, '6090': 0.7 } },
+  dur: {},
+};
+Object.assign(FMT_WHY, { short: 'your race is short and fast', half: 'your race is a half marathon', mara: 'your race is a marathon', trail: 'your race is a trail run with climbs',
+  rspd: 'your longer races are strong for your 5k pace, so speed is the limiter', rend: 'you slow more than usual over longer races, so endurance is the limiter' });
+// Run race kind of an event: short (5k, 10k, duathlon) | half | mara | trail (trail runs and hilly road runs), or null (bike races)
+function _rfmtRaceKind(e) {
+  if (!e) return null;
+  const s = e.sport, km = e.km || (e.raceDistance && RUN_KM[e.raceDistance]) || null;
+  if (s === 'trail' || (s === 'run' && km && e.elev != null && e.elev / km >= 25)) return 'trail';
+  if (s === 'duathlon') return 'short';
+  if (s === 'triathlon') return e.hours >= 8 ? 'mara' : 'half';
+  if (s !== 'run') return null;
+  if (km ? km <= 12 : e.hours < 1) return 'short';
+  return (km ? km <= 30 : e.hours < 2.2) ? 'half' : 'mara';
+}
+// The run limiter: your own Riegel exponent from the best efforts of the last 180 days (the shortest and the longest
+// distance, at least twice as long): typical 1.06; 1.03 or less = your longer races are strong for your speed (speed is the
+// limiter: rspd), 1.10 or more = you slow more than usual over distance (endurance is the limiter: rend). Without two
+// such distances there is no run limiter (phase and race kind only).
+function _rfmtLimiter(c, today) {
+  const B = {};
+  (c.runBest || []).filter(r => Array.isArray(r) && RUN_KM[r[1]] && r[2] > 0 && r[0] >= _addDays(today, -180) && r[0] <= today)
+    .forEach(r => { if (!B[r[1]] || r[2] < B[r[1]]) B[r[1]] = r[2]; });
+  const D = Object.keys(B).sort((a, b) => RUN_KM[a] - RUN_KM[b]);
+  if (D.length < 2 || RUN_KM[D[D.length - 1]] < 2 * RUN_KM[D[0]]) return { key: null, dur: false, e: null };
+  const a = D[0], b = D[D.length - 1], e = +(Math.log(B[b] / B[a]) / Math.log(RUN_KM[b] / RUN_KM[a])).toFixed(3);
+  return { key: e <= 1.03 ? 'rspd' : e >= 1.10 ? 'rend' : null, dur: false, e };
+}
+// the variants: formats in order (classic first), each kept apart from the formats before it
+const RUN_VAR = Object.fromEntries(RUN_FMT_FAMS.map(fam => { const X = []; return [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f, X)]))]; }));
+const RUN_FMT = Object.fromEntries(RUN_FMT_FAMS.map(fam => [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, RUN_VAR[fam][f].map(v => v[0])]))]));
+const RUN_SLOTS = Object.fromEntries(RUN_FMT_FAMS.map(fam => [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, Math.min(...RUN_VAR[fam][f].map(v => v.length))]))]));
+const RFMT_LABEL = { RVO2: { reps: 'Track reps', '3030': '30/30s', '6060': '60/60s', short: 'Short reps', time: 'Timed reps', pyr: 'Pyramid', vdesc: 'Descending reps', long: 'Long reps',
+                             mix: 'Mixed set', float: 'Float reps' },
+  RTHR: { cruise: 'Cruise intervals', km: 'Distance reps', cont: 'Long blocks', ou: 'Over-unders', alt: 'Marathon-pace changes', prog: 'Progression', desc: 'Descending blocks', fin: 'Fast finish' },
+  RTMP: { steady: 'Steady', mp: 'Marathon-pace blocks', prog: 'Progression', fart: 'Pickups', reps: 'Tempo reps', tthr: 'Threshold finish', tstr: 'Tempo and strides', cut: 'Cut-downs' },
+  RHIL: { reps: 'Hill reps', '6090': 'Short hill reps', long: 'Long hill reps', spr: 'Sprints', circ: 'Circuits', hpyr: 'Hill pyramid' } };
+// names by format (cont: one block or broken; ou: over-unders or threshold / marathon pace)
+const RFMT_NAME = { RVO2: { reps: 'VO2max repeats', '3030': '30/30 run intervals', '6060': '60/60 run intervals', short: 'Short VO2max repeats', time: 'Timed VO2max repeats',
+                            pyr: 'Run pyramid', vdesc: 'Descending VO2max repeats', long: 'Long VO2max repeats', mix: 'Mixed VO2max repeats', float: 'VO2max float reps' },
+  RTHR: { cruise: 'Cruise intervals', km: 'Threshold repeats', cont: 'Continuous threshold run', broken: 'Broken threshold run', ou: 'Run over-unders', alt: 'Threshold and marathon pace',
+          prog: 'Progression run to threshold', desc: 'Descending threshold run', fin: 'Threshold with a fast finish' },
+  RTMP: { steady: 'Tempo run', mp: 'Tempo with marathon-pace blocks', prog: 'Progression tempo run', fart: 'Tempo with pickups', reps: 'Tempo repeats',
+          tthr: 'Tempo with a threshold finish', tstr: 'Tempo run and strides', cut: 'Cut-down tempo run' },
+  RHIL: { reps: 'Hill repeats', '6090': 'Short hill repeats', long: 'Long hill repeats', spr: 'Hill sprints and repeats', circ: 'Hill circuits', hpyr: 'Hill pyramid' } };
+const RFMT_IF = { RVO2: { reps: 0.86, '3030': 0.84, '6060': 0.85, short: 0.86, time: 0.86, pyr: 0.86, vdesc: 0.87, long: 0.87, mix: 0.86, float: 0.86 },
+  RTHR: { cruise: 0.88, km: 0.88, cont: 0.90, ou: 0.89, alt: 0.88, prog: 0.87, desc: 0.89, fin: 0.89 }, RTMP: { steady: 0.85, mp: 0.85, prog: 0.85, fart: 0.86, reps: 0.85, tthr: 0.86, tstr: 0.84, cut: 0.85 },
+  RHIL: { reps: 0.83, '6090': 0.83, long: 0.84, spr: 0.80, circ: 0.84, hpyr: 0.83 } };
+const RFMT_TAIL = {
+  RVO2: { reps: 'Last rep as fast as the first; on a track or a flat loop.', '3030': 'Quick and relaxed, not a sprint: every set as even as the first.',
+          '6060': 'One minute on, one minute off: the same pace on every rep, from the first to the last.', short: 'Short and fast with short jogs: quick, light steps, the last rep as fast as the first.',
+          time: 'Timed reps work on any flat loop: the last rep as strong as the first.', pyr: 'Pace the long reps in the middle so the way down is as fast as the way up.',
+          vdesc: 'Shorter reps, faster pace: start controlled, the last ones are the fastest.', long: 'Long reps at 5k to 10k effort: even pace, relaxed shoulders.',
+          mix: 'The long reps first, then the short ones a little faster, like a hard middle part and a fast finish.',
+          float: 'The floats are steady running, not a jog: they keep the effort going between the fast parts.' },
+  RTHR: { cruise: 'Comfortably hard: you could hold it for about an hour. Even pace, relaxed shoulders.', km: 'Threshold by distance: even splits on every rep, short jogs between.',
+          cont: 'One steady block at threshold: settle into the pace in the first minutes, then hold it.', broken: 'The short jogs keep it close to one long block: hold the pace, no rushed restarts.',
+          ou: 'The faster parts build up fatigue; the steadier parts teach you to clear it while still running hard.', alt: 'Threshold and marathon pace in turns: change pace smoothly, no surges.',
+          prog: 'Start at marathon pace and finish at threshold: the last part is the hardest, so start controlled.',
+          desc: 'Shorter blocks, a little faster each time: finish the last one strongest.', fin: 'Threshold first, then a few fast minutes on tired legs, like the end of a race.' },
+  RTMP: { steady: 'Steady and controlled (RPE 6), a pace you could race for about two hours.', mp: 'Marathon pace and tempo in turns: smooth changes, relaxed breathing.',
+          prog: 'Start just under tempo and finish at the top of the range.', fart: 'Short pickups in a steady run: back to tempo straight after each.',
+          reps: 'Tempo in reps with short jogs: even pace on every rep.', tthr: 'Tempo that finishes at threshold: the last minutes of each block are the hardest.',
+          tstr: 'Strides after the tempo: quick and relaxed, not a sprint, with a full recovery between.',
+          cut: 'Each block a little shorter and a little faster: finish the last one at the top of the range.' },
+  RHIL: { reps: 'A 4–8 % hill: drive the arms, quick steps, tall posture. Strength for running with less impact than speed work.',
+          '6090': 'A short, steep hill: drive the arms, quick steps, walk down if you need to.', long: 'A long, steady hill: strong and even, like a climb in a race. Jog down easy.',
+          spr: 'Sprints first while you are fresh: full effort but short, walk down for a full recovery. Then the reps on the same hill.',
+          circ: 'Hard up, steady over the top and round: strength and running on tired legs.',
+          hpyr: 'Up and down the lengths of one hill: the same effort on every climb, the longest ones in the middle.' },
+};
+// a run step at the athlete's pace: distance reps take their time from the threshold pace (pyramid and descending jogs follow the rep)
+function _rReal(k, T) {
+  const one = b => { if (!(b.m && T)) return b; const onS = Math.round(b.m / 1000 * T / b.p);
+    return { ...b, onS, ...(k.bk === 'pyr' || k.bk === 'vdesc' ? { offS: Math.max(60, Math.round(onS / 2 / 15) * 15) } : {}) }; };
+  if (!k.blocks) return one(k);
+  return { ...k, ..._PB(k.lv, k.bk, k.blocks.map(one), k.gapS || 0) };
+}
+// This week's run format of a family: the rotation at the week's ladder step (the run level as of Monday). The replay runs
+// per ladder step, so after a level change it can land on last week's format: then the week takes its second pick (alt). The weeks are followed forward from `back` weeks ago, each at its own level
+// (lv: levels by Monday, filled from the history as of that Monday).
+function _rfmtWeek(c, acts, fam, mon, back, lv) {
+  const H = [];
+  let p = null;
+  for (let w = _addDays(mon, -7 * back); w <= mon; w = _addDays(w, 7)) {
+    const L = lv[w] || (lv[w] = _runProg(c, acts, w, c._load ? c._load.run.ctl : 0));
+    const r = _fmtWeek(c, fam, w, _runIdx(fam, Math.max(1, L && L[fam] != null ? L[fam] : 2)));
+    p = r.f === H[H.length - 1] && r.alt !== r.f ? { ...r, f: r.alt, k: r.k2, alt: r.f, k2: r.k, why: 'rot' } : r;
+    H.push(p.f);
+  }
+  return p;
+}
+// the work part of a run key session for compliance: work seconds, its mean fraction of threshold speed, easy seconds
+// (null for hill sessions: no pace to check)
+function _rkMix(st) {
+  if (!st || st.hill || (st.blocks && st.blocks.some(b => b.hill))) return null;
+  const f = b => b.sub ? (b.sub.aP * b.sub.aS + b.sub.bP * b.sub.bS) / (b.sub.aS + b.sub.bS) : b.p;
+  if (!st.blocks) return st.p == null && !st.sub ? null : { work: st.reps * st.onS, f: f(st), off: st.reps * st.offS };
+  const work = st.blocks.reduce((a, b) => a + b.reps * b.onS, 0);
+  return { work, f: st.blocks.reduce((a, b) => a + b.reps * b.onS * f(b), 0) / work,
+           off: st.blocks.reduce((a, b) => a + b.reps * b.offS, 0) + (st.blocks.length - 1) * (st.gapS || 0) };
+}
 // Level per run family (the B76 framework): a start from run fitness (CTL) plus half a level per hard run of the last 56
 // days that has no compliance record (older than the scoring window), then the scored runs in order: a completed key run
 // moves the level up by the ladder's step (not when it was more than a level below yours), a partly done or too hard one
 // holds it, a run without the work (too easy) or a missed key run costs half a level. The long run level comes from the
 // longest run of those weeks; scored long runs only hold it or lower it (the longest run already counts the good ones).
 function _runProg(c, acts, today, runCtl) {
+  if (c._runLvPin) return { RVO2: 2, RTHR: 2, RTMP: 2, RHIL: 2, RLONG: 2, ...(typeof c._runLvPin === 'function' ? c._runLvPin(today) : c._runLvPin) };   // tests only: fixed run levels (or by date)
   const from = _addDays(today, -56), H = c._compHist || [], rec = new Set(H.filter(r => r.id != null && !r.swap).map(r => r.id));
   const runs = acts.filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= from && a.date < today);
   const L = c._rt.lthr, hard = runs.filter(a => !rec.has(a.id) && a.hr && a.mt >= 1200 && a.hr >= 0.9 * L).length;
@@ -7077,19 +7534,73 @@ function _runSess(c, code, fEnd = 1, fLong = 1, short = false) {
   const b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
   const pr = (lo, hi) => T ? `${_paceTxt(T / hi)}–${_paceTxt(T / lo)} /km` : null;
   const tgt = (lo, hi, hlo, hhi) => ({ pace: T && lo ? { lo: Math.round(T / hi), hi: Math.round(T / lo) } : null, hr: hlo || hhi ? { lo: hlo ? b(hlo) : null, hi: hhi ? b(hhi) : null } : null });
-  const lvOf = fam => Math.max(1, c._lvlRun && c._lvlRun[fam] != null ? c._lvlRun[fam] : 2);
-  const ks = fam => { const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)); return { ...RUN_LADDER[fam][i], wu: short ? 10 : 15, cd: short ? 5 : 10 }; };
-  const on = k => k.m && T ? Math.round(k.m / 1000 * T / k.p) : k.onS;            // distance reps: time at the target pace
-  const kdur = k => Math.round(k.wu + k.reps * (on(k) + k.offS) / 60 + k.cd);
-  const at = k => k.hill ? 'hard uphill (RPE 8)' : T ? `at ${pr(k.lo, k.hi)}` : `at ${k.p >= 1.02 ? `${b(1.0)}+ bpm by the end of each rep (RPE 8–9)` : k.p >= 0.96 ? `${hb(0.95, 1.00)} (RPE 7)` : `${hb(0.90, 0.94)} (RPE 6)`}`;
-  const what = k => k.sub ? `${k.reps} sets of ${k.sub.n} × (30 s fast, 30 s jog)${T ? ` (fast = ${pr(k.lo, k.hi)})` : ''} with ${_secTxt(k.offS)} jog between sets`
-    : k.hill ? `${k.reps} × ${_secTxt(k.onS)} ${at(k)} on a steady hill, jog back down (${_secTxt(k.offS)})`
-    : k.reps === 1 ? `${_secTxt(k.onS)} continuous ${at(k)}`
-    : `${k.reps} × ${k.m ? `${k.m} m` : _secTxt(k.onS)} ${at(k)} with ${_secTxt(k.offS)} jog`;
+  const LVW = c._lvlRunW || c._lvlRun;                     // B91: the plan's levels as of Monday (c._lvlRunW), else today's
+  const lvOf = fam => Math.max(1, LVW && LVW[fam] != null ? LVW[fam] : 2);
+  // B91 session formats: this week's format per family (c._rfmt, set by _coachPlan; classic without it), its variant
+  // (the format's count mod the variants at the level used; tests and previews may name one: c._rfmtVar); the short
+  // version is the step below in the same slot
+  const fmtOf = fam => { const O = RFMT_ORDER[fam]; return O && c._rfmt && O.includes(c._rfmt[fam]) ? c._rfmt[fam] : RFMT_CLASSIC[fam]; };
+  const ks = fam => {
+    if (!RFMT_ORDER[fam]) { const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)); return { ...RUN_LADDER[fam][i], wu: short ? 10 : 15, cd: short ? 5 : 10 }; }
+    const fm = fmtOf(fam), kk = Math.max(0, (c._rfmtK && c._rfmtK[fam]) || 0), vs = c._rfmtVar && c._rfmtVar[fam] != null ? c._rfmtVar[fam] : null;
+    const i = Math.max(0, _runIdx(fam, lvOf(fam)) - (short ? 1 : 0)), V = RUN_VAR[fam][fm][i], vi = vs != null ? Math.min(vs, V.length - 1) : kk % V.length;
+    return { ..._rReal(V[vi], T), fmt: fm, vi, wu: short ? 10 : 15, cd: short ? 5 : 10 };
+  };
+  const kdur = k => Math.round(k.wu + _kMainS(k) / 60 + k.cd);
+  const tm = _secTxt;
+  // a target in words: pace with a threshold pace; else heart rate or feel by intensity (fast parts of 90 s or less by feel)
+  const atx = (p, lo, hi, sec) => T ? `at ${pr(lo, hi)}` : p >= 1.02 ? (sec <= 90 ? 'fast (RPE 8–9)' : `at ${b(1.0)}+ bpm by the end of each rep (RPE 8–9)`)
+    : p >= 0.96 ? `at ${hb(0.95, 1.00)} (RPE 7)` : p >= 0.895 ? `at ${hb(0.90, 0.94)} (RPE 6)` : p >= 0.85 ? `at ${hb(0.86, 0.90)} (RPE 5)` : `at ${hb(0.80, 0.86)} (RPE 4)`;
+  const part = p => T ? `at ${pr(p - 0.02, p + 0.02)}` : p >= 1.02 ? '(RPE 8)' : atx(p);       // a part inside a rep
+  const at = k => k.hill ? 'hard uphill (RPE 8)' : atx(k.p, k.lo, k.hi, k.onS);
+  const len = k => k.m ? `${k.m} m` : tm(k.onS);
+  const rp = k => k.reps > 1 ? `${k.reps} × ` : '';
+  const jg = k => k.reps > 1 && k.offS ? ` with ${tm(k.offS)} jog` : '';
+  const reps = k => k.reps === 1 ? `${tm(k.onS)} continuous ${at(k)}` : `${k.reps} × ${len(k)} ${at(k)} with ${tm(k.offS)} jog`;
+  const lst = (B, sec) => B.some(x => x.m) ? `${B.map(x => x.m).join('-')} m` : sec ? `${B.map(x => x.onS).join('-')} s` : `${B.map(x => x.onS / 60).join('-')} min`;
+  const what = k => {
+    const u = k.sub, B = k.blocks;
+    if (B) {
+      const A = B[0], Z = B[B.length - 1];
+      if (k.bk === 'sets') return `${B.length} sets of ${A.reps} × ${A.m} m ${at(A)} with ${tm(A.offS)} jog, ${tm(A.offS + k.gapS)} jog between sets`;
+      if (k.bk === 'pyr') { const sh = B.reduce((a, x) => x.onS < a.onS ? x : a), lg = B.reduce((a, x) => x.onS > a.onS ? x : a);
+        const tg = T ? (sh.p === lg.p ? `at ${pr(lg.lo, lg.hi)}` : `from ${pr(lg.lo, lg.hi)} on the longest reps to ${pr(sh.lo, sh.hi)} on the shortest`) : 'hard (RPE 8–9) with the short reps fastest';
+        return `a pyramid of ${lst(B)} ${tg}, jog half the rep time after each (at least 1 min)`; }
+      if (k.bk === 'vdesc' || k.bk === 'tdesc' || k.bk === 'cdesc') { const n = B.findIndex((x, j) => j > 0 && x.onS > B[j - 1].onS), m = n > 0 ? n : B.length, x = B.slice(0, m);
+        const tg = T ? `from ${pr(x[0].lo, x[0].hi)} to ${pr(x[m - 1].lo, x[m - 1].hi)}` : k.bk === 'tdesc' ? `from ${hb(0.93, 0.97)} (RPE 6–7) to ${hb(0.97, 1.01)} (RPE 7–8)`
+          : k.bk === 'cdesc' ? `from ${hb(0.88, 0.92)} (RPE 5) to ${hb(0.92, 0.96)} (RPE 6–7)` : 'from hard (RPE 8) to very hard (RPE 9)';
+        return `${B.length > m ? `${B.length / m} × ` : ''}${lst(x)} getting faster ${tg}, ${k.bk === 'vdesc' ? 'jog half the rep time after each (at least 1 min)' : `${tm(A.offS)} jog after each`}`; }
+      if (k.bk === 'mix' || k.bk === 'tfin') return `${reps(A)}, ${k.gapS ? `${tm(k.gapS)} more jog, ` : ''}then ${Z.reps} × ${len(Z)} ${at(Z)} with ${tm(Z.offS)} jog`;
+      if (k.bk === 'tstr') return `${reps(A)}, ${tm(k.gapS)} more jog, then ${Z.reps} × ${Z.onS} s strides (quick and relaxed) with ${tm(Z.offS)} walk or jog`;
+      if (k.bk === 'spr') return `${A.reps} × ${A.onS} s hill sprints (RPE 9) with a walk back down (${tm(A.offS)}), ${tm(k.gapS)} more jog, then ${Z.reps} × ${tm(Z.onS)} hard uphill (RPE 8) with a jog back down (${tm(Z.offS)})`;
+      const r = k.rounds || 1;
+      return `${lst(B.slice(0, B.length / r), true)} hard uphill (RPE 8) as a pyramid${r > 1 ? ' twice through' : ''}, jog back down after each (about one and a half times the climb)`;   // hpyr
+    }
+    if (u) {
+      if (u.kind === '3030' || u.kind === '6060') return `${k.reps > 1 ? `${k.reps} sets of ` : ''}${u.n} × (${tm(u.aS)} fast, ${tm(u.bS)} jog)${T ? ` (fast = ${pr(k.lo, k.hi)})` : ''}` +
+        `${k.reps > 1 ? ` with ${tm(k.offS)} jog between sets` : ''}`;
+      if (u.kind === 'rou') return `${rp(k)}${tm(k.onS)} over-unders of ${u.n} × (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} ${part(u.bP)})${jg(k)}`;
+      if (u.kind === 'ralt' || u.kind === 'rmp') return `${rp(k)}${tm(k.onS)} alternating ${tm(u.aS)} ${part(u.aP)} and ${tm(u.bS)} ${part(u.bP)}${jg(k)}`;
+      if (u.kind === 'rflt') return `${rp(k)}${u.n} × (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} float ${part(u.bP)})${k.reps > 1 ? ` with ${tm(k.offS)} jog between sets` : ''}`;
+      if (u.kind === 'rfart') return `${rp(k)}${tm(k.onS)} ${part(u.aP)} with a ${u.bS} s pickup ${part(u.bP)} every ${tm(u.aS + u.bS)}${jg(k)}`;
+      if (u.kind === 'circ') return `${k.reps} hill circuits of ${tm(u.aS)} hard uphill (RPE 8) then ${tm(u.bS)} steady ${part(u.bP)} on the way round, ${tm(k.offS)} easy at the bottom after each`;
+      return `${rp(k)}${tm(k.onS)} building up (${tm(u.aS)} ${part(u.aP)} then ${tm(u.bS)} ${part(u.bP)})${jg(k)}`;          // rprog, rtprog, rtthr
+    }
+    if (k.fmt === '6090') return `${k.reps} × ${tm(k.onS)} hard uphill (RPE 8–9) on a short steep hill, walk or jog back down (${tm(k.offS)})`;
+    if (k.hill && k.fmt === 'long') return `${k.reps} × ${tm(k.onS)} strong uphill (RPE 7–8) on a long steady hill, jog back down (${tm(k.offS)})`;
+    if (k.hill) return `${k.reps} × ${tm(k.onS)} ${at(k)} on a steady hill, jog back down (${tm(k.offS)})`;
+    if (k.fmt === 'cont' && k.reps > 1) return `${k.reps} × ${tm(k.onS)} ${at(k)} with only ${tm(k.offS)} jog between`;
+    return reps(k);
+  };
   const kdesc = (k, tail) => `${k.wu} min easy jog with 4 strides, ${what(k)}, ${k.cd} min easy jog.${tail ? ' ' + tail : ''}`;
-  const kst = k => ({ wu: k.wu, reps: k.reps, on: Math.max(1, Math.round(on(k) / 60)), off: Math.round(k.offS / 60), onS: on(k), offS: k.offS, cd: k.cd,
-                      p: k.p, lo: k.lo, hi: k.hi, ...(k.m ? { m: k.m } : {}), ...(k.hill ? { hill: true } : {}), ...(k.sub ? { sub: { ...k.sub } } : {}),
-                      tp: T || null, lthr: L, sport: 'run' });
+  const blk = x => ({ reps: x.reps, onS: x.onS, offS: x.offS, p: x.p, lo: x.lo, hi: x.hi, ...(x.m ? { m: x.m } : {}), ...(x.hill ? { hill: true } : {}), ...(x.sub ? { sub: { ...x.sub } } : {}) });
+  const kst = k => ({ wu: k.wu, ...blk(k), on: Math.max(1, Math.round(k.onS / 60)), off: Math.round(k.offS / 60), cd: k.cd,
+                      ...(k.blocks ? { blocks: k.blocks.map(blk), gapS: k.gapS || 0, bk: k.bk } : {}), ...(k.fmt ? { fmt: k.fmt } : {}), tp: T || null, lthr: L, sport: 'run' });
+  // name and why tail per format (long threshold: one block or broken)
+  const vr = k => k.fmt === 'cont' && k.reps > 1 ? 'broken' : k.fmt;
+  const fName = (fam, k) => fam === 'RVO2' && k.fmt === 'reps' && k.sub ? '30/30 run intervals' : RFMT_NAME[fam][vr(k)];
+  const fTail = (fam, k) => RFMT_TAIL[fam][vr(k)] || RFMT_TAIL[fam][k.fmt];
+  const ssV = k => !!(k.sub && ['3030', '6060'].includes(k.sub.kind)) && k.fmt !== 'reps';
   const K = fam => ks(fam);
   const lib = {
     RECR: () => ({ name: 'Recovery run', zone: 'Z1', zi: 0, dur: Math.max(20, Math.min(35, n || 30)), ifv: 0.65,
@@ -7116,23 +7627,28 @@ function _runSess(c, code, fEnd = 1, fLong = 1, short = false) {
       }
       return o;
     },
-    RVO2: () => { const k = K('RVO2'); return { name: k.sub ? '30/30 run intervals' : 'VO2max repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.86,
-      pace: pr(k.lo, k.hi), hr: `> ${L} bpm late in each rep`, targets: tgt(k.lo, k.hi, 1.0, null), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Last rep as fast as the first; on a track or a flat loop.') }; },
-    RTHR: () => { const k = K('RTHR'); return { name: 'Cruise intervals', zone: 'Z4', zi: 3, dur: kdur(k), ifv: 0.88,
-      pace: pr(k.lo, k.hi), hr: hb(0.95, 1.00), targets: tgt(k.lo, k.hi, 0.95, 1.00), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Comfortably hard: you could hold it for about an hour. Even pace, relaxed shoulders.') }; },
-    RTMP: () => { const k = K('RTMP'); return { name: 'Tempo run', zone: 'Z3', zi: 2, dur: kdur(k), ifv: 0.85,
-      pace: pr(k.lo, k.hi), hr: hb(0.90, 0.94), targets: tgt(k.lo, k.hi, 0.90, 0.94), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'Steady and controlled (RPE 6), a pace you could race for about two hours.') }; },
-    RHIL: () => { const k = K('RHIL'); return { name: 'Hill repeats', zone: 'Z5', zi: 4, dur: kdur(k), ifv: 0.83,
-      pace: null, hr: 'by feel (RPE 8)', targets: tgt(null, null, null, null), struct: kst(k), lv: k.lv,
-      desc: kdesc(k, 'A 4–8 % hill: drive the arms, quick steps, tall posture. Strength for running with less impact than speed work.') }; },
+    RVO2: () => { const k = K('RVO2'); return { name: fName('RVO2', k), zone: 'Z5', zi: 4, dur: kdur(k), ifv: RFMT_IF.RVO2[k.fmt],
+      pace: pr(k.lo, k.hi), hr: ssV(k) ? 'by feel: it lags on short efforts' : `> ${L} bpm late in each rep`, targets: tgt(k.lo, k.hi, 1.0, null), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RVO2', k)) }; },
+    RTHR: () => { const k = K('RTHR'); return { name: fName('RTHR', k), zone: 'Z4', zi: 3, dur: kdur(k), ifv: RFMT_IF.RTHR[k.fmt],
+      pace: pr(k.lo, k.hi), hr: hb(0.95, 1.00), targets: tgt(k.lo, k.hi, 0.95, 1.00), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RTHR', k)) }; },
+    RTMP: () => { const k = K('RTMP'); return { name: fName('RTMP', k), zone: 'Z3', zi: 2, dur: kdur(k), ifv: RFMT_IF.RTMP[k.fmt],
+      pace: pr(k.lo, k.hi), hr: hb(0.90, 0.94), targets: tgt(k.lo, k.hi, 0.90, 0.94), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RTMP', k)) }; },
+    RHIL: () => { const k = K('RHIL'); return { name: fName('RHIL', k), zone: 'Z5', zi: 4, dur: kdur(k), ifv: RFMT_IF.RHIL[k.fmt],
+      pace: null, hr: 'by feel (RPE 8)', targets: tgt(null, null, null, null), struct: kst(k), lv: k.lv, k,
+      desc: kdesc(k, fTail('RHIL', k)) }; },
   };
   const s0 = lib[base]();
   const s = { ...s0, code: base, base, sport: 'run', key: RUN_KEYC.includes(base) };
-  delete s.lv;
+  delete s.lv; delete s.k;
   if (s.key) { s.level = s0.lv; s.levelText = `${RUN_FAM_NAME[base]} level ${_progLvTxt(s0.lv)}`; if (short) { s.short = true; s.name += ' (short)'; } }
+  // B91 session format: id, short label, why this week has it (inside the plan), the variant
+  if (s.key && s0.k && s0.k.fmt) {
+    const lb = RFMT_LABEL[base][s0.k.fmt], w = c._rfmtWhy && c._rfmtWhy[base];
+    s.format = { id: s0.k.fmt, label: lb, why: w ? `${lb}: ${FMT_WHY[w]}.` : null, variant: s0.k.vi };
+  }
   if (s.levelText) s.desc += ` ${s.levelText}.`;
   s.tss = Math.round(s.dur / 60 * s.ifv * s.ifv * 100);
   return s;
@@ -7219,9 +7735,10 @@ function _briefDriver(R) {
 }
 // "3×12 min" from a key session's structure (null for sets of short efforts)
 function _briefReps(st) {
-  if (st && st.blocks && st.blocks.every(b => b.reps === 1 && !b.sub)) return `${st.blocks.map(b => b.onS / 60).join('-')} min`;   // pyramid, descending blocks
+  if (st && st.blocks && st.blocks.every(b => b.reps === 1 && !b.sub)) return st.blocks.every(b => b.m) ? `${st.blocks.map(b => b.m).join('-')} m`   // B91: run distances
+    : st.blocks.every(b => b.onS % 60 === 0) ? `${st.blocks.map(b => b.onS / 60).join('-')} min` : null;   // pyramid, descending blocks
   if (!st || !st.reps || st.sub || st.blocks) return null;
-  return `${st.reps}×${st.onS != null ? _secTxt(st.onS) : `${st.on} min`}`;
+  return `${st.reps}×${st.m ? `${st.m} m` : st.onS != null ? _secTxt(st.onS) : `${st.on} min`}`;
 }
 // the session's target in words: "at 279–298 W", "under 150 W", "over 172 bpm", "by feel"
 function _briefTarget(s, hr) {
@@ -7546,6 +8063,7 @@ function _model(c, todayIso) {
   c._progMon = mon === S.today ? c._prog : _progression(c, S, acts, mon);
   c._load = _sportLoad(c, S, acts); c._loadMon = mon;   // B85: fitness / fatigue per sport
   c._lvlRun = _runProg(c, acts, S.today, c._load.run.ctl);
+  c._lvlRunMon = mon === S.today ? c._lvlRun : _runProg(c, acts, mon, c._load.run.ctl);   // B91: the plan's run levels as of Monday
   c._runHist = acts.some(a => _isRun(a) && a.kind !== 'commute' && a.date >= _addDays(S.today, -42) && a.date <= S.today);   // runs in the last 6 weeks
   c._durab = _durability(c, S.today);            // B78: before the plan (it orders the gravel sessions)
   _fmtSetup(c, S.today);                         // session formats: limiter and rotation inputs (after durability)
@@ -7977,19 +8495,35 @@ function _wkPlanRun(s, o) {
   const jog = (sec, name) => step(name || 'Jog', sec, 'recovery', [0.65, 0.80], [0.70, 0.85]);
   const items = [];
   if (k && RUN_KEYC.includes(code)) {
-    const hrf = { RTHR: [0.95, 1.00], RTMP: [0.90, 0.94] }[code] || null;
-    const n = red ? Math.max(1, Math.round(k.reps * 2 / 3)) : k.reps;
+    // heart-rate band of a pace fraction (none for VO2max and faster: heart rate lags), the names of the parts of a rep (B91)
+    const hrf = p => p >= 1.02 ? null : p >= 0.96 ? [0.95, 1.00] : p >= 0.895 ? [0.90, 0.94] : p >= 0.85 ? [0.86, 0.90] : [0.80, 0.86];
+    const PN = { rou: ['Over', 'Under'], ralt: ['Threshold', 'Marathon pace'], rmp: ['Marathon pace', 'Tempo'], rflt: ['Fast', 'Float'], rfart: ['Tempo', 'Pickup'],
+                 rprog: ['Steady', 'Threshold'], rtprog: ['Tempo', 'Tempo +'], rtthr: ['Tempo', 'Threshold'], circ: ['Hill', 'Steady loop'] };
+    const pt = (name, sec, p, x) => step(name, sec, 'active', [+(p - 0.02).toFixed(3), +(p + 0.02).toFixed(3)], hrf(p), x);
+    const hill = (b, sec) => step(b.onS <= 20 ? 'Hill sprint' : 'Hill', sec, 'active', null, null, { open: true, lvl: b.p, note: b.onS <= 20 ? 'Sprint uphill (RPE 9)' : 'Hard uphill (RPE 8)' });
+    const parts = b => {                                  // one rep of a block
+      const u = b.sub;
+      if (!u) return [b.hill ? hill(b, b.onS) : step(b.p >= 1.12 && b.onS <= 30 ? 'Stride' : 'Work', b.onS, 'active', [b.lo, b.hi], hrf(b.p), b.m ? { note: `${b.m} m` } : {})];
+      if (u.kind === '3030' || u.kind === '6060') return [step('Fast', u.aS, 'interval', [b.lo, b.hi], null, { note: 'Fast and relaxed (RPE 8)' }), jog(u.bS)];
+      const [na, nb] = PN[u.kind] || ['Work', 'Work'];
+      return [u.kind === 'circ' ? hill({ ...b, onS: u.aS, p: u.aP }, u.aS) : pt(na, u.aS, u.aP), pt(nb, u.bS, u.bP)];
+    };
     items.push(step('Warm-up', k.wu * 60, 'warmup', [0.70, 0.85], [0.75, 0.85]));
-    if (k.sub) {
-      const A = step('Fast', k.sub.aS, 'interval', [k.lo, k.hi], null, { note: 'Fast and relaxed (RPE 8)' }), B = jog(k.sub.bS);
-      for (let i = n; i > 0; i--) { items.push({ repeat: k.sub.n, steps: [A, B] }); if (k.offS > 0 && i > 1) items.push(jog(k.offS)); }
-    } else {
-      const work = k.hill ? step('Hill', k.onS, 'active', null, null, { open: true, note: 'Hard uphill (RPE 8)' })
-                          : step('Work', k.onS, 'active', [k.lo, k.hi], hrf, k.m ? { note: `${k.m} m` } : {});
-      const rec = jog(k.offS, k.hill ? 'Jog down' : 'Jog');
-      if (n > 1 && k.offS > 0) items.push({ repeat: n, steps: [work, rec] }); else items.push(work);
-    }
-    items.push(step('Cool-down', k.cd * 60, 'cooldown', [0.65, 0.80], [0.70, 0.85]));
+    const B = k.blocks || [k], all1 = B.length > 1 && B.every(b => b.reps === 1);
+    const BB = red && all1 ? B.slice(0, Math.max(2, Math.ceil(B.length * 2 / 3))) : B;     // a pyramid or descending set loses its last third
+    BB.forEach((b, j) => {
+      // amber: two thirds of the reps; a single continuous block (or one progression) two thirds of its length
+      const n = red && !all1 ? Math.max(1, Math.round(b.reps * 2 / 3)) : b.reps, one = red && !all1 && b.reps === 1 && !(b.sub && b.sub.n > 1);
+      const P = parts(b).map(x => one ? { ...x, sec: Math.max(60, Math.round(x.sec * 2 / 3 / 30) * 30) } : x);
+      const rec = jog(b.offS, b.hill ? (b.onS <= 20 ? 'Walk down' : 'Jog down') : 'Jog');
+      if (b.sub && b.sub.n > 1) {                          // sets: each set a repeat of its parts, jog between sets
+        for (let i = n; i > 0; i--) { items.push({ repeat: b.sub.n, steps: P }); if (b.offS > 0 && (i > 1 || j < BB.length - 1)) items.push(jog(b.offS)); }
+      } else { const U = b.offS > 0 ? [...P, rec] : P; if (n > 1) items.push({ repeat: n, steps: U }); else items.push(...U); }
+      if (j < BB.length - 1 && k.gapS > 0) items.push(jog(k.gapS, 'Easy jog'));
+    });
+    const used = items.reduce((a, it) => a + (it.repeat ? it.repeat * it.steps.reduce((x, t) => x + t.sec, 0) : it.sec), 0);
+    const cd = !red && minutes * 60 - used >= 120 ? minutes * 60 - used : k.cd * 60;
+    items.push(step('Cool-down', cd, 'cooldown', [0.65, 0.80], [0.70, 0.85]));
   } else if (code === 'RECR') items.push(step('Recovery run', minutes * 60, 'recovery', [0.65, 0.78], [0.70, 0.85]));
   else if (code === 'ENDR') items.push(easy('Easy run', minutes));
   else if (code === 'LONGR') {
@@ -8124,7 +8658,7 @@ function _wkProfile(s, o) {
   const run = !!plan.run, ftp = o.ftp > 0 ? o.ftp : 0, L = run ? Math.round(plan.lthr || 0) : o.lthr > 0 ? Math.round(o.lthr) : 0;
   const segs = []; let at = 0;
   const add = (st, extra) => {
-    const mid = st.pw ? (st.pw[0] + st.pw[1]) / 2 : st.int === 'interval' || st.open ? 1.10 : 0.80;
+    const mid = st.pw ? (st.pw[0] + st.pw[1]) / 2 : st.lvl != null ? st.lvl : st.int === 'interval' || st.open ? 1.10 : 0.80;   // B91: hill steps carry an effort level
     const lo = st.pw ? st.pw[0] : null, hi = st.pw ? st.pw[1] : null;
     const g = { name: st.name, int: st.int, start: +(at / 60).toFixed(3), min: +(st.sec / 60).toFixed(3), sec: st.sec, lvl: +mid.toFixed(3),
                 lo, hi, zi: _wkZi(mid), w: !run && ftp && st.pw ? [Math.round(ftp * lo), Math.round(ftp * hi)] : null,
@@ -8865,7 +9399,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 34;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter)
+const ENGINE_VERSION = 35;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91)
 const API_COMPAT = 1;
 
 return {
@@ -8908,7 +9442,16 @@ return {
   // B85 running: thresholds, rTSS / hrTSS of one run, the run zones, one run session at a level (tests, previews; no plan)
   run: { thresholds: (c, todayIso) => _runThr(c, todayIso || _iso(new Date()), _prefs(c)), tss: (a, rt) => _runTss(a, rt), zones: _runZones,
          ladder: RUN_LADDER, label: _runLabel,
-         session: (c, code, level, rt) => _runSess({ ...c, _rt: rt || _runThr(c, c.generated || _iso(new Date()), _prefs(c)), _lvlRun: Object.fromEntries(RUN_FAMS.map(f => [f, level || 2])) }, code) },
+         // B91 session formats: ladders, variants, caps, the rotation (as the plan sees it), race kind and limiter;
+         // session(c, code, level, rt, opts): opts.fmt / opts.variant / opts.short pick the format, slot and short version
+         formats: RUN_FMT, variants: RUN_VAR, slots: RUN_SLOTS, formatOrder: RFMT_ORDER, classic: RFMT_CLASSIC, raceKind: _rfmtRaceKind, limiter: _rfmtLimiter,
+         rotation: (c, fam, monday, todayIso) => { model(c, todayIso || monday); const W = c._lvlRunMon || c._lvlRun, li = _runIdx(fam, Math.max(1, W && W[fam] != null ? W[fam] : 2));
+           return { ..._fmtWeek(c, fam, _mondayOf(monday), li), li, limiter: c._rfmtLim }; },
+         rotationState: fam => ({ cr: Object.fromEntries(RFMT_ORDER[fam].map(f => [f, 0])), last: [], hist: [], use: {}, n: 0, k: {} }),
+         rotationStep: (st, fam, key, li) => _fmtStep(st, fam, { key, ev: null }, { key: null, dur: false }, li),
+         session: (c, code, level, rt, opts) => { const o = opts || {}, fam = String(code);
+           return _runSess({ ...c, _rt: rt || _runThr(c, c.generated || _iso(new Date()), _prefs(c)), _lvlRun: Object.fromEntries(RUN_FAMS.map(f => [f, level || 2])), _lvlRunW: null,
+                             _rfmt: o.fmt ? { [fam]: o.fmt } : null, _rfmtK: null, _rfmtWhy: null, _rfmtVar: o.variant != null ? { [fam]: o.variant } : null }, code, 1, 1, !!o.short); } },
   // Progression levels (B76): the ladders, and one session at a given level (tests, previews; no plan)
   // Session formats (variety): the format ladders, and opts.fmt picks the format of the session (else the classic one)
   // rotation(c, fam, monday, today): the week's format { f, alt, why } as the plan sees it on `today` (runs the model on c)
