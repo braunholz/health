@@ -35,6 +35,7 @@ view shows the same TSS / CTL / ATL.
 """
 import bisect
 import json
+import math
 import re
 import sqlite3
 from datetime import date, timedelta
@@ -76,6 +77,46 @@ def clean_venue(m):
     return {k: v for k, v in m.items() if isinstance(k, str) and re.fullmatch(r"[1-7]", k) and v in VENUE_PREFS}
 
 
+STRENGTH_WHERE = ("home", "gym", "both")             # B92: strength profile
+STRENGTH_EQUIP = ("mat", "band", "miniband", "dumbbells", "kettlebell", "barbell", "bench", "pullup", "swissball", "trx", "box",
+                  "roller", "rower", "bodyweight")
+STRENGTH_FOCUS = ("core", "strength", "resilience", "mobility", "bone")
+STRENGTH_EXP = ("none", "some", "experienced")
+STRENGTH_MIN = (15, 30, 45, 60)
+
+
+def clean_strength(p):
+    """B92 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js and _spClean in coach_engine.js;
+    None = not an object (invalid)."""
+    if not isinstance(p, dict):
+        return None
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    def days(v):
+        return sorted({int(d) for d in v if num(d) and float(d).is_integer() and 1 <= d <= 7}) if isinstance(v, list) else []
+    def kg(v, lo, hi):
+        if not num(v) or not lo <= v <= hi:
+            return None
+        r = math.floor(v * 2 + 0.5) / 2
+        return int(r) if r == int(r) else r
+    def lst(v, allowed):
+        return [x for x in allowed if isinstance(v, list) and x in v]
+    kb = sorted({k for k in (kg(v, 2, 48) for v in p.get("kbKg", [])) if k is not None})[:8] if isinstance(p.get("kbKg"), list) else []
+    skip = []
+    if isinstance(p.get("skip"), list):
+        for x in p["skip"]:
+            if isinstance(x, str) and re.fullmatch(r"[a-z][a-z0-9_]{1,31}", x) and x not in skip:
+                skip.append(x)
+    mins = p.get("minutes")
+    return {
+        "where": p.get("where") if p.get("where") in STRENGTH_WHERE else "home", "gym": p.get("gym") is True, "gymDays": days(p.get("gymDays")),
+        "equip": lst(p.get("equip"), STRENGTH_EQUIP), "dbMax": kg(p.get("dbMax"), 1, 80),
+        "dbKind": p.get("dbKind") if p.get("dbKind") in ("adjustable", "fixed") else None, "kbKg": kb,
+        "minutes": int(mins) if num(mins) and mins in STRENGTH_MIN else None,
+        "focus": lst(p.get("focus"), STRENGTH_FOCUS), "exp": p.get("exp") if p.get("exp") in STRENGTH_EXP else "some",
+        "skip": skip[:40], "days": days(p.get("days")),
+    }
+
+
 def valid_setting(e: dict) -> bool:
     """App settings sent as coach feedback: {type:'lthr', value: 120-210 | null (automatic)}
     {type:'hrmode', value:'auto'|'hr'|'power'} and {type:'terms', value:'expert'|'plain'},
@@ -106,6 +147,8 @@ def valid_setting(e: dict) -> bool:
                              and RUNPACE_RANGE[0] <= v <= RUNPACE_RANGE[1])
     if t == "venue":                    # B82
         return clean_venue(e.get("venue")) is not None
+    if t == "strength":                 # B92: {strength: {...}} or value null (cleared)
+        return ("value" in e and v is None) or clean_strength(e.get("strength")) is not None
     if t == "modules":                  # B62: {modules: {id: bool}} or value null (back to the preset)
         return ("value" in e and v is None) or clean_modules(e.get("modules")) is not None
     return True

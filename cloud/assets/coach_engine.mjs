@@ -9990,6 +9990,13 @@ return {
   weather: { day: _wxDay, window: _wxWindow, indoor: _wxIndoor },   // B16 (tests)
   // B18: one core / strength / mobility session from its template (kind CORE | STR | MAINT | MOB, step 0–2)
   strengthSession: (kind, step, opts) => _strSess(kind, step || 0, opts || {}),
+  // B92 strength profile model (tests, previews): clean a profile, the equipment of a day, one session, the rowing alternative,
+  // the substitutions of an exercise and the library (pattern, equipment, level, skip areas, neighbours)
+  strength: { clean: _spClean, ctx: (p, gym) => _spCtx(_spClean(p || {}), !!gym), fits: _spFits,
+              session: (kind, profile, o) => { const x = o || {}; return _spSession(kind, { ...x, ctx: _spCtx(_spClean(profile || {}), !!x.gym) }); },
+              row: _spRow, subs: (id, profile, gym) => _spSubs(id, _spCtx(_spClean(profile || {}), !!gym), new Set()),
+              library: () => Object.fromEntries(Object.entries(EXERCISES).map(([k, e]) => [k, { name: e.name, pattern: e.pat, req: e.req || '', level: e.lvl,
+                unilateral: !!e.uni, areas: e.areas || [], sub: e.sub || [], load: e.load || 'bw' }])) },
   // UX PR 1: readiness level + 0-100 score for one day, without the plan (tests, previews)
   // B58: daily scores without the plan (tests, previews). opts = { now (ISO time), plan: { tss, rest, level } }
   scores: (c, todayIso, opts) => { const d = todayIso || _iso(new Date()), o = opts || {}, R = _readiness(c, d);

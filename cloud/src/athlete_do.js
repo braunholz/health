@@ -9,7 +9,7 @@ import { backupKey, prune, writeBackup } from './backup.js';
 import { Exporter } from './model/export.js';
 import { generateHtml } from './model/html.js';
 import { parseSitemap, SITEMAP_URL } from './model/workouts.js';
-import { validSetting, MODE_PREFS, TERMS_PREFS, FOCUS_PREFS, STYLE_PREFS, CRUNCH_PREFS, RHYTHM_PREFS, SPORT_PREFS, cleanModules, cleanVenue } from './model/load_model.js';
+import { validSetting, MODE_PREFS, TERMS_PREFS, FOCUS_PREFS, STYLE_PREFS, CRUNCH_PREFS, RHYTHM_PREFS, SPORT_PREFS, cleanModules, cleanVenue, cleanStrength } from './model/load_model.js';
 import { cleanLocation, loadWeather } from './weather.js';
 import { run as dedupeRun } from './model/dedupe.js';
 import { RateLimitError, StravaClient, UPSERT_ACTIVITY, activityRow, storeStream } from './strava.js';
@@ -36,7 +36,7 @@ const TYPES = { 'summary.json': 'application/json; charset=utf-8', 'coach.json':
   'coach_engine.js': 'application/javascript; charset=utf-8', 'index.html': 'text/html; charset=utf-8',
   'static.json': 'application/json; charset=utf-8' };
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
-const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'venue', 'event', 'home_location', 'note', ...PLAN_TYPES];
+const FB_TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core', 'lthr', 'hrmode', 'terms', 'focus', 'modules', 'style', 'crunch', 'rhythm', 'sport', 'runpace', 'venue', 'strength', 'event', 'home_location', 'note', ...PLAN_TYPES];
 // Season plan inputs (B59), same rules as load_model.clean_plan (Python, Mac inbox) and _planInputs in coach_engine.js:
 //   block {from, to, reason holiday|travel|illness|other} (1-60 days), week_easy {monday}, long_day {weekday 1-7 | null},
 //   hours_week {monday?, hours 0-40 | null}, move {from, to}, skip {date}; delete = the same id with value null.
@@ -132,6 +132,13 @@ export function cleanFeedback(e) {
     const v = cleanVenue(e.venue);
     if (!v) return null;
     row.venue = v; return row;
+  }
+  if (e.type === 'strength') {                     // B92: strength profile {strength: {...}} (the entry replaces the whole profile); value null clears it
+    delete row.date;
+    if ('value' in e && e.value === null) { row.value = null; return row; }
+    const p = cleanStrength(e.strength);
+    if (!p) return null;
+    row.strength = p; return row;
   }
   if (PLAN_TYPES.includes(e.type)) return planFields(e, row) ? row : null;
   if (e.type === 'home_location') {                // B16: only a rounded pair (2 decimals, about 1 km) is ever stored; value null clears it

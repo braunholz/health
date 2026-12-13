@@ -7,7 +7,7 @@ export const EXPORT_PER_DAY = 2;
 const PART = 8 * 1024 * 1024;                 // multipart part size (R2 needs >= 5 MiB except the last)
 export const LIMITS = { stepBytes: 48 * 1024 * 1024 };   // a step stops after the file that crosses this many bytes (tests lower it)
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
-const SETTING_TYPES = ['lthr', 'hrmode', 'home_location'];
+const SETTING_TYPES = ['lthr', 'hrmode', 'home_location', 'core', 'strength'];   // B92: sessions per week and the strength profile
 const SECRET_KEY = /token|secret|passw|api[_-]?key|authorization|credential|private[_-]?key|client[_-]?id|^code$/i;
 const GPS_KEYS = new Set(['map', 'start_latlng', 'end_latlng', 'polyline', 'summary_polyline']);
 
@@ -122,7 +122,8 @@ health_daily.csv                   ${counts.health_days} days from Apple Health:
                                    steps, vo2max (ml/kg/min), weight_kg, resp_rate (per min), spo2_pct, wrist_temp_c (degrees C).
 feedback.json                      ${counts.feedback} entries you gave the coach (feel, availability, plan changes, settings, notes), newest last.
 coach_chat.json                    ${counts.chat_messages} coach chat messages (role athlete or coach, text, proposals, what was applied).
-settings.json                      Current settings (heart-rate threshold, mode, rounded home location) and stored profile values.
+settings.json                      Current settings (heart-rate threshold, mode, rounded home location, strength sessions per week and
+                                   strength profile: where you train, equipment, preferences) and stored profile values.
 plan_inputs.json                   Season plan inputs: blocks, easy weeks, long-ride day, weekly hours, moves, skips.
 exclusions.json                    Activities you marked "not mine" or "ignore for power" (reason, time) and the rule-based exclusions.
 gear.json                          ${counts.gear} bikes and shoes with their service log (service intervals in km).
