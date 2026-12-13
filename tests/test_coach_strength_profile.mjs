@@ -243,6 +243,25 @@ test('German: the strength sessions, rowing and settings labels are complete', (
   assert.ok(fresh.includes('Kurzhanteln') && fresh.includes('Rudergerät') && fresh.includes('Tiefe Kniebeuge'));
 });
 
+// ── Plan tab: future weeks carry the full extra session (not only name and minutes) ──
+test('season days: a future week extra has desc and exercises, same fields as the current week', () => {
+  const c = JSON.parse(FIX); c.feedback = [prof(GYM)];
+  const m = J(E.model(c, TODAY));
+  const weeks = m.season.weeks.filter(w => !w.current).slice(0, 4);
+  let n = 0;
+  for (const w of weeks) {
+    const sw = J(E.seasonWeek(c, w.monday, TODAY));
+    for (const d of sw.days.filter(d => d.extra)) {
+      n++;
+      assert.ok(d.extra.desc && d.extra.exercises && d.extra.exercises.length, `${d.date} extra has no detail`);
+      assert.equal(typeof d.extra.dur, 'string');
+    }
+  }
+  assert.ok(n > 0, 'no future extras found');
+  const cur = m.plan.days.find(d => d.extra), sd = J(E.seasonWeek(c, m.plan.days[0].date, TODAY));
+  if (cur && sd) { const x = sd.days.find(d => d.date === cur.date); if (x && x.extra) assert.deepEqual(Object.keys(x.extra).sort(), Object.keys(cur.extra).sort()); }
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log('ok   ' + name); }

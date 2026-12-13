@@ -8432,6 +8432,11 @@ const _PHASE_LBL = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper',
 // the days of one planned week, as "tap a week" shows them
 // Sport of a planned session for the apps: bike | run | multi (a multisport race) | null (rest day)
 const _sessSport = s => !s || s.base === 'REST' ? null : s.race ? (RUN_EV.includes(s.sport) ? 'run' : MULTI_EV.includes(s.sport) ? 'multi' : 'bike') : s.sport || 'bike';
+// The extra (core / strength / mobility) of a planned day, identical for week days and season days
+const _extraOut = x => x ? { code: x.code, name: x.name, zone: x.zone, dur: _fmtH(x.dur * 60),
+                             minutes: x.dur, desc: x.desc, exercises: x.exercises, rounds: x.rounds,
+                             step: x.step, deload: x.deload, maintenance: x.maintenance,
+                             place: x.place, block: x.block, why: x.why, level: x.level } : null;
 function _seasonDays(c, Pw) {
   return Pw.plan.map(p => {
     const s = p.sess, bl = Pw.user.off[p.date] || null;
@@ -8443,7 +8448,7 @@ function _seasonDays(c, Pw) {
                   cadence: s.cadence || undefined, venue: s.venue || undefined, format: s.format || undefined,
                   sport: _sessSport(s), pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined } : null,   // B85, as on the Coach tab
       done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss) })),
-      extra: p.extra ? { code: p.extra.code, name: p.extra.name, minutes: p.extra.dur } : null,
+      extra: _extraOut(p.extra),   // same fields as the week days, so the Plan tab can open the full session
       adj: p.adj, off: bl, cap: p.cap, ill: p.ill || null,
       eventRole: p.role || null, event: p.evs ? _evOut(p.evs[p.evs.length - 1]) : null,
     };
@@ -8705,10 +8710,7 @@ function _model(c, todayIso) {
       compliance: _compOut(COMP.byPlanned[p.date]),
       commutes: com.length ? { n: com.length, tss: Math.round(com.reduce((x, a) => x + a.tss, 0)) } : null,
       strength: p.done.filter(a => a.kind === 'strength').map(a => ({ id: a.id, name: a.name, dur: _fmtH(a.mt) })),
-      extra: p.extra ? { code: p.extra.code, name: p.extra.name, zone: p.extra.zone, dur: _fmtH(p.extra.dur * 60),
-                         minutes: p.extra.dur, desc: p.extra.desc, exercises: p.extra.exercises, rounds: p.extra.rounds,
-                         step: p.extra.step, deload: p.extra.deload, maintenance: p.extra.maintenance,
-                         place: p.extra.place, block: p.extra.block, why: p.extra.why, level: p.extra.level } : null,   // B93 (profile only)
+      extra: _extraOut(p.extra),   // B93 (profile only)
       coreDone: p.coreDone, cap: p.cap, ill: p.ill,
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: s.key,
                   dur: s.dur ? _fmtH(s.dur * 60) : null, minutes: s.dur, tss: s.tss, desc: s.desc,
@@ -9991,7 +9993,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 38;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action
+const ENGINE_VERSION = 39;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab
 const API_COMPAT = 1;
 
 return {
