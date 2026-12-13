@@ -37,6 +37,30 @@ export function cleanVenue(m) {
   return out;
 }
 
+/** B93 strength profile, same rules as _spClean in coach_engine.js and load_model.clean_strength: unknown keys and values dropped;
+ *  null = not an object (invalid). where home|gym|both, gym bool, gymDays/days [1-7], equip (list), dbMax 1-80 kg, dbKind,
+ *  kbKg up to 8 of 2-48 kg, minutes 15|30|45|60, focus (list), exp none|some|experienced, skip up to 40 ids [a-z0-9_]. */
+export const STRENGTH_WHERE = ['home', 'gym', 'both'];
+export const STRENGTH_EQUIP = ['mat', 'band', 'miniband', 'dumbbells', 'kettlebell', 'barbell', 'bench', 'pullup', 'swissball', 'trx', 'box', 'roller', 'rower', 'bodyweight'];
+export const STRENGTH_FOCUS = ['core', 'strength', 'resilience', 'mobility', 'bone'];
+export const STRENGTH_EXP = ['none', 'some', 'experienced'];
+const STRENGTH_MIN = [15, 30, 45, 60];
+const spDays = (v) => (Array.isArray(v) ? [...new Set(v.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort((a, b) => a - b) : []);
+const spKg = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.floor(v * 2 + 0.5) / 2 : null);
+export function cleanStrength(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const pick = (v, L) => (L.includes(v) ? v : null);
+  const list = (v, L) => (Array.isArray(v) ? L.filter((x) => v.includes(x)) : []);
+  return {
+    where: pick(p.where, STRENGTH_WHERE) || 'home', gym: p.gym === true, gymDays: spDays(p.gymDays),
+    equip: list(p.equip, STRENGTH_EQUIP), dbMax: spKg(p.dbMax, 1, 80), dbKind: pick(p.dbKind, ['adjustable', 'fixed']),
+    kbKg: Array.isArray(p.kbKg) ? [...new Set(p.kbKg.map((v) => spKg(v, 2, 48)).filter((v) => v != null))].sort((a, b) => a - b).slice(0, 8) : [],
+    minutes: STRENGTH_MIN.includes(p.minutes) ? p.minutes : null, focus: list(p.focus, STRENGTH_FOCUS), exp: pick(p.exp, STRENGTH_EXP) || 'some',
+    skip: Array.isArray(p.skip) ? [...new Set(p.skip.filter((x) => typeof x === 'string' && /^[a-z][a-z0-9_]{1,31}$/.test(x)))].slice(0, 40) : [],
+    days: spDays(p.days),
+  };
+}
+
 /** App settings sent as coach feedback: {type:'lthr', value: 120-210 | null} and
  *  {type:'hrmode', value:'auto'|'hr'|'power'}, {type:'terms', value:'expert'|'plain'},
  *  {type:'focus', value:'performance'|'fitness'|'health'}, {type:'style', value:'balanced'|'polarised'|'sweetspot'},
@@ -54,6 +78,7 @@ export function validSetting(e) {
   if (t === 'rhythm') return RHYTHM_PREFS.includes(v);
   if (t === 'sport') return SPORT_PREFS.includes(v);
   if (t === 'venue') return cleanVenue(e.venue) !== null;
+  if (t === 'strength') return ('value' in e && v === null) || cleanStrength(e.strength) !== null;   // B93
   if (t === 'runpace') return v === null || v === undefined || (typeof v === 'number' && v >= RUNPACE_RANGE[0] && v <= RUNPACE_RANGE[1]);
   return true;
 }

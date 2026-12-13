@@ -70,6 +70,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_fuel.mjs
       - name: "Core, strength and mobility sessions: templates, progression, deload, rating nudge (B18)"
         run: TZ=Europe/Berlin node tests/test_coach_strength.mjs
+      - name: "Strength profile: equipment, gym days, substitutions, periodisation, placement, length, rowing, German (B93)"
+        run: TZ=Europe/Berlin node tests/test_coach_strength_profile.mjs
       - name: "Weather: indoor / outdoor suggestion on mocked forecasts (B16)"
         run: TZ=Europe/Berlin node tests/test_coach_weather.mjs
       - name: "Season plan: weeks ahead, phases, recovery rhythm, blocks, hours, moves and skips (B59)"

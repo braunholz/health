@@ -56,12 +56,13 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     var text: String? = nil        // note (B75): free text ≤ 280 characters, context for the engine only
     var modules: [String: Bool]? = nil // Coach module overrides (B62): id → shown; reset = same id with "value": null
     var venue: [String: String]? = nil // indoor / outdoor per weekday (B82): "1"…"7" → auto | indoor | outdoor
+    var strength: StrengthProfile? = nil // strength profile (B93): the whole profile; cleared = same id with "value": null
     /// Plan input deleted: sent as `"value": null` (the cleaners and the engine read that as delete); also kept locally.
     var removed: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, type, created, date, minutes, value, tags, activity, days, name, priority, sport, notes, lat, lon
-        case from, to, reason, monday, weekday, hours, removed, text, modules, venue
+        case from, to, reason, monday, weekday, hours, removed, text, modules, venue, strength
         case durationH = "duration_h", distanceKm = "distance_km", elevationM = "elevation_m", raceDistance = "race_distance"
     }
 
@@ -82,6 +83,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(weekday, forKey: .weekday); try c.encodeIfPresent(hours, forKey: .hours)
         try c.encodeIfPresent(text, forKey: .text); try c.encodeIfPresent(modules, forKey: .modules)
         try c.encodeIfPresent(venue, forKey: .venue)
+        try c.encodeIfPresent(strength, forKey: .strength)
         try c.encodeIfPresent(raceDistance, forKey: .raceDistance)
         if removed == true { try c.encode(true, forKey: .removed) }
     }
@@ -180,6 +182,11 @@ final class FeedbackStore: ObservableObject {
     static let venueModes = ["auto", "indoor", "outdoor"]
     var venueSetting: [String: String] {
         (all.last { $0.type == "venue" }?.venue ?? [:]).filter { Self.venueModes.contains($0.value) && $0.value != "auto" }
+    }
+    /// Strength profile (B93): nil = never set or cleared (the engine then plans the default bodyweight sessions)
+    var strengthProfile: StrengthProfile? {
+        guard let e = all.last(where: { $0.type == "strength" }), e.removed != true else { return nil }
+        return e.strength
     }
     /// Races and events (B08): upcoming and the last 14 days, soonest first
     var events: [FeedbackEntry] {
@@ -300,6 +307,12 @@ final class FeedbackStore: ObservableObject {
         if mode == "auto" { cur.removeValue(forKey: String(weekday)) } else { cur[String(weekday)] = mode }
         var e = FeedbackEntry(id: "venue", type: "venue", created: Self.now)
         e.venue = Dictionary(uniqueKeysWithValues: (1...7).map { (String($0), cur[String($0)] ?? "auto") })
+        await record(e, store: store)
+    }
+    /// Strength profile (B93): one entry with the whole profile; nil clears it (back to the default sessions).
+    func setStrength(_ p: StrengthProfile?, store: DataStore) async {
+        var e = FeedbackEntry(id: "strength", type: "strength", created: Self.now)
+        if let p { e.strength = p.cleaned } else { e.removed = true }
         await record(e, store: store)
     }
     /// "Customise Coach": overrides for single modules; an empty map (or reset) goes back to the preset.
@@ -891,9 +904,6 @@ struct TrainingSettingsSection: View {
 
     var body: some View {
         Section {
-            Stepper(value: Binding(get: { fb.coreTarget }, set: { n in Task { await fb.setCoreTarget(n, store: store) } }), in: 0...4) {
-                LabeledContent("Core sessions per week", value: "\(fb.coreTarget)")
-            }
             ForEach(1...7, id: \.self) { wd in
                 Picker(Self.names[wd - 1], selection: Binding(
                     get: { fb.pattern[String(wd)] ?? -1 },

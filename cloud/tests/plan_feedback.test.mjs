@@ -149,3 +149,49 @@ print(json.dumps({"ok": [e["id"] for e in es if valid_setting(e)], "days": clean
   assert.deepEqual(py.ok, ['venue']);
   assert.deepEqual(py.days, rows.venue.venue);
 });
+
+// Strength profile (B93): one entry holds the whole profile; unknown keys and values dropped, a non-object drops the entry,
+// value null clears it. Worker, Mac inbox (Python), PHP receiver and the engine clean it the same way.
+const STRENGTH_CASES = [
+  { id: 'strength', type: 'strength', created: C, date: '2020-01-01', strength: { where: 'both', gym: true, gymDays: [4, 2, 9, 2], equip: ['rower', 'dumbbells', 'sofa'],
+    dbMax: 22.3, dbKind: 'adjustable', kbKg: [16, 12, 12.2, 60], minutes: 45, focus: ['bone', 'core', 'fun'], exp: 'pro', skip: ['overhead', 'BAD', 'x', 'goblet_squat'],
+    days: [1, 0], extra: 1 } },
+  { id: 's2', type: 'strength', created: C, strength: 'gym' },                                       // dropped
+  { id: 's3', type: 'strength', created: C },                                                        // dropped
+  { id: 's4', type: 'strength', created: C, value: null },                                           // cleared
+];
+const STRENGTH_WANT = { where: 'both', gym: true, gymDays: [2, 4], equip: ['dumbbells', 'rower'], dbMax: 22.5, dbKind: 'adjustable', kbKg: [12, 16], minutes: 45,
+  focus: ['core', 'bone'], exp: 'some', skip: ['overhead', 'goblet_squat'], days: [1] };
+test('strength profile: cleaned the same by the Worker, the Mac inbox, the PHP receiver and the engine', async () => {
+  const d = makeDO();
+  const r = await d.ingestFeedback({ entries: STRENGTH_CASES });
+  assert.equal(r.status, 200);
+  const rows = Object.fromEntries(d.db.all('SELECT id, json FROM coach_feedback').map(x => [x.id, JSON.parse(x.json)]));
+  assert.deepEqual(Object.keys(rows).sort(), ['s4', 'strength']);
+  assert.deepEqual(rows.strength.strength, STRENGTH_WANT);
+  assert.equal(rows.strength.date, undefined);
+  assert.equal(rows.s4.value, null);
+  const py = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(ROOT)})
+from load_model import valid_setting, clean_strength
+es = json.loads(sys.stdin.read())
+print(json.dumps({"ok": [e["id"] for e in es if valid_setting(e)], "p": clean_strength(es[0]["strength"])}))`], { input: JSON.stringify(STRENGTH_CASES), cwd: ROOT }).toString());
+  assert.deepEqual(py.ok, ['strength', 's4']);
+  assert.deepEqual(py.p, STRENGTH_WANT);
+  let php = null;
+  try { execFileSync('php', ['-v']); php = true; } catch { php = false; }
+  if (php) {
+    const out = JSON.parse(execFileSync('php', ['-r', `
+$src = file_get_contents(${JSON.stringify(ROOT + 'health_receiver/feedback.php')});
+$start = strpos($src, 'function sp_days'); $end = strpos($src, 'function iso_day');
+eval(substr($src, $start, $end - $start));
+$e = json_decode(stream_get_contents(STDIN), true);
+echo json_encode(clean_strength($e[0]['strength']));`], { input: JSON.stringify(STRENGTH_CASES) }).toString());
+    assert.deepEqual(out, STRENGTH_WANT);
+  }
+  const vm = await import('node:vm'), fs = await import('node:fs');
+  const ctx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(ROOT + 'coach_engine.js', 'utf8'), ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.CoachEngine.strength.clean(STRENGTH_CASES[0].strength))), STRENGTH_WANT);
+});

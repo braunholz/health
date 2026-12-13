@@ -716,6 +716,383 @@
    "style": "balanced"
   }
  },
+ "strength": {
+  "set": false,
+  "count": 2,
+  "stored": {
+   "where": "home",
+   "gym": false,
+   "gymDays": [],
+   "equip": [],
+   "dbMax": null,
+   "dbKind": null,
+   "kbKg": [],
+   "minutes": null,
+   "focus": [],
+   "exp": "some",
+   "skip": [],
+   "days": []
+  },
+  "summary": "Home · bodyweight only · 2 a week",
+  "options": {
+   "where": [
+    {
+     "key": "home",
+     "label": "Home"
+    },
+    {
+     "key": "gym",
+     "label": "Gym"
+    },
+    {
+     "key": "both",
+     "label": "Home and gym"
+    }
+   ],
+   "equip": [
+    {
+     "key": "mat",
+     "label": "Mat"
+    },
+    {
+     "key": "band",
+     "label": "Resistance bands"
+    },
+    {
+     "key": "miniband",
+     "label": "Mini bands"
+    },
+    {
+     "key": "dumbbells",
+     "label": "Dumbbells"
+    },
+    {
+     "key": "kettlebell",
+     "label": "Kettlebells"
+    },
+    {
+     "key": "barbell",
+     "label": "Barbell and rack"
+    },
+    {
+     "key": "bench",
+     "label": "Bench"
+    },
+    {
+     "key": "pullup",
+     "label": "Pull-up bar"
+    },
+    {
+     "key": "swissball",
+     "label": "Swiss ball"
+    },
+    {
+     "key": "trx",
+     "label": "Suspension trainer (TRX)"
+    },
+    {
+     "key": "box",
+     "label": "Step or box"
+    },
+    {
+     "key": "roller",
+     "label": "Foam roller"
+    },
+    {
+     "key": "rower",
+     "label": "Rowing machine"
+    },
+    {
+     "key": "bodyweight",
+     "label": "Bodyweight only"
+    }
+   ],
+   "focus": [
+    {
+     "key": "core",
+     "label": "Core and stability"
+    },
+    {
+     "key": "strength",
+     "label": "Strength for power"
+    },
+    {
+     "key": "resilience",
+     "label": "Injury resilience"
+    },
+    {
+     "key": "mobility",
+     "label": "Mobility"
+    },
+    {
+     "key": "bone",
+     "label": "Bone health"
+    }
+   ],
+   "exp": [
+    {
+     "key": "none",
+     "label": "New to weights"
+    },
+    {
+     "key": "some",
+     "label": "Some experience"
+    },
+    {
+     "key": "experienced",
+     "label": "Experienced"
+    }
+   ],
+   "areas": [
+    {
+     "key": "overhead",
+     "label": "Overhead"
+    },
+    {
+     "key": "deep_knee",
+     "label": "Deep knee bend"
+    },
+    {
+     "key": "floor",
+     "label": "Floor work"
+    },
+    {
+     "key": "jumping",
+     "label": "Jumping"
+    },
+    {
+     "key": "kneeling",
+     "label": "Kneeling"
+    },
+    {
+     "key": "spine_load",
+     "label": "Heavy load on the spine"
+    },
+    {
+     "key": "wrist",
+     "label": "Weight on the wrists"
+    }
+   ],
+   "dbKind": [
+    {
+     "key": "adjustable",
+     "label": "Adjustable"
+    },
+    {
+     "key": "fixed",
+     "label": "Fixed weights"
+    }
+   ],
+   "minutes": [
+    15,
+    30,
+    45,
+    60
+   ],
+   "exercises": [
+    {
+     "key": "plank",
+     "label": "Plank"
+    },
+    {
+     "key": "side_plank",
+     "label": "Side plank"
+    },
+    {
+     "key": "dead_bug",
+     "label": "Dead bug"
+    },
+    {
+     "key": "bird_dog",
+     "label": "Bird dog"
+    },
+    {
+     "key": "copenhagen",
+     "label": "Copenhagen plank"
+    },
+    {
+     "key": "glute_bridge",
+     "label": "Glute bridge"
+    },
+    {
+     "key": "single_leg_bridge",
+     "label": "Single-leg bridge"
+    },
+    {
+     "key": "clamshell",
+     "label": "Clamshell"
+    },
+    {
+     "key": "goblet_squat",
+     "label": "Goblet squat"
+    },
+    {
+     "key": "split_squat",
+     "label": "Split squat"
+    },
+    {
+     "key": "bulgarian_split_squat",
+     "label": "Bulgarian split squat"
+    },
+    {
+     "key": "step_up",
+     "label": "Step-up"
+    },
+    {
+     "key": "rdl_single",
+     "label": "Single-leg RDL"
+    },
+    {
+     "key": "calf_raise",
+     "label": "Single-leg calf raise"
+    },
+    {
+     "key": "push_up",
+     "label": "Push-up"
+    },
+    {
+     "key": "row",
+     "label": "One-arm row"
+    },
+    {
+     "key": "hip_flexor",
+     "label": "Hip flexor stretch"
+    },
+    {
+     "key": "hip_switch",
+     "label": "90/90 hip switch"
+    },
+    {
+     "key": "thoracic_rotation",
+     "label": "Open book"
+    },
+    {
+     "key": "cat_cow",
+     "label": "Cat-cow"
+    },
+    {
+     "key": "bw_squat",
+     "label": "Box squat"
+    },
+    {
+     "key": "back_squat",
+     "label": "Back squat"
+    },
+    {
+     "key": "leg_press",
+     "label": "Leg press"
+    },
+    {
+     "key": "reverse_lunge",
+     "label": "Reverse lunge"
+    },
+    {
+     "key": "db_rdl",
+     "label": "Romanian deadlift"
+    },
+    {
+     "key": "bb_rdl",
+     "label": "Barbell Romanian deadlift"
+    },
+    {
+     "key": "kb_swing",
+     "label": "Kettlebell swing"
+    },
+    {
+     "key": "hip_thrust",
+     "label": "Hip thrust"
+    },
+    {
+     "key": "ball_curl",
+     "label": "Swiss ball leg curl"
+    },
+    {
+     "key": "incline_push_up",
+     "label": "Incline push-up"
+    },
+    {
+     "key": "db_bench",
+     "label": "Dumbbell bench press"
+    },
+    {
+     "key": "db_press",
+     "label": "Overhead press"
+    },
+    {
+     "key": "band_row",
+     "label": "Band row"
+    },
+    {
+     "key": "trx_row",
+     "label": "Suspension row"
+    },
+    {
+     "key": "cable_row",
+     "label": "Seated cable row"
+    },
+    {
+     "key": "lat_pulldown",
+     "label": "Lat pulldown"
+    },
+    {
+     "key": "pull_up",
+     "label": "Pull-up"
+    },
+    {
+     "key": "farmer_carry",
+     "label": "Farmer carry"
+    },
+    {
+     "key": "suitcase_carry",
+     "label": "Suitcase carry"
+    },
+    {
+     "key": "ball_rollout",
+     "label": "Swiss ball rollout"
+    },
+    {
+     "key": "trx_fallout",
+     "label": "Suspension fallout"
+    },
+    {
+     "key": "shoulder_tap",
+     "label": "Plank shoulder tap"
+    },
+    {
+     "key": "pallof",
+     "label": "Pallof press"
+    },
+    {
+     "key": "woodchop",
+     "label": "Woodchop"
+    },
+    {
+     "key": "band_walk",
+     "label": "Mini band side walk"
+    },
+    {
+     "key": "pogo",
+     "label": "Pogo hops"
+    },
+    {
+     "key": "jump_squat",
+     "label": "Squat jump"
+    },
+    {
+     "key": "box_jump",
+     "label": "Box jump"
+    },
+    {
+     "key": "foam_roll",
+     "label": "Foam roller: legs"
+    },
+    {
+     "key": "wgs",
+     "label": "World’s greatest stretch"
+    }
+   ]
+  }
+ },
  "season": {
   "from": "2026-11-16",
   "to": "2027-02-07",

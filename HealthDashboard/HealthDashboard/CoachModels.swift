@@ -63,6 +63,8 @@ struct CoachModel: Decodable {
     var brief: CoachBrief? = nil
     // Fitness tab (engine v36): seconds per zone over 7 / 28 / 42 days; absent from older engines
     var zoneTime: CoachZoneTime? = nil
+    // Strength and equipment (B93, engine v37): the stored profile, a summary and the options; absent from older engines
+    var strength: CoachStrength? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 
@@ -300,6 +302,47 @@ struct CoachExtra: Decodable {
     var step: Int? = nil                   // progression step 0–2
     var deload: Bool? = nil                // recovery week: mobility as the deload
     var maintenance: Bool? = nil           // build-week strength, two sets
+    // B93 (strength profile only; nil for the default sessions and older engines)
+    var why: String? = nil                 // one line: why this session this week
+    var place: String? = nil               // home | gym
+    var block: String? = nil               // aa | max | maint | deload | core | mob
+    var level: Int? = nil                  // progression step + 1
+}
+
+/// Indoor rowing alternative (B93): easy row or rower intervals, with its own TSS estimate.
+struct CoachRow: Decodable {
+    let kind: String                      // z2 | int
+    let name: String
+    let minutes: Int
+    let tss: Int
+    let text: String
+}
+
+/// A swap for an exercise that fits the day's equipment (B93).
+struct CoachExerciseSub: Decodable, Hashable {
+    let id: String
+    let name: String
+    let equip: String
+}
+
+/// Strength and equipment settings as the engine sees them (B93): stored profile (defaults when never set), summary, options.
+struct CoachStrength: Decodable {
+    let set: Bool
+    let count: Int
+    let stored: StrengthProfile
+    let summary: String
+    let options: CoachStrengthOptions
+}
+
+struct CoachStrengthOptions: Decodable {
+    struct Opt: Decodable, Hashable { let key: String; let label: String }
+    let `where`: [Opt]
+    let equip: [Opt]
+    let focus: [Opt]
+    let exp: [Opt]
+    let areas: [Opt]
+    let minutes: [Int]
+    let exercises: [Opt]
 }
 
 /// One line of the core, strength or mobility checklist (coach_engine.js _strSess).
@@ -313,6 +356,13 @@ struct CoachExercise: Decodable, Identifiable {
     let reps: String
     let dose: String                      // "3 × 8 per side", "2 × 30 s"
     var warm: Bool? = nil                 // warm-up drill
+    // B93 (strength profile only)
+    var load: String? = nil               // load guidance: reps in reserve / RPE, or form cues
+    var rest: Int? = nil                  // seconds after the set (pair)
+    var restText: String? = nil           // "Rest 2 min 30 s"
+    var pattern: String? = nil            // squat | hinge | single | push | pull | carry | anti_ext | …
+    var group: String? = nil              // pair label "A1", "A2" (strength)
+    var subs: [CoachExerciseSub]? = nil   // swaps for the day's equipment
 }
 
 struct CoachStrengthDone: Decodable, Identifiable {
@@ -417,6 +467,7 @@ struct CoachSession: Decodable {
     var targets: CoachTargets? = nil      // B85: pace and heart-rate ranges as numbers
     var brick: CoachBrick? = nil          // B85: the ride ends with a short run
     var format: CoachFormat? = nil        // session format (variety): id, label, why (engine 34+)
+    var row: CoachRow? = nil              // B93: indoor rowing alternative (only with a rower in the strength profile)
 
     /// bike | run | multi; nil on rest days. A brick counts as both.
     var sportKind: String? { code == "REST" ? nil : brick != nil ? "multi" : (sport ?? "bike") }

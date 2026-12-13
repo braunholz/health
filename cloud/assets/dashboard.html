@@ -285,6 +285,10 @@
   .cday.past { opacity: .8; }
   .cday-h { font-weight: 700; display: flex; justify-content: space-between; }
   .cday-tag { font-size: 10px; color: var(--orange); text-transform: uppercase; letter-spacing: .4px; }
+  .str-set fieldset { border: 0; padding: 0; margin: 6px 0; } .str-set legend { font-weight: 600; padding: 0; }
+  .str-set .str-grid { display: flex; flex-wrap: wrap; gap: 4px 10px; } .str-set label { font-size: 12.5px; }
+  .str-set select[multiple] { width: 100%; min-height: 6em; }
+  .cday-ex-l { color: var(--muted); font-size: 12px; margin: 2px 0 0 22px; } .cday-ex-g { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
   .ven-set { margin-top: 8px; } .ven-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
   .ven-d { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); } .ven-d select { font-size: 12px; }
   .ven { display: inline-flex; align-items: center; color: var(--muted); vertical-align: -2px; }
@@ -2023,6 +2027,16 @@
 <p><strong>Core, strength and mobility.</strong> The core target (2 a week by default, 0 to 4 in the settings) sets how many extra sessions a week gets. They go on easy days first, at least 48 hours apart, never the day before a key session, and not on race day or the two days before it. What a session is depends on the season. Base, or no race yet: the first one of the week is progressive strength (about 33 to 39 min), the rest are core circuits (about 20 to 25 min, three rounds). Build: the strength session is maintenance (two sets, about 23 min). Peak, taper, race week, the days after a race and recovery weeks: mobility only (about 14 min), which is also the deload. The dose steps up one step every two weeks in a row with strength work, up to two steps (more reps, or a longer hold); a week without strength starts the count again. A strength session rated easy (1–2) in the last 10 days makes the next one a step harder, a hard one (4) a step easier, and one you could not finish (5) two steps easier. <strong>(chosen: the exercises, sets, reps, holds, rest times, the step sizes and the rating nudge.)</strong></p>
 <p><strong>Limits.</strong> Plans are rules, not a coach's judgement. They depend on the FTP, the heart-rate zones and the data you record. Feel ratings adjust the targets, but only within a small range.</p>
 <p><strong>Validation.</strong> The coach golden file (<code>tests/test_coach_engine.mjs</code>, engine v8), <code>tests/test_coach_events.mjs</code> (14 race scenarios), <code>tests/test_coach_ftp.mjs</code> and <code>tests/test_coach_strength.mjs</code> (templates per phase, progression, recovery deload, rating nudge).</p>
+<h3 class="how-h">Strength, core and mobility</h3>
+<p><strong>Without a profile</strong> the plan keeps the sessions described under Plan logic (bodyweight, the core target as the count). <strong>With a strength profile</strong> (Settings → Strength and equipment) every session is built for the equipment of its day from movement patterns, not from fixed lists. The profile holds where you train (home, gym or both), a gym membership and the realistic gym days, the equipment at home (mat, resistance and mini bands, dumbbells with the heaviest weight, kettlebells with their weights, barbell and rack, bench, pull-up bar, Swiss ball, suspension trainer, step or box, foam roller, rowing machine, or bodyweight only), the session length (15, 30, 45 or 60 min), the focus (core and stability, strength for power, injury resilience, mobility, bone health), experience with weights (new, some, experienced), exercises or body areas to skip (overhead, deep knee bend, floor work, jumping, kneeling, heavy load on the spine, weight on the wrists) and preferred days. The number of sessions stays the core target (0 to 4, 2 by default). A gym day counts as full equipment: machines, cables, barbells and a rower.</p>
+<p><strong>Library and substitutions.</strong> Every exercise has a movement pattern (squat, hinge, single-leg, push, pull, carry, anti-extension, anti-rotation, anti-lateral flexion, rotation, hip, calf, power, mobility), the equipment it needs, a level from 1 to 3, whether it is one-sided, the body areas the skip list can exclude, a one-line cue and its neighbours in a substitution graph (for example goblet squat, split squat and box squat; kettlebell swing, Romanian deadlift and glute bridge; Pallof press with a band or cable and bird dog). An exercise is used only when its equipment is there that day, it is not on the skip list and its level suits your experience (new to weights: levels 1 and 2). Each exercise in a session lists up to three swaps: its neighbours first, then other exercises of the same pattern, all checked against the same rules.</p>
+<p><strong>Sessions.</strong> Strength sessions pair a lower-body lift with an upper-body or trunk exercise (A1 then A2, then rest) in this order of slots: squat or single-leg, pull, hinge, calf, single-leg, push, trunk, carry; a short session keeps the first slots. Each slot takes the exercise that can carry the most load that day (barbell, then machine, then dumbbells or kettlebell, then single-leg bodyweight, then bodyweight). Doses by block: foundation 2–3 × 12–15 at 3–4 reps in reserve (RPE 6–7), 60 s rest; heavy 3–4 × 4–6 at about 2 reps in reserve (RPE 8), 2 min 30 s after each pair; maintenance 2 × 4–6 at 2–3 reps in reserve; deload 2 × 6–8 at about half the usual weight. Without a weight, a lift is 8–12 per side with a slow 3 s lowering, stopped 1–2 reps before form breaks; calf raises take 10–20. No 1RM test is needed: load is set by reps in reserve. Experienced athletes with the strength or bone focus get a short power block first (squat jumps, box jumps or kettlebell swings, 3 × 5 with full rest; pogo hops also for some experience with the bone focus); never in foundation weeks, a deload or a 15-minute session, and never with jumping skipped. Core sessions are circuits of anti-extension, anti-rotation, anti-lateral flexion, hip, carry or rotation and one more trunk exercise, 2 to 4 rounds. Mobility sessions use the mobility drills, the foam roller first when you have one. A rower at home or a gym day replaces the general warm-up with 5 min of easy rowing. Every session is fitted to the length you chose: the last slots go first, then sets drop to two and rests shorten; heavy sessions with time left get extra sets on the main lifts (up to 4) and a short mobility cool-down. Core sessions stay at or below 30 min, mobility at or below 20 min, maintenance and deload at or below 30 min. Foundation sessions stay around 40 min even with a longer length, because their rests are short.</p>
+<p><strong>Periodisation.</strong> Base phase, or no race: up to two strength sessions a week (one when the focus is only core or mobility), the rest core (the last one mobility with the mobility focus). The first 3 weeks of a run of strength weeks (4 when new to weights) are foundation (anatomical adaptation), then heavy (maximal strength). Build: one short heavy maintenance session, the rest core. Recovery week: one deload session, the rest mobility (mobility only after an illness). Peak, taper, race week and the days after a race: mobility only. The progression step (0 to 2, one step every two weeks in a row with strength work) and the rating nudge from Plan logic apply to the first strength session of the week: from step 1 foundation adds a third set, at step 2 heavy adds a fourth (not when new to weights); core adds 5 s per hold or one rep per step.</p>
+<p><strong>Placement.</strong> At least 48 hours between any two sessions. A heavy session (strength, maintenance, deload) never goes on the day before a key session or on the Monday after a strength session on Sunday. Its preferred day is the day of a key session, after the ride or run (hard days hard, easy days easy), then a rest day, then an easy day; the long-ride day comes last. Core and mobility go on rest and easy days first. Preferred days come first within those rules, gym days come first for heavy sessions, and with the gym as the only place heavy sessions go on gym days only; when no gym day fits, the plan says so and gives a home version. A session goes only on a day with enough time left.</p>
+<p><strong>Rotation.</strong> Main lifts stay the same for a block of 4 weeks (counted from a fixed Monday) and then rotate among the heaviest options; a second strength session in the week is the B version. Heavy strength progresses by repeating the same lifts with more load, which is why they stay for a block. Core circuits keep their exercises for 3 weeks and change their format every week (3 rounds of 30 s or 8 reps, 2 rounds of 45 s or 10, 4 rounds of 20 s or 6), so no core session repeats within 6 weeks when any slot has a second option.</p>
+<p><strong>Indoor rowing.</strong> With a rower at home (or on a gym day) easy rides and runs get an alternative: an easy row of the same length, at most 60 min, 18–22 strokes per minute in your Z2. In the base phase a key session also gets one: 10 min easy, 5 × 4 min hard (RPE 7–8) with 2 min easy, 8 min easy. The load estimate is the hrTSS formula with the effort as intensity: hours × IF² × 100, IF 0.70 for easy and 0.90 for the hard minutes (an easy hour is 49 TSS, the interval session 43). Rowing is never planned instead of a key session on its own: the bike or run session stays the plan, the row is the fallback for bad weather, travel or no bike.</p>
+<p><strong>Sources.</strong> Heavy strength with few reps added to endurance training improved cycling economy and performance without a gain in body mass in well-trained cyclists (Rønnestad and colleagues); a strength programme improved running economy in distance runners (Beattie and colleagues). The block order (anatomical adaptation, then maximal strength, then maintenance) follows common periodisation practice. <strong>(chosen: the library, slots, doses, rests, block lengths, the rotation periods, the rowing IF values and the session length limits.)</strong></p>
+<p><strong>Validation.</strong> <code>tests/test_coach_strength_profile.mjs</code>: equipment filtering over 10 weeks, gym-only exercises only on gym days, substitutions, every phase, placement over 30 days (never before a key session, 48 h apart), every length, the skip list, rotation, rowing load, the defaults (no profile = the plan above, unchanged) and German.</p>
 <h3 class="how-h">Progression levels</h3>
 <p><strong>What it means.</strong> Each energy system has a ladder of workouts ordered by difficulty, each tagged with a level from 1.0 to 10.0. Your level per family comes from your recent sessions, and the plan picks the workout at that level, so key sessions grow instead of repeating. Intensities stay % of FTP as before; the level changes the number and length of the efforts.</p>
 <p><strong>Ladders.</strong> VO2max (long intervals): 4 × 3 min (1), 5 × 3 (2), 4 × 4 (3), 5 × 4 (4), 4 × 5 (5), 6 × 4 (6), 5 × 5 (7), 7 × 4 (8.5), 6 × 5 (10). Threshold (long blocks): 3 × 10 (1), 3 × 12 (2), 2 × 15 (3), 2 × 20 (4.5), 3 × 15 (5.5), 4 × 12 (7), 2 × 25 (8), 2 × 30 (10). Sweet spot (steady): 3 × 10 (1), 3 × 12 (2.5), 3 × 15 (4), 2 × 20 (5), 3 × 20 (6.5), 2 × 30 (8), 3 × 25 (10). These are the classic formats; the other formats below have ladders on the same levels. Anaerobic (short climbs and attacks, 120–170% FTP): 8 × 30 s (1) up to 6 × 2 min (10), with 3.5 to 5 min easy between. Long ride: 2 h Z2 (1) up to 5 h with 3 × 20 min sweet spot in the last hour (10); the planned duration stays what the week's load needs, the level adds the late efforts that fit it. Short versions use the step below. <strong>(chosen.)</strong></p>
@@ -2284,6 +2298,9 @@
           <div id="coach-hrset" class="cpop-l"></div>
           <div id="coach-ftpset" class="cpop-l"></div>
           <div id="coach-style" class="cpop-l"></div>
+        </details>
+        <details class="cpop-g"><summary>Strength and equipment</summary>
+          <div id="coach-strength" class="cpop-l"></div>
         </details>
         <details class="cpop-g"><summary>Data</summary>
           <div id="coach-sub" class="cpop-l"></div>
@@ -2628,6 +2645,23 @@ const I18N_DE = {
  "indoor": "drinnen",
  "outdoor": "draußen",
  "Indoor or outdoor": "Drinnen oder draußen",
+ "Strength and equipment": "Kraft und Ausrüstung",
+ "Focus": "Fokus",
+ "Sessions per week": "Einheiten pro Woche",
+ "Where you train": "Wo du trainierst",
+ "Gym membership": "Mitglied im Fitnessstudio",
+ "Gym days": "Studiotage",
+ "Equipment at home": "Ausrüstung zu Hause",
+ "Heaviest dumbbell (kg)": "Schwerste Kurzhantel (kg)",
+ "Kettlebells (kg)": "Kettlebells (kg)",
+ "Session length": "Dauer einer Einheit",
+ "Experience with weights": "Erfahrung mit Gewichten",
+ "Skip": "Weglassen",
+ "Exercises to skip": "Übungen weglassen",
+ "Preferred days": "Bevorzugte Tage",
+ "Swap for": "Tauschen gegen",
+ "warm-up": "Aufwärmen",
+ "exercises": "Übungen",
  "Mon": "Mo",
  "Tue": "Di",
  "Wed": "Mi",
@@ -4059,6 +4093,7 @@ async function loadCoach() {
   document.getElementById('coach-focus').innerHTML = webFocusHtml(M);
   document.getElementById('coach-style').innerHTML = webStyleHtml(M);
   document.getElementById('coach-sport').innerHTML = webSportHtml(M);
+  document.getElementById('coach-strength').innerHTML = webStrengthHtml(M);
   webSportLayout();
   // FTP confidence, new-best note and test prompt (B09)
   document.getElementById('coach-ftpset').textContent = M.ftpInfo
@@ -4801,6 +4836,7 @@ function _dayDetailHtml(M, d) {
           (f.notes || []).map(n => `<br>${escHtml(n)}`).join('') + `</div>`;
       }
       if (s.alt) inner += `<div class="cday-d text-muted">${escHtml(s.alt)}</div>`;
+      if (s.row) inner += `<div class="cday-d text-muted">${escHtml(s.row.text)}</div>`;     // B93: indoor rowing alternative
       if (s.adj) inner += `<div class="cday-adj">${escHtml(s.adj)}</div>`;
       inner += _workoutLinks(M, d);
       if (s.workouts) inner += `<div class="cday-wo"><div class="cday-wo-h">Matching workouts</div>` +
@@ -4941,6 +4977,46 @@ function webVenueSet(wd, v) {
   for (let d = 1; d <= 7; d++) days[d] = cur[d] || 'auto';
   return webSetting({ id: 'venue', type: 'venue', venue: days });
 }
+// B93: strength and equipment (where, gym days, equipment, length, focus, experience, skip list, preferred days), written as
+// one 'strength' entry (the whole profile) like the app does; the session count stays the 'core' setting.
+function webStrengthHtml(M) {
+  const S = M.strength;
+  if (!S || !S.options) return '';                                             // older engine
+  const P = S.stored, O = S.options, wd = [1, 2, 3, 4, 5, 6, 7];
+  const chk = (name, key, on, label) => `<label><input type="checkbox" name="${name}" value="${escHtml(String(key))}"${on ? ' checked' : ''} onchange="webStrengthSave()"> ${escHtml(label)}</label>`;
+  const sel = (name, opts, cur) => `<select name="${name}" onchange="webStrengthSave()">${opts.map(([v, l]) => `<option value="${escHtml(String(v))}"${String(v) === String(cur) ? ' selected' : ''}>${escHtml(l)}</option>`).join('')}</select>`;
+  const days = (name, list) => `<div class="str-grid">${wd.map(d => chk(name, d, list.includes(d), t(_VEN_WD[d - 1]))).join('')}</div>`;
+  const areas = new Set(O.areas.map(a => a.key));
+  return `<div class="str-set" id="str-form"><div class="text-muted">${escHtml(S.summary)}</div>
+    <label>${escHtml(t('Sessions per week'))} ${sel('count', [0, 1, 2, 3, 4].map(n => [n, String(n)]), S.count)}</label>
+    <label>${escHtml(t('Where you train'))} ${sel('where', O.where.map(o => [o.key, o.label]), P.where)}</label>
+    <label>${chk('gym', 'yes', P.gym, t('Gym membership'))}</label>
+    <fieldset><legend>${escHtml(t('Gym days'))}</legend>${days('gymDays', P.gymDays)}</fieldset>
+    <fieldset><legend>${escHtml(t('Equipment at home'))}</legend><div class="str-grid">${O.equip.map(o => chk('equip', o.key, P.equip.includes(o.key), o.label)).join('')}</div></fieldset>
+    <label>${escHtml(t('Heaviest dumbbell (kg)'))} <input type="number" name="dbMax" min="1" max="80" step="0.5" value="${P.dbMax == null ? '' : P.dbMax}" onchange="webStrengthSave()"></label>
+    <label>${escHtml(t('Kettlebells (kg)'))} <input type="text" name="kbKg" placeholder="12, 16" value="${escHtml(P.kbKg.join(', '))}" onchange="webStrengthSave()"></label>
+    <label>${escHtml(t('Session length'))} ${sel('minutes', [['', t('Auto')], ...O.minutes.map(m => [m, `${m} min`])], P.minutes == null ? '' : P.minutes)}</label>
+    <fieldset><legend>${escHtml(t('Focus'))}</legend><div class="str-grid">${O.focus.map(o => chk('focus', o.key, P.focus.includes(o.key), o.label)).join('')}</div></fieldset>
+    <label>${escHtml(t('Experience with weights'))} ${sel('exp', O.exp.map(o => [o.key, o.label]), P.exp)}</label>
+    <fieldset><legend>${escHtml(t('Skip'))}</legend><div class="str-grid">${O.areas.map(o => chk('skipArea', o.key, P.skip.includes(o.key), o.label)).join('')}</div>
+      <select multiple name="skipEx" aria-label="${escHtml(t('Exercises to skip'))}" onchange="webStrengthSave()">${O.exercises.map(o => `<option value="${o.key}"${P.skip.includes(o.key) && !areas.has(o.key) ? ' selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select></fieldset>
+    <fieldset><legend>${escHtml(t('Preferred days'))}</legend>${days('days', P.days)}</fieldset></div>`;
+}
+function webStrengthSave() {
+  const f = document.getElementById('str-form');
+  if (!f) return;
+  const vals = n => [...f.querySelectorAll(`[name="${n}"]:checked`)].map(x => x.value);
+  const one = n => f.querySelector(`[name="${n}"]`);
+  const S = (_coachModel || {}).strength || {};
+  const count = +one('count').value;
+  const kb = one('kbKg').value.split(/[^\d.]+/).filter(Boolean).map(Number).filter(v => v >= 2 && v <= 48);
+  const P = { where: one('where').value, gym: vals('gym').length > 0, gymDays: vals('gymDays').map(Number), equip: vals('equip'),
+              dbMax: one('dbMax').value ? +one('dbMax').value : null, kbKg: kb, minutes: one('minutes').value ? +one('minutes').value : null,
+              focus: vals('focus'), exp: one('exp').value, days: vals('days').map(Number),
+              skip: [...vals('skipArea'), ...[...one('skipEx').selectedOptions].map(o => o.value)] };
+  const done = count !== S.count ? webSetting({ id: 'core', type: 'core', value: count }) : Promise.resolve();
+  return done.then(() => webSetting({ id: 'strength', type: 'strength', strength: P }));
+}
 function webModuleSet(id, on) {
   const cur = { ...((webFocusNow() || {}).modules || {}) }, preset = ((_coachModel && _coachModel.layout) || []).find(m => m.id === id);
   if (preset && preset.preset === on) delete cur[id]; else cur[id] = on;
@@ -4950,9 +5026,13 @@ function webModuleReset() { return webSetting({ id: 'modules', type: 'modules', 
 
 // B18: the planned core / strength / mobility session as a checklist (name, sets × reps, cue). Ticks are not saved.
 function _exChecklist(x) {
-  return `<ul class="cday-ex" aria-label="${escHtml(x.name)} exercises">` + x.exercises.map(e =>
-    `<li><label><input type="checkbox"><span><b>${escHtml(e.name)}</b>${e.warm ? ' (warm-up)' : ''}</span>` +
-    `<span class="cday-ex-d">${escHtml(e.dose)}</span></label><div class="cday-ex-c">${escHtml(e.cue)}</div></li>`).join('') + `</ul>`;
+  // B93 (strength profile): pair label (A1, A2 …), load guidance, rest and the swaps for your equipment
+  return (x.why ? `<div class="cday-d text-muted">${escHtml(x.why)}</div>` : '') +
+    `<ul class="cday-ex" aria-label="${escHtml(x.name)} ${escHtml(t('exercises'))}">` + x.exercises.map(e =>
+    `<li><label><input type="checkbox"><span>${e.group ? `<span class="cday-ex-g">${escHtml(e.group)}</span>` : ''}<b>${escHtml(e.name)}</b>${e.warm ? ` (${escHtml(t('warm-up'))})` : ''}</span>` +
+    `<span class="cday-ex-d">${escHtml(e.dose)}</span></label><div class="cday-ex-c">${escHtml(e.cue)}</div>` +
+    (e.load && !e.warm ? `<div class="cday-ex-l">${escHtml(e.load)}${e.restText ? ' · ' + escHtml(e.restText) : ''}</div>` : '') +
+    (e.subs && e.subs.length ? `<div class="cday-ex-l">${escHtml(t('Swap for'))}: ${e.subs.map(s => escHtml(s.name)).join(', ')}</div>` : '') + `</li>`).join('') + `</ul>`;
 }
 
 function renderCoachWeeks(M) {

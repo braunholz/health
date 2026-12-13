@@ -11,13 +11,47 @@ const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
                'terms', 'focus', 'modules',                              // settings: plain terms (B65), focus preset (B62)
                'style', 'crunch', 'rhythm',                              // training style, time-crunched (B80), recovery rhythm (B81)
                'sport', 'runpace',                                       // sport mode, run threshold pace override (B85)
-               'venue'];                                                 // indoor / outdoor per weekday (B82)
+               'venue',                                                  // indoor / outdoor per weekday (B82)
+               'strength'];                                              // strength profile (B93)
 const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health'],
                         'style' => ['balanced', 'polarised', 'sweetspot'], 'crunch' => ['on', 'off'], 'rhythm' => ['auto', '2+1', '3+1'],
                         'sport' => ['cycling', 'running', 'both']];
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
 const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
 
+// B93 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js; null = not an object (invalid).
+function sp_days($v) {
+    if (!is_array($v)) return [];
+    $d = [];
+    foreach ($v as $x) if ((is_int($x) || (is_float($x) && floor($x) == $x)) && $x >= 1 && $x <= 7) $d[(int)$x] = (int)$x;
+    sort($d);
+    return array_values($d);
+}
+function sp_kg($v, $lo, $hi) {
+    if (!(is_int($v) || is_float($v)) || !is_finite((float)$v) || $v < $lo || $v > $hi) return null;
+    $r = floor($v * 2 + 0.5) / 2;
+    return $r == floor($r) ? (int)$r : $r;
+}
+function clean_strength($p) {
+    if (!is_array($p) || (count($p) && array_keys($p) === range(0, count($p) - 1))) return null;
+    $list = function ($v, $allowed) { return is_array($v) ? array_values(array_filter($allowed, function ($x) use ($v) { return in_array($x, $v, true); })) : []; };
+    $kb = [];
+    if (isset($p['kbKg']) && is_array($p['kbKg'])) { foreach ($p['kbKg'] as $v) { $k = sp_kg($v, 2, 48); if ($k !== null && !in_array($k, $kb)) $kb[] = $k; } sort($kb); $kb = array_slice($kb, 0, 8); }
+    $skip = [];
+    if (isset($p['skip']) && is_array($p['skip'])) foreach ($p['skip'] as $x) if (is_string($x) && preg_match('/^[a-z][a-z0-9_]{1,31}$/', $x) && !in_array($x, $skip, true)) $skip[] = $x;
+    $m = $p['minutes'] ?? null;
+    return [
+        'where' => in_array($p['where'] ?? null, ['home', 'gym', 'both'], true) ? $p['where'] : 'home',
+        'gym' => ($p['gym'] ?? null) === true, 'gymDays' => sp_days($p['gymDays'] ?? null),
+        'equip' => $list($p['equip'] ?? null, ['mat', 'band', 'miniband', 'dumbbells', 'kettlebell', 'barbell', 'bench', 'pullup', 'swissball', 'trx', 'box', 'roller', 'rower', 'bodyweight']),
+        'dbMax' => sp_kg($p['dbMax'] ?? null, 1, 80),
+        'dbKind' => in_array($p['dbKind'] ?? null, ['adjustable', 'fixed'], true) ? $p['dbKind'] : null, 'kbKg' => $kb,
+        'minutes' => (is_int($m) || is_float($m)) && in_array((float)$m, [15.0, 30.0, 45.0, 60.0], true) ? (int)$m : null,
+        'focus' => $list($p['focus'] ?? null, ['core', 'strength', 'resilience', 'mobility', 'bone']),
+        'exp' => in_array($p['exp'] ?? null, ['none', 'some', 'experienced'], true) ? $p['exp'] : 'some',
+        'skip' => array_slice($skip, 0, 40), 'days' => sp_days($p['days'] ?? null),
+    ];
+}
 function iso_day($v) {
     if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) return false;
     return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
@@ -105,6 +139,15 @@ foreach ($data['entries'] as $e) {
         $d = [];
         foreach ($e['venue'] as $k => $v) if (preg_match('/^[1-7]$/', (string)$k) && in_array($v, ['auto', 'indoor', 'outdoor'], true)) $d[(string)$k] = $v;
         $row['venue'] = (object)$d;
+        $out[] = $row;
+        continue;
+    }
+    if ($e['type'] === 'strength') {   // B93: the cleaned profile; value null clears it
+        unset($row['date']);
+        if (array_key_exists('value', $e) && $e['value'] === null) { $row['value'] = null; $out[] = $row; continue; }
+        $p = clean_strength($e['strength'] ?? null);
+        if ($p === null) continue;
+        $row['strength'] = $p;
         $out[] = $row;
         continue;
     }
