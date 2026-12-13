@@ -39,7 +39,8 @@ test('flat: perfectly steady data is flat, with a usual range and no warning', (
   assert.equal(t.hasData, true);
   for (const k of ['hrv', 'rhr', 'sleep', 'weight']) { const m = by(t, k); assert.equal(m.status, 'ok'); assert.equal(m.dir, 'flat', k); assert.match(m.text, /steady/); assert.ok(m.band && m.spark.length === 90); }
   assert.equal(t.warning, null);
-  assert.match(t.summary, /steady/);
+  assert.equal(t.summary, 'HRV, resting HR and sleep are steady. Nothing to change.');
+  const sl = by(t, 'sleep'); assert.match(sl.valueText, /^\d h \d\d$/); assert.match(sl.usualText, /^\d h \d\d–\d h \d\d$/); assert.match(by(t, 'hrv').usualText, /^\d+–\d+ ms$/);
 });
 
 test('noisy flat: day-to-day noise is not called a trend (200 seeds, < 4% of cards, no warning)', () => {
@@ -63,10 +64,10 @@ test('slow rise: resting HR creeping up 5 bpm over 4 weeks is up, flagged amber,
   const m = by(t, 'rhr');
   assert.equal(m.dir, 'up'); assert.equal(m.level, 'a');
   assert.match(m.changeText, /^\+\d bpm$/);
-  assert.match(m.text, /Resting HR is up \d bpm/);
+  assert.match(m.text, /Resting HR is \d bpm higher this week than in the last 4 weeks/);
   assert.equal(m.drift, true);
   assert.equal(t.warning, null, 'one marker alone is no early warning');
-  assert.match(t.summary, /nothing to act on yet/);
+  assert.match(t.summary, /Nothing to change yet/);
   assert.equal(by(t, 'hrv').dir, 'flat');
 });
 
@@ -83,8 +84,9 @@ test('combined drift: HRV down + resting HR up + shorter sleep gives one early w
   assert.ok(t.warning, 'warning expected');
   assert.ok(t.warning.keys.length >= 2 && t.warning.keys.every((k) => ['hrv', 'rhr', 'sleep'].includes(k)));
   assert.equal(t.level, 'a');
-  assert.match(t.warning.text, /resting HR/); assert.match(t.warning.text, /HRV is down/); assert.match(t.warning.text, /will not push a build week/);
-  assert.match(t.summary, /drifting the wrong way together/);
+  assert.match(t.warning.text, /resting HR/); assert.match(t.warning.text, /HRV is down/); assert.match(t.warning.text, /sleep is down \d+ min/); assert.match(t.warning.text, /The plan holds back harder weeks/);
+  assert.match(t.summary, /^HRV, resting HR and sleep are all moving the wrong way\.$/);
+  assert.doesNotMatch(JSON.stringify(t), /drifting|\d\.\d h\b/);
 });
 
 test('opposite drifts do not warn: HRV down but resting HR falling (a good sign)', () => {

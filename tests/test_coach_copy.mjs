@@ -238,7 +238,7 @@ for (const { name, today, c } of SC) {
 {
   const m = JSON.parse(E.modelJSON(JSON.stringify({ ...FIX, _fmtPin: true }), '2026-11-20'));   // classic formats (variety pinned)
   assert.equal(m.todayCard.headline, 'Easy day: keep it light.');
-  assert.equal(m.todayCard.reason, "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.");
+  assert.equal(m.todayCard.reason, "Sleep was 6 h 24. Spin easy, 90+ rpm, so tomorrow's threshold session lands.");
   assert.deepEqual(m.todayCard.chips.slice(0, 2), ['Power < 116 W', 'HR < 136 bpm']);
   assert.ok(m.todayCard.chips.includes('Last ride too hard · stay under 116 W'));
   assert.deepEqual(m.todayCard.next, { weekday: 'Sat', title: 'Threshold intervals', sub: '1 h 05 · key session' });   // B76: threshold level 3.0 (2 × 15 min)

@@ -194,17 +194,17 @@ The result is kept between rest HR + 30 and max HR. You can set a value between 
 
 ## Health trends and early warning
 
-**What it means.** Slow changes over weeks in HRV, resting heart rate, sleep, weight and VO2max, shown as cards on the Health tab (web and iOS, from the same computation).
+**What it means.** This week against your usual: HRV, resting heart rate, sleep, weight and VO2max, shown as cards on the Health tab (web and iOS, from the same computation). Each card has one number and one usual range; sleep is written as hours and minutes ("7 h 12", change "−25 min").
 
 **Method.**
 - Windows end today and are nested: the last 7 days against the last 28; the last 28 against the last 90; the last 28 against the same 28 days a year ago.
 - Baseline band: the 3 months before the current week, mean ± 0.5 SD. **(chosen, may be tuned.)**
 - Single days never count. Daily values are clipped to the mean ± 3 SD first.
-- A change is shown as real only if it is at least the largest of: 0.5 × the day-to-day SD (smallest worthwhile change), 2.5 × the standard error of the difference, and a per-metric floor: HRV 3%, resting HR 1 bpm, sleep 0.25 h, weight 0.3 kg, VO2max 0.5 ml/kg/min. **(floors: chosen, may be tuned.)**
+- A change is shown as real only if it is at least the largest of: 0.5 × the day-to-day SD (smallest worthwhile change), 2.5 × the standard error of the difference, and a per-metric floor: HRV 3%, resting HR 1 bpm, sleep 15 min, weight 0.3 kg, VO2max 0.5 ml/kg/min. **(floors: chosen, may be tuned.)**
 - Too few readings give "Not enough data yet" (minimums per window: 4, 14 and 40 readings for HRV, resting HR and sleep; fewer for weight and VO2max). No reading for 10 days (weight 30, VO2max 60) gives "No recent readings".
-- Early warning: two or more of HRV, resting HR and sleep moving the wrong way, with none moving the right way in the other window. **(rule: chosen.)**
+- Recovery warning: two or more of HRV, resting HR and sleep moving the wrong way, with none moving the right way in the other window. **(rule: chosen.)** One marker alone moving the wrong way is shown on its card only; the plan does not react to it.
 - Effect on the plan: only a build week becomes a maintain week. It is never made stronger, and it is evaluated on Monday with the readiness check. The plan shows a "Trend warning" line and records the change.
-- Wording describes patterns ("often goes with accumulated fatigue, stress or illness"). It never diagnoses.
+- Wording describes patterns ("often a sign of built-up fatigue, stress or getting sick") and says what to do ("keep easy days easy"). It never diagnoses. The sleep goal in the wording is 7 h 30, the same as the engine's sleep need.
 
 **Limits.** Trends need months of data. A change in device, sleep or travel can look like a trend.
 

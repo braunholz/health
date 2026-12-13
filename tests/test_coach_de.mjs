@@ -157,7 +157,7 @@ t('variable sentences (B86): who, session name and weekday are translated on the
   assert.equal(S('Readiness is low: no good day left for the threshold intervals on its own. Easy spin or rest today.'),
     'Die Bereitschaft ist niedrig: Kein guter Tag mehr für die Einheit (Schwellenintervalle) allein. Heute locker ausrollen oder Pause.');
   assert.ok(/…$/.test(S('You feel great, but recovery signals are down. Keep it easy, and short if your legs feel…')), 'a clipped sentence stays clipped');
-  assert.equal(E.de.missing().filter(x => !/^[a-z][a-z-]*$/.test(x) && !/Synthetic|Test /.test(x)).length, 0);
+  { const mm = E.de.missing().filter(x => !/^[a-z][a-z-]*$/.test(x) && !/Synthetic|Test /.test(x)); if (mm.length) console.log("MISSING", JSON.stringify(mm)); assert.equal(mm.length, 0); }
 });
 
 for (const [name, mkc] of Object.entries(SCEN)) {
@@ -191,7 +191,7 @@ t('dates, weekdays and numbers are localised', () => {
   assert.ok(!strings(de, '', []).some(([p, s]) => /\d\.\d/.test(s) && /text|reason|why|line|sub/.test(p) && !/\d\.\d\.\d/.test(s) && !/https?:/.test(s)), 'German decimal comma');
   assert.equal(E.de.str('Sat 5 Dec', []), 'Sa 5. Dez');
   assert.equal(E.de.str('Week of 30 March', []), 'Woche vom 30. März');
-  assert.equal(E.de.str('Sleep was 6.5 h.', []), 'Der Schlaf dauerte 6,5 h.');
+  assert.equal(E.de.str('Sleep was 6 h 30.', []), 'Der Schlaf dauerte 6 h 30.');
   assert.equal(E.de.str('11,243 steps', []), '11.243 Schritte');
 });
 

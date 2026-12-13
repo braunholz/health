@@ -101,6 +101,15 @@ test('weakest link: one poor signal pulls the score below the weighted mean; a r
   assert.ok(spread.raw < even.raw, `spread ${spread.raw} vs even ${even.raw}`);
 });
 
+test('Health hero (B92): contributors carry usual range, status and a plain action; sleep is written as hours and minutes', () => {
+  const g = RS(H0), b = RS(withToday({ sleep: 4.6 }));
+  assert.equal(g.action, 'Train as planned.'); assert.ok(b.action && b.action !== g.action);
+  for (const c of g.contributors) { assert.ok(['good', 'amber', 'red', 'note'].includes(c.status), c.key); assert.ok(c.action && c.action.length <= 90, c.key); }
+  const h7 = ct(g, 'hrv7'); assert.ok(h7.lo > 0 && h7.hi > h7.lo && h7.unit === 'ms'); assert.equal(h7.status, 'good');
+  const sl = ct(b, 'sleep'); assert.match(sl.value, /^4 h 36$/); assert.equal(sl.status, 'red'); assert.equal(sl.unit, 'h');
+  assert.match(ct(g, 'sleep').detail, /7-day average \d h \d\d/); assert.ok(ct(g, 'sleep').lo > 6 && ct(g, 'sleep').hi < 9);
+  assert.equal(ct(g, 'rhr').lo, null); assert.ok(ct(g, 'rhr').hi > 40);
+});
 test('missing inputs: weights are renormalised over what exists', () => {
   const noSleep = RS(H0.map(({ sleep, ...h }) => h));
   assert.equal(ct(noSleep, 'sleep'), undefined);
@@ -195,7 +204,7 @@ test('contributors carry the substance for the detail sheet', () => {
   assert.equal(ct(fx, 'hrv7').normal, '56–64 ms');
   assert.match(ct(fx, 'hrv7').detail, /^Above your normal 56–64 ms/);
   assert.match(ct(fx, 'rhr').detail, /^\+2 bpm vs your usual 51 bpm\.$/);
-  assert.match(ct(fx, 'sleep').detail, /^Short night\. 7-day average 6\.8 h\.$/);
+  assert.match(ct(fx, 'sleep').detail, /^Short night\. 7-day average 6 h 50\.$/);
   const trend = all[4];
   assert.match(ct(trend, 'rhr').detail, /higher over the last 3 days/);
   assert.equal(ct(trend, 'rhr').level, 'a'); assert.ok(ct(trend, 'rhr').score < 70);
