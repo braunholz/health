@@ -459,7 +459,7 @@ function _spSession(kind, o) {
     if (rowWarm) { used.add('row_warm'); warm.push(item('row_warm', 1, 300, { warm: true, load: SP_LOADTXT.warm, reps: '5 min', dose: '5 min' })); }
     else for (const id of ['hip_hinge', ctx.skip.has('floor') ? 'band_walk' : 'clamshell']) if (!ctx.skip.has(id) && (id === 'hip_hinge' || _spFits(id, ctx))) { used.add(id); warm.push(item(id, 1, 8, { warm: true, load: SP_LOADTXT.warm })); }
     // power first (experienced, or pogo hops with the bone focus), not in foundation weeks or a deload
-    const powerOn = (block === 'max' || block === 'maint') && (ctx.focus.has('strength') || ctx.focus.has('bone'));
+    const powerOn = (block === 'max' || block === 'maint') && T >= 30 * 60 && (ctx.focus.has('strength') || ctx.focus.has('bone'));
     if (powerOn) {
       const pw = cands(['power']).concat(_spFits('kb_swing', ctx) && ctx.exp === 'experienced' ? ['kb_swing'] : []).sort();
       if (pw.length) { const id = pw[Math.floor(v / 4) % pw.length]; used.add(id); groups.push([item(id, block === 'maint' ? 2 : 3, 5, { load: SP_LOADTXT.power, rest: 60, power: true })]); }
@@ -500,9 +500,9 @@ function _spSession(kind, o) {
     const w = warmS + warm.reduce((x, e) => x + e._work + 10, 0);
     if (block === 'core') return w + rounds * (groups.reduce((x, g) => x + g[0]._work + 15, 0) + restRound);
     if (block === 'mob') return w + groups.reduce((x, g) => x + g[0].sets * (g[0]._work + restRound), 0);
-    return w + groups.reduce((x, g) => x + Math.max(...g.map(e => e.sets)) * (g.reduce((y, e) => y + e._work, 0) + (g[0].power ? 60 : restRound)), 0);
+    return w + groups.reduce((x, g) => x + Math.max(...g.map(e => e.sets)) * (g.reduce((y, e) => y + e._work, 0) + (g[0].cool ? 15 : g[0].power ? 60 : restRound)), 0);
   };
-  const minN = block === 'core' ? 4 : block === 'mob' ? 3 : 2;
+  const minN = block === 'core' ? 4 : block === 'mob' ? 3 : T <= 15 * 60 ? 1 : 2;
   const lastNonPower = () => groups.length > 1 || !groups[0] || !groups[0][0].power;
   while (est() > T + 60 && groups.length > minN && lastNonPower()) {
     const g = groups[groups.length - 1];
@@ -512,22 +512,30 @@ function _spSession(kind, o) {
   if (block !== 'core' && block !== 'mob') {
     while (est() > T + 60 && restRound > 90) restRound -= 30;
     while (est() > T + 60 && warm.length > 1) warm.pop();
+    // a short session: two sets each and shorter rests before anything else goes
+    if (est() > T + 60) groups.forEach(g => g.forEach(e => { if (e.sets > 2) { e.sets = 2; e.dose = e.dose.replace(/^\d+/, 2); } }));
+    while (est() > T + 60 && restRound > 60) restRound -= 30;
     // time left over: one more set on the main lifts (up to 4), never in a deload
     let guard = 0;
     while (block !== 'deload' && est() < T - 360 && guard++ < 6) {
-      const e = groups.flat().find(x => !x.power && x.sets < 4 && ['squat', 'single', 'hinge'].includes(x.pattern) && !x.bumped);
+      const e = groups.flat().find(x => !x.power && x.sets < 4 && ['squat', 'single', 'hinge', 'pull', 'push'].includes(x.pattern) && !x.bumped);
       if (!e) break;
       e.sets++; e.bumped = true; e.dose = e.dose.replace(/^\d+/, e.sets);
       if (est() > T + 60) { e.sets--; e.dose = e.dose.replace(/^\d+/, e.sets); break; }
     }
   }
+  // long sessions with time left: a short mobility cool-down (hips and upper back)
+  if ((block === 'max' || block === 'aa') && est() < T - 360) {
+    for (const id of cands(['mobility']).slice(0, 2)) { used.add(id); groups.push([item(id, 1, E(id).mode === 'time' ? 45 : 8, { load: SP_LOADTXT.mob, cool: true })]); }
+    while (est() > T + 60 && groups[groups.length - 1][0].cool) groups.pop();
+  }
   const restTxt = s => (s < 120 ? `Rest ${s} s` : s % 60 ? `Rest ${Math.floor(s / 60)} min ${s % 60} s` : `Rest ${s / 60} min`);
   const L = 'ABCDEFGH';
   const exs = warm.map(e => ({ ...e, rest: 0 })).concat(groups.flatMap((g, gi) => g.map((e, j) => {
-    const r = block === 'core' || block === 'mob' ? e.rest : g[0].power ? 60 : j === g.length - 1 ? restRound : 0;
+    const r = block === 'core' || block === 'mob' || e.cool ? e.rest || 0 : g[0].power ? 60 : j === g.length - 1 ? restRound : 0;
     return { ...e, group: block === 'core' || block === 'mob' ? undefined : g.length > 1 ? `${L[gi]}${j + 1}` : L[gi], rest: r, restText: r ? restTxt(r) : undefined };
   })));
-  for (const e of exs) { e.subs = e.warm ? [] : _spSubs(e.id, ctx, used); delete e._work; delete e.bumped; }
+  for (const e of exs) { e.subs = e.warm || e.cool ? [] : _spSubs(e.id, ctx, used); delete e._work; delete e.bumped; }
   const secs = est(), minutes = Math.round(secs / 60);
   const code = block === 'core' ? 'CORE' : block === 'mob' ? 'MOB' : 'STR';
   const power = exs.some(e => e.power);
