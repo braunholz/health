@@ -9,6 +9,7 @@ Short and factual; the legal text (controller, retention, rights wording) is sti
 | Original uploaded files (incl. GPS tracks) | SQLite chunks or R2 `files/` | re-reading, bulk import |
 | Apple Health days: HRV, resting HR, sleep, steps, VO2max, weight, overnight vitals | athlete DO | recovery, load |
 | Coach feedback and settings: feel, availability, plan inputs, LTHR, mode, home location (rounded to about 1 km) | athlete DO | the plan |
+| Strength profile (B92): where you train (home / gym), gym membership and gym days, equipment at home (incl. heaviest dumbbell and kettlebell weights), session length, focus, experience with weights, exercises or body areas to skip, preferred days; sessions per week | athlete DO (as coach feedback), Mac path: `strava.db` table `coach_feedback` | strength, core and mobility sessions; exported in feedback.json and settings.json |
 | Coach chat messages, proposals, token counts | athlete DO, pruned after 90 days | coach chat; text goes to Anthropic only when the user switched Claude on |
 | Gear and service log | athlete DO | service reminders |
 | Strava OAuth tokens and app credentials | athlete DO, encrypted (AES-GCM) | sync; never exported, never logged |
