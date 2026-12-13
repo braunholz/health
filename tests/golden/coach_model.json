@@ -15,7 +15,7 @@
  "modeNote": null,
  "todayCard": {
   "headline": "Easy day: keep it light.",
-  "reason": "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
+  "reason": "Sleep was 6 h 24. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
   "chips": [
    "Power < 116 W",
    "HR < 136 bpm",
@@ -272,7 +272,7 @@
      "hr": "< 136 bpm",
      "alt": null,
      "adj": "Readiness is reduced: keep it very easy (Z1) and cut it short if your legs feel heavy. Your last easy ride (Sun 15 Nov) was too hard: the intensity factor was 1.06 while easy rides stay below 0.80. Keep this one below the cap, also on climbs.",
-     "why": "Sleep was 6.4 h. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
+     "why": "Sleep was 6 h 24. Spin easy, 90+ rpm, so tomorrow's threshold session lands.",
      "struct": null,
      "short": false,
      "reduced": false,
@@ -3805,7 +3805,7 @@
   "hasData": true,
   "level": "a",
   "label": "Take it a bit easier",
-  "summary": "Sleep last night 6.4 h (7-day average 6.8 h).",
+  "summary": "Sleep last night 6 h 24 (7-day average 6 h 50).",
   "items": [
    {
     "key": "hrv7",
@@ -3831,9 +3831,9 @@
    {
     "key": "sleep",
     "label": "Sleep last night",
-    "value": "6.4 h",
+    "value": "6 h 24",
     "level": "a",
-    "detail": "7-day average 6.8 h"
+    "detail": "7-day average 6 h 50"
    }
   ],
   "confidence": "medium",
@@ -3845,6 +3845,7 @@
   "band": "a",
   "bandLabel": "Ease off",
   "approx": false,
+  "action": "Keep today easier than planned.",
   "contributors": [
    {
     "key": "hrv7",
@@ -3854,7 +3855,12 @@
     "normal": "56–64 ms",
     "level": "g",
     "score": 100,
-    "weight": 0.35
+    "weight": 0.35,
+    "lo": 56,
+    "hi": 64,
+    "unit": "ms",
+    "status": "good",
+    "action": "Nothing to change."
    },
    {
     "key": "hrv",
@@ -3864,7 +3870,12 @@
     "normal": "53–69 ms",
     "level": "g",
     "score": 96,
-    "weight": 0.2
+    "weight": 0.2,
+    "lo": 53,
+    "hi": 69,
+    "unit": "ms",
+    "status": "good",
+    "action": "Nothing to change."
    },
    {
     "key": "rhr",
@@ -3874,17 +3885,27 @@
     "normal": "up to 53 bpm",
     "level": "g",
     "score": 73,
-    "weight": 0.2
+    "weight": 0.2,
+    "lo": null,
+    "hi": 53,
+    "unit": "bpm",
+    "status": "good",
+    "action": "Nothing to change."
    },
    {
     "key": "sleep",
     "label": "Sleep last night",
-    "value": "6.4 h",
-    "detail": "Short night. 7-day average 6.8 h.",
-    "normal": "6.9–7.6 h",
+    "value": "6 h 24",
+    "detail": "Short night. 7-day average 6 h 50.",
+    "normal": "6 h 54–7 h 36",
     "level": "a",
     "score": 68,
-    "weight": 0.25
+    "weight": 0.25,
+    "lo": 6.91,
+    "hi": 7.6,
+    "unit": "h",
+    "status": "amber",
+    "action": "Aim for an early night."
    }
   ],
   "history": [
@@ -5378,7 +5399,7 @@
   "asOf": "2026-11-20",
   "hasData": true,
   "level": "g",
-  "summary": "No recovery marker is moving significantly: your trends are steady.",
+  "summary": "HRV, resting HR and sleep are steady. Nothing to change.",
   "warning": null,
   "metrics": [
    {
@@ -5507,7 +5528,8 @@
     ],
     "text": "HRV is steady at 66 ms, a little above your usual range of 56–65 ms, but not a clear change yet.",
     "yearText": null,
-    "drift": false
+    "drift": false,
+    "usualText": "56–65 ms"
    },
    {
     "key": "rhr",
@@ -5635,7 +5657,8 @@
     ],
     "text": "Resting HR is steady at 51 bpm, inside your usual range of 50–53 bpm.",
     "yearText": null,
-    "drift": false
+    "drift": false,
+    "usualText": "50–53 bpm"
    },
    {
     "key": "sleep",
@@ -5647,7 +5670,7 @@
     "dir": "flat",
     "level": "n",
     "value": 6.83,
-    "valueText": "6.8 h",
+    "valueText": "6 h 50",
     "changeText": "steady",
     "short": {
      "a": 6.83,
@@ -5761,9 +5784,10 @@
      6.92,
      6.83
     ],
-    "text": "Sleep is steady at 6.8 h, a little below your usual range of 6.9–7.6 h, but not a clear change yet.",
+    "text": "Sleep is steady at 6 h 50, a little below your usual range of 6 h 55–7 h 36, but not a clear change yet.",
     "yearText": null,
-    "drift": false
+    "drift": false,
+    "usualText": "6 h 55–7 h 36"
    }
   ]
  },

@@ -300,7 +300,7 @@ One computation for both front ends: the iOS Health tab ("Trends", `TrendsSectio
   downgrade is skipped. Medium and high react as before. How the athlete says they feel still counts.
 - **Tests**: `TZ=Europe/Berlin node tests/test_coach_readiness.mjs` (also in CI), plus the coach.json keys in `cloud/tests/health_ingest.test.mjs`.
 - **Score 0-100 and glance block** (engine v8, UX PR 1, additive): `readiness.score`, `raw`, `band` (g/a/r), `bandLabel`, `approx` (low confidence),
-  `contributors[] {key, label, value, detail, normal, level, score, weight, penalty?}` and `history[14] {date, score, band}`; `glance.week {pct, plannedPct, done,
+  `contributors[] {key, label, value, detail, normal, level, score, weight, penalty?, lo, hi, unit, status, action}` (B92, engine 38: `lo`/`hi` numeric usual range, null = open end, hours for sleep; `status` good / amber / red / note; `action` one plain line), `action` (hero line) and `history[14] {date, score, band}`; `glance.week {pct, plannedPct, done,
   target, expected, keyDone, keyPlanned}` and `glance.form {tsb, zone, label, ctl, ctlDelta7}`. `_readinessScore` reads the raw numbers `_readiness` keeps in `inputs`
   (not in the model). Phase 1: `level` drives the plan and the score is clamped into its band. `CoachEngine.readiness(c, day)` returns level + score for one day
   without the plan. Method: docs/METHODOLOGY.md. Tests: `TZ=Europe/Berlin node tests/test_coach_readiness_score.mjs` (also in CI).

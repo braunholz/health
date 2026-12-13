@@ -8,6 +8,8 @@ const STEADY_TYPES = ['Endurance', 'Long ride', 'Recovery', 'Tempo'];
 function _iso(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function _addDays(iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return _iso(d); }
 function _mondayOf(iso) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return _iso(d); }
+function _slH(h) { return _fmtH(Math.round(h * 60) * 60); }   // sleep hours as "7 h 12" (B92)
+function _slD(h) { const m = Math.round(h * 60); return `${m < 0 ? '−' : '+'}${_fmtH(Math.abs(m) * 60)}`; }   // signed: "−25 min"
 function _fmtH(s) { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; }
 const _DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const _MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1029,7 +1031,6 @@ Object.assign(_DE_RAW, {
   "#+#: your key sessions felt harder in week # of the last # build blocks": "#+#: deine Schlüsseleinheiten fühlten sich in Woche # der letzten # Aufbaublöcke härter an",
   "#+#: your readiness and RPE held through week # of the last # build blocks": "#+#: deine Bereitschaft und dein RPE hielten bis Woche # der letzten # Aufbaublöcke",
   "#+#: your resting heart rate rose in week # of # of the last # build blocks": "#+#: dein Ruhepuls stieg in Woche # in # der letzten # Aufbaublöcke",
-  "#-day average # h": "#-Tage-Schnitt # h",
   "#-day load": "#-Tage-Last",
   "#-week mix": "#-Wochen-Mix",
   "#/# hip switch": "#/# Hip Switch",
@@ -1086,7 +1087,6 @@ Object.assign(_DE_RAW, {
   "A # min test would reset your targets": "Ein #-min-Test würde deine Ziele neu setzen",
   "A #-minute test gives a real number": "Ein #-Minuten-Test liefert eine echte Zahl",
   "‡ MTB race · # h #": "MTB-Rennen (‡) · # h #",
-  "A bit under # h": "Etwas unter # h",
   "A carb-rich meal #–# h before (about #–# g carbs per kg body weight), low in fibre; a small snack #–# min before": "Eine kohlenhydratreiche Mahlzeit #–# h vorher (etwa #–# g Kohlenhydrate pro kg Körpergewicht), ballaststoffarm; ein kleiner Snack #–# min vorher",
   "A carb-rich snack #–# h before (toast, porridge, a banana or similar)": "Ein kohlenhydratreicher Snack #–# h vorher (Toast, Haferbrei, eine Banane o. Ä.)",
   "A carb-rich snack #–# h before, then a small one # min before": "Ein kohlenhydratreicher Snack #–# h vorher, dann ein kleiner # min vorher",
@@ -1098,7 +1098,6 @@ Object.assign(_DE_RAW, {
   "‡ gravel race · # h #": "Gravel-Rennen (‡) · # h #",
   "‡ gravel race · # h # · # m climbing": "Gravel-Rennen (‡) · # h # · # m Anstieg",
   "A guide, not a rule: how you feel on the day beats any number": "Eine Orientierung, keine Regel: Wie du dich am Tag fühlst, schlägt jede Zahl",
-  "A lower HRV that lasts for weeks often goes with accumulated fatigue, stress or illness": "Eine über Wochen niedrigere HRV geht oft mit angesammelter Müdigkeit, Stress oder Krankheit einher",
   "A normal carb-rich meal #–# h before": "Eine normale, kohlenhydratreiche Mahlzeit #–# h vorher",
   "‡ race, MTB race, § # µ, about # h #": "‡-Rennen, MTB-Rennen, § # µ, etwa # h #",
   "‡ race, gran fondo, § # µ, about # h #": "‡-Rennen, Gran Fondo, § # µ, etwa # h #",
@@ -1110,7 +1109,6 @@ Object.assign(_DE_RAW, {
   "‡ race, road race, § # µ, about # h #, # m climbing (estimated)": "‡-Rennen, Straßenrennen, § # µ, etwa # h #, # m Anstieg (geschätzt)",
   "‡ race, run, § # µ, about # h #": "‡-Rennen, Lauf, § # µ, etwa # h #",
   "‡ race, time trial, § # µ, about # h #": "‡-Rennen, Zeitfahren, § # µ, etwa # h #",
-  "A resting heart rate that stays higher often goes with accumulated fatigue, stress, heat or illness": "Ein dauerhaft höherer Ruhepuls geht oft mit angesammelter Müdigkeit, Stress, Hitze oder Krankheit einher",
   "A rising HRV often goes with good recovery and adaptation to training": "Eine steigende HRV geht oft mit guter Erholung und Anpassung ans Training einher",
   "‡ road race · # h #": "Straßenrennen (‡) · # h #",
   "‡ run · # h #": "Lauf (‡) · # h #",
@@ -1396,15 +1394,10 @@ Object.assign(_DE_RAW, {
   "HRV # ms": "HRV # ms",
   "HRV below normal": "HRV unter normal",
   "HRV below your normal range": "HRV unter deinem Normalbereich",
-  "HRV has crept down #%, resting HR has crept up # bpm and sleep has crept down # h: together that often goes with accumulated fatigue, stress or an oncoming illness": "Die HRV ist um #% gesunken, der Ruhepuls um # bpm gestiegen und der Schlaf um # h kürzer geworden: Zusammen geht das oft mit angesammelter Müdigkeit, Stress oder einer aufkommenden Krankheit einher",
   "HRV is below your normal range": "Die HRV liegt unter deinem Normalbereich",
-  "HRV is down #% over the last # weeks compared with the # months before (now # ms)": "Die HRV ist in den letzten # Wochen gegenüber den # Monaten davor um #% gesunken (jetzt # ms)",
-  "HRV is down #% this week compared with the last # weeks (now # ms)": "Die HRV ist diese Woche gegenüber den letzten # Wochen um #% gesunken (jetzt # ms)",
-  "HRV is drifting the wrong way, but the other markers are steady, so there is nothing to act on yet": "Die HRV driftet in die falsche Richtung, aber die anderen Werte sind stabil, es gibt also noch nichts zu tun",
   "HRV is steady at # ms, a little above your usual range of #–# ms, but not a clear change yet": "Die HRV ist stabil bei # ms, etwas über deinem üblichen Bereich von #–# ms, aber noch keine klare Veränderung",
   "HRV is steady at # ms, a little below your usual range of #–# ms, but not a clear change yet": "Die HRV ist stabil bei # ms, etwas unter deinem üblichen Bereich von #–# ms, aber noch keine klare Veränderung",
   "HRV is steady at # ms, inside your usual range of #–# ms": "Die HRV ist stabil bei # ms, innerhalb deines üblichen Bereichs von #–# ms",
-  "HRV is up #% this week compared with the last # weeks (now # ms)": "Die HRV ist diese Woche gegenüber den letzten # Wochen um #% gestiegen (jetzt # ms)",
   "HRV today": "HRV heute",
   "HRV today # ms (below normal)": "HRV heute # ms (unter normal)",
   "HRV today # ms (far below normal)": "HRV heute # ms (weit unter normal)",
@@ -1414,10 +1407,8 @@ Object.assign(_DE_RAW, {
   "HRV, #-day average # ms (your normal range is #–# ms)": "HRV, #-Tage-Schnitt # ms (dein Normalbereich ist #–# ms)",
   "HRV, #-day average # ms (your normal range is #–# ms); HRV today # ms (below normal)": "HRV, #-Tage-Schnitt # ms (dein Normalbereich ist #–# ms); HRV heute # ms (unter normal)",
   "HRV, #-day average # ms (your normal range is #–# ms); HRV today # ms (far below normal)": "HRV, #-Tage-Schnitt # ms (dein Normalbereich ist #–# ms); HRV heute # ms (weit unter normal)",
-  "HRV, #-day average # ms (your normal range is #–# ms); HRV today # ms (far below normal); Resting heart rate # bpm (+# vs your # bpm baseline); Sleep last night # h (#-day average # h)": "HRV, #-Tage-Schnitt # ms (dein Normalbereich ist #–# ms); HRV heute # ms (weit unter normal); Ruhepuls # bpm (+# gegenüber deiner Basis von # bpm); Schlaf letzte Nacht # h (#-Tage-Schnitt # h)",
-  "HRV, Resting HR and Sleep are drifting the wrong way together": "HRV, Ruhepuls und Schlaf driften gemeinsam in die falsche Richtung",
+  "HRV, #-day average # ms (your normal range is #–# ms); HRV today # ms (far below normal); Resting heart rate # bpm (+# vs your # bpm baseline); Sleep last night # h # (#-day average # h #)": "HRV, #-Tage-Schnitt # ms (dein Normalbereich ist #–# ms); HRV heute # ms (weit unter normal); Ruhepuls # bpm (+# gegenüber deiner Basis von # bpm); Schlaf letzte Nacht # h # (#-Tage-Schnitt # h #)",
   "HRV, heart rate and sleep are all in your normal range": "HRV, Herzfrequenz und Schlaf liegen alle in deinem Normalbereich",
-  "HRV, resting HR and sleep are drifting the wrong way": "HRV, Ruhepuls und Schlaf driften in die falsche Richtung",
   "Hamstrings and glutes": "Beinbeuger und Gesäß",
   "Hard ride": "Harte Fahrt",
   "Health": "Gesundheit",
@@ -1589,10 +1580,7 @@ Object.assign(_DE_RAW, {
   "No quality session; no long ride of # h or more; no core or strength session": "Keine Qualitätseinheit; keine lange Fahrt von # h oder mehr; keine Core- oder Krafteinheit",
   "No racing with fever or chest symptoms: skip ¤": "Kein Rennen mit Fieber oder Brustsymptomen: Lass ¤ aus",
   "No recent HRV readings (the last one is from § # µ)": "Keine aktuellen HRV-Messungen (die letzte ist vom § # µ)",
-  "No recent Resting HR readings (the last one is from § # µ)": "Keine aktuellen Ruhepuls-Messungen (die letzte ist vom § # µ)",
-  "No recent Sleep readings (the last one is from § # µ)": "Keine aktuellen Schlafdaten (die letzten sind vom § # µ)",
   "No recent health data": "Keine aktuellen Gesundheitsdaten",
-  "No recovery marker is moving significantly: your trends are steady": "Kein Erholungswert verändert sich deutlich: Deine Trends sind stabil",
   "No ride on § # µ or the day after": "Keine Fahrt am § # µ oder am Tag danach",
   "No room left for the Low-cadence torque without stacking hard days": "Kein Platz mehr für das Kraft-Training bei niedriger Trittfrequenz, ohne harte Tage zu stapeln",
   "No room left for the Sweet spot without stacking hard days": "Kein Platz mehr für den Sweet Spot, ohne harte Tage zu stapeln",
@@ -1641,9 +1629,6 @@ Object.assign(_DE_RAW, {
   "Normal for a single reading (#–# ms)": "Normal für eine einzelne Messung (#–# ms)",
   "Normal training week: the race adds a mini-taper in its last days": "Normale Trainingswoche: Das Rennen bringt in den letzten Tagen ein Mini-Tapering mit",
   "Normal, carb-rich meals; no loading needed": "Normale, kohlenhydratreiche Mahlzeiten; kein Carboloading nötig",
-  "Not enough data yet: HRV needs about three weeks of readings before a trend can be told from daily noise": "Noch nicht genug Daten: Die HRV braucht etwa drei Wochen an Messungen, bis ein Trend vom Tagesrauschen unterscheidbar ist",
-  "Not enough data yet: Resting HR needs about three weeks of readings before a trend can be told from daily noise": "Noch nicht genug Daten: Der Ruhepuls braucht etwa drei Wochen an Messungen, bis ein Trend vom Tagesrauschen unterscheidbar ist",
-  "Not enough data yet: Sleep needs about three weeks of readings before a trend can be told from daily noise": "Noch nicht genug Daten: Der Schlaf braucht etwa drei Wochen an Messungen, bis ein Trend vom Tagesrauschen unterscheidbar ist",
   "Note: Breathing rate # /min (+# vs your # /min baseline; not enough on its own to change today's plan)": "Hinweis: Atemfrequenz # /min (+# gegenüber deiner Basis von # /min; allein nicht genug, um den heutigen Plan zu ändern)",
   "Note: Sleep quality #% deep + REM (less deep and REM sleep and more time awake than usual; not enough on its own to change today's plan)": "Hinweis: Schlafqualität #% Tief- + REM-Schlaf (weniger Tief- und REM-Schlaf und mehr Wachzeit als üblich; allein nicht genug, um den heutigen Plan zu ändern)",
   "Note: Wrist temperature +# °C (warmer than your usual nights; not enough on its own to change today's plan)": "Hinweis: Handgelenktemperatur +# °C (wärmer als in deinen üblichen Nächten; allein nicht genug, um den heutigen Plan zu ändern)",
@@ -1833,10 +1818,9 @@ Object.assign(_DE_RAW, {
   "Resting HR is steady at # bpm, a little above your usual range of #–# bpm, but not a clear change yet": "Der Ruhepuls ist stabil bei # bpm, etwas über deinem üblichen Bereich von #–# bpm, aber noch keine klare Veränderung",
   "Resting HR is steady at # bpm, a little below your usual range of #–# bpm, but not a clear change yet": "Der Ruhepuls ist stabil bei # bpm, etwas unter deinem üblichen Bereich von #–# bpm, aber noch keine klare Veränderung",
   "Resting HR is steady at # bpm, inside your usual range of #–# bpm": "Der Ruhepuls ist stabil bei # bpm, innerhalb deines üblichen Bereichs von #–# bpm",
-  "Resting HR is up # bpm over the last # weeks compared with the # months before (now # bpm)": "Der Ruhepuls ist in den letzten # Wochen gegenüber den # Monaten davor um # bpm gestiegen (jetzt # bpm)",
   "Resting heart rate": "Ruhepuls",
   "Resting heart rate # bpm (+# vs your # bpm baseline)": "Ruhepuls # bpm (+# gegenüber deiner Basis von # bpm)",
-  "Resting heart rate # bpm (+# vs your # bpm baseline); Sleep last night # h (#-day average # h)": "Ruhepuls # bpm (+# gegenüber deiner Basis von # bpm); Schlaf letzte Nacht # h (#-Tage-Schnitt # h)",
+  "Resting heart rate # bpm (+# vs your # bpm baseline); Sleep last night # h # (#-day average # h #)": "Ruhepuls # bpm (+# gegenüber deiner Basis von # bpm); Schlaf letzte Nacht # h # (#-Tage-Schnitt # h #)",
   "Resting heart rate and Sleep are off": "Ruhepuls und Schlaf weichen ab",
   "Resting heart rate is up": "Der Ruhepuls ist gestiegen",
   "Ride": "Fahrt",
@@ -1862,7 +1846,6 @@ Object.assign(_DE_RAW, {
   "Season: **Taper**, # weeks to ¤ (‡ race, § # µ)": "Saison: **Tapering**, # Wochen bis ¤ (‡-Rennen, § # µ)",
   "Set by you: always used as is, never changed automatically": "Von dir gesetzt: wird immer unverändert genutzt und nie automatisch geändert",
   "Shoes, kit and number laid out; nothing new on race day": "Schuhe, Kleidung und Startnummer bereitgelegt; am Renntag nichts Neues",
-  "Short all week: #-day average # h": "Die ganze Woche kurz: #-Tage-Schnitt # h",
   "Short and easy ahead of the race": "Kurz und locker vor dem Rennen",
   "Short and easy before the race": "Kurz und locker vor dem Rennen",
   "Short and sharp: intensity stays, volume drops": "Kurz und knackig: Die Intensität bleibt, der Umfang sinkt",
@@ -1877,7 +1860,6 @@ Object.assign(_DE_RAW, {
   "Short steps up are fine, then settle back to the flat band": "Kurze Steigerungen sind in Ordnung, danach zurück ins flache Band",
   "Short version": "Kurze Version",
   "Short, hard efforts like an attack or a short climb": "Kurze, harte Belastungen wie ein Angriff oder ein kurzer Anstieg",
-  "Shorter sleep makes hard sessions harder to absorb: protect sleep before adding load": "Kürzerer Schlaf macht harte Einheiten schwerer verdaulich: Schütze den Schlaf, bevor du Last aufbaust",
   "Side lying, knees stacked; open the top arm to the back and follow it with your eyes": "Seitlage, Knie übereinander; oberen Arm nach hinten öffnen und mit den Augen folgen",
   "Side plank": "Seitstütz",
   "Signals look off, but the data is thin": "Die Werte wirken auffällig, aber die Datenlage ist dünn",
@@ -1890,19 +1872,12 @@ Object.assign(_DE_RAW, {
   "Sleep": "Schlaf",
   "Sleep # h": "Schlaf # h",
   "Sleep debt": "Schlafschuld",
-  "Sleep is down # h over the last # weeks compared with the # months before (now # h)": "Der Schlaf ist in den letzten # Wochen gegenüber den # Monaten davor um # h kürzer geworden (jetzt # h)",
-  "Sleep is down # h this week compared with the last # weeks (now # h)": "Der Schlaf ist diese Woche gegenüber den letzten # Wochen um # h kürzer geworden (jetzt # h)",
-  "Sleep is drifting the wrong way, but the other markers are steady, so there is nothing to act on yet": "Der Schlaf driftet in die falsche Richtung, aber die anderen Werte sind stabil, es gibt also noch nichts zu tun",
-  "Sleep is steady at # h, a little above your usual range of #–# h, but not a clear change yet": "Der Schlaf ist stabil bei # h, etwas über deinem üblichen Bereich von #–# h, aber noch keine klare Veränderung",
-  "Sleep is steady at # h, a little below your usual range of #–# h, but not a clear change yet": "Der Schlaf ist stabil bei # h, etwas unter deinem üblichen Bereich von #–# h, aber noch keine klare Veränderung",
-  "Sleep is steady at # h, inside your usual range of #–# h": "Der Schlaf ist stabil bei # h, innerhalb deines üblichen Bereichs von #–# h",
   "Sleep is training too": "Schlaf ist auch Training",
-  "Sleep is up # h this week compared with the last # weeks (now # h)": "Der Schlaf ist diese Woche gegenüber den letzten # Wochen um # h länger geworden (jetzt # h)",
   "Sleep last night": "Schlaf letzte Nacht",
-  "Sleep last night # h (#-day average # h)": "Schlaf letzte Nacht # h (#-Tage-Schnitt # h)",
-  "Sleep last night # h (#-day average # h); Breathing rate # /min (+# vs your # /min baseline); Wrist temperature +# °C (warmer than your usual nights)": "Schlaf letzte Nacht # h (#-Tage-Schnitt # h); Atemfrequenz # /min (+# gegenüber deiner Basis von # /min); Handgelenktemperatur +# °C (wärmer als in deinen üblichen Nächten)",
+  "Sleep last night # h # (#-day average # h #)": "Schlaf letzte Nacht # h # (#-Tage-Schnitt # h #)",
+  "Sleep last night # h # (#-day average # h #); Breathing rate # /min (+# vs your # /min baseline); Wrist temperature +# °C (warmer than your usual nights)": "Schlaf letzte Nacht # h # (#-Tage-Schnitt # h #); Atemfrequenz # /min (+# gegenüber deiner Basis von # /min); Handgelenktemperatur +# °C (wärmer als in deinen üblichen Nächten)",
   "Sleep quality": "Schlafqualität",
-  "Sleep was # h": "Der Schlaf dauerte # h",
+  "Sleep was # h #": "Der Schlaf dauerte # h #",
   "Sleep, eat well, a little mobility": "Schlafen, gut essen, ein bisschen Mobilität",
   "Sleep, stress and energy first; training stays light": "Zuerst Schlaf, Stress und Energie; das Training bleibt leicht",
   "Sleep: usual bedtime, alarm set, start time and route checked": "Schlaf: gewohnte Zubettgehzeit, Wecker gestellt, Startzeit und Strecke geprüft",
@@ -1982,7 +1957,6 @@ Object.assign(_DE_RAW, {
   "That's fine; aim for # next week": "Kein Problem; peile nächste Woche # an",
   "The VO#max intervals didn't fit around your available time without stacking hard days": "Die VO#max-Intervalle passten nicht in deine verfügbare Zeit, ohne harte Tage zu stapeln",
   "The build continues next week": "Der Aufbau geht nächste Woche weiter",
-  "The coach will not push a build week while it lasts": "Der Coach drängt keine Aufbauwoche, solange das anhält",
   "The day before: carb-rich meals (about #–# g per kg body weight), little fibre": "Am Vortag: kohlenhydratreiche Mahlzeiten (etwa #–# g pro kg Körpergewicht), wenig Ballaststoffe",
   "The first # min should feel too easy": "Die ersten # min sollten sich zu leicht anfühlen",
   "The long endurance ride moves to ¶ (dry), and ¶'s endurance comes here": "Die lange Grundlagenfahrt wandert auf ¶ (trocken), und die Grundlage vom ¶ kommt hierher",
@@ -2031,7 +2005,6 @@ Object.assign(_DE_RAW, {
   "Training week": "Trainingswoche",
   "Travel (# µ–# µ): no training planned": "Reise (# µ–# µ): kein Training geplant",
   "Travel: no training planned": "Reise: kein Training geplant",
-  "Trend warning: HRV has crept down #%, resting HR has crept up # bpm and sleep has crept down # h: together that often goes with accumulated fatigue, stress or an oncoming illness": "Trendwarnung: Die HRV ist um #% gesunken, der Ruhepuls um # bpm gestiegen und der Schlaf um # h kürzer geworden: Zusammen geht das oft mit angesammelter Müdigkeit, Stress oder einer aufkommenden Krankheit einher",
   "Trends need about three weeks of Apple Health data": "Trends brauchen etwa drei Wochen an Apple-Health-Daten",
   "Uncertain: your last hard effort was # months ago, so the estimate has been lowered by #%": "Unsicher: Deine letzte harte Belastung liegt # Monate zurück, daher wurde die Schätzung um #% gesenkt",
   "Under an hour: no food needed during the race; a few sips of sports drink (or a carb mouth rinse) are enough": "Unter einer Stunde: Während des Rennens ist kein Essen nötig; ein paar Schlucke Sportgetränk (oder eine Kohlenhydrat-Mundspülung) reichen",
@@ -2475,37 +2448,17 @@ Object.assign(_DE_RAW, {
   "This reverses the longer trend": "Das kehrt den längeren Trend um",
   "About the same as a year ago (# ms)": "Etwa so wie vor einem Jahr (# ms)",
   "About the same as a year ago (# bpm)": "Etwa so wie vor einem Jahr (# bpm)",
-  "About the same as a year ago (# h)": "Etwa so wie vor einem Jahr (# h)",
   "About the same as a year ago (# kg)": "Etwa so wie vor einem Jahr (# kg)",
   "About the same as a year ago (# ml/kg/min)": "Etwa so wie vor einem Jahr (# ml/kg/min)",
-  "# ms higher than the same weeks a year ago (# ms)": "# ms höher als in denselben Wochen vor einem Jahr (# ms)",
-  "# ms lower than the same weeks a year ago (# ms)": "# ms niedriger als in denselben Wochen vor einem Jahr (# ms)",
-  "#% higher than the same weeks a year ago (# ms)": "#% höher als in denselben Wochen vor einem Jahr (# ms)",
-  "#% lower than the same weeks a year ago (# ms)": "#% niedriger als in denselben Wochen vor einem Jahr (# ms)",
-  "# bpm higher than the same weeks a year ago (# bpm)": "# bpm höher als in denselben Wochen vor einem Jahr (# bpm)",
-  "# bpm lower than the same weeks a year ago (# bpm)": "# bpm niedriger als in denselben Wochen vor einem Jahr (# bpm)",
-  "# h higher than the same weeks a year ago (# h)": "# h höher als in denselben Wochen vor einem Jahr (# h)",
-  "# h lower than the same weeks a year ago (# h)": "# h niedriger als in denselben Wochen vor einem Jahr (# h)",
   "Weight is steady at # kg": "Das Gewicht ist stabil bei # kg",
   "Weight is steady at # kg, inside your usual range of #–# kg": "Das Gewicht ist stabil bei # kg, innerhalb deines üblichen Bereichs von #–# kg",
   "Weight is steady at # kg, a little above your usual range of #–# kg, but not a clear change yet": "Das Gewicht ist stabil bei # kg, etwas über deinem üblichen Bereich von #–# kg, aber noch keine klare Veränderung",
   "Weight is steady at # kg, a little below your usual range of #–# kg, but not a clear change yet": "Das Gewicht ist stabil bei # kg, etwas unter deinem üblichen Bereich von #–# kg, aber noch keine klare Veränderung",
-  "Weight is up # kg this week compared with the last # weeks (now # kg)": "Das Gewicht ist diese Woche gegenüber den letzten # Wochen um # kg gestiegen (jetzt # kg)",
-  "Weight is down # kg this week compared with the last # weeks (now # kg)": "Das Gewicht ist diese Woche gegenüber den letzten # Wochen um # kg gesunken (jetzt # kg)",
-  "Weight is up # kg over the last # weeks compared with the # months before (now # kg)": "Das Gewicht ist in den letzten # Wochen gegenüber den # Monaten davor um # kg gestiegen (jetzt # kg)",
-  "Weight is down # kg over the last # weeks compared with the # months before (now # kg)": "Das Gewicht ist in den letzten # Wochen gegenüber den # Monaten davor um # kg gesunken (jetzt # kg)",
   "VO#max is steady at # ml/kg/min": "Die VO#max ist stabil bei # ml/kg/min",
   "VO#max is steady at # ml/kg/min, inside your usual range of #–# ml/kg/min": "Die VO#max ist stabil bei # ml/kg/min, innerhalb deines üblichen Bereichs von #–# ml/kg/min",
   "VO#max is steady at # ml/kg/min, a little above your usual range of #–# ml/kg/min, but not a clear change yet": "Die VO#max ist stabil bei # ml/kg/min, etwas über deinem üblichen Bereich von #–# ml/kg/min, aber noch keine klare Veränderung",
   "VO#max is steady at # ml/kg/min, a little below your usual range of #–# ml/kg/min, but not a clear change yet": "Die VO#max ist stabil bei # ml/kg/min, etwas unter deinem üblichen Bereich von #–# ml/kg/min, aber noch keine klare Veränderung",
-  "VO#max is up # ml/kg/min this week compared with the last # weeks (now # ml/kg/min)": "Die VO#max ist diese Woche gegenüber den letzten # Wochen um # ml/kg/min gestiegen (jetzt # ml/kg/min)",
-  "VO#max is down # ml/kg/min this week compared with the last # weeks (now # ml/kg/min)": "Die VO#max ist diese Woche gegenüber den letzten # Wochen um # ml/kg/min gesunken (jetzt # ml/kg/min)",
-  "VO#max is up # ml/kg/min over the last # weeks compared with the # months before (now # ml/kg/min)": "Die VO#max ist in den letzten # Wochen gegenüber den # Monaten davor um # ml/kg/min gestiegen (jetzt # ml/kg/min)",
-  "VO#max is down # ml/kg/min over the last # weeks compared with the # months before (now # ml/kg/min)": "Die VO#max ist in den letzten # Wochen gegenüber den # Monaten davor um # ml/kg/min gesunken (jetzt # ml/kg/min)",
-  "No recent Weight readings (the last one is from § # µ)": "Keine aktuellen Gewichtsmessungen (die letzte ist vom § # µ)",
   "No recent VO#max readings (the last one is from § # µ)": "Keine aktuellen VO#max-Messungen (die letzte ist vom § # µ)",
-  "Not enough data yet: Weight needs about a few weeks of readings before a trend can be told from daily noise": "Noch nicht genug Daten: Das Gewicht braucht ein paar Wochen an Messungen, bis ein Trend vom Tagesrauschen unterscheidbar ist",
-  "Not enough data yet: VO#max needs about a few weeks of readings before a trend can be told from daily noise": "Noch nicht genug Daten: Die VO#max braucht ein paar Wochen an Messungen, bis ein Trend vom Tagesrauschen unterscheidbar ist",
   "Weight": "Gewicht",
   "VO#max": "VO#max",
   "Health Coach": "Health Coach",
@@ -2980,39 +2933,74 @@ Object.assign(_DE_RAW, {
   both('keep it easy and cut it short if your legs feel heavy', 'fahr locker und brich ab, wenn sich die Beine schwer anfühlen');
   both('start conservatively and decide after the first #–# minutes', 'starte vorsichtig und entscheide nach den ersten #–# Minuten');
   both('if you feel unwell, ride easy or stop', 'wenn du dich unwohl fühlst, fahr locker oder brich ab');
-  // trends: every combination of HRV / resting HR / sleep
-  const TM = [['hrv', 'HRV', 'Die HRV', '#%', '# ms', 'down'], ['rhr', 'Resting HR', 'Der Ruhepuls', '# bpm', '# bpm', 'up'], ['sleep', 'Sleep', 'Der Schlaf', '# h', '# h', 'down'],
-              ['weight', 'Weight', 'Das Gewicht', '# kg', '# kg', null], ['vo2', 'VO2max', 'Die VO#max', '# ml/kg/min', '# ml/kg/min', 'down']];
-  const GV = { up: 'gestiegen', down: 'gesunken' };
-  for (const [k, L, De, amt, now] of TM) for (const dir of ['up', 'down']) {
-    const g = k === 'sleep' ? (dir === 'up' ? 'länger geworden' : 'kürzer geworden') : GV[dir];
-    o[`${L} is ${dir} ${amt} this week compared with the last # weeks (now ${now})`] = `${De} ist diese Woche gegenüber den letzten # Wochen um ${amt} ${g} (jetzt ${now})`;
-    o[`${L} is ${dir} ${amt} over the last # weeks compared with the # months before (now ${now})`] = `${De} ist in den letzten # Wochen gegenüber den # Monaten davor um ${amt} ${g} (jetzt ${now})`;
+  // trends (B92): every combination of HRV / resting HR / sleep. A sleep amount is "# min" or "# h #" (rule 9 durations).
+  const TM = [['hrv', 'HRV', 'HRV', 'Die HRV', ['#%'], '# ms', 'HRV-Trend', null, 'HRV'], ['rhr', 'Resting HR', 'resting HR', 'Der Ruhepuls', ['# bpm'], '# bpm', 'Ruhepulstrend', null, 'Ruhepuls'],
+              ['sleep', 'Sleep', 'sleep', 'Der Schlaf', ['# min', '# h #'], '# h #', 'Schlaftrend', null, 'Schlaf'],
+              ['weight', 'Weight', 'weight', 'Das Gewicht', ['# kg'], '# kg', 'Gewichtstrend', null, 'Gewicht'], ['vo2', 'VO2max', 'VO2max', 'Die VO#max', ['# ml/kg/min'], '# ml/kg/min', 'VO#max-Trend', null, 'VO#max']];
+  const SLD = { up: 'länger', down: 'kürzer' }, HL = { up: ['higher', 'höher'], down: ['lower', 'niedriger'] };
+  for (const [k, L, nmE, De, amts, now, trendDe] of TM) {
+    for (const dir of ['up', 'down']) for (const amt of amts) {
+      const [hl, hd] = HL[dir], dd = k === 'sleep' ? SLD[dir] : hd;
+      const na = (amt.match(/#/g) || []).length, ix = (t, from) => t.replace(/#/g, () => `{#${from++}}`);   // numbers are filled in order of the English sentence
+      o[`${L} is ${amt} ${hl} this week than in the last # weeks (${now})`] = `${De} ist diese Woche um ${amt} ${dd} als in den letzten # Wochen (${now})`;
+      o[`${L} is ${amt} ${hl} over the last # weeks than in the # months before (${now})`] = `${De} ist in den letzten {#${na + 1}} Wochen um ${ix(amt, 1)} ${dd} als in den {#${na + 2}} Monaten davor (${ix(now, na + 3)})`;
+      o[`${amt} ${hl} than the same weeks a year ago (${now})`] = `${amt} ${dd} als in denselben Wochen vor einem Jahr (${now})`;
+    }
+    const art = k === 'hrv' ? 'an' : 'a', nameE = k === 'hrv' || k === 'vo2' ? L : nmE;
+    o[`Not enough data yet: ${art} ${nameE} trend needs ${k === 'weight' || k === 'vo2' ? 'a few weeks' : 'about # weeks'} of readings`] =
+      `Noch zu wenig Daten: Für einen ${trendDe} braucht es ${k === 'weight' || k === 'vo2' ? 'ein paar Wochen' : 'etwa # Wochen'} Messungen`;
+    o[`No recent ${nameE} readings (the last one is from § # µ)`] = `Keine aktuellen ${{ hrv: 'HRV-Messungen', rhr: 'Ruhepuls-Messungen', sleep: 'Schlafdaten', weight: 'Gewichtsmessungen', vo2: 'VO#max-Messungen' }[k]} (die ${k === 'sleep' ? 'letzten sind' : 'letzte ist'} vom § # µ)`;
+    // steady / year sentences with a sleep duration ("# h #")
+    if (k === 'sleep') {
+      o['Sleep is steady at # h #'] = 'Der Schlaf ist stabil bei # h #';
+      o['Sleep is steady at # h #, inside your usual range of # h #–# h #'] = 'Der Schlaf ist stabil bei # h #, innerhalb deines üblichen Bereichs von # h #–# h #';
+      o['Sleep is steady at # h #, a little above your usual range of # h #–# h #, but not a clear change yet'] = 'Der Schlaf ist stabil bei # h #, etwas über deinem üblichen Bereich von # h #–# h #, aber noch keine klare Veränderung';
+      o['Sleep is steady at # h #, a little below your usual range of # h #–# h #, but not a clear change yet'] = 'Der Schlaf ist stabil bei # h #, etwas unter deinem üblichen Bereich von # h #–# h #, aber noch keine klare Veränderung';
+      o['About the same as a year ago (# h #)'] = 'Etwa so wie vor einem Jahr (# h #)';
+    }
   }
-  const MK = TM.slice(0, 3);
-  const part = (m, i, crept) => {
-    const [k, L, , amt, , bad] = m, up = bad === 'up', name = i === 0 || k === 'hrv' ? L : k === 'rhr' ? 'resting HR' : L.toLowerCase();
-    const en = `${name} ${crept ? (up ? 'has crept up' : 'has crept down') : (up ? 'is up' : 'is down')} ${amt}`;
-    const dePart = { hrv: `die HRV ist um ${amt} gesunken`, rhr: `der Ruhepuls ist um ${amt} gestiegen`, sleep: `der Schlaf ist um ${amt} kürzer geworden` }[k];
-    return [en, dePart];
+  const MK = TM.slice(0, 3), SA = ['# min', '# h #'];
+  const part = (m, i, crept, amt) => {
+    const [k, L, nmE] = m, up = k === 'rhr', name = i === 0 || k === 'hrv' ? L : nmE;
+    const a = amt || m[4][0];
+    const en = `${name} ${crept ? (up ? 'has crept up' : 'has crept down') : (up ? 'is up' : 'is down')} ${a}`;
+    const dePart = { hrv: [`die HRV ist um ${a} gesunken`, `die HRV um ${a} gesunken ist`], rhr: [`der Ruhepuls ist um ${a} gestiegen`, `der Ruhepuls um ${a} gestiegen ist`],
+                     sleep: [`der Schlaf ist um ${a} kürzer geworden`, `der Schlaf um ${a} kürzer geworden ist`] }[k];
+    return [en, dePart[0], dePart[1]];
   };
   const subsets = [[0, 1], [0, 2], [1, 2], [0, 1, 2]];
-  for (const sub of subsets) for (let mask = 0; mask < (1 << sub.length); mask++) {
-    const ps = sub.map((mi, i) => part(MK[mi], i, !!(mask >> i & 1)));
+  for (const sub of subsets) for (let mask = 0; mask < (1 << sub.length); mask++) for (const sa of (sub.includes(2) ? SA : [null])) {
+    const ps = sub.map((mi, i) => part(MK[mi], i, !!(mask >> i & 1), mi === 2 ? sa : null));
     const en = ps.length === 2 ? `${ps[0][0]} while ${ps[1][0]}` : `${ps.slice(0, -1).map(x => x[0]).join(', ')} and ${ps[2][0]}`;
-    const de = ps.length === 2 ? `${ps[0][1]}, während ${ps[1][1]}` : `${ps[0][1]}, ${ps[1][1]} und ${ps[2][1]}`;
+    const de = ps.length === 2 ? `${ps[0][1]}, während ${ps[1][2]}` : `${ps[0][1]}, ${ps[1][1]} und ${ps[2][1]}`;
     const cap = de.charAt(0).toUpperCase() + de.slice(1);
-    o[`${en}: together that often goes with accumulated fatigue, stress or an oncoming illness`] = `${cap}: Zusammen geht das oft mit angesammelter Müdigkeit, Stress oder einer aufkommenden Krankheit einher`;
+    o[`${en}: often a sign of built-up fatigue, stress or getting sick`] = `${cap}: oft ein Zeichen für angesammelte Müdigkeit, Stress oder eine beginnende Krankheit`;
+    o[`Trend warning: ${en}: often a sign of built-up fatigue, stress or getting sick`] = `Trendwarnung: ${cap}: oft ein Zeichen für angesammelte Müdigkeit, Stress oder eine beginnende Krankheit`;
   }
-  const LB = ['HRV', 'Resting HR', 'Sleep'], LD = { HRV: 'HRV', 'Resting HR': 'Ruhepuls', Sleep: 'Schlaf' };
+  for (const sg of ['−', '+']) for (const d of ['# min', '# h #']) o[`${sg}${d}`] = `${sg}${d}`;   // signed sleep change (card change text)
+  o['The plan holds back harder weeks until this settles'] = 'Der Plan verzichtet auf härtere Wochen, bis sich das legt';
   for (const sub of subsets) {
-    const ls = sub.map(i => LB[i]);
-    const enL = ls.length === 2 ? `${ls[0]} and ${ls[1]}` : `${ls[0]}, ${ls[1]} and ${ls[2]}`;
-    const deL = ls.length === 2 ? `${LD[ls[0]]} und ${LD[ls[1]]}` : `${LD[ls[0]]}, ${LD[ls[1]]} und ${LD[ls[2]]}`;
-    o[`${enL} are drifting the wrong way together`] = `${deL} driften gemeinsam in die falsche Richtung`;
-    const nm = ls.map((l, i) => i === 0 || l === 'HRV' ? l : l === 'Resting HR' ? 'resting HR' : l.toLowerCase());
-    o[`${nm.length === 2 ? nm.join(' and ') : `${nm[0]}, ${nm[1]} and ${nm[2]}`} are drifting the wrong way`] = `${deL} driften in die falsche Richtung`;
+    const ls = sub.map(i => TM[i]);
+    const nm = ls.map((t, i) => i === 0 || t[0] === 'hrv' ? t[1] : t[2]);
+    const list = nm.length === 2 ? nm.join(' and ') : `${nm[0]}, ${nm[1]} and ${nm[2]}`;
+    const deL = ls.length === 2 ? `${ls[0][8]} und ${ls[1][8]}` : `${ls[0][8]}, ${ls[1][8]} und ${ls[2][8]}`;
+    o[`${list} are ${ls.length === 2 ? 'both' : 'all'} moving the wrong way`] = `${deL} entwickeln sich ${ls.length === 2 ? 'beide' : 'alle'} in die falsche Richtung`;
+    o[`${list} are moving the wrong way`] = `${deL} entwickeln sich in die falsche Richtung`;
   }
+  for (const [, L, , De] of MK) o[`${L} is moving the wrong way; the others are steady`] = `${De} entwickelt sich in die falsche Richtung; die anderen sind stabil`;
+  o['HRV, resting HR and sleep are steady'] = 'HRV, Ruhepuls und Schlaf sind stabil'; o['Nothing to change'] = 'Nichts zu ändern'; o['Nothing to change yet'] = 'Noch nichts zu ändern';
+  o['A lower HRV over weeks often means built-up fatigue or stress: keep easy days easy'] = 'Eine über Wochen niedrigere HRV deutet oft auf angesammelte Müdigkeit oder Stress hin: Halte lockere Tage locker';
+  o['A higher resting heart rate over weeks often means fatigue, stress or heat: keep easy days easy'] = 'Ein über Wochen höherer Ruhepuls deutet oft auf Müdigkeit, Stress oder Hitze hin: Halte lockere Tage locker';
+  o['Less sleep makes hard sessions harder to recover from'] = 'Weniger Schlaf macht harte Einheiten schwerer zu verkraften'; o['Aim for # h # before key days'] = 'Ziel: # h # vor Schlüsseltagen';
+  // readiness (B92): sleep as "# h #", the action lines of the contributors and the hero
+  o['A bit under # h #'] = 'Etwas unter # h #'; o['#-day average # h #'] = '#-Tage-Schnitt # h #'; o['Short all week: #-day average # h #'] = 'Die ganze Woche kurz: #-Tage-Schnitt # h #';
+  o['Sleep last night # h # (#-day average # h #)'] = 'Schlaf letzte Nacht # h # (#-Tage-Schnitt # h #)';
+  o['Keep hard work light until your HRV is back in range'] = 'Halte harte Einheiten leicht, bis deine HRV wieder im Bereich ist'; o['Take it easy until your HRV is back in range'] = 'Nimm es locker, bis deine HRV wieder im Bereich ist';
+  o['One night counts less than the week: watch the next days'] = 'Eine Nacht zählt weniger als die Woche: Beobachte die nächsten Tage';
+  o['Keep today easy and check again tomorrow'] = 'Halte den Tag locker und schau morgen noch einmal nach'; o['Go easy or rest today'] = 'Mach es heute locker oder ruh dich aus';
+  o['Aim for an early night'] = 'Geh heute früh schlafen'; o['Protect tonight\'s sleep and keep today easy'] = 'Schütze deinen Schlaf heute Nacht und halte den Tag locker';
+  o['No change to today\'s plan'] = 'Keine Änderung am heutigen Plan'; o['Keep today easy'] = 'Halte den Tag locker';
+  o['Train as planned'] = 'Trainiere wie geplant'; o['Keep today easier than planned'] = 'Halte den Tag lockerer als geplant'; o['Take an easy day or rest'] = 'Mach einen lockeren Tag oder ruh dich aus';
   // an extra "# HRV and Resting heart rate are off" cause (one line of the morning brief) and its siblings
   const CR = { sleep: ['Sleep', 'Schlaf'], hrv: ['HRV', 'HRV'], rhr: ['Resting heart rate', 'Ruhepuls'] };
   for (const [a, b] of [['sleep', 'hrv'], ['sleep', 'rhr'], ['hrv', 'rhr']]) o[`${CR[a][0]} and ${CR[b][0]} are off`] = `${CR[a][1]} und ${CR[b][1]} sind auffällig`;
@@ -3860,8 +3848,8 @@ function _readiness(c, day) {
   if (todayH && todayH.sleep > 0) {                    // the night that ended today
     const sl = todayH.sleep, s7 = _healthWindow(c, day, 6, 0, 'sleep'), a7 = s7.length ? _mean(s7) : sl;
     inp.sleep = { h: sl, a7 };
-    items.push({ key: 'sleep', label: 'Sleep last night', value: `${sl.toFixed(1)} h`,
-      level: sl < 5.5 ? 'r' : (sl < 6.5 || a7 < 6.5) ? 'a' : 'g', detail: `7-day average ${a7.toFixed(1)} h` });
+    items.push({ key: 'sleep', label: 'Sleep last night', value: _slH(sl),
+      level: sl < 5.5 ? 'r' : (sl < 6.5 || a7 < 6.5) ? 'a' : 'g', detail: `7-day average ${_slH(a7)}` });
   }
   const core = items.length;
   // Optional "body under strain" signals (B10), only when the night has them. Conservative: they never turn red,
@@ -3964,6 +3952,18 @@ function _rsCurve(x, pts) {                            // piecewise linear throu
   }
   return pts[pts.length - 1][1];
 }
+// One plain action line per contributor and level (B92): what to do about it, not what it measures.
+const _RS_ACT = {
+  hrv7:  { g: 'Nothing to change.', a: 'Keep hard work light until your HRV is back in range.', r: 'Take it easy until your HRV is back in range.' },
+  hrv:   { g: 'Nothing to change.', a: 'One night counts less than the week: watch the next days.', r: 'One night counts less than the week: watch the next days.' },
+  rhr:   { g: 'Nothing to change.', a: 'Keep today easy and check again tomorrow.', r: 'Go easy or rest today.' },
+  sleep: { g: 'Nothing to change.', a: 'Aim for an early night.', r: 'Protect tonight\'s sleep and keep today easy.' },
+};
+function _rsAction(k, lv) {
+  if (lv === 'n') return 'No change to today\'s plan.';
+  if (_RS_ACT[k]) return _RS_ACT[k][lv] || _RS_ACT[k].g;
+  return lv === 'g' ? 'Nothing to change.' : 'Keep today easy.';
+}
 // R = _readiness(c, day). Returns { score, raw, band, bandLabel, approx, contributors[] } (score null without data).
 function _readinessScore(c, day, R) {
   const out = { score: null, raw: null, band: 'n', bandLabel: null, approx: false, contributors: [] };
@@ -3991,20 +3991,21 @@ function _readinessScore(c, day, R) {
     out.band = R.level;
   } else out.band = R.level;                           // a level without any core number: band word only
   out.bandLabel = _RS_LABEL[out.band] || null;
+  out.action = { g: 'Train as planned.', a: 'Keep today easier than planned.', r: 'Take an easy day or rest.' }[out.band] || null;   // B92 hero line
   out.approx = R.confidence === 'low';
 
   // Contributors: what the detail sheet shows, in the order of the items. Short sentences (<= 90 characters).
   const ov = R.hrvMethod === 'overnight';
   for (const it of R.items) {
     const k = it.key;
-    let detail = '', normal = null, score = null, weight = 0, pen = 0;
+    let detail = '', normal = null, score = null, weight = 0, pen = 0, nlo = null, nhi = null, unit = null;
     if (k === 'hrv7') {
       const lo = ms(b.mu - 0.5 * b.sd), hi = ms(b.mu + 0.5 * b.sd), z = I.z7;
-      normal = `${lo}–${hi} ms`;
+      normal = `${lo}–${hi} ms`; nlo = lo; nhi = hi; unit = 'ms';
       detail = `${z < -1 ? 'Well below' : z < -0.5 ? 'Below' : z > 0.5 ? 'Above' : 'Within'} your normal ${lo}–${hi} ms this week.`;
     } else if (k === 'hrv') {
       const lo = ms(b.mu - b.sd), hi = ms(b.mu + b.sd), z = I.z;
-      normal = `${lo}–${hi} ms`;
+      normal = `${lo}–${hi} ms`; nlo = lo; nhi = hi; unit = 'ms';
       const one = ov ? 'night' : 'reading';
       detail = z < -2 ? `Far below your usual ${lo}–${hi} ms. One ${one} counts less than the week.`
              : z < -1 ? `Below your usual ${lo}–${hi} ms. One ${one} counts less than the week.`
@@ -4012,17 +4013,18 @@ function _readinessScore(c, day, R) {
              : `Normal for a single ${one} (${lo}–${hi} ms).`;
     } else if (k === 'rhr') {
       const { d, d3, rm } = I.hr, r = Math.round(rm), dd = Math.round(d);
-      normal = `up to ${Math.round(rm + 2)} bpm`;
+      normal = `up to ${Math.round(rm + 2)} bpm`; nhi = Math.round(rm + 2); unit = 'bpm';
       detail = (dd === 0 ? `Same as your usual ${r} bpm` : `${_sgn(d, 0)} bpm vs your usual ${r} bpm`) +
                (d < 3 && d3 >= 3 ? ', but higher over the last 3 days.' : '.');
     } else if (k === 'sleep') {
       const { h, a7 } = I.sleep, s60 = _healthWindow(c, day, 67, 8, 'sleep');
-      if (s60.length >= 14) { const m = _mean(s60), sd = _sd(s60); normal = `${(m - 0.5 * sd).toFixed(1)}–${(m + 0.5 * sd).toFixed(1)} h`; }
-      detail = (h < 5.5 ? 'Very short night.' : h < 6.5 ? 'Short night.' : h < 7.5 ? 'A bit under 7.5 h.' : 'Enough sleep.') +
-               (a7 < 6.5 ? ` Short all week: 7-day average ${a7.toFixed(1)} h.` : ` 7-day average ${a7.toFixed(1)} h.`);
+      if (s60.length >= 14) { const m = _mean(s60), sd = _sd(s60); normal = `${_slH(m - 0.5 * sd)}–${_slH(m + 0.5 * sd)}`; nlo = m - 0.5 * sd; nhi = m + 0.5 * sd; }
+      unit = 'h';
+      detail = (h < 5.5 ? 'Very short night.' : h < 6.5 ? 'Short night.' : h < 7.5 ? 'A bit under 7 h 30.' : 'Enough sleep.') +
+               (a7 < 6.5 ? ` Short all week: 7-day average ${_slH(a7)}.` : ` 7-day average ${_slH(a7)}.`);
     } else if (k === 'resp') {
       const { d, rm } = E.resp;
-      normal = `up to ${(rm + 1).toFixed(1)} /min`;
+      normal = `up to ${(rm + 1).toFixed(1)} /min`; nhi = +(rm + 1).toFixed(1); unit = '/min';
       detail = d >= 1 ? `${_sgn(d, 1)} /min vs your usual ${rm.toFixed(1)} /min.` : `Usual for you (${rm.toFixed(1)} /min).`;
     } else if (k === 'temp') {
       normal = 'within +0.5 °C of usual';
@@ -4040,8 +4042,12 @@ function _readinessScore(c, day, R) {
       if (it.level === 'a') pen = 5;                   // a counted strain flag (level 'n' = flagged, but alone)
       if (it.level === 'n') detail += ' Alone, no change to the plan.';
     }
-    out.contributors.push({ key: k, label: it.label, value: it.value, detail, normal, level: it.level, score, weight,
-                            penalty: pen || undefined });
+    // B92 (additive, for the Health "Today" hero): numeric usual range (lo / hi, null = open end; hours for sleep), unit,
+    // status good / amber / red / note, and one plain action line
+    const lv = it.level;
+    out.contributors.push({ key: k, label: it.label, value: it.value, detail, normal, level: lv, score, weight,
+                            penalty: pen || undefined, lo: nlo != null ? +nlo.toFixed(k === 'sleep' ? 2 : 1) : null, hi: nhi != null ? +nhi.toFixed(k === 'sleep' ? 2 : 1) : null, unit,
+                            status: { g: 'good', a: 'amber', r: 'red', n: 'note' }[lv] || 'good', action: _rsAction(k, lv) });
   }
   // the cap of 10 points: keep the penalty on the first two counted flags only
   let left = penalty;
@@ -7605,7 +7611,7 @@ function _insights(o) {
     out.push({ key: 'strain', level: 'a', title: 'Body signals differ', text: 'Breathing, temperature or sleep differ from your usual.', route: 'readiness' });
   if (TRM && TRM.warning) {
     const nm = { hrv: 'HRV', rhr: 'resting HR', sleep: 'sleep' }, ks = (TRM.warning.keys || []).map(k => nm[k] || k);
-    out.push({ key: 'trends', level: 'a', title: 'Recovery trends slipping', text: `${ks.slice(0, -1).join(', ')}${ks.length > 1 ? ' and ' : ''}${ks[ks.length - 1]} are drifting the wrong way.`.replace(/^./, ch => ch.toUpperCase()), route: 'trends' });
+    out.push({ key: 'trends', level: 'a', title: 'Recovery trends slipping', text: `${ks.slice(0, -1).join(', ')}${ks.length > 1 ? ' and ' : ''}${ks[ks.length - 1]} are moving the wrong way.`.replace(/^./, ch => ch.toUpperCase()), route: 'trends' });
   }
   if (FI && FI.source === 'auto' && FI.confidence === 'low') {
     const ago = FI.ageText ? `Your last hard effort was ${FI.ageText}.` : 'Your FTP is a guess.';
@@ -8861,7 +8867,7 @@ function _model(c, todayIso) {
                  summary: P.readiness.summary, items: P.readiness.items,
                  confidence: P.readiness.confidence, confidenceNote: P.readiness.confidenceNote,
                  strain: P.readiness.strain, hrvMethod: P.readiness.hrvMethod,
-                 score: RS.score, raw: RS.raw, band: RS.band, bandLabel: RS.bandLabel, approx: RS.approx,
+                 score: RS.score, raw: RS.raw, band: RS.band, bandLabel: RS.bandLabel, approx: RS.approx, action: RS.action,
                  contributors: RS.contributors,
                  history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
     scores: SCORES,
@@ -8915,7 +8921,7 @@ function _model(c, todayIso) {
 const _TR = [
   { key: 'hrv',    field: 'hrv',    label: 'HRV',        unit: 'ms',        dec: 0, log: true, bad: 'down', floor: 0.03, min: [4, 14, 40], fresh: 10, chart: 'hrv' },
   { key: 'rhr',    field: 'rhr',    label: 'Resting HR', unit: 'bpm',       dec: 0, bad: 'up',   floor: 1,    min: [4, 14, 40], fresh: 10, chart: 'rhr' },
-  { key: 'sleep',  field: 'sleep',  label: 'Sleep',      unit: 'h',         dec: 1, bad: 'down', floor: 0.25, min: [4, 14, 40], fresh: 10, chart: 'sleep' },
+  { key: 'sleep',  field: 'sleep',  label: 'Sleep',      unit: 'h',         dec: 1, dur: true, bad: 'down', floor: 0.25, min: [4, 14, 40], fresh: 10, chart: 'sleep' },
   { key: 'weight', field: 'weight', label: 'Weight',     unit: 'kg',        dec: 1, bad: null,   floor: 0.3,  min: [2, 6, 15],  fresh: 30, chart: null },
   { key: 'vo2',    field: 'vo2',    label: 'VO2max',     unit: 'ml/kg/min', dec: 1, bad: 'down', floor: 0.5,  min: [1, 3, 8],   fresh: 60, chart: 'vo2' },
 ];
@@ -8937,11 +8943,11 @@ function _trCmp(a, b, sd, floor, nested) {             // a, b: {n, mean}; a is 
   return { d, thr, dir: Math.abs(d) >= thr ? (d > 0 ? 'up' : 'down') : 'flat' };
 }
 const _TR_MEAN = {
-  hrv:    { down: 'A lower HRV that lasts for weeks often goes with accumulated fatigue, stress or illness.',
+  hrv:    { down: 'A lower HRV over weeks often means built-up fatigue or stress: keep easy days easy.',
             up: 'A rising HRV often goes with good recovery and adaptation to training.' },
-  rhr:    { up: 'A resting heart rate that stays higher often goes with accumulated fatigue, stress, heat or illness.',
+  rhr:    { up: 'A higher resting heart rate over weeks often means fatigue, stress or heat: keep easy days easy.',
             down: 'A falling resting heart rate often goes with better fitness or good recovery.' },
-  sleep:  { down: 'Shorter sleep makes hard sessions harder to absorb: protect sleep before adding load.',
+  sleep:  { down: 'Less sleep makes hard sessions harder to recover from. Aim for 7 h 30 before key days.',
             up: 'More sleep supports recovery and adaptation.' },
   weight: { up: 'Weight also moves your power-to-weight and the cycling VO2max estimate.',
             down: 'Weight also moves your power-to-weight and the cycling VO2max estimate.' },
@@ -8961,15 +8967,16 @@ function _trOne(c, day, M) {
                 spark: [], text: '', yearText: null, drift: false };
   const D = x => M.log ? Math.exp(x) : x;
   const R = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+  const nm = M.key === 'hrv' || M.key === 'vo2' ? M.label : M.key === 'rhr' ? 'resting HR' : M.label.toLowerCase();   // name inside a sentence
   const lastSeen = raw.findIndex(x => x != null);
   const w28 = _trWin(raw, 0, 27), w90 = _trWin(raw, 0, 89);
   if (lastSeen > M.fresh) {
     out.status = 'stale';
-    out.text = `No recent ${M.label} readings (the last one is from ${_fmtDay(_addDays(day, -lastSeen))}).`;
+    out.text = `No recent ${nm} readings (the last one is from ${_fmtDay(_addDays(day, -lastSeen))}).`;
     return out;
   }
   if (w28.n < M.min[1] || w90.n < M.min[2]) {
-    out.text = `Not enough data yet: ${M.label} needs about ${M.min[2] >= 30 ? 'three weeks' : 'a few weeks'} of readings before a trend can be told from daily noise.`;
+    out.text = `Not enough data yet: ${M.key === 'hrv' ? 'an' : 'a'} ${nm} trend needs ${M.min[2] >= 30 ? 'about 3 weeks' : 'a few weeks'} of readings.`;
     return out;
   }
   // clip single odd days (mean ± 3 SD of the 90 days), then take every window on the clipped values
@@ -9000,7 +9007,10 @@ function _trOne(c, day, M) {
   for (let i = 89; i >= 0; i--) { const w = _trWin(v, i, i + 6); out.spark.push(w.n >= 2 ? R(D(w.mean), M.dec + 1) : null); }
   out.status = 'ok';
   out.value = R(D(a7.n >= M.min[0] ? a7.mean : a28.mean), M.dec + 1);
-  out.valueText = `${out.value.toFixed(M.dec)} ${M.unit}`;
+  const fv = x => M.dur ? _slH(x) : `${x.toFixed(M.dec)} ${M.unit}`, fr = (lo, hi) => M.dur ? `${_slH(lo)}–${_slH(hi)}` : `${lo.toFixed(M.dec)}–${hi.toFixed(M.dec)} ${M.unit}`;
+  const fa = x => M.dur ? _slH(Math.abs(x)) : `${Math.abs(x).toFixed(M.dec)} ${M.unit}`;   // unsigned amount
+  out.valueText = fv(out.value);
+  if (out.band) out.usualText = fr(out.band.lo, out.band.hi);   // B92: "52–64 ms", "6 h 50–7 h 40"
   // direction: this week vs 4 weeks first, otherwise 4 weeks vs 3 months
   const prim = out.short && out.short.dir !== 'flat' ? 'short' : out.long && out.long.dir !== 'flat' ? 'long' : null;
   const P = prim && out[prim];
@@ -9010,22 +9020,22 @@ function _trOne(c, day, M) {
   // wrong-way drift: a significant move the bad way in either window and none the good way in the other
   const both = [out.short, out.long].filter(Boolean);
   out.drift = !!M.bad && both.some(x => x.dir === M.bad) && !both.some(x => x.dir === good);
-  const amount = P && (M.log ? `${Math.abs(P.pct).toFixed(0)}%` : `${Math.abs(P.delta).toFixed(M.dec)} ${M.unit}`);
-  out.changeText = P ? (M.log ? `${_sgn(P.pct, 0)}%` : `${_sgn(P.delta, M.dec)} ${M.unit}`) : 'steady';
+  const amount = P && (M.log ? `${Math.abs(P.pct).toFixed(0)}%` : fa(P.delta));
+  out.changeText = P ? (M.log ? `${_sgn(P.pct, 0)}%` : M.dur ? _slD(P.delta) : `${_sgn(P.delta, M.dec)} ${M.unit}`) : 'steady';
   out._amount = amount; out._prim = prim;
   if (P) {
-    const vs = prim === 'long' ? 'over the last 4 weeks compared with the 3 months before' : 'this week compared with the last 4 weeks';
-    out.text = `${M.label} is ${P.dir} ${amount} ${vs} (now ${out.valueText}). ${_TR_MEAN[M.key][P.dir]}`
+    const vs = prim === 'long' ? 'over the last 4 weeks than in the 3 months before' : 'this week than in the last 4 weeks';
+    out.text = `${M.label} is ${amount} ${P.dir === 'up' ? 'higher' : 'lower'} ${vs} (${out.valueText}). ${_TR_MEAN[M.key][P.dir]}`
              + (prim === 'short' && out.long && out.long.dir !== 'flat' && out.long.dir !== P.dir ? ' This reverses the longer trend.' : '');
   } else if (out.band) {
     const inside = out.value >= out.band.lo && out.value <= out.band.hi;
-    out.text = `${M.label} is steady at ${out.valueText}` + (inside ? `, inside your usual range of ${out.band.lo.toFixed(M.dec)}–${out.band.hi.toFixed(M.dec)} ${M.unit}.`
-      : `, a little ${out.value > out.band.hi ? 'above' : 'below'} your usual range of ${out.band.lo.toFixed(M.dec)}–${out.band.hi.toFixed(M.dec)} ${M.unit}, but not a clear change yet.`);
+    out.text = `${M.label} is steady at ${out.valueText}` + (inside ? `, inside your usual range of ${out.usualText}.`
+      : `, a little ${out.value > out.band.hi ? 'above' : 'below'} your usual range of ${out.usualText}, but not a clear change yet.`);
   } else out.text = `${M.label} is steady at ${out.valueText}.`;
   if (out.lastYear) {
-    const y = out.lastYear, ya = M.log ? `${Math.abs(y.pct).toFixed(0)}%` : `${Math.abs(y.delta).toFixed(M.dec)} ${M.unit}`;
-    out.yearText = y.dir === 'flat' ? `About the same as a year ago (${y.value.toFixed(M.dec)} ${M.unit}).`
-      : `${ya} ${y.dir === 'up' ? 'higher' : 'lower'} than the same weeks a year ago (${y.value.toFixed(M.dec)} ${M.unit}).`;
+    const y = out.lastYear, ya = M.log ? `${Math.abs(y.pct).toFixed(0)}%` : fa(y.delta);
+    out.yearText = y.dir === 'flat' ? `About the same as a year ago (${fv(y.value)}).`
+      : `${ya} ${y.dir === 'up' ? 'higher' : 'lower'} than the same weeks a year ago (${fv(y.value)}).`;
   }
   return out;
 }
@@ -9044,14 +9054,14 @@ function _trends(c, day) {
     const parts = drifters.map(part);
     const head = parts.length === 2 ? `${parts[0]} while ${parts[1]}` : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
     warning = { level: 'a', keys: drifters.map(m => m.key),
-      text: `${head}: together that often goes with accumulated fatigue, stress or an oncoming illness. The coach will not push a build week while it lasts.` };
+      text: `${head}: often a sign of built-up fatigue, stress or getting sick. The plan holds back harder weeks until this settles.` };
   }
   metrics.forEach(m => { delete m._amount; delete m._prim; });
   const single = ok.find(m => _TR_MARKERS.includes(m.key) && m.drift);
   const summary = !ok.length ? 'Trends need about three weeks of Apple Health data.'
-    : warning ? `${drifters.map(m => m.label).join(', ').replace(/, ([^,]*)$/, ' and $1')} are drifting the wrong way together.`
-    : single ? `${single.label} is drifting the wrong way, but the other markers are steady, so there is nothing to act on yet.`
-    : 'No recovery marker is moving significantly: your trends are steady.';
+    : warning ? `${drifters.map((m, i) => i === 0 || m.key === 'hrv' ? m.label : m.key === 'rhr' ? 'resting HR' : m.label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')} are ${drifters.length === 2 ? 'both' : 'all'} moving the wrong way.`
+    : single ? `${single.label} is moving the wrong way; the others are steady. Nothing to change yet.`
+    : 'HRV, resting HR and sleep are steady. Nothing to change.';
   return { asOf: day, hasData: ok.length > 0, level: warning ? 'a' : ok.length ? 'g' : 'n', summary, warning, metrics };
 }
 
@@ -9981,7 +9991,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 37;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93)
+const ENGINE_VERSION = 38;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action
 const API_COMPAT = 1;
 
 return {
