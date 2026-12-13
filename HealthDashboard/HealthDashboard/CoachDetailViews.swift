@@ -126,6 +126,9 @@ struct ExtraSessionView: View {
             Text(extra.desc)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
+            if let why = extra.why {                  // B92: why this session this week
+                Text(why).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let list = extra.exercises, !list.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(list) { e in
@@ -139,6 +142,9 @@ struct ExtraSessionView: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                        if let g = e.group {      // B92: pair label, A1 then A2, then rest
+                                            Text(g).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                        }
                                         Text(e.name).font(.subheadline.weight(.semibold))
                                         Text(e.warm == true ? "warm-up · \(e.dose)" : e.dose)
                                             .font(.subheadline)
@@ -149,6 +155,18 @@ struct ExtraSessionView: View {
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
+                                    if let l = e.load, e.warm != true {
+                                        Text([l, e.restText].compactMap { $0 }.joined(separator: " · "))
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    if let subs = e.subs, !subs.isEmpty {
+                                        Text("Swap for: \(subs.map(\.name).joined(separator: ", "))")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
