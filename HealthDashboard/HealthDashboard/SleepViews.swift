@@ -26,9 +26,10 @@ enum SleepStage: String, CaseIterable {
     }
 }
 
-private func hoursMinutes(_ minutes: Double) -> String {
+/// "7 h 50" / "1 h 05" / "40 min" (rule 9: no "7.8 h", no "7 h 50 min").
+func hoursMinutes(_ minutes: Double) -> String {
     let total = Int(minutes.rounded())
-    return total >= 60 ? "\(total / 60) h \(String(format: "%02d", total % 60)) min" : "\(total) min"
+    return total >= 60 ? "\(total / 60) h \(String(format: "%02d", total % 60))" : "\(total) min"
 }
 
 /// 07:05 from minutes since midnight (negative = the evening before).
@@ -48,7 +49,7 @@ struct SleepDetailSection: View {
     var body: some View {
         if let last = withDetail.last {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(title: "Sleep detail", subtitle: "Stages and overnight values from Apple Health")
+                SectionHeader(title: "Last night", subtitle: "Sleep stages and overnight readings")
                 LastNightCard(night: last, all: metrics)
                 Picker("Nights", selection: $nights) {
                     Text("14 nights").tag(14)
@@ -68,9 +69,9 @@ struct LastNightCard: View {
     let all: [HealthMetric]
 
     private var title: String {
-        guard let d = night.day else { return "Last night" }
+        guard let d = night.day else { return L("Last night") }
         let age = Calendar.current.dateComponents([.day], from: d, to: Calendar.current.startOfDay(for: Date())).day ?? 0
-        return age <= 1 ? "Last night" : "Latest night"
+        return age <= 1 ? L("Last night") : L("Latest night")
     }
 
     private var parts: [(SleepStage, Double)] {
@@ -100,48 +101,48 @@ struct LastNightCard: View {
                     ForEach(Array(bar.enumerated()), id: \.offset) { _, p in
                         HStack(spacing: 4) {
                             Circle().fill(p.0.color).frame(width: 7, height: 7)
-                            Text("\(p.0.rawValue) \(hoursMinutes(p.1))").font(.caption).monospacedDigit()
+                            Text("\(L(p.0.rawValue)) \(hoursMinutes(p.1))").font(.caption).monospacedDigit()
                         }
                     }
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     if let n = night.sleep_awakenings {
-                        StatTile(title: "Awakenings", value: "\(n)", sub: night.sleep_awake_min.map { "\(hoursMinutes($0)) awake" })
+                        StatTile(title: "Awakenings", value: "\(n)", sub: night.sleep_awake_min.map { String(format: L("%@ awake"), hoursMinutes($0)) })
                     }
                     if let r = night.resp_rate {
-                        StatTile(title: "Respiration", value: String(format: "%.1f /min", r), sub: "while asleep")
+                        StatTile(title: "Breathing rate", value: String(format: "%.1f /min", r), sub: L("while asleep"))
                     }
                     if let s = night.spo2_pct {
-                        StatTile(title: "Blood oxygen", value: String(format: "%.0f %%", s), sub: "average while asleep")
+                        StatTile(title: "Blood oxygen", value: String(format: "%.0f %%", s), sub: L("average while asleep"))
                     }
                     if let t = night.wrist_temp_c {
                         if let dev = SleepAnalysis.wristTempDeviation(of: night, in: all) {
                             StatTile(title: "Wrist temperature", value: Fmt.signed(dev, decimals: 1) + " °C",
-                                     sub: String(format: "%.1f °C vs your usual", t))
+                                     sub: String(format: L("%.1f °C vs your usual"), t))
                         } else {
                             StatTile(title: "Wrist temperature", value: String(format: "%.1f °C", t),
-                                     sub: "baseline needs 5 nights")
+                                     sub: L("Usual range after 5 nights"))
                         }
                     }
                     if let h = night.hrv_night_ms {
-                        StatTile(title: "HRV overnight", value: String(format: "%.0f ms", h), sub: "while asleep")
+                        StatTile(title: "Overnight HRV", value: String(format: "%.0f ms", h), sub: L("while asleep"))
                     }
                     if let h = night.hr_night_min {
-                        StatTile(title: "Lowest heart rate", value: String(format: "%.0f bpm", h), sub: "while asleep")
+                        StatTile(title: "Lowest overnight heart rate", value: String(format: "%.0f bpm", h), sub: L("while asleep"))
                     }
                 }
             }
         }
     }
 
-    /// "Asleep 23:12 – 06:52 · in bed 7 h 50 min" with whatever is known.
+    /// "Asleep 23:12 – 06:52 · in bed 7 h 50" with whatever is known.
     private var timesText: String {
         var items: [String] = []
         if let a = night.sleep_onset_min, let b = night.sleep_wake_min {
-            items.append("Asleep \(clockText(a)) – \(clockText(b))")
+            items.append(String(format: L("Asleep %@ – %@"), clockText(a), clockText(b)))
         }
-        if let bed = night.sleep_inbed_min { items.append("in bed \(hoursMinutes(bed))") }
-        return items.isEmpty ? "asleep" : items.joined(separator: " · ")
+        if let bed = night.sleep_inbed_min { items.append(String(format: L("in bed %@"), hoursMinutes(bed))) }
+        return items.isEmpty ? L("asleep") : items.joined(separator: " · ")
     }
 }
 
@@ -203,7 +204,7 @@ struct SleepStagesChart: View {
             Text(m?.stageAsleepMin.map { hoursMinutes($0) } ?? "—")
                 .font(.title3.weight(.bold)).monospacedDigit().contentTransition(.numericText())
             if let m, let w = m.sleep_awake_min, w > 0 {
-                Text("\(hoursMinutes(w)) awake").font(.caption).foregroundColor(.secondary)
+                Text(String(format: L("%@ awake"), hoursMinutes(w))).font(.caption).foregroundColor(.secondary)
             }
             Spacer()
             Text(sel?.day.map { Fmt.dayMonth($0) } ?? "Latest")
@@ -240,9 +241,9 @@ struct SleepStagesChart: View {
                     StatTile(title: "Core", value: m.sleep_core_min.map { hoursMinutes($0) } ?? "—")
                     StatTile(title: "REM", value: m.sleep_rem_min.map { hoursMinutes($0) } ?? "—")
                     StatTile(title: "Awake", value: m.sleep_awake_min.map { hoursMinutes($0) } ?? "—",
-                             sub: m.sleep_awakenings.map { "\($0) awakening\($0 == 1 ? "" : "s")" })
+                             sub: m.sleep_awakenings.map { String(format: L($0 == 1 ? "%d awakening" : "%d awakenings"), $0) })
                     StatTile(title: "Asleep at", value: m.sleep_onset_min.map { clockText($0) } ?? "—",
-                             sub: m.sleep_wake_min.map { "woke \(clockText($0))" })
+                             sub: m.sleep_wake_min.map { String(format: L("woke %@"), clockText($0)) })
                 }
             } else {
                 Text("Tap or drag across the chart to read a night.").font(.footnote).foregroundColor(.secondary)
