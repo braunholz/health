@@ -61,6 +61,8 @@ struct CoachModel: Decodable {
     var sportLayout: CoachSportLayout? = nil
     // Morning brief (B14 v2, engine v26): the morning notification, worded by the engine; absent from older engines
     var brief: CoachBrief? = nil
+    // Fitness tab (engine v36): seconds per zone over 7 / 28 / 42 days; absent from older engines
+    var zoneTime: CoachZoneTime? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 
@@ -81,6 +83,23 @@ struct CoachBrief: Decodable, Hashable {
     var reason: String? = nil
     var fresh: Bool? = nil
     var lastHealth: String? = nil         // newest day with health data (yyyy-MM-dd), nil without any
+}
+
+/// model.zoneTime (engine v36): seconds per zone in a window ending today. Power Z1–Z7 from rides with a power stream;
+/// heart rate Z1–Z5 by each session's average HR (rides against threshold HR, runs against run threshold HR).
+struct CoachZoneTime: Decodable {
+    struct Window: Decodable, Identifiable {
+        let days: Int
+        var from: String? = nil
+        var power: [Double]? = nil
+        var powerRides: Int? = nil
+        var hr: [Double]? = nil
+        var hrRides: Int? = nil
+        var runHr: [Double]? = nil
+        var hrRuns: Int? = nil
+        var id: Int { days }
+    }
+    var windows: [Window] = []
 }
 
 struct CoachSportOption: Decodable, Identifiable, Hashable { let key: String; let label: String; var id: String { key } }

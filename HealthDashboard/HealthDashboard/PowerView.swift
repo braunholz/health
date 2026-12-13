@@ -1,40 +1,8 @@
 import SwiftUI
 import Charts
 
-// Power tab (B77), mirroring the web Power tab: header cards, the power-duration curve, then profile, durability,
+// Power view (B77), pushed from the Fitness tab, mirroring the web Power tab: header cards, the power-duration curve, then profile, durability,
 // new bests and month-by-month charts one tap away. Numbers come from CoachEngine.powerJSON via PowerViewModel.
-
-// MARK: - Activities | Power
-
-/// Activities tab: the list, or the Power tab as a segmented control (the tab bar already has six items).
-struct ActivitiesHost: View {
-    enum Mode: String { case list, power }
-    @AppStorage("activitiesMode") private var mode = Mode.list.rawValue
-    @EnvironmentObject private var store: DataStore
-
-    /// B85: no Power tab in running mode (sportLayout.power = false): only the list, without a one-item control
-    private var showsPower: Bool { store.coach?.powerVisible ?? true }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if showsPower {
-                Picker("Show", selection: $mode) {
-                    Text("Activities").tag(Mode.list.rawValue)
-                    Label("Power", systemImage: "bolt.fill").tag(Mode.power.rawValue)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
-            if showsPower && mode == Mode.power.rawValue {
-                PowerView()
-            } else {
-                ActivitiesView()
-            }
-        }
-        .background(Palette.background)
-    }
-}
 
 // MARK: - Helpers
 
@@ -338,7 +306,7 @@ private struct PowerKPI: View {
     }
 }
 
-private struct PowerCards: View {
+struct PowerCards: View {
     let r: PowerResult
 
     private func whole(_ v: Double?) -> String? { v.map { String(Int($0.rounded())) } }
@@ -762,7 +730,7 @@ private struct PowerRecordsView: View {
 
 // MARK: - Trend
 
-private struct PowerTrendView: View {
+struct PowerTrendView: View {
     let t: PowerTrend
     let wkg: Bool
 

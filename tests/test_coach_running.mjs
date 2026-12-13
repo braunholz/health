@@ -438,4 +438,24 @@ t('season weeks: sessions carry sport and pace, week summaries carry hoursBySpor
   assert.equal(de.days.find(d => d.sess && d.sess.code === 'LONGR').sess.sport, 'run');
 });
 
+t('time in zones (Fitness tab): power from ride zones, heart rate by session average, runs against run threshold HR', () => {
+  const m = J(E.model(mk([set('sport', 'both')]), TODAY));
+  const ws = m.zoneTime.windows;
+  assert.deepEqual(ws.map(w => w.days), [7, 28, 42]);
+  for (const w of ws) {
+    const from = add(TODAY, -(w.days - 1));
+    assert.equal(w.from, from);
+    const tr = m.activityWeeks.flatMap(x => x.acts).filter(a => a.kind === 'training' && a.date >= from && a.date <= TODAY);
+    if (w.power) assert.equal(w.power.length, 7);
+    if (w.hr) assert.equal(w.hr.length, 5);
+    assert.ok(w.runHr && w.runHr.length === 5 && w.hrRuns > 0, 'runs in both mode land in run HR zones');
+    // a 148 bpm easy run sits below Z4 of the run threshold HR, the 165 bpm tempo run above Z1
+    const sum = x => (x || []).reduce((a, b) => a + b, 0);
+    assert.ok(sum(w.runHr) > 0 && w.runHr.every(v => v >= 0));
+    assert.ok(w.hrRuns <= tr.filter(a => /Run/.test(a.sport)).length);
+  }
+  assert.ok(ws[0].hrRuns <= ws[1].hrRuns && ws[1].hrRuns <= ws[2].hrRuns, 'longer windows hold more sessions');
+  assert.equal(J(E.model(mk([], { runs: false }), TODAY)).zoneTime.windows[2].runHr, null, 'no runs: no run HR zones');
+});
+
 console.log(`\n${n} tests passed`);

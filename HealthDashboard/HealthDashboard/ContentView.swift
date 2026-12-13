@@ -1,12 +1,35 @@
 import SwiftUI
 
-enum AppTab: Hashable { case coach, plan, activities, health, map, gear }
+enum AppTab: Hashable { case coach, plan, fitness, health, more }
+
+/// Screens behind the More tab. Our own list rather than the system "More" (which iOS adds from the sixth tab on):
+/// the system one pushes each tab's NavigationStack inside its own navigation controller (two bars on iOS 17) and
+/// only exists on iPhone, so iPad would show seven tabs while iPhone shows five.
+enum MoreScreen: String, Hashable, CaseIterable, Identifiable {
+    case activities, map, gear
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .activities: return String(localized: "Activities")
+        case .map: return String(localized: "Map")
+        case .gear: return String(localized: "Gear")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .activities: return "list.bullet"
+        case .map: return "map"
+        case .gear: return "bicycle"
+        }
+    }
+}
 
 struct ContentView: View {
     @EnvironmentObject var store: DataStore
     @EnvironmentObject var health: HealthSync
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = .coach
+    @State private var morePath: [MoreScreen] = []
     @ObservedObject private var router = NotificationRouter.shared
     @State private var showSettings = false
     @State private var showWeight = false
@@ -22,21 +45,23 @@ struct ContentView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.plan)
 
-            NavigationStack { ActivitiesHost().toolbar { settingsButton } }      // Activities | Power
-                .tabItem { Label("Activities", systemImage: "list.bullet") }
-                .tag(AppTab.activities)
+            NavigationStack { FitnessView().toolbar { settingsButton } }
+                .tabItem { Label("Fitness", systemImage: "bolt.heart") }
+                .tag(AppTab.fitness)
 
             NavigationStack { HealthView().toolbar { settingsButton } }
                 .tabItem { Label("Health", systemImage: "heart.text.square") }
                 .tag(AppTab.health)
 
-            NavigationStack { TrackMapView().toolbar { settingsButton } }
-                .tabItem { Label("Map", systemImage: "map") }
-                .tag(AppTab.map)
-
-            NavigationStack { GearView().toolbar { settingsButton } }
-                .tabItem { Label("Gear", systemImage: "bicycle") }
-                .tag(AppTab.gear)
+            NavigationStack(path: $morePath) {
+                MoreView()
+                    .toolbar { settingsButton }
+                    .navigationDestination(for: MoreScreen.self) { screen in
+                        moreScreen(screen).toolbar { settingsButton }
+                    }
+            }
+            .tabItem { Label("More", systemImage: "ellipsis") }
+            .tag(AppTab.more)
         }
         .tint(Palette.accent)                // active tab and system controls: persimmon
         .minimizingTabBar()                  // iOS 26: system Liquid Glass tab bar, shrinks on scroll down
@@ -46,7 +71,10 @@ struct ContentView: View {
         .sheet(isPresented: $showWeight, onDismiss: { weightPromptDismissedAt = Date().timeIntervalSince1970 }) {
             WeightPromptView().environmentObject(health).presentationDetents([.medium])
         }
-        .task { await openSync(full: true) }
+        .task {
+            UserDefaults.standard.removeObject(forKey: "activitiesMode")   // old Activities | Power switch, gone with the Fitness tab
+            await openSync(full: true)
+        }
         .onChange(of: router.openCoachTick) { _, _ in      // tap on the morning notification
             showSettings = false
             tab = .coach
@@ -77,11 +105,34 @@ struct ContentView: View {
         return Date().timeIntervalSince1970 - weightPromptDismissedAt > 14 * 86400
     }
 
+    @ViewBuilder
+    private func moreScreen(_ screen: MoreScreen) -> some View {
+        switch screen {
+        case .activities: ActivitiesView()
+        case .map: TrackMapView()
+        case .gear: GearView()
+        }
+    }
+
     private var settingsButton: some ToolbarContent {
         ToolbarItem(placement: .navigationBarTrailing) {
             Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 .accessibilityLabel("Settings")
         }
+    }
+}
+
+/// More tab: Activities, Map and Gear, each pushed in the tab's own navigation stack.
+struct MoreView: View {
+    var body: some View {
+        List {
+            ForEach(MoreScreen.allCases) { screen in
+                NavigationLink(value: screen) {
+                    Label(screen.title, systemImage: screen.symbol)
+                }
+            }
+        }
+        .navigationTitle("More")
     }
 }
 
