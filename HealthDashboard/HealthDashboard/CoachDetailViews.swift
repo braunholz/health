@@ -126,7 +126,7 @@ struct ExtraSessionView: View {
             Text(extra.desc)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-            if let why = extra.why {                  // B92: why this session this week
+            if let why = extra.why {                  // B93: why this session this week
                 Text(why).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let list = extra.exercises, !list.isEmpty {
@@ -142,7 +142,7 @@ struct ExtraSessionView: View {
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                        if let g = e.group {      // B92: pair label, A1 then A2, then rest
+                                        if let g = e.group {      // B93: pair label, A1 then A2, then rest
                                             Text(g).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                         }
                                         Text(e.name).font(.subheadline.weight(.semibold))

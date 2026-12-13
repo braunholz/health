@@ -150,7 +150,7 @@ print(json.dumps({"ok": [e["id"] for e in es if valid_setting(e)], "days": clean
   assert.deepEqual(py.days, rows.venue.venue);
 });
 
-// Strength profile (B92): one entry holds the whole profile; unknown keys and values dropped, a non-object drops the entry,
+// Strength profile (B93): one entry holds the whole profile; unknown keys and values dropped, a non-object drops the entry,
 // value null clears it. Worker, Mac inbox (Python), PHP receiver and the engine clean it the same way.
 const STRENGTH_CASES = [
   { id: 'strength', type: 'strength', created: C, date: '2020-01-01', strength: { where: 'both', gym: true, gymDays: [4, 2, 9, 2], equip: ['rower', 'dumbbells', 'sofa'],

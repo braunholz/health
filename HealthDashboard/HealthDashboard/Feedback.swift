@@ -56,7 +56,7 @@ struct FeedbackEntry: Codable, Identifiable, Equatable {
     var text: String? = nil        // note (B75): free text ≤ 280 characters, context for the engine only
     var modules: [String: Bool]? = nil // Coach module overrides (B62): id → shown; reset = same id with "value": null
     var venue: [String: String]? = nil // indoor / outdoor per weekday (B82): "1"…"7" → auto | indoor | outdoor
-    var strength: StrengthProfile? = nil // strength profile (B92): the whole profile; cleared = same id with "value": null
+    var strength: StrengthProfile? = nil // strength profile (B93): the whole profile; cleared = same id with "value": null
     /// Plan input deleted: sent as `"value": null` (the cleaners and the engine read that as delete); also kept locally.
     var removed: Bool? = nil
 
@@ -183,7 +183,7 @@ final class FeedbackStore: ObservableObject {
     var venueSetting: [String: String] {
         (all.last { $0.type == "venue" }?.venue ?? [:]).filter { Self.venueModes.contains($0.value) && $0.value != "auto" }
     }
-    /// Strength profile (B92): nil = never set or cleared (the engine then plans the default bodyweight sessions)
+    /// Strength profile (B93): nil = never set or cleared (the engine then plans the default bodyweight sessions)
     var strengthProfile: StrengthProfile? {
         guard let e = all.last(where: { $0.type == "strength" }), e.removed != true else { return nil }
         return e.strength
@@ -309,7 +309,7 @@ final class FeedbackStore: ObservableObject {
         e.venue = Dictionary(uniqueKeysWithValues: (1...7).map { (String($0), cur[String($0)] ?? "auto") })
         await record(e, store: store)
     }
-    /// Strength profile (B92): one entry with the whole profile; nil clears it (back to the default sessions).
+    /// Strength profile (B93): one entry with the whole profile; nil clears it (back to the default sessions).
     func setStrength(_ p: StrengthProfile?, store: DataStore) async {
         var e = FeedbackEntry(id: "strength", type: "strength", created: Self.now)
         if let p { e.strength = p.cleaned } else { e.removed = true }

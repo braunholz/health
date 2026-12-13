@@ -77,7 +77,7 @@ def clean_venue(m):
     return {k: v for k, v in m.items() if isinstance(k, str) and re.fullmatch(r"[1-7]", k) and v in VENUE_PREFS}
 
 
-STRENGTH_WHERE = ("home", "gym", "both")             # B92: strength profile
+STRENGTH_WHERE = ("home", "gym", "both")             # B93: strength profile
 STRENGTH_EQUIP = ("mat", "band", "miniband", "dumbbells", "kettlebell", "barbell", "bench", "pullup", "swissball", "trx", "box",
                   "roller", "rower", "bodyweight")
 STRENGTH_FOCUS = ("core", "strength", "resilience", "mobility", "bone")
@@ -86,7 +86,7 @@ STRENGTH_MIN = (15, 30, 45, 60)
 
 
 def clean_strength(p):
-    """B92 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js and _spClean in coach_engine.js;
+    """B93 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js and _spClean in coach_engine.js;
     None = not an object (invalid)."""
     if not isinstance(p, dict):
         return None
@@ -147,7 +147,7 @@ def valid_setting(e: dict) -> bool:
                              and RUNPACE_RANGE[0] <= v <= RUNPACE_RANGE[1])
     if t == "venue":                    # B82
         return clean_venue(e.get("venue")) is not None
-    if t == "strength":                 # B92: {strength: {...}} or value null (cleared)
+    if t == "strength":                 # B93: {strength: {...}} or value null (cleared)
         return ("value" in e and v is None) or clean_strength(e.get("strength")) is not None
     if t == "modules":                  # B62: {modules: {id: bool}} or value null (back to the preset)
         return ("value" in e and v is None) or clean_modules(e.get("modules")) is not None

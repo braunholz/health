@@ -37,7 +37,7 @@ export function cleanVenue(m) {
   return out;
 }
 
-/** B92 strength profile, same rules as _spClean in coach_engine.js and load_model.clean_strength: unknown keys and values dropped;
+/** B93 strength profile, same rules as _spClean in coach_engine.js and load_model.clean_strength: unknown keys and values dropped;
  *  null = not an object (invalid). where home|gym|both, gym bool, gymDays/days [1-7], equip (list), dbMax 1-80 kg, dbKind,
  *  kbKg up to 8 of 2-48 kg, minutes 15|30|45|60, focus (list), exp none|some|experienced, skip up to 40 ids [a-z0-9_]. */
 export const STRENGTH_WHERE = ['home', 'gym', 'both'];
@@ -78,7 +78,7 @@ export function validSetting(e) {
   if (t === 'rhythm') return RHYTHM_PREFS.includes(v);
   if (t === 'sport') return SPORT_PREFS.includes(v);
   if (t === 'venue') return cleanVenue(e.venue) !== null;
-  if (t === 'strength') return ('value' in e && v === null) || cleanStrength(e.strength) !== null;   // B92
+  if (t === 'strength') return ('value' in e && v === null) || cleanStrength(e.strength) !== null;   // B93
   if (t === 'runpace') return v === null || v === undefined || (typeof v === 'number' && v >= RUNPACE_RANGE[0] && v <= RUNPACE_RANGE[1]);
   return true;
 }

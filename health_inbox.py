@@ -67,7 +67,7 @@ def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
     entry. Settings ('lthr' threshold HR 120-210 bpm or null = automatic, 'hrmode' auto/hr/power, 'terms' expert/plain,
     'focus' performance/fitness/health, 'modules' {id: bool}, 'style' balanced/polarised/sweetspot, 'crunch' on/off,
     'rhythm' auto/2+1/3+1, 'sport' cycling/running/both, 'runpace' 150-600 s/km or null, 'venue' {weekday: auto/indoor/outdoor},
-    'strength' {strength: profile} or value null (B92))
+    'strength' {strength: profile} or value null (B93))
     with an invalid value are dropped; the newest valid one overrides config (load_model.py)."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS coach_feedback (
@@ -95,7 +95,7 @@ def _store_feedback(conn: sqlite3.Connection, entries: list, now: str) -> int:
         elif e["type"] == "venue":                       # B82: keep only valid weekdays and values
             e = {**e, "venue": clean_venue(e.get("venue"))}
             e.pop("date", None)
-        elif e["type"] == "strength":                    # B92: the cleaned profile, or value null (cleared)
+        elif e["type"] == "strength":                    # B93: the cleaned profile, or value null (cleared)
             e = {k: v for k, v in e.items() if k != "date"}
             e = {**e, "value": None} if "value" in e and e["value"] is None else {**e, "strength": clean_strength(e.get("strength"))}
             if "value" in e and e["value"] is None:

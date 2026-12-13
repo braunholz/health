@@ -396,7 +396,7 @@ struct DayPlanCard: View {
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
-            if let r = s.row {                       // B92: indoor rowing alternative
+            if let r = s.row {                       // B93: indoor rowing alternative
                 Label(r.text, systemImage: "figure.rower")
                     .font(.footnote)
                     .foregroundColor(.secondary)

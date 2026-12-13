@@ -4836,7 +4836,7 @@ function _dayDetailHtml(M, d) {
           (f.notes || []).map(n => `<br>${escHtml(n)}`).join('') + `</div>`;
       }
       if (s.alt) inner += `<div class="cday-d text-muted">${escHtml(s.alt)}</div>`;
-      if (s.row) inner += `<div class="cday-d text-muted">${escHtml(s.row.text)}</div>`;     // B92: indoor rowing alternative
+      if (s.row) inner += `<div class="cday-d text-muted">${escHtml(s.row.text)}</div>`;     // B93: indoor rowing alternative
       if (s.adj) inner += `<div class="cday-adj">${escHtml(s.adj)}</div>`;
       inner += _workoutLinks(M, d);
       if (s.workouts) inner += `<div class="cday-wo"><div class="cday-wo-h">Matching workouts</div>` +
@@ -4977,7 +4977,7 @@ function webVenueSet(wd, v) {
   for (let d = 1; d <= 7; d++) days[d] = cur[d] || 'auto';
   return webSetting({ id: 'venue', type: 'venue', venue: days });
 }
-// B92: strength and equipment (where, gym days, equipment, length, focus, experience, skip list, preferred days), written as
+// B93: strength and equipment (where, gym days, equipment, length, focus, experience, skip list, preferred days), written as
 // one 'strength' entry (the whole profile) like the app does; the session count stays the 'core' setting.
 function webStrengthHtml(M) {
   const S = M.strength;
@@ -5026,7 +5026,7 @@ function webModuleReset() { return webSetting({ id: 'modules', type: 'modules', 
 
 // B18: the planned core / strength / mobility session as a checklist (name, sets × reps, cue). Ticks are not saved.
 function _exChecklist(x) {
-  // B92 (strength profile): pair label (A1, A2 …), load guidance, rest and the swaps for your equipment
+  // B93 (strength profile): pair label (A1, A2 …), load guidance, rest and the swaps for your equipment
   return (x.why ? `<div class="cday-d text-muted">${escHtml(x.why)}</div>` : '') +
     `<ul class="cday-ex" aria-label="${escHtml(x.name)} ${escHtml(t('exercises'))}">` + x.exercises.map(e =>
     `<li><label><input type="checkbox"><span>${e.group ? `<span class="cday-ex-g">${escHtml(e.group)}</span>` : ''}<b>${escHtml(e.name)}</b>${e.warm ? ` (${escHtml(t('warm-up'))})` : ''}</span>` +

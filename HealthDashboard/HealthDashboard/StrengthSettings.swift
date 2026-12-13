@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Strength profile (B92)
+// MARK: - Strength profile (B93)
 
 /// Where and how the athlete does strength work. Stored as one `strength` feedback entry (the whole profile, newest wins);
 /// the Worker, the Mac inbox, the PHP receiver and the engine clean it with the same rules (coach_engine.js `_spClean`).
@@ -72,7 +72,7 @@ enum StrengthOptions {
     static func text(_ k: String) -> LocalizedStringKey { label[k] ?? LocalizedStringKey(k) }
 }
 
-// MARK: - Settings: strength and equipment (B92)
+// MARK: - Settings: strength and equipment (B93)
 
 /// Sessions per week, where you train, gym days, equipment, length, focus, experience, what to skip and preferred days.
 /// Every change writes the whole profile at once; "Use the defaults" clears it (bodyweight sessions, as before).

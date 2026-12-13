@@ -36,7 +36,7 @@ function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
 //   well    {date}                 feeling well again → gradual return
 //   rpe     {activity, value}      how a session felt: 1 easy … 4 very hard, 5 couldn't finish
 //   core    {value}                core / strength sessions per week (default 2)
-//   strength {strength}            B92 strength profile: where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days (see _spClean); value null = cleared
+//   strength {strength}            B93 strength profile: where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days (see _spClean); value null = cleared
 //   lthr    {value}                threshold HR in bpm (120–210), null = automatic (see _prefs)
 //   (ftp_info: not feedback; the threshold estimate from the export, see _ftpInfo)
 //   hrmode  {value}                'auto' | 'hr' (always heart rate) | 'power' (prefer power)
@@ -161,7 +161,7 @@ function _strSess(kind, step = 0, opts = {}) {
            rounds: kind === 'CORE' ? sets0 : null, deload: kind === 'MOB' && !!opts.deload,
            maintenance: kind === 'MAINT', exercises: exs.map(({ secs: _s, ...rest }) => rest) };
 }
-// ── Strength profile and session model (B92) ──────────────────────────────────
+// ── Strength profile and session model (B93) ──────────────────────────────────
 // Setting 'strength' {strength: {where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days}}: the
 // newest entry wins as a whole (see _spClean; the Worker, the Mac inbox and the PHP receiver clean it the same way). The
 // count stays the `core` setting. Without a profile the plan keeps the B18 templates above, unchanged (bodyweight, 2 a week).
@@ -410,7 +410,7 @@ const SP_DESC = {
   deload: 'Deload: fewer sets, light weights.',
 };
 /**
- * One strength, core or mobility session from the athlete's profile (B92).
+ * One strength, core or mobility session from the athlete's profile (B93).
  * kind 'STR' | 'MAINT' | 'DELOAD' | 'CORE' | 'MOB'; o = { ctx (_spCtx), step 0–2, weeks (strength weeks in a row), v (rotation
  * counter: weeks since FMT_EPOCH), k (session of that kind in the week, 0 or 1), minutes (target) }.
  */
@@ -543,7 +543,7 @@ function _spSession(kind, o) {
            minutes, dur: minutes, step, rounds: block === 'core' ? rounds : null, deload: block === 'deload', maintenance: block === 'maint',
            exercises: exs, place: ctx.place, block, why: SP_WHY[block], level: step + 1 };
 }
-// Indoor rowing (B92): an easy row (Z2) as the alternative to an easy ride or run, or rower intervals as the alternative to
+// Indoor rowing (B93): an easy row (Z2) as the alternative to an easy ride or run, or rower intervals as the alternative to
 // a key session in the base phase. TSS from duration and effort like hrTSS: hours × IF² × 100 (easy IF 0.70, hard 0.90).
 function _spRow(kind, min) {
   if (kind === 'z2') {
@@ -649,7 +649,7 @@ function _feedback(c) {
     else if (f.type === 'rpe') { if (f.value == null) delete rpe[f.activity]; else rpe[f.activity] = +f.value; }
     else if (f.type === 'pattern') pattern = f.days || null;
     else if (f.type === 'core') coreTarget = f.value == null ? 2 : Math.max(0, Math.min(4, +f.value));
-    else if (f.type === 'strength') strength = f.value === null ? null : _spClean(f.strength) || strength;   // B92: newest wins as a whole
+    else if (f.type === 'strength') strength = f.value === null ? null : _spClean(f.strength) || strength;   // B93: newest wins as a whole
     else if (f.type === 'sick') {
       const open = eps.find(e => !e.end);
       if (open) { if (f.value === 'body') open.sev = 'body'; }
@@ -861,8 +861,8 @@ const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', '
   'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
   'sheet', 'confidence', 'ftpSource', 'ftpConfidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
   'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family',   // B85
-  'pattern', 'place', 'block', 'group']);   // B92
-const _DE_SKIPTREE = new Set(['stored']);   // B92: the stored strength profile (keys and ids) stays as it is
+  'pattern', 'place', 'block', 'group']);   // B93
+const _DE_SKIPTREE = new Set(['stored']);   // B93: the stored strength profile (keys and ids) stays as it is
 // The German table is built on first use (German output or the DE tests), not at load: building it costs ~100 ms of CPU,
 // which together with the session variants broke the Worker's startup limit (engine 36).
 let _DE_TABLE = null;
@@ -3364,7 +3364,7 @@ Object.assign(_DE_RAW, {
   }
   Object.assign(_DE_RAW, add);
 })();
-// B92: strength profile and model: exercise library, doses, load guidance, session texts, rowing, settings labels
+// B93: strength profile and model: exercise library, doses, load guidance, session texts, rowing, settings labels
 (() => {
   const o = {
     '# × #': '# × #', '# × # s': '# × # s', '# × #–#': '# × #–#', '# × #–# per side': '# × #–# pro Seite', '#–#': '#–#', '#–# per side': '#–# pro Seite',
@@ -7290,7 +7290,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
     .sort((a, b) => rank(a) - rank(b) || a - b);
   // progression step (B18): strength weeks in a row, minus a step after a hard strength session
   const prog = _strStep(past, acts, today, FB);
-  // B92: with a strength profile the sessions come from the pattern model (_spSession) for the equipment of the day
+  // B93: with a strength profile the sessions come from the pattern model (_spSession) for the equipment of the day
   const SPF = FB.strength;
   const spWeek = Math.round(_span(FMT_EPOCH, days[0]) / 7);
   const gymOn = !!(SPF && SPF.gym && SPF.where !== 'home');
@@ -7371,7 +7371,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
     const status = i < firstPlan ? (d === today ? 'today-done' : 'past') : (d === today ? 'today' : 'future');
     const kind = coreDays.get(i);
     let extra = null, row = null;
-    if (kind && SPF) {                                         // B92: the profile model
+    if (kind && SPF) {                                         // B93: the profile model
       extra = { ...spBuilt.get(i) };
       const after = fin[i] && fin[i].key ? (c._sport === 'running' ? 'After the run. ' : 'After the ride. ') : '';
       const where = extra.place === 'gym' ? 'At the gym. ' : 'At home. ';
@@ -7389,7 +7389,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
                  : kind === 'STR' ? 'Heavier with each step: add load when the last reps are still clean.' : '');
       extra.desc = extra.desc.trim();
     }
-    // B92: indoor rowing as the alternative to an easy ride or run (and to a base-phase key session) when a rower is there that day
+    // B93: indoor rowing as the alternative to an easy ride or run (and to a base-phase key session) when a rower is there that day
     if (SPF && i >= firstPlan && fin[i] && (SPF.equip.includes('rower') || gymDay(i))) {
       const s0 = fin[i];
       if (['END', 'ENDR', 'REC', 'RECR'].includes(s0.base) && s0.dur >= 20) row = _spRow('z2', s0.dur);
@@ -8702,13 +8702,13 @@ function _model(c, todayIso) {
       extra: p.extra ? { code: p.extra.code, name: p.extra.name, zone: p.extra.zone, dur: _fmtH(p.extra.dur * 60),
                          minutes: p.extra.dur, desc: p.extra.desc, exercises: p.extra.exercises, rounds: p.extra.rounds,
                          step: p.extra.step, deload: p.extra.deload, maintenance: p.extra.maintenance,
-                         place: p.extra.place, block: p.extra.block, why: p.extra.why, level: p.extra.level } : null,   // B92 (profile only)
+                         place: p.extra.place, block: p.extra.block, why: p.extra.why, level: p.extra.level } : null,   // B93 (profile only)
       coreDone: p.coreDone, cap: p.cap, ill: p.ill,
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: s.key,
                   dur: s.dur ? _fmtH(s.dur * 60) : null, minutes: s.dur, tss: s.tss, desc: s.desc,
                   pw: s.pw || null, hr: s.hr || null,
                   alt: P.ranRecently && s.base === 'END' && c._sport === 'cycling' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
-                  row: p.row || undefined,                                     // B92: indoor rowing alternative (with a rower)
+                  row: p.row || undefined,                                     // B93: indoor rowing alternative (with a rower)
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
                   level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   cadence: s.cadence || undefined,                          // B78: "55–65 rpm" when the session has a cadence target
@@ -9981,7 +9981,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 37;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B92)
+const ENGINE_VERSION = 37;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93)
 const API_COMPAT = 1;
 
 return {
@@ -9998,7 +9998,7 @@ return {
   weather: { day: _wxDay, window: _wxWindow, indoor: _wxIndoor },   // B16 (tests)
   // B18: one core / strength / mobility session from its template (kind CORE | STR | MAINT | MOB, step 0–2)
   strengthSession: (kind, step, opts) => _strSess(kind, step || 0, opts || {}),
-  // B92 strength profile model (tests, previews): clean a profile, the equipment of a day, one session, the rowing alternative,
+  // B93 strength profile model (tests, previews): clean a profile, the equipment of a day, one session, the rowing alternative,
   // the substitutions of an exercise and the library (pattern, equipment, level, skip areas, neighbours)
   strength: { clean: _spClean, ctx: (p, gym) => _spCtx(_spClean(p || {}), !!gym), fits: _spFits,
               session: (kind, profile, o) => { const x = o || {}; return _spSession(kind, { ...x, ctx: _spCtx(_spClean(profile || {}), !!x.gym) }); },

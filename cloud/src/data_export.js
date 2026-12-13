@@ -7,7 +7,7 @@ export const EXPORT_PER_DAY = 2;
 const PART = 8 * 1024 * 1024;                 // multipart part size (R2 needs >= 5 MiB except the last)
 export const LIMITS = { stepBytes: 48 * 1024 * 1024 };   // a step stops after the file that crosses this many bytes (tests lower it)
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
-const SETTING_TYPES = ['lthr', 'hrmode', 'home_location', 'core', 'strength'];   // B92: sessions per week and the strength profile
+const SETTING_TYPES = ['lthr', 'hrmode', 'home_location', 'core', 'strength'];   // B93: sessions per week and the strength profile
 const SECRET_KEY = /token|secret|passw|api[_-]?key|authorization|credential|private[_-]?key|client[_-]?id|^code$/i;
 const GPS_KEYS = new Set(['map', 'start_latlng', 'end_latlng', 'polyline', 'summary_polyline']);
 

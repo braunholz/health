@@ -133,7 +133,7 @@ export function cleanFeedback(e) {
     if (!v) return null;
     row.venue = v; return row;
   }
-  if (e.type === 'strength') {                     // B92: strength profile {strength: {...}} (the entry replaces the whole profile); value null clears it
+  if (e.type === 'strength') {                     // B93: strength profile {strength: {...}} (the entry replaces the whole profile); value null clears it
     delete row.date;
     if ('value' in e && e.value === null) { row.value = null; return row; }
     const p = cleanStrength(e.strength);

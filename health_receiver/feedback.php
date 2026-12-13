@@ -12,14 +12,14 @@ const TYPES = ['avail', 'pattern', 'feel', 'sick', 'well', 'rpe', 'core',
                'style', 'crunch', 'rhythm',                              // training style, time-crunched (B80), recovery rhythm (B81)
                'sport', 'runpace',                                       // sport mode, run threshold pace override (B85)
                'venue',                                                  // indoor / outdoor per weekday (B82)
-               'strength'];                                              // strength profile (B92)
+               'strength'];                                              // strength profile (B93)
 const SETTING_VALUES = ['terms' => ['expert', 'plain'], 'focus' => ['performance', 'fitness', 'health'],
                         'style' => ['balanced', 'polarised', 'sweetspot'], 'crunch' => ['on', 'off'], 'rhythm' => ['auto', '2+1', '3+1'],
                         'sport' => ['cycling', 'running', 'both']];
 const PLAN_TYPES = ['block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip'];
 const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
 
-// B92 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js; null = not an object (invalid).
+// B93 strength profile, same rules as cleanStrength in cloud/src/model/load_model.js; null = not an object (invalid).
 function sp_days($v) {
     if (!is_array($v)) return [];
     $d = [];
@@ -142,7 +142,7 @@ foreach ($data['entries'] as $e) {
         $out[] = $row;
         continue;
     }
-    if ($e['type'] === 'strength') {   // B92: the cleaned profile; value null clears it
+    if ($e['type'] === 'strength') {   // B93: the cleaned profile; value null clears it
         unset($row['date']);
         if (array_key_exists('value', $e) && $e['value'] === null) { $row['value'] = null; $out[] = $row; continue; }
         $p = clean_strength($e['strength'] ?? null);

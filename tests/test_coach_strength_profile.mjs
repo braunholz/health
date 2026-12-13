@@ -1,4 +1,4 @@
-// Strength profile and the pattern-based session model (B92): equipment filtering, gym days, substitutions, periodisation,
+// Strength profile and the pattern-based session model (B93): equipment filtering, gym days, substitutions, periodisation,
 // placement, length, skip list, rotation, indoor rowing, defaults (no profile = B18 unchanged) and German. Synthetic fixture only.
 //   TZ=Europe/Berlin node tests/test_coach_strength_profile.mjs
 import fs from 'node:fs';
