@@ -1306,7 +1306,7 @@
     <button class="tab-btn" id="tab-overview" onclick="switchTab('overview')">Activities</button>
     <button class="tab-btn" id="tab-power"    onclick="switchTab('power')">Power</button>
     <button class="tab-btn" id="tab-training" onclick="switchTab('training')">Fitness</button>
-    <button class="tab-btn" id="tab-recovery" onclick="switchTab('recovery')">Recovery</button>
+    <button class="tab-btn" id="tab-recovery" onclick="switchTab('recovery')">Health</button>
     <button class="tab-btn" id="tab-map"      onclick="switchTab('map')">Map</button>
     <button class="tab-btn" id="tab-gear"     onclick="switchTab('gear')">Gear</button>
     <button class="tab-btn" id="tab-how"      onclick="switchTab('how')">How it works</button>
@@ -2820,7 +2820,7 @@ const I18N_DE = {
  "steps a day": "Schritte pro Tag",
  "days with data": "Tage mit Daten",
  "Show the chart": "Diagramm anzeigen",
- "Show the chart on the Recovery tab": "Diagramm im Tab Erholung anzeigen",
+ "Show the chart on the Health tab": "Diagramm im Tab Gesundheit anzeigen",
  "usual": "üblich",
  "High confidence": "Hohe Sicherheit",
  "Medium confidence": "Mittlere Sicherheit",
@@ -4778,7 +4778,7 @@ function renderCoachDetails(M) {
       ? `<span class="crd-conf" title="${escHtml(RD.confidenceNote || '')}">${RD.confidence === 'high' ? '●' : RD.confidence === 'medium' ? '◐' : '○'} ${RD.confidence[0].toUpperCase() + RD.confidence.slice(1)} confidence` +
         (RD.hrvMethod === 'overnight' ? ' · overnight HRV' : RD.hrvMethod === 'spot' ? ' · daytime HRV samples' : '') + `</span>` : '';
     const rows = (RD.contributors && RD.contributors.length ? RD.contributors : RD.items.map(i => ({ ...i, score: null }))).map(i => {
-      const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="${t('Show the chart on the Recovery tab')}"` : '';
+      const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="${t('Show the chart on the Health tab')}"` : '';
       return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
         `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
         (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)} score ${i.score} of 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
