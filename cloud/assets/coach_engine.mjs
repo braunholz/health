@@ -475,7 +475,7 @@ function _spSession(kind, o) {
       if (!c.length) return;
       const sc = id => _spLoad(id, ctx) - 0.1 * pats.indexOf(E(id).pat);
       c.sort((a, b) => sc(b) - sc(a) || a.localeCompare(b));
-      const top = c.filter(id => sc(id) >= sc(c[0]) - 0.5);
+      const top = c.filter(id => sc(id) >= sc(c[0]) - 0.5 && !(sc(id) < 1.2 && sc(c[0]) >= 1.3));   // no two-legged bodyweight lift when a single-leg one is there
       // lifts: the heaviest options, the same for a 4-week block (A / B for the second session); core moves rotate every 3 weeks
       const main = ['squat', 'single', 'hinge', 'pull', 'push', 'calf'].includes(pats[0]);
       const id = main ? top[(Math.floor(v / 4) + k) % top.length] : c[(Math.floor(v / 3) + k) % c.length];
