@@ -452,6 +452,11 @@ const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', '
   'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
   'sheet', 'confidence', 'ftpSource', 'ftpConfidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
   'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);   // B85
+// The German table is built on first use (German output or the DE tests), not at load: building it costs ~100 ms of CPU,
+// which together with the session variants broke the Worker's startup limit (engine 36).
+let _DE_TABLE = null;
+const _deT = () => _DE_TABLE || (_DE_TABLE = _deBuild());
+function _deBuild() {
 const _DE_RAW = {};
 // <<DE_TABLE
 Object.assign(_DE_RAW, {
@@ -2949,8 +2954,9 @@ Object.assign(_DE_RAW, {
   Object.assign(_DE_RAW, add);
 })();
 // DE_TABLE>>
-const _DE_T = (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
+return (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
+}
 const _DE_MISS = new Set();
 
 // B86: sentences with variable parts (who you are, the session name, a weekday): matched by pattern, the variable parts are
@@ -2996,9 +3002,9 @@ function _deTrunc(body, vals) {
   if (!/…$/.test(body)) return null;
   const stem = body.slice(0, -1), cap = stem.charAt(0).toUpperCase() + stem.slice(1);
   let best = null;
-  for (const k of Object.keys(_DE_T)) if (k.length > cap.length && k.startsWith(cap) && (best === null || k.length < best.length)) best = k;
+  for (const k of Object.keys(_deT())) if (k.length > cap.length && k.startsWith(cap) && (best === null || k.length < best.length)) best = k;
   if (best === null) return null;
-  const g = _deFill(_DE_T[best], vals).split(' '), n = stem.split(' ').length, e = best.split(' ').length;
+  const g = _deFill(_deT()[best], vals).split(' '), n = stem.split(' ').length, e = best.split(' ').length;
   return g.slice(0, Math.max(1, Math.round(n / e * g.length))).join(' ').replace(/[,;:\s]+$/, '') + '…';
 }
 const _DE_RX = new RegExp('\\b[ABC]\\b(?= (?:race\\b|MTB race|gran fondo|gravel race|road race|run\\b|time trial|crit\\b|trail run\\b|triathlon\\b|duathlon\\b))|(\\d+) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\\b'
@@ -3044,9 +3050,9 @@ function _deMarks(x) { let c = 0; for (let i = 0; i < x.length; i++) if (x.charC
 function _dePiece(p, vals, depth) {
   const tail = /[.!?]+$/.exec(p), end = tail ? tail[0] : '', body = tail ? p.slice(0, -end.length) : p;
   if (!/[A-Za-z]{2}/.test(body)) return _deFill(p, vals);
-  if (_DE_T[body] !== undefined) return _deFill(_DE_T[body], vals) + end;
-  if (_DE_T[p] !== undefined) return _deFill(_DE_T[p], vals);
-  if (depth > 0 && /^[a-z]/.test(body) && _DE_T[body[0].toUpperCase() + body.slice(1)] !== undefined) return _deFill(_DE_T[body[0].toUpperCase() + body.slice(1)], vals) + end;
+  if (_deT()[body] !== undefined) return _deFill(_deT()[body], vals) + end;
+  if (_deT()[p] !== undefined) return _deFill(_deT()[p], vals);
+  if (depth > 0 && /^[a-z]/.test(body) && _deT()[body[0].toUpperCase() + body.slice(1)] !== undefined) return _deFill(_deT()[body[0].toUpperCase() + body.slice(1)], vals) + end;
   const rr = _deRules(body, vals, depth);
   if (rr !== null) return rr + end;
   const tt = _deTrunc(body, vals);
@@ -3090,7 +3096,7 @@ function _deStr(s, names) {
 // (tests, tools) the sentences of s that have no table entry of their own
 function _deSentences(s, names) {
   const { key } = _deTok(s, names || []), out = [];
-  for (const p of _deSplit(key, 0).parts) { const body = p.replace(/[.!?]+$/, ''); if (/[A-Za-z]{2}/.test(body) && _DE_T[body] === undefined && _DE_T[p] === undefined) out.push(body.replace(/[\uE000-\uE006]/g, ch => '#§¶µ¦¤‡'[ch.charCodeAt(0) - 0xE000])); }
+  for (const p of _deSplit(key, 0).parts) { const body = p.replace(/[.!?]+$/, ''); if (/[A-Za-z]{2}/.test(body) && _deT()[body] === undefined && _deT()[p] === undefined) out.push(body.replace(/[\uE000-\uE006]/g, ch => '#§¶µ¦¤‡'[ch.charCodeAt(0) - 0xE000])); }
   return out;
 }
 function _deify(v, names, k) {
@@ -4579,7 +4585,7 @@ const _kDiffers = (s, t, th = 0.2) => { const A = _kUnits(s), B = _kUnits(t);
 const _kDist = k => !!(k.m || (k.blocks && k.blocks.some(b => b.m)));
 function _fmtVariants(fam, fmt, X) {
   const R = fam[0] === 'R', CL = R ? RFMT_CLASSIC : FMT_CLASSIC;
-  const C = R ? RUN_LADDER[fam] : PROG_FMT[fam][CL[fam]], K = FMT_K[fam], classic = fmt === CL[fam];
+  const C = R ? RUN_LADDER[fam] : PROG_CLASSIC[fam], K = FMT_K[fam], classic = fmt === CL[fam];
   const cands = (R ? RFMT_GRID : FMT_GRID)[fam][fmt](), chosen = [];
   const L = C.map((c, i) => {
     const wR = _kWork(fam, c), dR = _kMainS(c);
@@ -4604,10 +4610,19 @@ function _fmtVariants(fam, fmt, X) {
   if (X) chosen.forEach(x => X.push(x));
   return L.map(x => x.out);
 }
-const PROG_VAR = Object.fromEntries(FMT_FAMS.map(fam => [fam, Object.fromEntries(FMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f)]))]));
-FMT_FAMS.forEach(fam => FMT_ORDER[fam].forEach(f => { PROG_FMT[fam][f] = PROG_VAR[fam][f].map(v => v[0]); }));   // slot 0 = the format's ladder
+// Variant pools are built on first use, one family at a time (not at load): building them all takes several hundred
+// ms of CPU, which broke the Worker's startup limit (engine 36). Same values, same order; only the timing changes.
+function _lazy(keys, build, target) {
+  const o = target || {};
+  keys.forEach(k => { let v; Object.defineProperty(o, k, { enumerable: true, configurable: true, get() { return v || (v = build(k)); } }); });
+  return o;
+}
+// the hand-written classic ladders as written (PROG_FMT's classic entry is replaced by its generated slot 0 below)
+const PROG_CLASSIC = Object.fromEntries(FMT_FAMS.map(fam => [fam, PROG_FMT[fam][FMT_CLASSIC[fam]]]));
+const PROG_VAR = _lazy(FMT_FAMS, fam => Object.fromEntries(FMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f)])));
+FMT_FAMS.forEach(fam => _lazy(FMT_ORDER[fam], f => PROG_VAR[fam][f].map(v => v[0]), PROG_FMT[fam]));   // slot 0 = the format's ladder
 // the most times a format may come in 13 weeks: its variants at the level with the fewest (the rotation is level-free)
-const FMT_SLOTS = Object.fromEntries(FMT_FAMS.map(fam => [fam, Object.fromEntries(FMT_ORDER[fam].map(f => [f, Math.min(...PROG_VAR[fam][f].map(v => v.length))]))]));
+const FMT_SLOTS = _lazy(FMT_FAMS, fam => Object.fromEntries(FMT_ORDER[fam].map(f => [f, Math.min(...PROG_VAR[fam][f].map(v => v.length))])));
 // the cap at ladder step i: the variants there and one step below (the short version), so a level-stuck athlete gets the
 // whole pool of their level
 const _fmtCap = (fam, f, i) => { const R = fam[0] === 'R', V = (R ? RUN_VAR : PROG_VAR)[fam][f];
@@ -7454,9 +7469,9 @@ function _rfmtLimiter(c, today) {
   return { key: e <= 1.03 ? 'rspd' : e >= 1.10 ? 'rend' : null, dur: false, e };
 }
 // the variants: formats in order (classic first), each kept apart from the formats before it
-const RUN_VAR = Object.fromEntries(RUN_FMT_FAMS.map(fam => { const X = []; return [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f, X)]))]; }));
-const RUN_FMT = Object.fromEntries(RUN_FMT_FAMS.map(fam => [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, RUN_VAR[fam][f].map(v => v[0])]))]));
-const RUN_SLOTS = Object.fromEntries(RUN_FMT_FAMS.map(fam => [fam, Object.fromEntries(RFMT_ORDER[fam].map(f => [f, Math.min(...RUN_VAR[fam][f].map(v => v.length))]))]));
+const RUN_VAR = _lazy(RUN_FMT_FAMS, fam => { const X = []; return Object.fromEntries(RFMT_ORDER[fam].map(f => [f, _fmtVariants(fam, f, X)])); });
+const RUN_FMT = _lazy(RUN_FMT_FAMS, fam => Object.fromEntries(RFMT_ORDER[fam].map(f => [f, RUN_VAR[fam][f].map(v => v[0])])));
+const RUN_SLOTS = _lazy(RUN_FMT_FAMS, fam => Object.fromEntries(RFMT_ORDER[fam].map(f => [f, Math.min(...RUN_VAR[fam][f].map(v => v.length))])));
 const RFMT_LABEL = { RVO2: { reps: 'Track reps', '3030': '30/30s', '6060': '60/60s', short: 'Short reps', time: 'Timed reps', pyr: 'Pyramid', vdesc: 'Descending reps', long: 'Long reps',
                              mix: 'Mixed set', float: 'Float reps' },
   RTHR: { cruise: 'Cruise intervals', km: 'Distance reps', cont: 'Long blocks', ou: 'Over-unders', alt: 'Marathon-pace changes', prog: 'Progression', desc: 'Descending blocks', fin: 'Fast finish' },
@@ -9435,7 +9450,7 @@ return {
   apiCompat: API_COMPAT,
   model,
   plain: (s, lang) => (lang === 'de' ? _plainDeStr(s) : _plainStr(s)),   // B65: the term map for strings the apps word themselves (plain mode); B26: German words with lang 'de'
-  de: { str: (s, names) => _deStr(s, names || []), missing: () => [..._DE_MISS], sentences: _deSentences, table: () => Object.keys(_DE_T).length },   // B26 (tests)
+  de: { str: (s, names) => _deStr(s, names || []), missing: () => [..._DE_MISS], sentences: _deSentences, table: () => Object.keys(_deT()).length },   // B26 (tests)
   trends: (c, todayIso) => _trends(c, todayIso || _iso(new Date())),
   // Power tab (B77): curve, CP / OmPD model, profile, durability, records, trend for a window. src = power.json or c with c.power
   power: (src, opts) => _power(src, opts || {}),   // opts.lang = 'de': German texts (B26)
