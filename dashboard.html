@@ -327,6 +327,37 @@
   .trend-spark .line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
   .trend-spark.lv-g { color: #4E6B3F; } .trend-spark.lv-a { color: #A87C12; }
   .card-flash { animation: cardflash 1.6s ease-out; }
+  /* Recovery tab (B92) */
+  .rec-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .rec-h3 { font-size: 15px; font-weight: 700; }
+  .rec-trends-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .rec-charts-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 8px; flex-wrap: wrap; }
+  .rec-hero { margin-bottom: 10px; }
+  .rec-act { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: .5px solid var(--c-sep, var(--border)); font-size: 13px; }
+  .rec-link { background: none; border: 0; padding: 4px 6px; font: inherit; font-weight: 600; color: var(--orange); cursor: pointer; border-radius: 6px; }
+  .rec-link:hover { text-decoration: underline; }
+  .trend-btn { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  .trend-btn .trend-top { width: 100%; }
+  .trend-chev { transition: transform .15s; margin-left: 2px; }
+  .trend-card.exp .trend-chev { transform: rotate(90deg); }
+  .trend-card:has(.trend-btn:hover) { box-shadow: 0 0 0 1.5px var(--orange) inset; }
+  .trend-chart { margin-top: 4px; }
+  .trend-btn:focus-visible, .rec-link:focus-visible, a.ccon:focus-visible, .rec-more > summary:focus-visible, #rec-range button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .rec-night-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rec-stages { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; }
+  .rec-stages i { display: block; min-width: 3px; }
+  .rec-legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .rec-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+  .rec-legend b { color: var(--text); font-weight: 600; }
+  .rec-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 12px 0 0; }
+  .rec-kv dt { font-size: 11.5px; color: var(--muted); } .rec-kv dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rec-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; border-radius: 8px; }
+  .rec-more > summary::-webkit-details-marker { display: none; }
+  .rec-more > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 18px; transition: transform .15s; }
+  .rec-more[open] > summary::after { transform: rotate(90deg); }
+  .rec-more-s { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+  .rec-sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 4px; }
+  .rec-more-b { padding-top: 4px; }
   .cday-adj { font-size: 11.5px; line-height: 1.4; padding: 6px 8px; border-radius: 6px; background: #f3e8cc; color: #6b5212; }
   /* races and season phase (B08) */
   .cphase { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; padding: 10px 12px; border-radius: 8px;
@@ -1274,7 +1305,8 @@
     <button class="tab-btn" id="tab-plan"     onclick="switchTab('plan')">Plan</button>
     <button class="tab-btn" id="tab-overview" onclick="switchTab('overview')">Activities</button>
     <button class="tab-btn" id="tab-power"    onclick="switchTab('power')">Power</button>
-    <button class="tab-btn" id="tab-training" onclick="switchTab('training')">Health</button>
+    <button class="tab-btn" id="tab-training" onclick="switchTab('training')">Fitness</button>
+    <button class="tab-btn" id="tab-recovery" onclick="switchTab('recovery')">Health</button>
     <button class="tab-btn" id="tab-map"      onclick="switchTab('map')">Map</button>
     <button class="tab-btn" id="tab-gear"     onclick="switchTab('gear')">Gear</button>
     <button class="tab-btn" id="tab-how"      onclick="switchTab('how')">How it works</button>
@@ -1643,69 +1675,9 @@
     <div id="chart-tss" style="height:200px"></div>
   </div>
 
-  <!-- Health metrics (shown only when data exists) -->
-  <div id="health-section" class="hidden">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-      <span style="font-size:15px;font-weight:700">Apple Health</span>
-      <span id="health-data-range" style="font-size:12px;color:var(--muted)"></span>
-    </div>
 
-    <!-- Health KPIs -->
-    <div class="kpi-row health-kpi-row" style="margin-bottom:14px">
-      <div class="kpi">
-        <div class="kpi-label">HRV (today)</div>
-        <div class="kpi-value" id="health-hrv">—</div>
-        <div class="kpi-sub">ms SDNN</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Resting HR</div>
-        <div class="kpi-value" id="health-rhr">—</div>
-        <div class="kpi-sub">bpm today</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Sleep</div>
-        <div class="kpi-value" id="health-sleep">—</div>
-        <div class="kpi-sub">hours last night</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Readiness</div>
-        <div class="kpi-value" id="health-readiness">—</div>
-        <div class="kpi-sub">HRV + sleep score</div>
-      </div>
-    </div>
-
-    <!-- Trends (B45): slow changes, same numbers as the iOS app (CoachEngine.trends) -->
-    <div id="health-trends" style="margin-bottom:14px"></div>
-
-    <!-- HRV chart -->
-    <div class="card" style="margin-bottom:10px">
-      <div class="card-title" id="title-hrv">HRV — Heart Rate Variability (ms SDNN)</div>
-      <div id="chart-hrv" style="height:200px"></div>
-    </div>
-
-    <!-- Resting HR chart -->
-    <div class="card" style="margin-bottom:10px">
-      <div class="card-title" id="title-rhr">Resting Heart Rate (bpm)</div>
-      <div id="chart-rhr" style="height:200px"></div>
-    </div>
-
-    <!-- Readiness chart -->
-    <div class="card" style="margin-bottom:14px">
-      <div class="card-title" id="title-readiness" style="justify-content:space-between">
-        <span>Readiness Score (0–100)</span>
-        <span style="font-size:11px;color:var(--muted)">HRV vs 30d baseline (60%) + sleep (40%)</span>
-      </div>
-      <div id="chart-readiness" style="height:200px"></div>
-    </div>
-
-    <!-- Sleep chart -->
-    <div class="card">
-      <div class="card-title">Sleep duration</div>
-      <div id="chart-sleep" style="height:180px"></div>
-    </div>
-
-    <!-- VO2max card -->
-    <div class="card hidden" id="vo2-card" style="margin-top:10px">
+  <!-- VO2max card (moved here from the Health section, B92) -->
+    <div class="card hidden" id="vo2-card" style="margin-bottom:14px">
       <div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
         <span>VO2max: cycling estimate merged with Apple Watch</span>
         <span id="vo2-head" style="font-size:13px;font-weight:700"></span>
@@ -1714,16 +1686,73 @@
       <div id="chart-vo2" style="height:240px"></div>
     </div>
 
-    <!-- Correlations card -->
-    <div class="card" id="health-correlations" style="margin-top:10px">
-      <div class="card-title" style="justify-content:space-between">
-        <span>Metric Correlations</span>
-        <span style="font-size:11px;color:var(--muted)" id="corr-subtitle"></span>
-      </div>
-      <div id="chart-correlations" style="height:160px"></div>
-      <div id="corr-insight" style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;padding:0 4px"></div>
+</main>
+
+<!-- Recovery page (B92): one answer first, then the evidence. Order: Today, warning, this week vs usual, last night, charts, More. -->
+<main id="recovery-page" class="hidden">
+  <div class="src-banner hidden" data-src-banner></div>
+  <div id="health-section" class="hidden">
+    <div class="rec-head">
+      <h2 style="font-size:18px;font-weight:700">Recovery</h2>
+      <span id="health-data-range" style="font-size:12px;color:var(--muted)"></span>
     </div>
+
+    <!-- 1. Today: the engine readiness, the same number as the Coach view -->
+    <div id="rec-today"></div>
+    <!-- 2. Recovery warning (only when present) -->
+    <div id="rec-warning"></div>
+    <!-- 3. This week vs your usual (CoachEngine trends); a card opens its chart in place -->
+    <div id="health-trends" style="margin-bottom:14px"></div>
+    <!-- 4. Last night -->
+    <div id="rec-night" style="margin-bottom:14px"></div>
+
+    <!-- 5. Charts: one range control, band = the engine's usual range -->
+    <div class="rec-charts-head">
+      <span class="rec-h3">Charts</span>
+      <div class="granularity-toggle" role="group" aria-label="Chart range" id="rec-range">
+        <button type="button" class="pmc-range-btn" data-days="30" aria-pressed="false" onclick="setRecRange(30)">1M</button>
+        <button type="button" class="pmc-range-btn active" data-days="90" aria-pressed="true" onclick="setRecRange(90)">3M</button>
+        <button type="button" class="pmc-range-btn" data-days="365" aria-pressed="false" onclick="setRecRange(365)">1Y</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px" id="rec-card-hrv">
+      <div class="card-title" id="title-hrv">HRV (ms) · higher than your usual is good</div>
+      <div id="chart-hrv" style="height:200px" role="img" aria-label="HRV chart"></div>
+      <div class="trend-txt" id="cap-hrv"></div>
+    </div>
+    <div class="card" style="margin-bottom:10px" id="rec-card-rhr">
+      <div class="card-title" id="title-rhr">Resting heart rate (bpm) · lower than your usual is good</div>
+      <div id="chart-rhr" style="height:200px" role="img" aria-label="Resting heart rate chart"></div>
+      <div class="trend-txt" id="cap-rhr"></div>
+    </div>
+    <div class="card" style="margin-bottom:14px" id="rec-card-sleep">
+      <div class="card-title" id="title-sleep">Sleep per night</div>
+      <div id="chart-sleep" style="height:190px" role="img" aria-label="Sleep per night chart"></div>
+      <div class="trend-txt" id="cap-sleep"></div>
+    </div>
+
+    <!-- 6. More: weight, steps, what moves your recovery -->
+    <details class="card rec-more" id="rec-more">
+      <summary><span class="rec-more-t">More</span><span class="rec-more-s">Weight, steps, what moves your recovery</span></summary>
+      <div class="rec-more-b">
+        <div class="rec-sub" id="rec-weight-h">Weight</div>
+        <div id="rec-weight-txt" class="trend-txt"></div>
+        <div id="chart-weight" style="height:170px" role="img" aria-label="Weight chart"></div>
+        <div class="rec-sub" id="rec-steps-h">Steps</div>
+        <div id="rec-steps-txt" class="trend-txt"></div>
+        <div id="chart-steps" style="height:170px" role="img" aria-label="Steps per day chart"></div>
+        <div id="health-correlations">
+          <div class="rec-sub" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span>What moves your recovery</span>
+            <span style="font-weight:400;text-transform:none;letter-spacing:0" id="corr-subtitle">Link across all days, −1 to +1</span>
+          </div>
+          <div id="chart-correlations" style="height:170px" role="img" aria-label="Links between recovery measures"></div>
+          <div id="corr-insight" class="trend-txt" style="line-height:1.6;padding:0 4px"></div>
+        </div>
+      </div>
+    </details>
   </div>
+
 
   <!-- No health data placeholder -->
   <div id="health-empty" style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
@@ -2384,18 +2413,18 @@ const I18N_DE = {
  "Ready to perform. Great day for a key session or race.": "Bereit für Leistung. Ein guter Tag für eine Schlüsseleinheit oder ein Rennen.",
  "In the sweet spot — absorbing training and building fitness.": "Im idealen Bereich — du verarbeitest das Training und baust Fitness auf.",
  "Fatigue accumulating. Prioritise quality sleep and nutrition.": "Die Müdigkeit sammelt sich an. Achte auf guten Schlaf und Ernährung.",
- "High fatigue. Rest days strongly recommended to avoid overtraining.": "Hohe Müdigkeit. Ruhetage sind dringend empfohlen, um Übertraining zu vermeiden.",
+ "Very tired. Take rest days or keep it easy until you feel fresher.": "Sehr müde. Gönn dir Ruhetage oder bleib locker, bis du wieder frischer bist.",
  "Fuel": "Verpflegung",
  "Workouts": "Workouts",
  "Day details": "Tagesdetails",
  "Before": "Davor",
  "No data": "Keine Daten",
  "Rest day": "Ruhetag",
- "Very Fresh": "Sehr frisch",
+ "Very fresh": "Sehr frisch",
  "Fresh": "Frisch",
  "Optimal": "Optimal",
  "Tired": "Müde",
- "Very Tired": "Sehr müde",
+ "Very tired": "Sehr müde",
  "Duration": "Dauer",
  "% of time in year": "% der Zeit im Jahr",
  "Your time": "Deine Zeit",
@@ -2526,21 +2555,10 @@ const I18N_DE = {
  "CTL=42d fitness · ATL=7d fatigue · TSB=CTL−ATL": "CTL = 42-Tage-Fitness · ATL = 7-Tage-Ermüdung · TSB = CTL − ATL",
  "Daily Training Stress Score (TSS)": "Tägliche Trainingsbelastung (TSS)",
  "Apple Health": "Apple Health",
- "HRV (today)": "HRV (heute)",
- "ms SDNN": "ms SDNN",
  "Resting HR": "Ruhepuls",
- "bpm today": "bpm heute",
  "Sleep": "Schlaf",
- "hours last night": "Stunden letzte Nacht",
  "Readiness": "Bereitschaft",
- "HRV + sleep score": "HRV- und Schlafwert",
- "HRV — Heart Rate Variability (ms SDNN)": "HRV – Herzfrequenzvariabilität (ms SDNN)",
- "Resting Heart Rate (bpm)": "Ruhepuls (bpm)",
- "Readiness Score (0–100)": "Bereitschaftswert (0–100)",
- "HRV vs 30d baseline (60%) + sleep (40%)": "HRV gegen 30-Tage-Basis (60 %) + Schlaf (40 %)",
- "Sleep duration": "Schlafdauer",
  "VO2max: cycling estimate merged with Apple Watch": "VO2max: Rad-Schätzung zusammengeführt mit Apple Watch",
- "Metric Correlations": "Zusammenhänge der Kennzahlen",
  "Connect Apple Health": "Apple Health verbinden",
  "No health data yet. Set up the iOS Shortcut below to automatically sync HRV, resting heart rate, and sleep every morning.": "Noch keine Gesundheitsdaten. Richte unten den iOS-Kurzbefehl ein, um HRV, Ruhepuls und Schlaf jeden Morgen automatisch zu synchronisieren.",
  "iOS Shortcut setup instructions": "Anleitung für den iOS-Kurzbefehl",
@@ -2781,6 +2799,74 @@ const I18N_DE = {
  "by feel": "nach Gefühl",
  "min": "min",
  "Workout profile: blocks by duration and intensity": "Trainingsprofil: Blöcke nach Dauer und Intensität",
+ "Recovery": "Erholung",
+ "Charts": "Diagramme",
+ "HRV (ms) · higher than your usual is good": "HRV (ms) · höher als üblich ist gut",
+ "Resting heart rate (bpm) · lower than your usual is good": "Ruhepuls (bpm) · niedriger als üblich ist gut",
+ "Sleep per night": "Schlaf pro Nacht",
+ "More": "Mehr",
+ "Weight, steps, what moves your recovery": "Gewicht, Schritte, was deine Erholung beeinflusst",
+ "What moves your recovery": "Was deine Erholung beeinflusst",
+ "Link across all days, −1 to +1": "Zusammenhang über alle Tage, −1 bis +1",
+ "Chart range": "Zeitraum der Diagramme",
+ "HRV chart": "HRV-Diagramm",
+ "Resting heart rate chart": "Ruhepuls-Diagramm",
+ "Sleep per night chart": "Diagramm Schlaf pro Nacht",
+ "Weight chart": "Gewichtsdiagramm",
+ "Steps per day chart": "Diagramm Schritte pro Tag",
+ "Links between recovery measures": "Zusammenhänge zwischen Erholungswerten",
+ "Steps per day": "Schritte pro Tag",
+ "Average of the last 7 days": "Durchschnitt der letzten 7 Tage",
+ "steps a day": "Schritte pro Tag",
+ "days with data": "Tage mit Daten",
+ "Show the chart": "Diagramm anzeigen",
+ "Show the chart on the Health tab": "Diagramm im Tab Gesundheit anzeigen",
+ "usual": "üblich",
+ "High confidence": "Hohe Sicherheit",
+ "Medium confidence": "Mittlere Sicherheit",
+ "Low confidence": "Geringe Sicherheit",
+ "What goes into it": "Was einfließt",
+ "See today's session": "Zur heutigen Einheit",
+ "See the plan": "Zum Plan",
+ "Recovery warning": "Erholungswarnung",
+ "Trends": "Trends",
+ "This week vs your usual. Tap for the chart.": "Diese Woche gegenüber deinen üblichen Werten. Tippe für das Diagramm.",
+ "A change counts only when it is bigger than your normal day-to-day swing. Not medical advice.": "Eine Änderung zählt nur, wenn sie größer ist als deine normale Schwankung von Tag zu Tag. Keine medizinische Beratung.",
+ "Last night": "Letzte Nacht",
+ "Sleep stages and overnight readings": "Schlafphasen und Nachtwerte",
+ "No sleep recorded for last night yet.": "Für letzte Nacht ist noch kein Schlaf erfasst.",
+ "Deep": "Tief",
+ "Core": "Kern",
+ "REM": "REM",
+ "Awake": "Wach",
+ "Asleep to awake": "Eingeschlafen bis aufgewacht",
+ "Overnight HRV": "HRV über Nacht",
+ "Lowest overnight heart rate": "Niedrigster Puls über Nacht",
+ "Breathing rate": "Atemfrequenz",
+ "vs your 7 h 30 goal": "zum Ziel von 7 h 30",
+ "7 h 30 goal": "Ziel 7 h 30",
+ "No data in this range": "Keine Daten in diesem Zeitraum",
+ "Resting heart rate": "Ruhepuls",
+ "Latest": "Zuletzt",
+ "Shaded: your usual range": "Schattiert: dein üblicher Bereich",
+ "The usual range appears after about 3 weeks of data.": "Der übliche Bereich erscheint nach etwa 3 Wochen Daten.",
+ "Bars: 7 h 30 or more, 6 h to 7 h 30, under 6 h": "Balken: 7 h 30 oder mehr, 6 h bis 7 h 30, unter 6 h",
+ "last": "letzte",
+ "days": "Tage",
+ "HRV ↔ resting HR": "HRV ↔ Ruhepuls",
+ "HRV ↔ sleep": "HRV ↔ Schlaf",
+ "Resting HR ↔ sleep": "Ruhepuls ↔ Schlaf",
+ "HRV ↔ steps": "HRV ↔ Schritte",
+ "Yesterday's load ↔ HRV": "Belastung Vortag ↔ HRV",
+ "When your HRV is high, your resting heart rate tends to be low": "Ist deine HRV hoch, ist dein Ruhepuls meist niedrig",
+ ", as expected.": ", wie erwartet.",
+ "After longer nights your HRV tends to be higher": "Nach längeren Nächten ist deine HRV meist höher",
+ "After longer nights your HRV tends to be lower": "Nach längeren Nächten ist deine HRV meist niedriger",
+ "After harder days your HRV tends to be lower the next morning": "Nach härteren Tagen ist deine HRV am nächsten Morgen meist niedriger",
+ "After harder days your HRV tends to be higher the next morning": "Nach härteren Tagen ist deine HRV am nächsten Morgen meist höher",
+ "After longer nights your resting heart rate tends to be lower": "Nach längeren Nächten ist dein Ruhepuls meist niedriger",
+ "No clear links in your data yet.": "Noch keine klaren Zusammenhänge in deinen Daten.",
+ "Weight": "Gewicht",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -3921,9 +4007,9 @@ function _readyChart(i) {
   if (t.includes('sleep')) return 'sleep';
   return null;
 }
-// Open the Health tab and bring that chart into view, briefly highlighted
+// Open the Recovery tab and bring that chart into view, briefly highlighted
 function gotoHealthChart(k) {
-  switchTab('training');
+  switchTab('recovery');
   let tries = 0;
   const go = () => {
     const el = document.getElementById('chart-' + k);
@@ -4645,7 +4731,7 @@ function coachGo(route) {
   if (route === 'week') return coachOpenDetail('cd-week');
   if (route === 'ftp') return coachOpenDetail('cd-ftp');
   if (route === 'weeks') return coachOpenDetail('cd-weeks');
-  if (route === 'trends') return switchTab('training');
+  if (route === 'trends') return switchTab('recovery');
   if (route === 'form') {
     const c = document.getElementById('coach-chart-card');
     c.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4692,7 +4778,7 @@ function renderCoachDetails(M) {
       ? `<span class="crd-conf" title="${escHtml(RD.confidenceNote || '')}">${RD.confidence === 'high' ? '●' : RD.confidence === 'medium' ? '◐' : '○'} ${RD.confidence[0].toUpperCase() + RD.confidence.slice(1)} confidence` +
         (RD.hrvMethod === 'overnight' ? ' · overnight HRV' : RD.hrvMethod === 'spot' ? ' · daytime HRV samples' : '') + `</span>` : '';
     const rows = (RD.contributors && RD.contributors.length ? RD.contributors : RD.items.map(i => ({ ...i, score: null }))).map(i => {
-      const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="Show the chart on the Health tab"` : '';
+      const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="${t('Show the chart on the Health tab')}"` : '';
       return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
         `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
         (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)} score ${i.score} of 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
@@ -5571,20 +5657,20 @@ function escHtml(s) {
 }
 
 function show(id) {
-  ['auth-screen','sync-prompt','dashboard','training-page','map-page','gear-page','coach-page','plan-page','how-page'].forEach(i => {
+  ['auth-screen','sync-prompt','dashboard','training-page','recovery-page','map-page','gear-page','coach-page','plan-page','how-page'].forEach(i => {
     const el = document.getElementById(i);
     if (el) el.classList.add('hidden');
   });
   const target = document.getElementById(id);
   if (target) target.classList.remove('hidden');
 
-  const isApp = ['dashboard','training-page','map-page','gear-page','coach-page','plan-page','how-page'].includes(id);
+  const isApp = ['dashboard','training-page','recovery-page','map-page','gear-page','coach-page','plan-page','how-page'].includes(id);
   document.getElementById('main-tabs').style.display = isApp ? '' : 'none';
 
   // Sync tab-btn active state
-  const tabMap = { 'dashboard': 'overview', 'training-page': 'training',
+  const tabMap = { 'dashboard': 'overview', 'training-page': 'training', 'recovery-page': 'recovery',
                    'map-page': 'map', 'gear-page': 'gear', 'coach-page': 'coach', 'plan-page': 'plan', 'how-page': 'how' };
-  ['tab-overview','tab-training','tab-map','tab-gear','tab-coach','tab-plan','tab-how'].forEach(t => {
+  ['tab-overview','tab-training','tab-recovery','tab-map','tab-gear','tab-coach','tab-plan','tab-how'].forEach(t => {
     const btn = document.getElementById(t);
     if (btn) btn.classList.remove('active');
   });
@@ -5761,7 +5847,7 @@ function renderPower() {
 }
 
 // ── Tab switching ─────────────────────────────────────────────────────────────
-const TABS = ['coach', 'plan', 'overview', 'power', 'training', 'map', 'gear', 'how'];
+const TABS = ['coach', 'plan', 'overview', 'power', 'training', 'recovery', 'map', 'gear', 'how'];
 
 function switchTab(tab) {
   if (tab === 'power' && webSportNow() === 'running') tab = 'coach';        // B85: no power tab in running mode
@@ -5779,6 +5865,7 @@ function switchTab(tab) {
     setTimeout(() => page.querySelectorAll('.js-plotly-plot').forEach(el => Plotly.Plots.resize(el)), 30);
   }
   if (tab === 'training') loadPMC();
+  if (tab === 'recovery') loadRecovery();
   if (tab === 'gear')     loadGear();
   if (tab === 'map')      loadMap();
   if (tab === 'coach')    loadCoach();
@@ -6262,7 +6349,7 @@ let pmcRangeDays = 365;
 
 function setPMCRange(days) {
   pmcRangeDays = days;
-  // Only de-activate the range buttons in the PMC/Health header, not Gear's
+  // Only de-activate the range buttons in the PMC header, not Gear's
   document.querySelectorAll('#training-page .pmc-range-btn').forEach(b => b.classList.remove('active'));
   const idMap = { 7: 'pmc-btn-1w', 30: 'pmc-btn-1m', 90: 'pmc-btn-3m',
                   180: 'pmc-btn-6m', 365: 'pmc-btn-1y', 1095: 'pmc-btn-3y', 0: 'pmc-btn-all' };
@@ -6286,12 +6373,11 @@ async function loadPMC() {
     : 'no power data — using fallback TSS';
 
   renderPMC(data);
-  renderHealthCharts(data);
   renderVO2(days, data.dates);
   requestAnimationFrame(() => _syncHealthX(data.dates));
 }
 
-// All dated charts on the Health tab share one time window and plot width,
+// All dated charts on the Fitness tab share one time window and plot width,
 // so a date sits at the same x position in every chart.
 function _syncHealthX(dates) {
   if (!dates || !dates.length) return;
@@ -6369,11 +6455,11 @@ function renderVO2(days, dates) {
 
 // Training state definitions
 const TRAINING_STATES = [
-  { min:  25, max:  999, label: 'Very Fresh',    color: 'var(--c-aT)', desc: 'Well rested — fitness may be declining. Time for a training block.' },
+  { min:  25, max:  999, label: 'Very fresh',    color: 'var(--c-aT)', desc: 'Well rested — fitness may be declining. Time for a training block.' },
   { min:   5, max:   25, label: 'Fresh',         color: 'var(--c-gT)', desc: 'Ready to perform. Great day for a key session or race.' },
   { min: -10, max:    5, label: 'Optimal',       color: 'var(--c-gT)', desc: 'In the sweet spot — absorbing training and building fitness.' },
   { min: -25, max:  -10, label: 'Tired',         color: 'var(--c-aT)', desc: 'Fatigue accumulating. Prioritise quality sleep and nutrition.' },
-  { min: -999,max: -25, label: 'Very Tired',    color: 'var(--c-rT)', desc: 'High fatigue. Rest days strongly recommended to avoid overtraining.' },
+  { min: -999,max: -25, label: 'Very tired',    color: 'var(--c-rT)', desc: 'Very tired. Take rest days or keep it easy until you feel fresher.' },
 ];
 
 function getTrainingState(tsbVal) {
@@ -6519,7 +6605,246 @@ function renderPMC(data) {
   }, PLOTLY_CONFIG);
 }
 
-// ── Health trends (B45): CoachEngine.trends, the same computation the iOS app shows ──
+// ── Recovery tab (B92) ────────────────────────────────────────────────────────
+// One answer first, then the evidence: (1) Today = the engine readiness, the same number and label as the Coach view,
+// (2) recovery warning, (3) this week vs your usual (CoachEngine trends; a card opens its chart in place), (4) last night,
+// (5) charts with one range control and the engine's usual range as the band, (6) More: weight, steps, what moves your recovery.
+// Every number comes from CoachEngine.model(); the charts read the same per-day rows (coach.health).
+let _recDays = 90, _recM = null, _recCorr = null, _recOpen = new Set();
+const REC_SLEEP_GOAL = 7.5;                       // h: the engine's sleep target (7 h 30)
+const REC_FIELD = { hrv: ['ms', 0], rhr: ['bpm', 0], sleep: ['h', 1] };
+const recNum = (n, d) => { const s = Math.abs(n).toFixed(d); return (n < 0 && +s !== 0 ? '−' : '') + (LANG === 'de' ? s.replace('.', ',') : s); };
+const recAdd = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// Durations as the rest of the app writes them: "7 h 12", "45 min"; changes "−25 min", "+1 h 05"
+function recDelta(h) { const m = Math.round(Math.abs(h) * 60); return m === 0 ? '0 min' : (h < 0 ? '−' : '+') + (m < 60 ? m + ' min' : planHours(m / 60)); }
+function recClock(m) { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+const recRows = () => (_coach && _coach.health) || [];
+function recSeries(field, days, today) {
+  const by = new Map(recRows().map(r => [r.date, r])), x = [], y = [];
+  for (let i = days - 1; i >= 0; i--) { const d = recAdd(today, -i), r = by.get(d), v = r ? r[field] : null; x.push(d); y.push(v != null && v > 0 && isFinite(v) ? +v : null); }
+  return { x, y };
+}
+const recTm = key => ((_recM && _recM.trends && _recM.trends.metrics) || []).find(m => m.key === key);
+// "52–64 ms" / "7 h 05–8 h 10" for the engine's usual range
+function recBandText(key, b) {
+  if (!b) return '';
+  return key === 'sleep' ? `${planHours(b.lo)}–${planHours(b.hi)}` : `${Math.round(b.lo)}–${Math.round(b.hi)} ${REC_FIELD[key][0]}`;
+}
+function recValText(key, v) { return key === 'sleep' ? planHours(v) : `${Math.round(v)} ${REC_FIELD[key][0]}`; }
+
+async function loadRecovery() {
+  if (_coach === undefined) _coach = await apiFetch('/api/coach');
+  const c = _coach, sec = document.getElementById('health-section'), empty = document.getElementById('health-empty');
+  const has = !!(c && c.health && c.health.some(r => (r.hrv > 0) || (r.rhr > 0) || (r.sleep > 0))) && typeof CoachEngine !== 'undefined';
+  sec.classList.toggle('hidden', !has); empty.classList.toggle('hidden', has);
+  if (!has) return;
+  webFbApply();
+  _recM = CoachEngine.model(c, undefined, { lang: LANG });
+  if (_recCorr === null) { _recCorr = false; apiFetch('/api/pmc?days=30').then(d => { _recCorr = (d && d.correlations) || false; recRenderMore(); }); }
+  const M = _recM, days = recRows().filter(r => (r.hrv > 0) || (r.rhr > 0) || (r.sleep > 0)).map(r => r.date).sort();
+  document.getElementById('health-data-range').textContent = days.length ? `${days[0]} → ${days[days.length - 1]} · ${days.length} ${t('days with data')}` : '';
+  const mo = document.getElementById('rec-more');
+  if (!mo._recBound) { mo._recBound = true; mo.addEventListener('toggle', () => { if (mo.open) recRenderMore(); }); }
+  recRenderToday(M); recRenderWarning(M); recRenderTrends(M); recRenderNight(M);
+  recDrawCharts();
+  if (mo.open) recRenderMore();
+  const el = document.getElementById('recovery-page'); el.querySelectorAll('.js-plotly-plot').forEach(p => { try { Plotly.Plots.resize(p); } catch (e) {} });
+}
+
+// 1. Today: the engine readiness (M.readiness, the Coach view's own number), its contributors, one action line
+function recRenderToday(M) {
+  const el = document.getElementById('rec-today'), RD = M.readiness;
+  if (!RD) { el.innerHTML = ''; return; }
+  const has = RD.score != null, band = RD.band && RD.band !== 'n' ? RD.band : RD.level, word = RD.bandLabel || RD.label;
+  const conf = ['high', 'medium', 'low'].includes(RD.confidence)
+    ? `<span class="crd-conf" title="${escHtml(RD.confidenceNote || '')}">${RD.confidence === 'high' ? '●' : RD.confidence === 'medium' ? '◐' : '○'} ${t(RD.confidence[0].toUpperCase() + RD.confidence.slice(1) + ' confidence')}</span>` : '';
+  const rows = (RD.contributors || []).filter(i => ['hrv7', 'hrv', 'rhr', 'sleep'].includes(i.key)).map(i => {
+    const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="recShowChart('${k}');return false" title="${escHtml(t('Show the chart'))}"` : '';
+    return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
+      `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r">${i.normal ? escHtml(t('usual') + ' ' + i.normal) + ' · ' : ''}${_stWord(i.level, true)}</span>` +
+      (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)}: ${i.score} / 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
+  }).join('');
+  const T = M.todayCard, today = (M.plan.days || []).find(d => d.isToday), s = today && today.sess;
+  const act = T && T.headline
+    ? `<div class="rec-act"><div><span class="ctd-eb">${t('Today')}</span><div><b>${escHtml(T.headline)}</b>${T.reason ? ` <span class="text-muted">${escHtml(T.reason)}</span>` : ''}</div></div>` +
+      `<button type="button" class="rec-link" onclick="recGoToday()">${t(s && s.code !== 'REST' ? "See today's session" : 'See the plan')} ›</button></div>` : '';
+  const ring = has ? `<div class="cg" role="img" aria-label="${escHtml(t('Readiness') + ' ' + RD.score + ' / 100, ' + word)}">${_readyRing(RD)}<div class="cg-v"><b>${RD.approx ? '~' : ''}${RD.score}</b><small>/ 100</small></div></div>` : '';
+  el.innerHTML = `<section class="card rec-hero" aria-labelledby="rec-today-h"><div class="crd-top">${ring}
+    <div style="flex:1;min-width:200px"><div class="ctd-eb" id="rec-today-h">${t('Readiness')}</div><div class="crd-lvl" style="color:${_lvlText(band)}">${escHtml(word || t('No data'))}</div>
+    <div>${escHtml(RD.summary || '')}</div>${conf}</div></div>${rows ? `<div class="cgrp-t">${t('What goes into it')}</div>${rows}` : ''}${act}</section>`;
+}
+function recGoToday() {
+  switchTab('coach');
+  let n = 0;
+  const go = () => { const e = document.getElementById('coach-today'); if (!e || !e.children.length) return ++n < 30 ? setTimeout(go, 100) : 0;
+    e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.classList.remove('card-flash'); void e.offsetWidth; e.classList.add('card-flash'); };
+  go();
+}
+
+// 2. Recovery warning (only when present)
+function recRenderWarning(M) {
+  const el = document.getElementById('rec-warning'), W = M.trends && M.trends.warning;
+  el.innerHTML = W ? `<div class="cready cb-a" role="note"><b>${t('Recovery warning')}</b><div class="cready-sum">${escHtml(W.text)}</div></div>` : '';
+}
+
+// 3. This week vs your usual: HRV, resting HR, sleep (engine trend cards); a card opens its chart in place
+function recRenderTrends(M) {
+  const el = document.getElementById('health-trends'), T = M.trends;
+  if (!T) { el.innerHTML = ''; return; }
+  const ARROW = { up: '↗', down: '↘', flat: '→' };
+  const head = `<div class="rec-trends-head"><span class="rec-h3" id="rec-trends-h">${t('Trends')}</span>${T.hasData ? `<span class="trend-txt">${t('This week vs your usual. Tap for the chart.')}</span>` : ''}</div>`;
+  if (!T.hasData) { el.innerHTML = head + `<div class="card trend-txt">${escHtml(T.summary)}</div>`; return; }
+  const cards = T.metrics.filter(m => REC_FIELD[m.key]).map(m => {
+    const ok = m.status === 'ok', k = m.key;
+    const top = ok
+      ? `<button type="button" class="trend-btn" aria-expanded="${_recOpen.has(k)}" aria-controls="rec-tc-${k}" onclick="recToggleTrend('${k}')">
+          <span class="trend-top"><span><span style="display:block;font-size:13px;font-weight:600">${escHtml(m.label)}</span>
+          <span><span class="trend-val">${escHtml(m.valueText)}</span> ${_cb(m.level, `${ARROW[m.dir] || '→'} ${m.changeText}`)}</span></span>
+          ${_trendSpark(m.spark, m.band, m.level)}<span class="cchev trend-chev" aria-hidden="true">›</span></span></button>`
+      : `<div style="font-size:13px;font-weight:600">${escHtml(m.label)}</div>`;
+    return `<div class="card trend-card${_recOpen.has(k) ? ' exp' : ''}" id="rec-tcard-${k}">${top}<div class="trend-txt">${escHtml(m.text)}</div>${m.yearText ? `<div class="trend-txt">${escHtml(m.yearText)}</div>` : ''}` +
+      (ok ? `<div class="trend-chart${_recOpen.has(k) ? '' : ' hidden'}" id="rec-tc-${k}"><div id="rec-tch-${k}" style="height:190px" role="img" aria-label="${escHtml(m.label)}"></div><div class="trend-txt" id="rec-tcap-${k}"></div></div>` : '') + `</div>`;
+  }).join('');
+  el.innerHTML = head + (T.warning ? '' : `<div class="trend-txt" style="margin-bottom:8px">${escHtml(T.summary)}</div>`) + `<div class="trend-grid">${cards}</div>
+    <div class="trend-txt" style="margin-top:6px">${t('A change counts only when it is bigger than your normal day-to-day swing. Not medical advice.')}</div>`;
+  _recOpen.forEach(k => recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k));
+}
+function recToggleTrend(k) {
+  const box = document.getElementById('rec-tc-' + k), card = document.getElementById('rec-tcard-' + k);
+  if (!box) return;
+  const open = box.classList.contains('hidden');
+  box.classList.toggle('hidden', !open); card.classList.toggle('exp', open);
+  card.querySelector('.trend-btn').setAttribute('aria-expanded', open);
+  if (open) { _recOpen.add(k); recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k); } else _recOpen.delete(k);
+}
+// a contributor row or a link elsewhere: bring that chart (the one in the charts section) into view, briefly highlighted
+function recShowChart(k) {
+  const card = document.getElementById('rec-card-' + k);
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('card-flash'); void card.offsetWidth; card.classList.add('card-flash');
+}
+
+// 4. Last night: sleep, stages and the overnight readings (coach.health carries them when the watch provides them)
+function recRenderNight(M) {
+  const el = document.getElementById('rec-night'), today = M.today, by = new Map(recRows().map(r => [r.date, r]));
+  const r = [today, recAdd(today, -1)].map(d => by.get(d)).find(x => x && x.sleep > 0);
+  const head = `<div class="rec-trends-head"><span class="rec-h3">${t('Last night')}</span><span class="trend-txt">${t('Sleep stages and overnight readings')}${r && r.date !== today ? ' · ' + escHtml(_fmtShort(r.date)) : ''}</span></div>`;
+  if (!r) { el.innerHTML = head + `<div class="card trend-txt">${t('No sleep recorded for last night yet.')}</div>`; return; }
+  const gap = r.sleep - REC_SLEEP_GOAL, lvl = r.sleep >= REC_SLEEP_GOAL ? 'g' : r.sleep >= 6 ? 'a' : 'r';
+  const st = [['deep', 'Deep', 'var(--pv-zone6)'], ['core', 'Core', 'var(--pv-zone4)'], ['rem', 'REM', 'var(--pv-zone2)'], ['awake', 'Awake', 'var(--pv-track)']]
+    .map(([k, n, col]) => ({ k, n, col, m: +r[k] > 0 ? +r[k] : 0 })), tot = st.reduce((a, x) => a + x.m, 0);
+  const hasSt = st.some(x => x.k !== 'awake' && x.m > 0) && tot > 0;
+  const bar = hasSt ? `<div class="rec-stages" role="img" aria-label="${escHtml(st.filter(x => x.m).map(x => `${t(x.n)} ${planHours(x.m / 60)}`).join(', '))}">${st.filter(x => x.m).map(x =>
+      `<i style="flex:${x.m};background:${x.col}" title="${escHtml(t(x.n))}: ${planHours(x.m / 60)}"></i>`).join('')}</div>
+    <div class="rec-legend">${st.filter(x => x.m).map(x => `<span><i style="background:${x.col}"></i>${t(x.n)} <b>${planHours(x.m / 60)}</b></span>`).join('')}</div>` : '';
+  const kv = [];
+  if (r.onset != null && r.wake != null) kv.push([t('Asleep to awake'), `${recClock(r.onset)} – ${recClock(r.wake)}`]);
+  if (r.hrvn > 0) kv.push([t('Overnight HRV'), `${Math.round(r.hrvn)} ms`]);
+  if (r.hrmin > 0) kv.push([t('Lowest overnight heart rate'), `${Math.round(r.hrmin)} bpm`]);
+  if (r.resp > 0) kv.push([t('Breathing rate'), `${recNum(r.resp, 1)} /min`]);
+  el.innerHTML = head + `<section class="card" aria-label="${escHtml(t('Last night'))}"><div class="rec-night-top"><span class="trend-val">${planHours(r.sleep)}</span> ${_cb(lvl, `${recDelta(gap)} ${t('vs your 7 h 30 goal')}`)}</div>${bar}` +
+    (kv.length ? `<dl class="rec-kv">${kv.map(([a, b]) => `<div><dt>${escHtml(a)}</dt><dd>${escHtml(b)}</dd></div>`).join('')}</dl>` : '') + `</section>`;
+}
+
+// 5. Charts: HRV, resting HR, sleep; one range control; the band is the engine's usual range; y axis not from zero (sleep bars keep zero)
+function setRecRange(days) {
+  _recDays = days;
+  document.querySelectorAll('#rec-range button').forEach(b => { const on = +b.dataset.days === days; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+  recDrawCharts();
+  if (document.getElementById('rec-more').open) recRenderMore();
+}
+function recDrawCharts() {
+  REC_KEYS.forEach(k => recChart(`chart-${k}`, `cap-${k}`, k));
+  _recOpen.forEach(k => recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k));
+}
+const REC_KEYS = ['hrv', 'rhr', 'sleep'];
+const REC_TITLE = { hrv: 'HRV', rhr: 'Resting heart rate', sleep: 'Sleep per night' };
+function recChart(elId, capId, key) {
+  const el = document.getElementById(elId), cap = document.getElementById(capId);
+  if (!el || !_recM) return;
+  const S = recSeries(key, _recDays, _recM.today), vals = S.y.filter(v => v != null), tm = recTm(key), band = tm && tm.band;
+  if (!vals.length) { try { Plotly.purge(el); } catch (e) {} delete el._pvSrc; el.innerHTML = `<div class="trend-txt" style="padding:12px 4px">${t('No data in this range')}</div>`; if (cap) cap.textContent = ''; return; }
+  if (!el.querySelector('.main-svg')) el.innerHTML = '';
+  const last = [...S.y].reverse().find(v => v != null), L = plotBase();
+  const shapes = [], ann = [];
+  if (band) shapes.push({ type: 'rect', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: band.lo, y1: band.hi, fillcolor: 'pv:tertiary@0.22', line: { width: 0 }, layer: 'below' });
+  let data, yaxis;
+  if (key === 'sleep') {
+    data = [{ type: 'bar', x: S.x, y: S.y, text: S.y.map(v => v == null ? '' : planHours(v)), textposition: 'none', name: 'Sleep per night',
+      marker: { color: S.y.map(v => v == null ? 'pv:track' : v >= REC_SLEEP_GOAL ? 'pv:ready' : v >= 6 ? 'pv:ease' : 'pv:recover') },
+      hovertemplate: '%{x|%d %b}: %{text}<extra></extra>' }];
+    shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: REC_SLEEP_GOAL, y1: REC_SLEEP_GOAL, line: { color: 'pv:secondary', width: 1, dash: 'dot' } });
+    ann.push({ xref: 'paper', x: 1, yref: 'y', y: REC_SLEEP_GOAL, text: t('7 h 30 goal'), showarrow: false, xanchor: 'right', yanchor: 'bottom', font: { size: 10, color: 'pv:secondary' } });
+    const top = Math.max(10, Math.ceil(Math.max(...vals)) + 1);
+    yaxis = { ...L.yaxis, range: [0, top], tickvals: [0, 2, 4, 6, 8, 10].filter(v => v <= top), ticktext: [0, 2, 4, 6, 8, 10].filter(v => v <= top).map(v => v + ' h') };
+  } else {
+    const unit = REC_FIELD[key][0], lo0 = Math.min(...vals, band ? band.lo : Infinity), hi0 = Math.max(...vals, band ? band.hi : -Infinity), pad = Math.max((hi0 - lo0) * 0.12, key === 'rhr' ? 1 : 2);
+    data = [{ type: 'scatter', mode: _recDays <= 90 ? 'lines+markers' : 'lines', x: S.x, y: S.y, connectgaps: true, name: t(REC_TITLE[key]),
+      line: { color: 'pv:accent', width: 2 }, marker: { size: 4, color: 'pv:accent' }, hovertemplate: `%{x|%d %b}: %{y:.0f} ${unit}<extra></extra>` }];
+    yaxis = { ...L.yaxis, range: [lo0 - pad, hi0 + pad] };
+  }
+  Plotly.react(el, data, { ...L, height: key === 'sleep' ? 190 : 200, hovermode: 'x', showlegend: false, margin: { t: 8, b: 30, l: 46, r: 12 },
+    xaxis: { ...L.xaxis, type: 'date', range: [S.x[0], S.x[S.x.length - 1]] }, yaxis, shapes, annotations: ann, bargap: 0.25 }, PLOTLY_CONFIG);
+  requestAnimationFrame(() => { try { Plotly.Plots.resize(el); } catch (e) {} });
+  const range = recBandText(key, band);
+  const bits = [`${t('Latest')} ${recValText(key, last)}`];
+  if (band) bits.push(`${t('Shaded: your usual range')} ${range}`); else bits.push(t('The usual range appears after about 3 weeks of data.'));
+  if (key === 'sleep') bits.push(t('Bars: 7 h 30 or more, 6 h to 7 h 30, under 6 h'));
+  if (cap) cap.textContent = bits.join(' · ');
+  el.setAttribute('aria-label', `${t(REC_TITLE[key])}, ${t('last')} ${_recDays} ${t('days')}. ${bits.join('. ')}.`);
+}
+
+// 6. More: weight, steps, what moves your recovery (drawn when the section is open, so the charts get a width)
+function recRenderMore() {
+  const mo = document.getElementById('rec-more');
+  if (!_recM || !mo || !mo.open) return;
+  const today = _recM.today, L = plotBase();
+  // weight
+  const W = recSeries('weight', Math.max(_recDays, 90), today), wv = W.y.filter(v => v != null), wt = recTm('weight');
+  ['rec-weight-h', 'rec-weight-txt', 'chart-weight'].forEach(i => document.getElementById(i).classList.toggle('hidden', !wv.length));
+  if (wv.length) {
+    document.getElementById('rec-weight-txt').textContent = wt && wt.status === 'ok' ? `${wt.valueText} · ${wt.changeText}. ${wt.text}` : (wt && wt.text) || '';
+    const lo = Math.min(...wv), hi = Math.max(...wv), pad = Math.max((hi - lo) * 0.2, 0.5);
+    Plotly.react('chart-weight', [{ type: 'scatter', mode: 'lines+markers', x: W.x, y: W.y, connectgaps: true, name: 'Weight', line: { color: 'pv:accent', width: 2 }, marker: { size: 4, color: 'pv:accent' },
+      hovertemplate: `%{x|%d %b}: %{y:.1f} kg<extra></extra>` }], { ...L, height: 170, hovermode: 'x', showlegend: false, margin: { t: 8, b: 30, l: 46, r: 12 },
+      xaxis: { ...L.xaxis, type: 'date', range: [W.x[0], W.x[W.x.length - 1]] }, yaxis: { ...L.yaxis, range: [lo - pad, hi + pad], ticksuffix: ' kg' } }, PLOTLY_CONFIG);
+    document.getElementById('chart-weight').setAttribute('aria-label', `${t('Weight')}, ${t('last')} ${Math.max(_recDays, 90)} ${t('days')}: ${recNum(wv[wv.length - 1], 1)} kg`);
+  }
+  // steps
+  const S = recSeries('steps', _recDays, today), sv = S.y.filter(v => v != null);
+  ['rec-steps-h', 'rec-steps-txt', 'chart-steps'].forEach(i => document.getElementById(i).classList.toggle('hidden', !sv.length));
+  if (sv.length) {
+    const wk = S.y.slice(-7).filter(v => v != null), avg = wk.length ? Math.round(wk.reduce((a, b) => a + b, 0) / wk.length) : null;
+    document.getElementById('rec-steps-txt').textContent = avg != null ? `${t('Average of the last 7 days')}: ${avg.toLocaleString(LOCALE)} ${t('steps a day')}.` : '';
+    Plotly.react('chart-steps', [{ type: 'bar', x: S.x, y: S.y, name: 'Steps per day', marker: { color: 'pv:tertiary' }, hovertemplate: '%{x|%d %b}: %{y:,.0f}<extra></extra>' }],
+      { ...L, height: 170, hovermode: 'x', showlegend: false, margin: { t: 8, b: 30, l: 46, r: 12 }, bargap: 0.25, xaxis: { ...L.xaxis, type: 'date', range: [S.x[0], S.x[S.x.length - 1]] }, yaxis: { ...L.yaxis } }, PLOTLY_CONFIG);
+    document.getElementById('chart-steps').setAttribute('aria-label', `${t('Steps per day')}, ${t('last')} ${_recDays} ${t('days')}: ${t('Average of the last 7 days')} ${avg != null ? avg.toLocaleString(LOCALE) : '–'}`);
+  }
+  // what moves your recovery
+  const c = _recCorr, box = document.getElementById('health-correlations');
+  box.classList.toggle('hidden', !c);
+  if (!c) return;
+  const defs = [['hrv_rhr', 'HRV ↔ resting HR'], ['hrv_sleep', 'HRV ↔ sleep'], ['rhr_sleep', 'Resting HR ↔ sleep'], ['hrv_steps', 'HRV ↔ steps'], ['tss_lag1_hrv', "Yesterday's load ↔ HRV"]]
+    .map(([k, n]) => [k, t(n), c[k]]).filter(d => d[2] != null);
+  if (defs.length) {
+    Plotly.react('chart-correlations', [{ type: 'bar', orientation: 'h', x: defs.map(d => d[2]), y: defs.map(d => d[1]), name: 'Link',
+      marker: { color: defs.map(d => Math.abs(d[2]) >= 0.2 ? 'pv:accent' : 'pv:track') }, text: defs.map(d => 'r = ' + recNum(d[2], 2)), textposition: 'outside', cliponaxis: false,
+      hovertemplate: '%{y}<br>r = %{x:.2f}<extra></extra>' }], { ...L, height: Math.max(120, 36 * defs.length + 30), margin: { t: 4, b: 28, l: 150, r: 70 }, showlegend: false,
+      xaxis: { ...L.xaxis, type: 'linear', range: [-1, 1], zeroline: true, zerolinecolor: 'pv:tertiary', tickvals: [-1, -0.5, 0, 0.5, 1], ticktext: ['−1', '−0.5', '0', '0.5', '1'].map(x => LANG === 'de' ? x.replace('.', ',') : x) },
+      yaxis: { ...L.yaxis, type: 'category', autorange: 'reversed', automargin: true } }, PLOTLY_CONFIG);
+    document.getElementById('chart-correlations').setAttribute('aria-label', `${t('What moves your recovery')}: ` + defs.map(d => `${d[1]} r = ${recNum(d[2], 2)}`).join('; '));
+  }
+  // sentences: associations, never causes
+  const r = x => `(r = ${recNum(x, 2)})`, out = [];
+  if (c.hrv_rhr != null && c.hrv_rhr < -0.2) out.push(`${t('When your HRV is high, your resting heart rate tends to be low')} ${r(c.hrv_rhr)}${t(', as expected.')}`);
+  if (c.hrv_sleep != null && Math.abs(c.hrv_sleep) >= 0.1) out.push(`${t(c.hrv_sleep > 0 ? 'After longer nights your HRV tends to be higher' : 'After longer nights your HRV tends to be lower')} ${r(c.hrv_sleep)}.`);
+  if (c.tss_lag1_hrv != null && Math.abs(c.tss_lag1_hrv) >= 0.1) out.push(`${t(c.tss_lag1_hrv < 0 ? 'After harder days your HRV tends to be lower the next morning' : 'After harder days your HRV tends to be higher the next morning')} ${r(c.tss_lag1_hrv)}.`);
+  if (c.rhr_sleep != null && c.rhr_sleep < -0.15) out.push(`${t('After longer nights your resting heart rate tends to be lower')} ${r(c.rhr_sleep)}.`);
+  document.getElementById('corr-insight').innerHTML = out.length ? out.map(s => `<div>${escHtml(s)}</div>`).join('') : escHtml(t('No clear links in your data yet.'));
+}
+
+// Sparkline of a trend card (7-day means of the last 90 days, the usual range as a band)
 function _trendSpark(values, band, level) {
   const W = 110, H = 40, n = values.length;
   const nums = values.filter(v => v != null);
@@ -6533,297 +6858,7 @@ function _trendSpark(values, band, level) {
   const b = band ? `<rect class="band" x="0" width="${W}" y="${Y(band.hi)}" height="${Math.max(1, Y(band.lo) - Y(band.hi)).toFixed(1)}"/>` : '';
   return `<svg class="trend-spark lv-${level}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${b}<path class="line" d="${d}"/></svg>`;
 }
-async function renderHealthTrends() {
-  const el = document.getElementById('health-trends');
-  if (!el) return;
-  if (_coach === undefined) _coach = await apiFetch('/api/coach');
-  const c = _coach;
-  if (!c || !c.health || typeof CoachEngine === 'undefined' || !CoachEngine.trends) { el.innerHTML = ''; return; }
-  const T = CoachEngine.trends(c);
-  const ARROW = { up: '↗', down: '↘', flat: '→' };
-  const head = `<div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap">
-      <span style="font-size:15px;font-weight:700">Trends</span>
-      <span style="font-size:12px;color:var(--muted)">Slow changes over weeks, not single days${T.hasData ? '. Click a card for its chart.' : ''}</span></div>`;
-  if (!T.hasData) { el.innerHTML = head + `<div class="card trend-txt">${escHtml(T.summary)}</div>`; return; }
-  const warn = T.warning ? `<div class="cready cb-a"><b>Early warning</b><div class="cready-sum">${escHtml(T.warning.text)}</div></div>` : '';
-  const cards = T.metrics.map(m => {
-    const link = m.chart && m.status === 'ok';
-    const top = m.status === 'ok'
-      ? `<div class="trend-top"><div><div style="font-size:13px;font-weight:600">${escHtml(m.label)}</div>
-           <div><span class="trend-val">${escHtml(m.valueText)}</span> ${_cb(m.level, `${ARROW[m.dir] || '→'} ${m.changeText}`)}</div></div>
-           ${_trendSpark(m.spark, m.band, m.level)}</div>`
-      : `<div style="font-size:13px;font-weight:600">${escHtml(m.label)}</div>`;
-    return `<div class="card trend-card"${link ? ` role="button" tabindex="0" title="Show chart" onclick="gotoHealthChart('${m.chart}')" onkeydown="if(event.key==='Enter'){gotoHealthChart('${m.chart}')}"` : ''}>
-      ${top}<div class="trend-txt">${escHtml(m.text)}</div>${m.yearText ? `<div class="trend-txt">${escHtml(m.yearText)}</div>` : ''}</div>`;
-  }).join('');
-  el.innerHTML = head + warn + (T.warning ? '' : `<div class="trend-txt" style="margin-bottom:8px">${escHtml(T.summary)}</div>`) +
-    `<div class="trend-grid">${cards}</div>
-     <div class="trend-txt" style="margin-top:6px">Based on your own day-to-day variation: a change only counts when it is clearly bigger than that. Not medical advice.</div>`;
-}
 
-// ── Apple Health charts ───────────────────────────────────────────────────────
-function renderHealthCharts(data) {
-  const { dates, hrv, rhr, sleep, readiness,
-          hrv_mean, hrv_std, rhr_mean, rhr_std, read_mean, read_std,
-          hrv_trend, rhr_trend, read_trend, correlations } = data;
-  const hasHealth = hrv  && hrv.some(v => v !== null)
-                 || rhr  && rhr.some(v => v !== null)
-                 || sleep && sleep.some(v => v !== null);
-
-  document.getElementById('health-section').classList.toggle('hidden', !hasHealth);
-  document.getElementById('health-empty').classList.toggle('hidden', hasHealth);
-
-  if (!hasHealth) return;
-  renderHealthTrends();
-
-  // Set endpoint URL in instructions
-  const loc = window.location;
-  document.getElementById('health-endpoint-url').textContent =
-    `${loc.protocol}//${loc.hostname}:${loc.port}/api/health_import`;
-
-  // Latest values for KPIs
-  const lastHrv  = [...hrv].reverse().find(v => v !== null);
-  const lastRhr  = [...rhr].reverse().find(v => v !== null);
-  const lastSlp  = [...sleep].reverse().find(v => v !== null);
-  const lastRead = [...readiness].reverse().find(v => v !== null);
-
-  document.getElementById('health-hrv').textContent       = lastHrv  ? lastHrv.toFixed(0)  + ' ms' : '—';
-  document.getElementById('health-rhr').textContent       = lastRhr  ? lastRhr.toFixed(0)  + ' bpm': '—';
-  document.getElementById('health-sleep').textContent     = lastSlp  ? lastSlp.toFixed(1)  + ' h'  : '—';
-
-  const readEl = document.getElementById('health-readiness');
-  if (lastRead !== undefined && lastRead !== null) {
-    readEl.textContent = lastRead.toFixed(0);
-    readEl.style.color = lastRead >= 70 ? 'var(--c-gT)' : lastRead >= 40 ? 'var(--c-aT)' : 'var(--c-rT)';
-  } else {
-    readEl.textContent = '—';
-  }
-
-  // Health data range label
-  const nonNullDates = dates.filter((_, i) => hrv[i] || rhr[i] || sleep[i]);
-  if (nonNullDates.length) {
-    document.getElementById('health-data-range').textContent =
-      `${nonNullDates[0]} → ${nonNullDates[nonNullDates.length - 1]} · ${nonNullDates.length} days`;
-  }
-
-  const HEALTH_CFG = { ...PLOTLY_CONFIG };
-  const HEALTH_LAY = {
-    ...plotBase(),
-    height: 200,
-    hovermode: 'x unified',
-    showlegend: false,
-    margin: { t: 8, b: 40, l: 50, r: 20 },
-  };
-
-  // ── Helpers ──────────────────────────────────────────────────────────────────
-  // Build ±1 SD shaded band traces (upper + lower fill)
-  function bandTraces(xs, means, stds, color) {
-    const upper = means.map((m, i) => (m !== null && stds[i] !== null) ? m + stds[i] : null);
-    const lower = means.map((m, i) => (m !== null && stds[i] !== null) ? m - stds[i] : null);
-    return [
-      { type: 'scatter', x: xs, y: upper, mode: 'lines', line: { width: 0 },
-        showlegend: false, hoverinfo: 'skip', name: '+1σ' },
-      { type: 'scatter', x: xs, y: lower, mode: 'lines',
-        fill: 'tonexty', fillcolor: color + '28', line: { width: 0 },
-        showlegend: false, hoverinfo: 'skip', name: '±1σ band' },
-      { type: 'scatter', x: xs, y: means, mode: 'lines', name: '30d mean',
-        line: { color: color, width: 1.5, dash: 'dot' },
-        hovertemplate: '30d mean: %{y:.1f}<extra></extra>', connectgaps: true },
-    ];
-  }
-
-  // Build 90-day trend line trace (null if R²<0.08)
-  function trendTrace(xs, ys, trend, color, unit) {
-    if (!trend || !trend.slope || trend.r2 < 0.08) return null;
-    // Find last 90 non-null pairs
-    const pairs = xs.map((x, i) => [x, ys[i]]).filter(p => p[1] !== null).slice(-90);
-    if (pairs.length < 14) return null;
-    const n    = pairs.length;
-    const mean = pairs.reduce((s, p) => s + p[1], 0) / n;
-    const x0   = pairs[0][0], xN = pairs[n - 1][0];
-    const y0   = mean + trend.slope * (0 - (n - 1) / 2);
-    const yN   = mean + trend.slope * ((n - 1) - (n - 1) / 2);
-    const dir  = trend.slope > 0 ? '▲' : '▼';
-    const label = `${dir} trend (R²=${trend.r2.toFixed(2)})`;
-    return {
-      type: 'scatter', mode: 'lines', name: label,
-      x: [x0, xN], y: [y0, yN],
-      line: { color, width: 2, dash: 'longdash' },
-      hoverinfo: 'skip', showlegend: true,
-    };
-  }
-
-  // Chart title with trend badge
-  function trendBadge(trend, unit) {
-    if (!trend || !trend.slope || trend.r2 < 0.08) return '';
-    const per30 = (trend.slope * 30).toFixed(1);
-    const sign  = trend.slope > 0 ? '+' : '';
-    const color = unit === 'ms' ? (trend.slope > 0 ? 'var(--c-gT)' : 'var(--c-rT)')
-                : unit === 'bpm' ? (trend.slope < 0 ? 'var(--c-gT)' : 'var(--c-rT)')
-                : (trend.slope > 0 ? 'var(--c-gT)' : 'var(--c-rT)');
-    return ` <span style="font-size:11px;color:${color};margin-left:6px">${sign}${per30}${unit}/30d</span>`;
-  }
-
-  // Inject trend badge into card title element by ID
-  function setCardTitle(titleId, baseTitle, trend, unit) {
-    const el = document.getElementById(titleId);
-    if (el) el.innerHTML = baseTitle + trendBadge(trend, unit);
-  }
-
-  // ── HRV chart ────────────────────────────────────────────────────────────────
-  if (hrv.some(v => v !== null)) {
-    setCardTitle('title-hrv', 'HRV — Heart Rate Variability (ms SDNN)', hrv_trend, 'ms');
-    const bands = (hrv_mean && hrv_std) ? bandTraces(dates, hrv_mean, hrv_std, '#7A8B4B') : [];
-    const trend = trendTrace(dates, hrv, hrv_trend, '#2d6a4f', 'ms');
-    const mainTrace = {
-      type: 'scatter', mode: 'lines+markers', name: 'HRV',
-      x: dates, y: hrv,
-      line: { color: '#7A8B4B', width: 2 },
-      marker: { size: 3 },
-      connectgaps: true,
-      hovertemplate: '%{y:.0f} ms<extra>HRV</extra>',
-    };
-    const traces = [...bands, mainTrace, ...(trend ? [trend] : [])];
-    Plotly.react('chart-hrv', traces, {
-      ...HEALTH_LAY,
-      showlegend: trend !== null,
-      legend: { x: 0.01, y: 0.99, font: { size: 10 } },
-      yaxis: { ...plotBase().yaxis, title: 'ms', rangemode: 'tozero' },
-    }, HEALTH_CFG);
-  }
-
-  // ── Resting HR chart ─────────────────────────────────────────────────────────
-  if (rhr.some(v => v !== null)) {
-    setCardTitle('title-rhr', 'Resting Heart Rate (bpm)', rhr_trend, 'bpm');
-    const bands = (rhr_mean && rhr_std) ? bandTraces(dates, rhr_mean, rhr_std, '#B4532A') : [];
-    const trend = trendTrace(dates, rhr, rhr_trend, '#7d0000', 'bpm');
-    const mainTrace = {
-      type: 'scatter', mode: 'lines+markers', name: 'Resting HR',
-      x: dates, y: rhr,
-      line: { color: '#B4532A', width: 2 },
-      marker: { size: 3 },
-      connectgaps: true,
-      hovertemplate: '%{y:.0f} bpm<extra>Resting HR</extra>',
-    };
-    const traces = [...bands, mainTrace, ...(trend ? [trend] : [])];
-    Plotly.react('chart-rhr', traces, {
-      ...HEALTH_LAY,
-      showlegend: trend !== null,
-      legend: { x: 0.01, y: 0.99, font: { size: 10 } },
-      yaxis: { ...plotBase().yaxis, title: 'bpm', rangemode: 'tozero' },
-    }, HEALTH_CFG);
-  }
-
-  // ── Readiness chart ──────────────────────────────────────────────────────────
-  if (readiness.some(v => v !== null)) {
-    setCardTitle('title-readiness', 'Readiness Score (0–100)', read_trend, '');
-    const bands = (read_mean && read_std) ? bandTraces(dates, read_mean, read_std, '#3F6B73') : [];
-    const trend = trendTrace(dates, readiness, read_trend, '#1a4a7a', '');
-    const readTrace = {
-      type: 'scatter', mode: 'lines', name: 'Readiness',
-      x: dates, y: readiness,
-      line: { color: '#3F6B73', width: 2 },
-      connectgaps: true,
-      hovertemplate: '%{y:.0f}<extra>Readiness</extra>',
-    };
-    const ref70 = {
-      type: 'scatter', mode: 'lines', name: 'Good (70)',
-      x: [dates[0], dates[dates.length - 1]], y: [70, 70],
-      line: { color: '#7A8B4B', width: 1, dash: 'dot' },
-      hoverinfo: 'skip', showlegend: false,
-    };
-    const ref40 = {
-      type: 'scatter', mode: 'lines', name: 'Ok (40)',
-      x: [dates[0], dates[dates.length - 1]], y: [40, 40],
-      line: { color: '#D08C4A', width: 1, dash: 'dot' },
-      hoverinfo: 'skip', showlegend: false,
-    };
-    const traces = [...bands, readTrace, ref70, ref40, ...(trend ? [trend] : [])];
-    Plotly.react('chart-readiness', traces, {
-      ...HEALTH_LAY,
-      showlegend: trend !== null,
-      legend: { x: 0.01, y: 0.99, font: { size: 10 } },
-      yaxis: { ...plotBase().yaxis, title: 'score', range: [0, 100] },
-    }, HEALTH_CFG);
-  }
-
-  // Sleep chart
-  Plotly.react('chart-sleep', [{
-    type: 'bar', name: 'Sleep',
-    x: dates, y: sleep,
-    marker: { color: sleep.map(v => !v ? 'transparent' : v >= 7.5 ? '#7A8B4B' : v >= 6 ? '#D08C4A' : '#B4532A') },
-    hovertemplate: '%{y:.1f} h<extra>Sleep</extra>',
-  }, {
-    type: 'scatter', mode: 'lines', name: '8h target',
-    x: dates, y: dates.map(() => 8),
-    line: { color: '#7A8B4B', width: 1, dash: 'dot' },
-    hoverinfo: 'skip',
-    showlegend: false,
-  }], {
-    ...plotBase(),
-    height: 180,
-    yaxis: { ...plotBase().yaxis, title: 'h', range: [0, 11] },
-    margin: { t: 10, b: 50, l: 50, r: 10 },
-    shapes: [{ type: 'line', x0: dates[0], x1: dates[dates.length - 1],
-                y0: 8, y1: 8, line: { color: '#7A8B4B', width: 1, dash: 'dot' } }],
-  }, PLOTLY_CONFIG);
-
-  // ── Correlations bar chart ────────────────────────────────────────────────────
-  if (correlations) {
-    const corrDefs = [
-      { key: 'hrv_rhr',      label: 'HRV ↔ RHR',          n_key: 'n_hrv_rhr',   hint: 'negative = higher HRV when RHR is lower (good)' },
-      { key: 'hrv_sleep',    label: 'HRV ↔ Sleep',         n_key: 'n_hrv_sleep', hint: 'positive = more sleep → higher next-day HRV' },
-      { key: 'rhr_sleep',    label: 'RHR ↔ Sleep',         n_key: 'n_rhr_sleep', hint: 'negative = more sleep → lower RHR (good)' },
-      { key: 'hrv_steps',    label: 'HRV ↔ Steps',         n_key: 'n_hrv_steps', hint: 'activity level vs recovery quality' },
-      { key: 'tss_lag1_hrv', label: 'Load (lag-1) ↔ HRV',  n_key: 'n_tss_hrv',  hint: "yesterday's training load vs today's HRV" },
-    ];
-    const vals   = corrDefs.map(d => correlations[d.key]);
-    const labels = corrDefs.map(d => d.label);
-    const ns     = corrDefs.map(d => correlations[d.n_key] || 0);
-    const colors = vals.map(v => v === null ? '#aaa' : Math.abs(v) >= 0.2 ? (v > 0 ? '#3F6B73' : '#B4532A') : '#aaa');
-
-    document.getElementById('corr-subtitle').textContent =
-      `Pearson r over full history`;
-
-    Plotly.react('chart-correlations', [{
-      type: 'bar', orientation: 'h',
-      x: vals, y: labels,
-      marker: { color: colors },
-      text: vals.map((v, i) => v !== null ? `r=${v.toFixed(2)} (n=${ns[i]})` : 'n/a'),
-      textposition: 'outside',
-      hovertemplate: '%{y}<br>r = %{x:.3f}<extra></extra>',
-    }], {
-      ...plotBase(),
-      height: 160,
-      margin: { t: 4, b: 30, l: 130, r: 80 },
-      xaxis: { ...plotBase().xaxis, type: 'linear', range: [-1, 1], zeroline: true,
-               zerolinecolor: 'var(--border)', tickvals: [-1, -0.5, 0, 0.5, 1] },
-      yaxis: { ...plotBase().yaxis, type: 'category', autorange: 'reversed', range: undefined, automargin: true },
-      shapes: [
-        { type: 'line', x0: -0.2, x1: -0.2, y0: -0.5, y1: labels.length - 0.5,
-          line: { color: '#B4532A40', width: 1, dash: 'dot' } },
-        { type: 'line', x0:  0.2, x1:  0.2, y0: -0.5, y1: labels.length - 0.5,
-          line: { color: '#3F6B7340', width: 1, dash: 'dot' } },
-      ],
-    }, PLOTLY_CONFIG);
-
-    // Insight text
-    const insights = [];
-    const c = correlations;
-    if (c.hrv_rhr !== null) {
-      if (c.hrv_rhr < -0.2) insights.push(`HRV and RHR move in opposite directions (r=${c.hrv_rhr.toFixed(2)}) — as expected, both reflect autonomic recovery.`);
-      else insights.push(`HRV and RHR show little coupling (r=${c.hrv_rhr.toFixed(2)}).`);
-    }
-    if (c.hrv_sleep !== null && Math.abs(c.hrv_sleep) >= 0.1)
-      insights.push(`Sleep quality correlates ${c.hrv_sleep > 0 ? 'positively' : 'negatively'} with HRV (r=${c.hrv_sleep.toFixed(2)}).`);
-    if (c.tss_lag1_hrv !== null && Math.abs(c.tss_lag1_hrv) >= 0.1)
-      insights.push(`Yesterday's training load ${c.tss_lag1_hrv < 0 ? 'suppresses' : 'boosts'} next-day HRV (r=${c.tss_lag1_hrv.toFixed(2)}).`);
-    if (c.rhr_sleep !== null && c.rhr_sleep < -0.15)
-      insights.push(`More sleep is linked to lower resting HR (r=${c.rhr_sleep.toFixed(2)}).`);
-    document.getElementById('corr-insight').textContent =
-      insights.length ? insights.join('  ') : 'No strong correlations detected in the current dataset.';
-  }
-}
 
 // ── Gear ──────────────────────────────────────────────────────────────────────
 let gearFilter = 'active';
