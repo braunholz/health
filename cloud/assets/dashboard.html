@@ -285,6 +285,10 @@
   .cday.past { opacity: .8; }
   .cday-h { font-weight: 700; display: flex; justify-content: space-between; }
   .cday-tag { font-size: 10px; color: var(--orange); text-transform: uppercase; letter-spacing: .4px; }
+  .str-set fieldset { border: 0; padding: 0; margin: 6px 0; } .str-set legend { font-weight: 600; padding: 0; }
+  .str-set .str-grid { display: flex; flex-wrap: wrap; gap: 4px 10px; } .str-set label { font-size: 12.5px; }
+  .str-set select[multiple] { width: 100%; min-height: 6em; }
+  .cday-ex-l { color: var(--muted); font-size: 12px; margin: 2px 0 0 22px; } .cday-ex-g { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
   .ven-set { margin-top: 8px; } .ven-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
   .ven-d { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); } .ven-d select { font-size: 12px; }
   .ven { display: inline-flex; align-items: center; color: var(--muted); vertical-align: -2px; }
@@ -2285,6 +2289,9 @@
           <div id="coach-ftpset" class="cpop-l"></div>
           <div id="coach-style" class="cpop-l"></div>
         </details>
+        <details class="cpop-g"><summary>Strength and equipment</summary>
+          <div id="coach-strength" class="cpop-l"></div>
+        </details>
         <details class="cpop-g"><summary>Data</summary>
           <div id="coach-sub" class="cpop-l"></div>
         </details>
@@ -2628,6 +2635,23 @@ const I18N_DE = {
  "indoor": "drinnen",
  "outdoor": "draußen",
  "Indoor or outdoor": "Drinnen oder draußen",
+ "Strength and equipment": "Kraft und Ausrüstung",
+ "Focus": "Fokus",
+ "Sessions per week": "Einheiten pro Woche",
+ "Where you train": "Wo du trainierst",
+ "Gym membership": "Mitglied im Fitnessstudio",
+ "Gym days": "Studiotage",
+ "Equipment at home": "Ausrüstung zu Hause",
+ "Heaviest dumbbell (kg)": "Schwerste Kurzhantel (kg)",
+ "Kettlebells (kg)": "Kettlebells (kg)",
+ "Session length": "Dauer einer Einheit",
+ "Experience with weights": "Erfahrung mit Gewichten",
+ "Skip": "Weglassen",
+ "Exercises to skip": "Übungen weglassen",
+ "Preferred days": "Bevorzugte Tage",
+ "Swap for": "Tauschen gegen",
+ "warm-up": "Aufwärmen",
+ "exercises": "Übungen",
  "Mon": "Mo",
  "Tue": "Di",
  "Wed": "Mi",
@@ -4059,6 +4083,7 @@ async function loadCoach() {
   document.getElementById('coach-focus').innerHTML = webFocusHtml(M);
   document.getElementById('coach-style').innerHTML = webStyleHtml(M);
   document.getElementById('coach-sport').innerHTML = webSportHtml(M);
+  document.getElementById('coach-strength').innerHTML = webStrengthHtml(M);
   webSportLayout();
   // FTP confidence, new-best note and test prompt (B09)
   document.getElementById('coach-ftpset').textContent = M.ftpInfo
@@ -4801,6 +4826,7 @@ function _dayDetailHtml(M, d) {
           (f.notes || []).map(n => `<br>${escHtml(n)}`).join('') + `</div>`;
       }
       if (s.alt) inner += `<div class="cday-d text-muted">${escHtml(s.alt)}</div>`;
+      if (s.row) inner += `<div class="cday-d text-muted">${escHtml(s.row.text)}</div>`;     // B92: indoor rowing alternative
       if (s.adj) inner += `<div class="cday-adj">${escHtml(s.adj)}</div>`;
       inner += _workoutLinks(M, d);
       if (s.workouts) inner += `<div class="cday-wo"><div class="cday-wo-h">Matching workouts</div>` +
@@ -4941,6 +4967,46 @@ function webVenueSet(wd, v) {
   for (let d = 1; d <= 7; d++) days[d] = cur[d] || 'auto';
   return webSetting({ id: 'venue', type: 'venue', venue: days });
 }
+// B92: strength and equipment (where, gym days, equipment, length, focus, experience, skip list, preferred days), written as
+// one 'strength' entry (the whole profile) like the app does; the session count stays the 'core' setting.
+function webStrengthHtml(M) {
+  const S = M.strength;
+  if (!S || !S.options) return '';                                             // older engine
+  const P = S.stored, O = S.options, wd = [1, 2, 3, 4, 5, 6, 7];
+  const chk = (name, key, on, label) => `<label><input type="checkbox" name="${name}" value="${escHtml(String(key))}"${on ? ' checked' : ''} onchange="webStrengthSave()"> ${escHtml(label)}</label>`;
+  const sel = (name, opts, cur) => `<select name="${name}" onchange="webStrengthSave()">${opts.map(([v, l]) => `<option value="${escHtml(String(v))}"${String(v) === String(cur) ? ' selected' : ''}>${escHtml(l)}</option>`).join('')}</select>`;
+  const days = (name, list) => `<div class="str-grid">${wd.map(d => chk(name, d, list.includes(d), t(_VEN_WD[d - 1]))).join('')}</div>`;
+  const areas = new Set(O.areas.map(a => a.key));
+  return `<div class="str-set" id="str-form"><div class="text-muted">${escHtml(S.summary)}</div>
+    <label>${escHtml(t('Sessions per week'))} ${sel('count', [0, 1, 2, 3, 4].map(n => [n, String(n)]), S.count)}</label>
+    <label>${escHtml(t('Where you train'))} ${sel('where', O.where.map(o => [o.key, o.label]), P.where)}</label>
+    <label>${chk('gym', 'yes', P.gym, t('Gym membership'))}</label>
+    <fieldset><legend>${escHtml(t('Gym days'))}</legend>${days('gymDays', P.gymDays)}</fieldset>
+    <fieldset><legend>${escHtml(t('Equipment at home'))}</legend><div class="str-grid">${O.equip.map(o => chk('equip', o.key, P.equip.includes(o.key), o.label)).join('')}</div></fieldset>
+    <label>${escHtml(t('Heaviest dumbbell (kg)'))} <input type="number" name="dbMax" min="1" max="80" step="0.5" value="${P.dbMax == null ? '' : P.dbMax}" onchange="webStrengthSave()"></label>
+    <label>${escHtml(t('Kettlebells (kg)'))} <input type="text" name="kbKg" placeholder="12, 16" value="${escHtml(P.kbKg.join(', '))}" onchange="webStrengthSave()"></label>
+    <label>${escHtml(t('Session length'))} ${sel('minutes', [['', t('Auto')], ...O.minutes.map(m => [m, `${m} min`])], P.minutes == null ? '' : P.minutes)}</label>
+    <fieldset><legend>${escHtml(t('Focus'))}</legend><div class="str-grid">${O.focus.map(o => chk('focus', o.key, P.focus.includes(o.key), o.label)).join('')}</div></fieldset>
+    <label>${escHtml(t('Experience with weights'))} ${sel('exp', O.exp.map(o => [o.key, o.label]), P.exp)}</label>
+    <fieldset><legend>${escHtml(t('Skip'))}</legend><div class="str-grid">${O.areas.map(o => chk('skipArea', o.key, P.skip.includes(o.key), o.label)).join('')}</div>
+      <select multiple name="skipEx" aria-label="${escHtml(t('Exercises to skip'))}" onchange="webStrengthSave()">${O.exercises.map(o => `<option value="${o.key}"${P.skip.includes(o.key) && !areas.has(o.key) ? ' selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select></fieldset>
+    <fieldset><legend>${escHtml(t('Preferred days'))}</legend>${days('days', P.days)}</fieldset></div>`;
+}
+function webStrengthSave() {
+  const f = document.getElementById('str-form');
+  if (!f) return;
+  const vals = n => [...f.querySelectorAll(`[name="${n}"]:checked`)].map(x => x.value);
+  const one = n => f.querySelector(`[name="${n}"]`);
+  const S = (_coachModel || {}).strength || {};
+  const count = +one('count').value;
+  const kb = one('kbKg').value.split(/[^\d.]+/).filter(Boolean).map(Number).filter(v => v >= 2 && v <= 48);
+  const P = { where: one('where').value, gym: vals('gym').length > 0, gymDays: vals('gymDays').map(Number), equip: vals('equip'),
+              dbMax: one('dbMax').value ? +one('dbMax').value : null, kbKg: kb, minutes: one('minutes').value ? +one('minutes').value : null,
+              focus: vals('focus'), exp: one('exp').value, days: vals('days').map(Number),
+              skip: [...vals('skipArea'), ...[...one('skipEx').selectedOptions].map(o => o.value)] };
+  const done = count !== S.count ? webSetting({ id: 'core', type: 'core', value: count }) : Promise.resolve();
+  return done.then(() => webSetting({ id: 'strength', type: 'strength', strength: P }));
+}
 function webModuleSet(id, on) {
   const cur = { ...((webFocusNow() || {}).modules || {}) }, preset = ((_coachModel && _coachModel.layout) || []).find(m => m.id === id);
   if (preset && preset.preset === on) delete cur[id]; else cur[id] = on;
@@ -4950,9 +5016,13 @@ function webModuleReset() { return webSetting({ id: 'modules', type: 'modules', 
 
 // B18: the planned core / strength / mobility session as a checklist (name, sets × reps, cue). Ticks are not saved.
 function _exChecklist(x) {
-  return `<ul class="cday-ex" aria-label="${escHtml(x.name)} exercises">` + x.exercises.map(e =>
-    `<li><label><input type="checkbox"><span><b>${escHtml(e.name)}</b>${e.warm ? ' (warm-up)' : ''}</span>` +
-    `<span class="cday-ex-d">${escHtml(e.dose)}</span></label><div class="cday-ex-c">${escHtml(e.cue)}</div></li>`).join('') + `</ul>`;
+  // B92 (strength profile): pair label (A1, A2 …), load guidance, rest and the swaps for your equipment
+  return (x.why ? `<div class="cday-d text-muted">${escHtml(x.why)}</div>` : '') +
+    `<ul class="cday-ex" aria-label="${escHtml(x.name)} ${escHtml(t('exercises'))}">` + x.exercises.map(e =>
+    `<li><label><input type="checkbox"><span>${e.group ? `<span class="cday-ex-g">${escHtml(e.group)}</span>` : ''}<b>${escHtml(e.name)}</b>${e.warm ? ` (${escHtml(t('warm-up'))})` : ''}</span>` +
+    `<span class="cday-ex-d">${escHtml(e.dose)}</span></label><div class="cday-ex-c">${escHtml(e.cue)}</div>` +
+    (e.load && !e.warm ? `<div class="cday-ex-l">${escHtml(e.load)}${e.restText ? ' · ' + escHtml(e.restText) : ''}</div>` : '') +
+    (e.subs && e.subs.length ? `<div class="cday-ex-l">${escHtml(t('Swap for'))}: ${e.subs.map(s => escHtml(s.name)).join(', ')}</div>` : '') + `</li>`).join('') + `</ul>`;
 }
 
 function renderCoachWeeks(M) {
