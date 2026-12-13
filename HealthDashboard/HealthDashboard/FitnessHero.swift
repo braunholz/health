@@ -33,9 +33,14 @@ struct FitnessHero: View {
                 if stacked {
                     VStack(spacing: 10) { ForEach(tiles) { HeroTile(t: $0) } }
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), spacing: 10, alignment: .top)],
-                              spacing: 10) {
-                        ForEach(tiles) { HeroTile(t: $0) }
+                    // Grid rows: both tiles of a row take the taller one's height, so the sparklines line up
+                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                        ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { i in
+                            GridRow {
+                                HeroTile(t: tiles[i])
+                                if i + 1 < tiles.count { HeroTile(t: tiles[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                            }
+                        }
                     }
                 }
             }
@@ -72,7 +77,7 @@ struct FitnessHero: View {
         default: level = "n"; status = nil
         }
         let s20 = power?.trend?.series.first { $0.d == 1200 }
-        let spark = s20?.w ?? []
+        let spark = HeroSparkline.trimmed(s20?.w ?? [])
         let hasSpark = spark.compactMap { $0 }.count >= 2
         let meaning = L("Power you can hold for about an hour")
         var spoken = "FTP \(c.ftp) W"
@@ -96,22 +101,32 @@ struct FitnessHero: View {
     private var vo2Tile: HeroTile.Item? {
         guard let v = vo2, let value = v.latest?.value else { return nil }
         let ch = Self.vo2Change(v)
-        var level = "n", status: String? = nil, symbol = "arrow.right"
+        var level = "n", change: String? = nil, symbol = "arrow.right"
         if let d = ch.delta {
             let r = Fmt.number(abs(d), decimals: 1)
-            if d >= 0.5 { level = "g"; symbol = "arrow.up.right"; status = String(format: L("Up %@ in 6 weeks"), r) }
-            else if d <= -0.5 { level = "a"; symbol = "arrow.down.right"; status = String(format: L("Down %@ in 6 weeks"), r) }
-            else { status = L("Steady over 6 weeks") }
+            if d >= 0.5 { level = "g"; symbol = "arrow.up.right"; change = String(format: L("Up %@ in 6 weeks"), r) }
+            else if d <= -0.5 { level = "a"; symbol = "arrow.down.right"; change = String(format: L("Down %@ in 6 weeks"), r) }
+            else { change = L("Steady over 6 weeks") }
+        }
+        let status: String?
+        switch v.latest?.source {
+        case "cycling": status = L("Cycling estimate")
+        case "apple": status = L("Apple Watch, calibrated")
+        case "apple_raw": status = L("Apple Watch")
+        default: status = nil
         }
         let meaning = L("How much oxygen you can use at full effort")
         let valueText = Fmt.number(value, decimals: 1)
         var spoken = "VO2max \(valueText) ml/kg/min"
+        if let change { spoken += ". \(change)" }
         if let status { spoken += ". \(status)" }
         spoken += ". \(meaning)."
-        let hasSpark = ch.spark.compactMap { $0 }.count >= 2
-        return HeroTile.Item(id: "vo2", title: "VO2max", value: valueText, unit: "ml/kg/min", second: nil,
-                             status: status, statusSymbol: status == nil ? nil : symbol, level: level,
-                             spark: hasSpark ? ch.spark : [], sparkCaption: nil,
+        let spark = HeroSparkline.trimmed(ch.spark)
+        let hasSpark = spark.compactMap { $0 }.count >= 2
+        return HeroTile.Item(id: "vo2", title: "VO2max", value: valueText, unit: "ml/kg/min", second: change,
+                             secondSymbol: change == nil ? nil : symbol, secondLevel: level,
+                             status: status, statusSymbol: "applewatch", level: "n",
+                             spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("Weekly VO2max, 13 weeks") : nil,
                              meaning: meaning, spoken: spoken, action: { onSheet(.vo2) })
     }
 
@@ -237,7 +252,20 @@ struct FitnessLoadCard: View {
             }
             Spacer(minLength: 4)
             if !wide, let s = model.fitnessTrend?.spark, s.compactMap({ $0 }).count >= 2 {
-                HeroSparkline(values: s, color: Palette.fitness).frame(width: 96, height: 38)
+                VStack(spacing: 2) {
+                    HeroSparkline(values: s, color: Palette.fitness, baseline: s.compactMap { $0 }.first)
+                        .frame(height: HeroSparkline.height)
+                    HStack {
+                        Text(verbatim: s.compactMap { $0 }.first.map { Fmt.number($0, decimals: 0) } ?? "")
+                        Spacer(minLength: 4)
+                        Text(L("6 weeks"))
+                        Spacer(minLength: 4)
+                        Text(verbatim: s.compactMap { $0 }.last.map { Fmt.number($0, decimals: 0) } ?? "")
+                    }
+                    .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .containerRelativeFrame(.horizontal, count: 5, span: 2, spacing: 0)
+                .accessibilityHidden(true)
             }
             if !wide {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -262,6 +290,8 @@ struct HeroTile: View {
         let value: String
         let unit: String?
         let second: String?
+        var secondSymbol: String? = nil
+        var secondLevel: String? = nil
         let status: String?
         var statusSymbol: String? = nil
         let level: String
@@ -288,7 +318,11 @@ struct HeroTile: View {
                         if let u = t.unit { Text(verbatim: u).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
                     }
                     if let s = t.second {
-                        Text(verbatim: s).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        HStack(spacing: 4) {
+                            if let sym = t.secondSymbol { Image(systemName: sym).font(.caption.weight(.bold)) }
+                            Text(verbatim: s).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(t.secondLevel.map { Palette.levelText($0) } ?? Color.primary)
                     }
                     if let st = t.status {
                         HStack(spacing: 4) {
@@ -298,15 +332,21 @@ struct HeroTile: View {
                         }
                         .foregroundStyle(Palette.levelText(t.level))
                     }
+                    Spacer(minLength: 0)
                     if !t.spark.isEmpty {
-                        HeroSparkline(values: t.spark, color: t.level == "n" ? Palette.fitness : Palette.level(t.level))
-                            .frame(height: 30)
-                        if let c = t.sparkCaption { Text(verbatim: c).font(.caption2).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            HeroSparkline(values: t.spark, color: Palette.fitness)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: HeroSparkline.height)
+                            if let c = t.sparkCaption { Text(verbatim: c).font(.caption2).foregroundStyle(.secondary) }
+                        }
                     }
                     Text(verbatim: t.meaning).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -321,6 +361,15 @@ struct HeroTile: View {
 struct HeroSparkline: View {
     let values: [Double?]
     let color: Color
+    var baseline: Double? = nil            // light dashed line at the start value, so a rise or drop reads at a glance
+
+    static let height: CGFloat = 34
+
+    /// Leading and trailing gaps dropped, so a short series still spans the full width.
+    static func trimmed(_ v: [Double?]) -> [Double?] {
+        guard let a = v.firstIndex(where: { $0 != nil }), let b = v.lastIndex(where: { $0 != nil }) else { return [] }
+        return Array(v[a...b])
+    }
 
     private struct Pt: Identifiable { let id: Int; let value: Double }
 
@@ -328,14 +377,21 @@ struct HeroSparkline: View {
         let pts = values.enumerated().compactMap { i, v in v.map { Pt(id: i, value: $0) } }
         let lo = pts.map(\.value).min() ?? 0, hi = pts.map(\.value).max() ?? 1
         let pad = max((hi - lo) * 0.15, 0.5)
-        Chart(pts) { p in
-            LineMark(x: .value("Index", p.id), y: .value("Value", p.value))
-                .foregroundStyle(color)
-                .interpolationMethod(.monotone)
-                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-            if p.id == pts.last?.id {
-                PointMark(x: .value("Index", p.id), y: .value("Value", p.value))
-                    .foregroundStyle(color).symbolSize(18)
+        Chart {
+            if let baseline {
+                RuleMark(y: .value("Start", baseline))
+                    .foregroundStyle(Color.secondary.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            }
+            ForEach(pts) { p in
+                LineMark(x: .value("Index", p.id), y: .value("Value", p.value))
+                    .foregroundStyle(color)
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                if p.id == pts.last?.id {
+                    PointMark(x: .value("Index", p.id), y: .value("Value", p.value))
+                        .foregroundStyle(color).symbolSize(18)
+                }
             }
         }
         .chartXAxis(.hidden)

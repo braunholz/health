@@ -117,8 +117,8 @@ enum FormZoneStyle {
         case "overreaching": return "Very tired. Ease off until form climbs back above −30."
         case "productive": return "Tired in a useful way: the load is building fitness. Keep easy days easy."
         case "neutral": return "Balanced: little fatigue, little freshness."
-        case "fresh": return "Fresh. A good time for a hard session or a race."
-        case "detraining": return "Very fresh. Fitness can slip if it stays like this, so add some training."
+        case "fresh": return "A good time for a hard session or a race."
+        case "detraining": return "Fitness can slip if it stays like this, so add some training."
         default: return ""
         }
     }

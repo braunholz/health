@@ -354,7 +354,12 @@
   .fit-mean { font-size: 12px; color: var(--muted); line-height: 1.4; }
   .fit-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .fit-tile { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .fit-tile .trend-spark { width: 100%; height: 32px; margin: 2px 0; }
+  .fit-tile .trend-spark { width: 100%; height: 36px; display: block; }
+  .fit-2nd { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fit-sp { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; gap: 2px; min-height: 20px; }
+  .fit-rowsp { flex: 0 0 40%; display: flex; flex-direction: column; gap: 2px; align-self: center; }
+  .fit-rowsp .trend-spark { width: 100%; height: 36px; display: block; }
+  .fit-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .fit-tile:hover, .fit-hero:has(.fit-btn:hover) { box-shadow: 0 0 0 1.5px var(--orange) inset; }
   .fit-btn:hover .ctd-eb { color: inherit; }
   .fit-btn:focus-visible, .fit-tile:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -2907,8 +2912,12 @@ const I18N_DE = {
  "Very tired. Ease off until form climbs back above −30.": "Sehr müde. Nimm Last raus, bis die Form wieder über −30 steigt.",
  "Tired in a useful way: the load is building fitness. Keep easy days easy.": "Müde auf nützliche Weise: Die Last baut Fitness auf. Halte lockere Tage locker.",
  "Balanced: little fatigue, little freshness.": "Ausgeglichen: wenig Müdigkeit, wenig Frische.",
- "Fresh. A good time for a hard session or a race.": "Frisch. Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen.",
- "Very fresh. Fitness can slip if it stays like this, so add some training.": "Sehr frisch. Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr.",
+ "A good time for a hard session or a race.": "Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen.",
+ "Fitness can slip if it stays like this, so add some training.": "Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr.",
+ "Cycling estimate": "Schätzung vom Radfahren",
+ "Apple Watch, calibrated": "Apple Watch, kalibriert",
+ "Weekly VO2max, 13 weeks": "VO2max pro Woche, 13 Wochen",
+ "6 weeks": "6 Wochen",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -6399,12 +6408,15 @@ const FIT_FORM_TEXT = {
   overreaching: 'Very tired. Ease off until form climbs back above −30.',
   productive: 'Tired in a useful way: the load is building fitness. Keep easy days easy.',
   neutral: 'Balanced: little fatigue, little freshness.',
-  fresh: 'Fresh. A good time for a hard session or a race.',
-  detraining: 'Very fresh. Fitness can slip if it stays like this, so add some training.',
+  fresh: 'A good time for a hard session or a race.',
+  detraining: 'Fitness can slip if it stays like this, so add some training.',
 };
 const fitNum = (n, d) => { const s = Math.abs(n).toFixed(d); return (n < 0 && +s !== 0 ? '−' : '') + (LANG === 'de' ? s.replace('.', ',') : s); };
 // line of daily or monthly values that fills its box (gaps stay open); decoration only, the numbers are in the text
-function fitSpark(values, level) {
+// leading and trailing gaps are dropped, so a short series still spans the full width; base = dashed line at that value
+function fitTrim(v) { const a = v.findIndex(x => x != null); if (a < 0) return []; let b = v.length - 1; while (v[b] == null) b--; return v.slice(a, b + 1); }
+function fitSpark(values, level, base) {
+  values = fitTrim(values);
   const n = values.length, nums = values.filter(v => v != null);
   if (n < 2 || nums.length < 2) return '';
   let lo = Math.min(...nums), hi = Math.max(...nums);
@@ -6412,7 +6424,8 @@ function fitSpark(values, level) {
   const W = 120, H = 36, X = i => (2 + i / (n - 1) * (W - 6)).toFixed(1), Y = v => (H - 3 - (v - lo) / (hi - lo) * (H - 6)).toFixed(1);
   let d = '', pen = false;
   values.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i)} ${Y(v)}`; pen = true; });
-  return `<svg class="trend-spark lv-${level}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="line" d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+  const bl = base != null ? `<line x1="0" x2="${W}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--muted)" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>` : '';
+  return `<svg class="trend-spark lv-${level}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bl}<path class="line" d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function fitModel() {
   if (!_coach || typeof CoachEngine === 'undefined') return null;
@@ -6436,6 +6449,12 @@ function fitVo2() {
   let li = -1; for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) { li = i; break; }
   const delta = li >= 6 && vals[li - 6] != null ? vals[li] - vals[li - 6] : null;
   return { value: V.latest.value, vals, delta, weight: V.latest.weight_kg || null };
+}
+// fitness row: 40 % of the card, the tiles' sparkline height, dashed line at the start value, start and end values under it
+function fitRowSpark(spark) {
+  const v = fitTrim(spark || []), nums = v.filter(x => x != null);
+  if (nums.length < 2) return '';
+  return `<span class="fit-rowsp" aria-hidden="true">${fitSpark(v, 'fit', nums[0])}<span class="fit-ends"><span>${Math.round(nums[0])}</span><span>${t('6 weeks')}</span><span>${Math.round(nums[nums.length - 1])}</span></span></span>`;
 }
 async function renderFitHero() {
   const el = document.getElementById('fit-hero');
@@ -6462,18 +6481,19 @@ async function renderFitHero() {
     top += `<button type="button" class="fit-btn${top ? ' fit-row' : ''}" onclick="fitGo('pmc')" aria-label="${escHtml(spoken)}">
       <div style="flex:1;min-width:0"><div class="ctd-eb">${t('Fitness')}</div><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="fit-big">${Math.round(ctl)}</span>${ch}</div>
       <div class="fit-mean">${t('Your training load over the last 6 weeks')}</div></div>
-      ${T && T.spark ? `<span style="width:120px;height:40px;flex:none;display:block">${fitSpark(T.spark, 'fit')}</span>` : ''}<span class="cchev" aria-hidden="true">›</span></button>`;
+      ${fitRowSpark(T && T.spark)}<span class="cchev" aria-hidden="true">›</span></button>`;
   }
   const tiles = [];
-  const tile = (go, title, value, unit, second, level, status, spark, sparkCap, mean) => {
-    const spoken = [`${title} ${value}${unit ? ' ' + unit : ''}`, second, status, mean, t('Shows details')].filter(Boolean).join('. ');
-    return `<button type="button" class="card fit-tile" onclick="fitGo('${go}')" aria-label="${escHtml(spoken)}">
-      <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(title)}</span><span class="cchev" aria-hidden="true">›</span></span>
-      <span><span class="fit-big">${escHtml(value)}</span>${unit ? `<span class="fit-unit">${escHtml(unit)}</span>` : ''}</span>
-      ${second ? `<span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums">${escHtml(second)}</span>` : ''}
-      ${status ? `<span class="fit-st" style="color:${_lvlText(level)}">${_stIcon(level)}${escHtml(status)}</span>` : ''}
-      ${spark ? spark + (sparkCap ? `<span class="fit-mean">${escHtml(sparkCap)}</span>` : '') : ''}
-      <span class="fit-mean">${escHtml(mean)}</span></button>`;
+  // one composition for every tile: label → value + unit → secondary line → status line → sparkline (full width) + caption → meaning
+  const tile = o => {
+    const spoken = [`${o.title} ${o.value}${o.unit ? ' ' + o.unit : ''}`, o.second && o.second.text, o.status && o.status.text, o.mean, t('Shows details')].filter(Boolean).join('. ');
+    return `<button type="button" class="card fit-tile" onclick="fitGo('${o.go}')" aria-label="${escHtml(spoken)}">
+      <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(o.title)}</span><span class="cchev" aria-hidden="true">›</span></span>
+      <span><span class="fit-big">${escHtml(o.value)}</span>${o.unit ? `<span class="fit-unit">${escHtml(o.unit)}</span>` : ''}</span>
+      ${o.second ? `<span class="fit-2nd" style="${o.second.level ? `color:${_lvlText(o.second.level)}` : ''}">${escHtml(o.second.text)}</span>` : ''}
+      ${o.status ? `<span class="fit-st" style="color:${_lvlText(o.status.level)}">${_stIcon(o.status.level)}${escHtml(o.status.text)}</span>` : ''}
+      <span class="fit-sp">${o.spark ? o.spark + (o.cap ? `<span class="fit-mean">${escHtml(o.cap)}</span>` : '') : ''}</span>
+      <span class="fit-mean">${escHtml(o.mean)}</span></button>`;
   };
   const V = fitVo2();
   if (SM !== 'running' && M.ftp > 0) {
@@ -6481,21 +6501,26 @@ async function renderFitHero() {
     const FI = M.ftpInfo, conf = FI && FI.confidence;
     const lv = conf === 'high' ? 'g' : conf === 'low' ? 'a' : 'n';
     const st = conf === 'manual' ? t('Set by you') : conf ? t(conf[0].toUpperCase() + conf.slice(1) + ' confidence') : '';
-    const s20 = P && P.trend && P.trend.series.find(x => x.d === 1200), sp = s20 && s20.w.filter(v => v != null).length >= 2 ? fitSpark(s20.w, 'fit') : '';
-    tiles.push(tile('ftp', 'FTP', String(M.ftp), 'W', kg ? `${fitNum(M.ftp / kg, 2)} W/kg` : t('No weight yet'), lv, st, sp, sp ? t('Best 20 min by month') : '', t('Power you can hold for about an hour')));
+    const s20 = P && P.trend && P.trend.series.find(x => x.d === 1200), sp = s20 ? fitSpark(s20.w, 'fit') : '';
+    tiles.push(tile({ go: 'ftp', title: 'FTP', value: String(M.ftp), unit: 'W', second: { text: kg ? `${fitNum(M.ftp / kg, 2)} W/kg` : t('No weight yet') },
+      status: st ? { text: st, level: lv } : null, spark: sp, cap: sp ? t('Best 20 min by month') : '', mean: t('Power you can hold for about an hour') }));
   }
   if (V) {
     const d = V.delta, lv = d == null ? 'n' : d >= 0.5 ? 'g' : d <= -0.5 ? 'a' : 'n';
-    const st = d == null ? '' : d >= 0.5 ? `↗ ${LANG === 'de' ? 'Plus' : 'Up'} ${fitNum(d, 1)} ${t('in 6 weeks')}` : d <= -0.5 ? `↘ ${LANG === 'de' ? 'Minus' : 'Down'} ${fitNum(-d, 1)} ${t('in 6 weeks')}` : t('Steady over 6 weeks');
-    const sp = V.vals.filter(v => v != null).length >= 2 ? fitSpark(V.vals, lv === 'n' ? 'fit' : lv) : '';
-    tiles.push(tile('vo2', 'VO2max', fitNum(V.value, 1), 'ml/kg/min', '', lv, st, sp, '', t('How much oxygen you can use at full effort')));
+    const ch = d == null ? '' : d >= 0.5 ? `↗ ${LANG === 'de' ? 'Plus' : 'Up'} ${fitNum(d, 1)} ${t('in 6 weeks')}` : d <= -0.5 ? `↘ ${LANG === 'de' ? 'Minus' : 'Down'} ${fitNum(-d, 1)} ${t('in 6 weeks')}` : `→ ${t('Steady over 6 weeks')}`;
+    const src = { cycling: 'Cycling estimate', apple: 'Apple Watch, calibrated', apple_raw: 'Apple Watch' }[(window._STATIC.vo2.latest || {}).source];
+    const sp = fitSpark(V.vals, 'fit');
+    tiles.push(tile({ go: 'vo2', title: 'VO2max', value: fitNum(V.value, 1), unit: 'ml/kg/min', second: ch ? { text: ch, level: lv } : null,
+      status: src ? { text: t(src), level: 'n' } : null, spark: sp, cap: sp ? t('Weekly VO2max, 13 weeks') : '', mean: t('How much oxygen you can use at full effort') }));
   }
   const R = M.thresholds && M.thresholds.run;
   if (SM !== 'cycling' && R && (R.paceText || R.lthr)) {
     const conf = R.paceConfidence, lv = conf === 'high' ? 'g' : conf === 'low' ? 'a' : 'n';
     const st = conf ? t(conf[0].toUpperCase() + conf.slice(1) + ' confidence') : R.paceMethod === 'override' ? t('Set by you') : '';
     const pace = R.paceText ? R.paceText.replace(' /km', '') : null;
-    tiles.push(tile('run', t('Run threshold'), pace || String(R.lthr), pace ? '/km' : 'bpm', pace && R.lthr ? `${t('Threshold HR')} ${R.lthr} bpm` : '', lv, st, '', '', t('Pace you can hold for about an hour')));
+    tiles.push(tile({ go: 'run', title: t('Run threshold'), value: pace || String(R.lthr), unit: pace ? '/km' : 'bpm',
+      second: pace && R.lthr ? { text: `${t('Threshold HR')} ${R.lthr} bpm` } : null, status: st ? { text: st, level: lv } : null,
+      spark: '', cap: '', mean: t('Pace you can hold for about an hour') }));
   }
   el.innerHTML = (top ? `<section class="card rec-hero fit-hero" aria-label="${escHtml(t('Form and fitness'))}">${top}</section>` : '') +
     (tiles.length ? `<div class="fit-tiles">${tiles.join('')}</div>` : '');

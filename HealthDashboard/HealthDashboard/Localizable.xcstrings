@@ -8394,24 +8394,68 @@
         }
       }
     },
-    "Fresh. A good time for a hard session or a race." : {
+    "A good time for a hard session or a race." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frisch. Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen."
+            "value" : "Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen."
           }
         }
       }
     },
-    "Very fresh. Fitness can slip if it stays like this, so add some training." : {
+    "Fitness can slip if it stays like this, so add some training." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sehr frisch. Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr."
+            "value" : "Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr."
+          }
+        }
+      }
+    },
+    "Cycling estimate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzung vom Radfahren"
+          }
+        }
+      }
+    },
+    "Apple Watch, calibrated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch, kalibriert"
+          }
+        }
+      }
+    },
+    "Weekly VO2max, 13 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max pro Woche, 13 Wochen"
+          }
+        }
+      }
+    },
+    "6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 Wochen"
           }
         }
       }
