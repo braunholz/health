@@ -348,13 +348,25 @@ struct SeasonDone: Decodable, Hashable {
 struct SeasonExtra: Decodable, Hashable {
     var name: String = ""
     var minutes: Int? = nil
+    /// The full session (engine 39+: exercises, desc, rounds ...); nil for older engines or a payload without `desc`.
+    var full: EngineExtra? = nil
 
     enum CodingKeys: String, CodingKey { case name, minutes }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
         name = c.opt(.name) ?? ""
         if let m: Double = c.opt(.minutes) { minutes = Int(m) }
+        if let x = try? CoachExtra(from: decoder) { full = EngineExtra(x) }
     }
+}
+
+/// A CoachExtra in a Hashable wrapper (SeasonExtra is Hashable).
+struct EngineExtra: Hashable {
+    let value: CoachExtra
+    init(_ v: CoachExtra) { value = v }
+    private var key: String { "\(value.code)|\(value.name)|\(value.minutes ?? 0)|\(value.exercises?.count ?? 0)|\(value.step ?? 0)" }
+    static func == (a: EngineExtra, b: EngineExtra) -> Bool { a.key == b.key }
+    func hash(into h: inout Hasher) { h.combine(key) }
 }
 
 struct SeasonDay: Decodable, Identifiable, Hashable {

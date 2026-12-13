@@ -1214,6 +1214,7 @@
   .pl-day.today { box-shadow: inset 3px 0 0 var(--pv-accent); padding-left: 8px; }
   .pl-dn { font-weight: 600; } .pl-dd { font-size: 12px; color: var(--pv-secondary); font-variant-numeric: tabular-nums; }
   .pl-ds { font-size: 12.5px; color: var(--pv-secondary); font-variant-numeric: tabular-nums; }
+  .pl-ex summary { font-size: 12.5px; font-weight: 600; cursor: pointer; margin-top: 2px; }
   .pl-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
   .pl-btn, .pl-chip { appearance: none; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: var(--pv-radius-button); cursor: pointer;
                       background: var(--pv-card); color: var(--pv-ink); border: .5px solid var(--pv-hairline); }
@@ -6164,7 +6165,11 @@ function planWeekHtml(c, w0, S) {
       : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
     if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
     d.done.forEach(x => { body += `<div class="pl-ds" style="color:var(--c-gT)">Done: ${escHtml(x.name)}${x.minutes ? ' · ' + x.minutes + ' min' : ''}</div>`; });
-    if (d.extra && d.extra.name) body += `<div class="pl-ds">+ ${escHtml(d.extra.name)}${d.extra.minutes ? ' · ' + d.extra.minutes + ' min' : ''}</div>`;
+    if (d.extra && d.extra.name) {
+      body += `<div class="pl-ds">+ ${escHtml(d.extra.name)}${d.extra.minutes ? ' · ' + d.extra.minutes + ' min' : ''}</div>`;
+      if (!past && d.extra.exercises && d.extra.exercises.length)      // the exercises of the core / strength / mobility session, as on the Coach tab
+        body += `<details class="pl-ex"><summary>${t('Session details')}</summary>${d.extra.desc ? `<div class="cday-d">${escHtml(d.extra.desc)}</div>` : ''}${_exChecklist(d.extra)}</details>`;
+    }
     if (d.adj) body += `<div class="pl-ds">${escHtml(d.adj)}</div>`;
     if (prompt && prompt.date === d.date) body += feelPromptHtml(d.done[0].name, d.date, d.done[0].id);
     let act = '';

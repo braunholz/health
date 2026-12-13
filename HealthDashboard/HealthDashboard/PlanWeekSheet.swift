@@ -14,6 +14,7 @@ struct PlanWeekSheet: View {
     @State private var blockTarget: BlockTarget?
     @State private var chat: CoachChatRequest?
     @State private var sessionDay: SeasonDay?
+    @State private var extraDay: SeasonDay?
     @ObservedObject private var fb = FeedbackStore.shared
 
     private var live: SeasonWeek { detail?.week ?? store.coach?.season?.weeks.first { $0.monday == week.monday } ?? week }
@@ -80,6 +81,17 @@ struct PlanWeekSheet: View {
             .sheet(item: $sessionDay) { d in
                 if let cs = d.sess?.engine?.value, let m = store.coach {
                     SessionDetailSheet(session: cs, date: d.date, label: d.label, model: m).environmentObject(store)
+                }
+            }
+            .sheet(item: $extraDay) { d in
+                if let x = d.extra?.full?.value {
+                    NavigationStack {
+                        ScrollView { ExtraSessionView(extra: x).padding() }
+                            .navigationTitle(x.name)
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { extraDay = nil } } }
+                    }
+                    .presentationDetents([.medium, .large])
                 }
             }
             .sheet(item: $blockTarget, onDismiss: { Task { await reload() } }) { t in
@@ -164,6 +176,11 @@ struct PlanWeekSheet: View {
                 }
                 if let e = day.extra, !e.name.isEmpty {
                     Text("+ \(e.name)\(e.minutes.map { " · \($0) min" } ?? "")").font(.footnote).foregroundStyle(.secondary)
+                    if !day.isPast, e.full != nil {
+                        Button("Session details") { extraDay = day }
+                            .font(.footnote.weight(.medium)).buttonStyle(.borderless)
+                            .accessibilityHint(Text("Opens the exercises of \(e.name)"))
+                    }
                 }
                 if let a = day.adj, !a.isEmpty { Text(a).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 if day.date == promptDate(days), let first = day.done.first {
