@@ -229,6 +229,15 @@ test('glance.week on the fixture week: 27% done, 68% with the plan, 1 of 3 key s
   assert.equal(m.glance.week.expected, m.plan.expected);
 });
 
+test('fitnessTrend (Fitness hero, engine 40): fitness now vs 6 weeks ago, 43 daily values ending today', () => {
+  const m = E.model(JSON.parse(JSON.stringify(FIX)), FIX_TODAY), T = m.fitnessTrend;
+  assert.equal(T.ctl, m.glance.form.ctl);
+  assert.equal(T.spark.length, 43);
+  assert.equal(Math.round(T.spark[42]), T.ctl);
+  assert.equal(Math.round(T.spark[0]), T.ctl42);
+  assert.ok(Math.abs(T.delta42 - (T.spark[42] - T.spark[0])) <= 0.15);
+});
+
 test('glance.form: zones with fixed limits, agreeing with the form KPI', () => {
   const m = E.model(JSON.parse(JSON.stringify(FIX)), FIX_TODAY);
   assert.deepEqual({ ...m.glance.form }, { tsb: 13, zone: 'fresh', label: 'Fresh', ctl: 60, ctlDelta7: -0.9 });

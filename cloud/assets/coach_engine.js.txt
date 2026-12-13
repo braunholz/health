@@ -8417,6 +8417,15 @@ function _glance(c, S, P, COMP, expected, tsb, ctlDelta7, ctl) {
   };
 }
 
+// Fitness hero (Fitness tab): fitness now, 6 weeks ago and the 43 daily values between (sparkline). Same load model as glance.form.
+function _fitnessTrend(S) {
+  const now = S.byDate[S.today];
+  if (!now) return undefined;
+  const ago = S.byDate[_addDays(S.today, -42)], spark = [];
+  for (let i = 42; i >= 0; i--) { const r = S.byDate[_addDays(S.today, -i)]; spark.push(r ? +r.ctl.toFixed(1) : null); }
+  return { ctl: Math.round(now.ctl), ctl42: ago ? Math.round(ago.ctl) : null, delta42: ago ? +(now.ctl - ago.ctl).toFixed(1) : null, spark };
+}
+
 // ── Season plan (B59) ─────────────────────────────────────────────────────────
 // model.season: this week and the weeks ahead, to the last A or B race plus one recovery week, at least 12 and at
 // most 26 weeks. Week 0 is the Coach tab's week (the same _coachPlan result). Every later week is the same
@@ -8883,6 +8892,7 @@ function _model(c, todayIso) {
                          paceOverride: PR.runPace, lthr: c._rt.lthr, lthrMethod: c._rt.lthrMethod, lthrSource: RUN_LTHR_SRC[c._rt.lthrMethod] } },
     load: c._load, runZones: _runZones(c._rt),
     zoneTime: _zoneTime(c, acts, S.today),   // Fitness tab: seconds per zone over 7 / 28 / 42 days (engine 36)
+    fitnessTrend: _fitnessTrend(S),          // Fitness tab hero: fitness now vs 6 weeks ago, 43-day sparkline (engine 40)
     runProgression: c._sport === 'cycling' ? undefined : RUN_FAMS.map(f => {
       const lv = c._lvlRun[f], st = RUN_LADDER[f][_runIdx(f, lv)];
       return { family: f, name: RUN_FAM_NAME[f], level: +lv.toFixed(1), step: _runLabel(f, st) };
@@ -9993,7 +10003,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 39;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab
+const ENGINE_VERSION = 40;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras)
 const API_COMPAT = 1;
 
 return {

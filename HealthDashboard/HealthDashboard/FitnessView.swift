@@ -13,6 +13,7 @@ struct FitnessView: View {
     @AppStorage(Terms.key) private var plain = false
     @StateObject private var powerVM = PowerViewModel()
     @State private var power: PowerResult?
+    @State private var sheet: FitnessSheet?
 
     private var coach: CoachModel? { store.coach }
     private var sport: String { coach?.sportMode ?? "cycling" }
@@ -35,15 +36,39 @@ struct FitnessView: View {
         .background(Palette.background)
         .navigationTitle("Fitness")
         .task(id: powerKey) { await loadPower() }
+        .sheet(item: $sheet) { s in
+            if let model = coach {
+                Group {
+                    switch s {
+                    case .form: FormSheet(model: model)
+                    case .ftp: FtpDetailSheet(model: model, power: power, weight: heroWeight)
+                    case .vo2:
+                        if let v = store.summary?.vo2 { VO2DetailSheet(data: v) }
+                    case .run: FTPSheet(model: model)
+                    }
+                }
+                .environmentObject(store)
+            }
+        }
+    }
+
+    private var heroWeight: Double? {
+        if let w = power?.weight, w > 0 { return w }
+        if let w = store.summary?.vo2?.latest?.weight_kg, w > 0 { return w }
+        return nil
     }
 
     private var content: some View {
         let load = loadSeries
-        return ScrollView {
+        return ScrollViewReader { proxy in
+        ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                FitnessHeadline(coach: coach, vo2: store.summary?.vo2, power: power)
+                FitnessHero(coach: coach, vo2: store.summary?.vo2, power: power,
+                            onSheet: { sheet = $0 },
+                            onLoadChart: { withAnimation { proxy.scrollTo("fitness-load", anchor: .top) } })
 
                 SectionHeader(title: "Training load", subtitle: "Same load model as the Coach tab")
+                    .id("fitness-load")
                 rangePicker
                 ChartCard(title: TrainingLoadChart.title(load.points), subtitle: "Fitness, fatigue and form") { expanded in
                     TrainingLoadChart(points: load.points, tss: load.tss, expanded: expanded, domain: window)
@@ -64,6 +89,7 @@ struct FitnessView: View {
             .padding(.bottom, 24)
         }
         .refreshable { await store.refresh() }
+        }
     }
 
     // MARK: Range
@@ -285,65 +311,6 @@ struct FitnessView: View {
             mon = next
         }
         return out
-    }
-}
-
-// MARK: - Headline figures
-
-private struct FitnessHeadline: View {
-    let coach: CoachModel?
-    let vo2: VO2Data?
-    let power: PowerResult?
-
-    private var sport: String { coach?.sportMode ?? "cycling" }
-    private var form: CoachGlance.Form? { coach?.glance?.form }
-
-    private func kpi(_ key: String) -> CoachKPI? { coach?.kpis.first { $0.key == key } }
-
-    private var ftpSub: String? {
-        guard let f = coach?.ftpInfo else { return nil }
-        if f.source == "manual" { return String(localized: "set manually") }
-        switch f.confidence {
-        case "high": return String(localized: "high confidence")
-        case "medium": return String(localized: "medium confidence")
-        case "low": return String(localized: "low confidence")
-        default: return nil
-        }
-    }
-
-    private var weight: Double? {
-        if let w = power?.weight, w > 0 { return w }
-        return vo2?.latest?.weight_kg
-    }
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .top)], spacing: 10) {
-            if let f = form {
-                StatTile(title: Terms.t("Fitness"), value: String(format: "%.0f", f.ctl),
-                         sub: f.ctlDelta7.map { Fmt.signed($0) + " " + String(localized: "in 7 days") }, accent: .secondary)
-                StatTile(title: Terms.t("Form"), value: Fmt.signed(f.tsb, decimals: 0), sub: f.label, accent: .secondary)
-            } else if let ctl = kpi("ctl"), let tsb = kpi("tsb") {
-                StatTile(title: Terms.t("Fitness"), value: ctl.value, sub: ctl.sub, accent: .secondary)
-                StatTile(title: Terms.t("Form"), value: tsb.value, sub: tsb.sub, accent: .secondary)
-            }
-            if sport != "running", let c = coach, c.ftp > 0 {
-                StatTile(title: "FTP", value: "\(c.ftp) W", sub: ftpSub, accent: .secondary)
-                StatTile(title: "W/kg", value: weight.map { String(format: "%.2f", Double(c.ftp) / $0) } ?? "\u{2014}",
-                         sub: weight.map { String(format: String(localized: "at %.1f kg"), $0) } ?? String(localized: "no weight yet"),
-                         accent: .secondary)
-            }
-            if let v = vo2?.latest?.value {
-                StatTile(title: "VO2max", value: String(format: "%.1f", v), sub: "ml/kg/min", accent: .secondary)
-            }
-            if sport != "cycling", let r = coach?.thresholds?.run {
-                if let p = r.paceText {
-                    StatTile(title: "Run threshold pace", value: p, sub: r.paceSource, accent: .secondary)
-                }
-                if let l = r.lthr {
-                    StatTile(title: "Run threshold heart rate", value: "\(l) bpm", sub: r.lthrSource, accent: .secondary)
-                }
-            }
-        }
     }
 }
 

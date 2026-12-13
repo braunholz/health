@@ -442,7 +442,7 @@ struct FormSheet: View {
                 FormGauge(tsb: f.tsb, zone: f.zone, diameter: size, lineWidth: max(Tokens.Stroke.ringLarge, size * Tokens.Stroke.ringLarge / Tokens.Size.ringLarge))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(f.label).font(.title2.weight(.bold)).foregroundStyle(FormZoneStyle.textColor(f.zone))
-                    Text(FormZoneStyle.explanation(f.zone)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Text(L(FormZoneStyle.explanation(f.zone))).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     Text("Fitness \(Int(f.ctl.rounded()))\(delta)").font(.footnote).foregroundStyle(.secondary)
                 }
             }

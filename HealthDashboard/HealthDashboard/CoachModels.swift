@@ -65,6 +65,8 @@ struct CoachModel: Decodable {
     var zoneTime: CoachZoneTime? = nil
     // Strength and equipment (B93, engine v37): the stored profile, a summary and the options; absent from older engines
     var strength: CoachStrength? = nil
+    // Fitness tab hero (engine v40): fitness now vs 6 weeks ago with a 43-day sparkline; absent from older engines
+    var fitnessTrend: CoachFitnessTrend? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 
@@ -74,6 +76,14 @@ struct CoachModel: Decodable {
     var showsSportIcons: Bool { sportMode != "cycling" }
     /// sportLayout.power; true without it. The Power tab is hidden in running mode.
     var powerVisible: Bool { sportLayout?.power ?? true }
+}
+
+/// Fitness (CTL) now, 42 days ago and the daily values between (coach_engine.js `_fitnessTrend`, engine v40).
+struct CoachFitnessTrend: Decodable {
+    var ctl: Double? = nil
+    var ctl42: Double? = nil
+    var delta42: Double? = nil
+    var spark: [Double?]? = nil
 }
 
 /// model.brief (B14 v2): title, at most 4 short lines, whether today's plan was changed and why, and whether last night's
