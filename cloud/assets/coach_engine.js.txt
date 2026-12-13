@@ -36,6 +36,7 @@ function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
 //   well    {date}                 feeling well again → gradual return
 //   rpe     {activity, value}      how a session felt: 1 easy … 4 very hard, 5 couldn't finish
 //   core    {value}                core / strength sessions per week (default 2)
+//   strength {strength}            B92 strength profile: where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days (see _spClean); value null = cleared
 //   lthr    {value}                threshold HR in bpm (120–210), null = automatic (see _prefs)
 //   (ftp_info: not feedback; the threshold estimate from the export, see _ftpInfo)
 //   hrmode  {value}                'auto' | 'hr' (always heart rate) | 'power' (prefer power)
@@ -160,6 +161,405 @@ function _strSess(kind, step = 0, opts = {}) {
            rounds: kind === 'CORE' ? sets0 : null, deload: kind === 'MOB' && !!opts.deload,
            maintenance: kind === 'MAINT', exercises: exs.map(({ secs: _s, ...rest }) => rest) };
 }
+// ── Strength profile and session model (B92) ──────────────────────────────────
+// Setting 'strength' {strength: {where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days}}: the
+// newest entry wins as a whole (see _spClean; the Worker, the Mac inbox and the PHP receiver clean it the same way). The
+// count stays the `core` setting. Without a profile the plan keeps the B18 templates above, unchanged (bodyweight, 2 a week).
+// With one, every session is built from movement patterns for the equipment of that day (home, or the gym on gym days),
+// the athlete's experience, focus, skip list and preferred length:
+//   base:  strength in two steps (foundation for the first 3 weeks of a block: 2–3 × 12–15; then heavy: 3–4 × 4–6,
+//          about 2 reps in reserve, long rests) up to twice a week, the rest core; power (jumps, swings) for experienced athletes
+//   build: one short heavy maintenance session, the rest core;  recovery week: one deload session, the rest mobility;
+//   peak, taper, race week and after a race: mobility only (as B18).
+// Main lifts stay for 4 weeks (a block) and then rotate; core circuits keep their exercises for 3 weeks and change
+// their format every week (no identical core session within 6 weeks). A rower adds an easy-row alternative to easy rides.
+const SP_WHERE = ['home', 'gym', 'both'];
+const SP_EQUIP = ['mat', 'band', 'miniband', 'dumbbells', 'kettlebell', 'barbell', 'bench', 'pullup', 'swissball', 'trx', 'box', 'roller', 'rower', 'bodyweight'];
+const SP_FOCUS = ['core', 'strength', 'resilience', 'mobility', 'bone'];
+const SP_EXP = ['none', 'some', 'experienced'];
+const SP_MIN = [15, 30, 45, 60];
+const SP_AREAS = ['overhead', 'deep_knee', 'floor', 'jumping', 'kneeling', 'spine_load', 'wrist'];
+const SP_DB_KIND = ['adjustable', 'fixed'];
+const SP_LABEL = {
+  where: { home: 'Home', gym: 'Gym', both: 'Home and gym' },
+  equip: { mat: 'Mat', band: 'Resistance bands', miniband: 'Mini bands', dumbbells: 'Dumbbells', kettlebell: 'Kettlebells', barbell: 'Barbell and rack',
+           bench: 'Bench', pullup: 'Pull-up bar', swissball: 'Swiss ball', trx: 'Suspension trainer (TRX)', box: 'Step or box', roller: 'Foam roller',
+           rower: 'Rowing machine', bodyweight: 'Bodyweight only' },
+  focus: { core: 'Core and stability', strength: 'Strength for power', resilience: 'Injury resilience', mobility: 'Mobility', bone: 'Bone health' },
+  exp: { none: 'New to weights', some: 'Some experience', experienced: 'Experienced' },
+  areas: { overhead: 'Overhead', deep_knee: 'Deep knee bend', floor: 'Floor work', jumping: 'Jumping', kneeling: 'Kneeling',
+           spine_load: 'Heavy load on the spine', wrist: 'Weight on the wrists' },
+  dbKind: { adjustable: 'Adjustable', fixed: 'Fixed weights' },
+};
+const _spDays = v => Array.isArray(v) ? [...new Set(v.filter(d => Number.isInteger(d) && d >= 1 && d <= 7))].sort((a, b) => a - b) : [];
+const _spKg = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? Math.floor(v * 2 + 0.5) / 2 : null;
+/** The strength profile as stored: unknown keys and values dropped; null = not an object (invalid). */
+function _spClean(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const pick = (v, L) => (L.includes(v) ? v : null);
+  const list = (v, L) => (Array.isArray(v) ? L.filter(x => v.includes(x)) : []);
+  return {
+    where: pick(p.where, SP_WHERE) || 'home', gym: p.gym === true, gymDays: _spDays(p.gymDays),
+    equip: list(p.equip, SP_EQUIP), dbMax: _spKg(p.dbMax, 1, 80), dbKind: pick(p.dbKind, SP_DB_KIND),
+    kbKg: Array.isArray(p.kbKg) ? [...new Set(p.kbKg.map(v => _spKg(v, 2, 48)).filter(v => v != null))].sort((a, b) => a - b).slice(0, 8) : [],
+    minutes: SP_MIN.includes(p.minutes) ? p.minutes : null, focus: list(p.focus, SP_FOCUS), exp: pick(p.exp, SP_EXP) || 'some',
+    skip: Array.isArray(p.skip) ? [...new Set(p.skip.filter(x => typeof x === 'string' && /^[a-z][a-z0-9_]{1,31}$/.test(x)))].slice(0, 40) : [],
+    days: _spDays(p.days),
+  };
+}
+// Library metadata for the B18 exercises (the templates above keep their own wording) and the new, equipment-tagged ones.
+// pat = movement pattern; req = equipment needed ('a|b' any of, 'a+b' all of, '' = nothing beyond a chair, a stair or a
+// bag); lvl 1–3 (none: up to 2, some and experienced: all; power moves: experienced, pogo hops also with the bone focus);
+// areas = what the skip list can exclude; sub = substitution graph (neighbours); load: 'ext' needs a weight, 'opt' takes
+// one when there is one (hold), 'bw' bodyweight. eq2 = the equipment line in the profile model where B18's says "or bodyweight".
+const EX_META = {
+  plank: { pat: 'anti_ext', lvl: 1, areas: ['floor'], sub: ['dead_bug', 'ball_rollout', 'trx_fallout'] },
+  side_plank: { pat: 'anti_lat', lvl: 1, areas: ['floor'], sub: ['copenhagen', 'suitcase_carry'] },
+  dead_bug: { pat: 'anti_ext', lvl: 1, areas: ['floor'], sub: ['plank', 'ball_rollout'] },
+  bird_dog: { pat: 'anti_rot', lvl: 1, areas: ['floor', 'kneeling'], sub: ['pallof', 'shoulder_tap'] },
+  copenhagen: { pat: 'anti_lat', lvl: 2, areas: ['floor'], sub: ['side_plank', 'suitcase_carry'] },
+  glute_bridge: { pat: 'hinge', lvl: 1, areas: ['floor'], sub: ['single_leg_bridge', 'hip_thrust', 'kb_swing', 'db_rdl'] },
+  single_leg_bridge: { pat: 'hinge', lvl: 1, uni: true, areas: ['floor'], sub: ['glute_bridge', 'ball_curl', 'rdl_single'] },
+  clamshell: { pat: 'hip', lvl: 1, uni: true, areas: ['floor'], sub: ['band_walk'] },
+  goblet_squat: { pat: 'squat', req: 'dumbbells|kettlebell', lvl: 1, areas: ['deep_knee'], sub: ['bw_squat', 'split_squat', 'back_squat', 'leg_press'], load: 'ext', eq2: 'Dumbbell or kettlebell' },
+  split_squat: { pat: 'single', lvl: 1, uni: true, sub: ['bulgarian_split_squat', 'reverse_lunge', 'step_up', 'goblet_squat', 'bw_squat'], load: 'opt' },
+  bulgarian_split_squat: { pat: 'single', lvl: 2, uni: true, areas: ['deep_knee'], sub: ['split_squat', 'step_up', 'reverse_lunge'], load: 'opt' },
+  step_up: { pat: 'single', lvl: 1, uni: true, sub: ['split_squat', 'reverse_lunge', 'bulgarian_split_squat'], load: 'opt' },
+  rdl_single: { pat: 'hinge', lvl: 2, uni: true, sub: ['db_rdl', 'kb_swing', 'single_leg_bridge', 'glute_bridge'], load: 'opt' },
+  hip_hinge: { pat: 'warm', lvl: 1 },
+  calf_raise: { pat: 'calf', lvl: 1, uni: true, sub: ['pogo'], load: 'opt' },
+  push_up: { pat: 'push', lvl: 1, areas: ['floor', 'wrist'], sub: ['incline_push_up', 'db_bench', 'db_press'] },
+  row: { pat: 'pull', lvl: 1, uni: true, sub: ['band_row', 'trx_row', 'cable_row', 'pull_up'], load: 'opt', eq2: 'Dumbbell, kettlebell or a full bag' },
+  hip_flexor: { pat: 'mobility', lvl: 1, uni: true, areas: ['kneeling'], sub: ['wgs'] },
+  hip_switch: { pat: 'mobility', lvl: 1, areas: ['floor'], sub: ['wgs'] },
+  thoracic_rotation: { pat: 'mobility', lvl: 1, uni: true, areas: ['floor'], sub: ['woodchop', 'cat_cow'] },
+  cat_cow: { pat: 'mobility', lvl: 1, areas: ['floor', 'kneeling'], sub: ['thoracic_rotation'] },
+};
+for (const [k, v] of Object.entries(EX_META)) Object.assign(EXERCISES[k], v);
+// [id, name, focus, equipment line, mode, sides, tempo, cue, meta, German: [name, focus, equipment, cue]]
+const EX_NEW = [
+  ['bw_squat', 'Box squat', 'Legs', 'Chair or box', 'reps', 1, 3, 'Sit back until you touch the chair, then stand up without rocking.',
+    { pat: 'squat', lvl: 1, areas: ['deep_knee'], sub: ['goblet_squat', 'split_squat'] },
+    ['Kniebeuge auf die Box', 'Beine', 'Stuhl oder Box', 'Setz dich nach hinten, bis du den Stuhl berührst, und steh ohne Schwung auf.']],
+  ['back_squat', 'Back squat', 'Legs', 'Barbell and rack', 'reps', 1, 3, 'Bar on the upper back, brace, sit to just above parallel, drive up.',
+    { pat: 'squat', req: 'barbell', lvl: 3, areas: ['spine_load', 'deep_knee'], sub: ['goblet_squat', 'leg_press'], load: 'ext' },
+    ['Kniebeuge mit Langhantel', 'Beine', 'Langhantel und Ständer', 'Stange auf dem oberen Rücken, Rumpf fest, bis knapp über parallel absenken, kraftvoll hoch.']],
+  ['leg_press', 'Leg press', 'Legs', 'Gym machine', 'reps', 1, 3, 'Feet hip-width, lower until the knees bend to about 90 degrees, press without locking out.',
+    { pat: 'squat', req: 'gym', lvl: 1, sub: ['back_squat', 'goblet_squat'], load: 'ext' },
+    ['Beinpresse', 'Beine', 'Gerät im Studio', 'Füße hüftbreit, absenken, bis die Knie etwa 90 Grad gebeugt sind, drücken ohne durchzustrecken.']],
+  ['reverse_lunge', 'Reverse lunge', 'Legs', 'Bodyweight, weights optional', 'reps', 2, 3, 'Step back, lower the back knee toward the floor, push up through the front heel.',
+    { pat: 'single', lvl: 1, uni: true, sub: ['split_squat', 'step_up'], load: 'opt' },
+    ['Ausfallschritt rückwärts', 'Beine', 'Körpergewicht, Gewichte optional', 'Schritt zurück, hinteres Knie Richtung Boden, über die vordere Ferse hochdrücken.']],
+  ['db_rdl', 'Romanian deadlift', 'Hamstrings and glutes', 'Dumbbells or kettlebell', 'reps', 1, 4, 'Soft knees, push the hips back, weights close to the legs, back flat.',
+    { pat: 'hinge', req: 'dumbbells|kettlebell', lvl: 2, areas: ['spine_load'], sub: ['kb_swing', 'rdl_single', 'glute_bridge', 'bb_rdl'], load: 'ext' },
+    ['Rumänisches Kreuzheben', 'Beinbeuger und Gesäß', 'Kurzhanteln oder Kettlebell', 'Knie leicht gebeugt, Hüfte nach hinten, Gewichte nah an den Beinen, Rücken gerade.']],
+  ['bb_rdl', 'Barbell Romanian deadlift', 'Hamstrings and glutes', 'Barbell', 'reps', 1, 4, 'Bar close to the legs, hips back, back flat; stop when the hamstrings pull.',
+    { pat: 'hinge', req: 'barbell', lvl: 2, areas: ['spine_load'], sub: ['db_rdl', 'hip_thrust'], load: 'ext' },
+    ['Rumänisches Kreuzheben mit Langhantel', 'Beinbeuger und Gesäß', 'Langhantel', 'Stange nah an den Beinen, Hüfte nach hinten, Rücken gerade; stopp, wenn die Beinbeuger ziehen.']],
+  ['kb_swing', 'Kettlebell swing', 'Hamstrings and glutes', 'Kettlebell', 'reps', 1, 2, 'Hike the bell back, snap the hips forward; the arms only guide it.',
+    { pat: 'hinge', req: 'kettlebell', lvl: 2, areas: ['spine_load'], sub: ['db_rdl', 'glute_bridge'], load: 'ext', power: true },
+    ['Kettlebell-Swing', 'Beinbeuger und Gesäß', 'Kettlebell', 'Glocke nach hinten schwingen, Hüfte explosiv nach vorn; die Arme führen nur.']],
+  ['hip_thrust', 'Hip thrust', 'Hips and glutes', 'Bench and a weight', 'reps', 1, 3, 'Upper back on the bench, weight on the hips, drive up until the body is level.',
+    { pat: 'hinge', req: 'bench+dumbbells|bench+kettlebell|barbell+bench|gym', lvl: 2, sub: ['glute_bridge', 'single_leg_bridge'], load: 'ext' },
+    ['Hip Thrust', 'Hüfte und Gesäß', 'Bank und ein Gewicht', 'Oberer Rücken auf der Bank, Gewicht auf der Hüfte, hochdrücken, bis der Körper waagerecht ist.']],
+  ['ball_curl', 'Swiss ball leg curl', 'Hamstrings and glutes', 'Swiss ball', 'reps', 1, 3, 'Heels on the ball, hips up, roll the ball in and out slowly.',
+    { pat: 'hinge', req: 'swissball', lvl: 2, areas: ['floor'], sub: ['single_leg_bridge', 'glute_bridge'] },
+    ['Beincurl auf dem Gymnastikball', 'Beinbeuger und Gesäß', 'Gymnastikball', 'Fersen auf dem Ball, Hüfte oben, den Ball langsam heran- und wegrollen.']],
+  ['incline_push_up', 'Incline push-up', 'Upper body', 'Bench, table or wall', 'reps', 1, 3, 'Hands on the edge, body in one line, lower the chest to the edge.',
+    { pat: 'push', lvl: 1, areas: ['wrist'], sub: ['push_up', 'db_bench'] },
+    ['Liegestütz erhöht', 'Oberkörper', 'Bank, Tisch oder Wand', 'Hände auf der Kante, Körper in einer Linie, Brust zur Kante absenken.']],
+  ['db_bench', 'Dumbbell bench press', 'Upper body', 'Dumbbells and bench', 'reps', 1, 3, 'Shoulder blades back and down, lower to the chest, press up.',
+    { pat: 'push', req: 'dumbbells+bench|gym', lvl: 2, sub: ['push_up', 'incline_push_up'], load: 'ext' },
+    ['Bankdrücken mit Kurzhanteln', 'Oberkörper', 'Kurzhanteln und Bank', 'Schulterblätter zurück und unten, zur Brust absenken, hochdrücken.']],
+  ['db_press', 'Overhead press', 'Shoulders', 'Dumbbells or kettlebell', 'reps', 1, 3, 'Ribs down, press straight up; do not arch the lower back.',
+    { pat: 'push', req: 'dumbbells|kettlebell|barbell', lvl: 2, areas: ['overhead'], sub: ['push_up', 'db_bench'], load: 'ext' },
+    ['Schulterdrücken', 'Schultern', 'Kurzhanteln oder Kettlebell', 'Rippen unten, gerade nach oben drücken; kein Hohlkreuz.']],
+  ['band_row', 'Band row', 'Upper body', 'Resistance band', 'reps', 1, 3, 'Band at chest height, pull the elbows back, squeeze the shoulder blades.',
+    { pat: 'pull', req: 'band', lvl: 1, sub: ['row', 'trx_row'] },
+    ['Rudern mit Band', 'Oberkörper', 'Widerstandsband', 'Band auf Brusthöhe, Ellbogen nach hinten ziehen, Schulterblätter zusammen.']],
+  ['trx_row', 'Suspension row', 'Upper body', 'TRX or rings', 'reps', 1, 3, 'Lean back with a straight body, pull the chest to the handles.',
+    { pat: 'pull', req: 'trx', lvl: 1, sub: ['row', 'band_row'] },
+    ['Rudern am Schlingentrainer', 'Oberkörper', 'TRX oder Ringe', 'Mit gestrecktem Körper zurücklehnen, die Brust zu den Griffen ziehen.']],
+  ['cable_row', 'Seated cable row', 'Upper body', 'Gym cable', 'reps', 1, 3, 'Sit tall, pull to the belly, let the shoulders reach forward on the way back.',
+    { pat: 'pull', req: 'gym', lvl: 1, sub: ['row', 'lat_pulldown'], load: 'ext' },
+    ['Rudern am Kabelzug', 'Oberkörper', 'Kabelzug im Studio', 'Aufrecht sitzen, zum Bauch ziehen, die Schultern auf dem Rückweg nach vorn lassen.']],
+  ['lat_pulldown', 'Lat pulldown', 'Upper body', 'Gym machine', 'reps', 1, 3, 'Pull the bar to the upper chest, elbows down and back.',
+    { pat: 'pull', req: 'gym', lvl: 1, areas: ['overhead'], sub: ['pull_up', 'cable_row'], load: 'ext' },
+    ['Latzug', 'Oberkörper', 'Gerät im Studio', 'Stange zur oberen Brust ziehen, Ellbogen nach unten und hinten.']],
+  ['pull_up', 'Pull-up', 'Upper body', 'Pull-up bar', 'reps', 1, 3, 'From a dead hang, pull the chest toward the bar; a band can help.',
+    { pat: 'pull', req: 'pullup', lvl: 3, areas: ['overhead'], sub: ['lat_pulldown', 'row'], heavy: true },
+    ['Klimmzug', 'Oberkörper', 'Klimmzugstange', 'Aus dem Hang die Brust Richtung Stange ziehen; ein Band kann helfen.']],
+  ['farmer_carry', 'Farmer carry', 'Grip and core', 'Dumbbells or kettlebells', 'time', 1, null, 'Heavy weights at your sides, walk tall with short steps.',
+    { pat: 'carry', req: 'dumbbells|kettlebell|gym', lvl: 1, sub: ['suitcase_carry'], load: 'ext' },
+    ['Farmer’s Walk', 'Griff und Core', 'Kurzhanteln oder Kettlebells', 'Schwere Gewichte seitlich, aufrecht mit kurzen Schritten gehen.']],
+  ['suitcase_carry', 'Suitcase carry', 'Core', 'Dumbbell or kettlebell', 'time', 2, null, 'Weight in one hand, walk without leaning to either side.',
+    { pat: 'anti_lat', req: 'dumbbells|kettlebell|gym', lvl: 1, uni: true, sub: ['side_plank', 'farmer_carry'], load: 'ext' },
+    ['Koffertragen', 'Core', 'Kurzhantel oder Kettlebell', 'Gewicht in einer Hand, gehen, ohne zur Seite zu kippen.']],
+  ['ball_rollout', 'Swiss ball rollout', 'Core', 'Swiss ball', 'reps', 1, 4, 'Forearms on the ball, roll out until the hips start to sag, then back.',
+    { pat: 'anti_ext', req: 'swissball', lvl: 2, areas: ['floor', 'kneeling'], sub: ['plank', 'dead_bug'] },
+    ['Rollout mit Gymnastikball', 'Core', 'Gymnastikball', 'Unterarme auf dem Ball, nach vorn rollen, bis die Hüfte nachgibt, dann zurück.']],
+  ['trx_fallout', 'Suspension fallout', 'Core', 'TRX or rings', 'reps', 1, 4, 'Lean into the straps with straight arms, reach forward, hips in line.',
+    { pat: 'anti_ext', req: 'trx', lvl: 2, sub: ['plank', 'ball_rollout'] },
+    ['Fallout am Schlingentrainer', 'Core', 'TRX oder Ringe', 'Mit gestreckten Armen in die Schlaufen lehnen, nach vorn greifen, Hüfte in Linie.']],
+  ['shoulder_tap', 'Plank shoulder tap', 'Core', 'Bodyweight', 'reps', 2, 2, 'High plank, feet wide, tap the opposite shoulder without the hips rocking.',
+    { pat: 'anti_rot', lvl: 1, areas: ['floor', 'wrist'], sub: ['bird_dog', 'pallof'] },
+    ['Schultertippen im Stütz', 'Core', 'Körpergewicht', 'Hoher Stütz, Füße breit, die andere Schulter antippen, ohne dass die Hüfte wackelt.']],
+  ['pallof', 'Pallof press', 'Core', 'Band or cable', 'reps', 2, 3, 'Side-on to the anchor, press the hands straight out and resist the pull.',
+    { pat: 'anti_rot', req: 'band|gym', lvl: 1, uni: true, sub: ['bird_dog', 'shoulder_tap'] },
+    ['Pallof Press', 'Core', 'Band oder Kabelzug', 'Seitlich zur Verankerung, Hände gerade nach vorn drücken und dem Zug widerstehen.']],
+  ['woodchop', 'Woodchop', 'Core', 'Band or cable', 'reps', 2, 3, 'Rotate from the hips and upper back, arms long, from high to low.',
+    { pat: 'rotation', req: 'band|gym', lvl: 1, uni: true, sub: ['thoracic_rotation', 'pallof'] },
+    ['Holzhacker', 'Core', 'Band oder Kabelzug', 'Aus Hüfte und oberem Rücken drehen, Arme lang, von oben nach unten.']],
+  ['band_walk', 'Mini band side walk', 'Hips and glutes', 'Mini band', 'reps', 2, 2, 'Band above the knees, half squat, step sideways without the knees caving in.',
+    { pat: 'hip', req: 'miniband', lvl: 1, uni: true, sub: ['clamshell'] },
+    ['Seitschritte mit Miniband', 'Hüfte und Gesäß', 'Miniband', 'Band über den Knien, halbe Kniebeuge, seitlich gehen, ohne dass die Knie nach innen fallen.']],
+  ['pogo', 'Pogo hops', 'Calves and feet', 'Bodyweight', 'reps', 1, 1, 'Small quick hops on the balls of the feet, stiff ankles, land softly.',
+    { pat: 'power', lvl: 2, areas: ['jumping'], sub: ['calf_raise'] },
+    ['Pogo-Sprünge', 'Waden und Füße', 'Körpergewicht', 'Kleine, schnelle Sprünge auf den Fußballen, feste Sprunggelenke, weich landen.']],
+  ['jump_squat', 'Squat jump', 'Power', 'Bodyweight', 'reps', 1, 3, 'Quarter squat, jump as high as you can, land softly and reset.',
+    { pat: 'power', lvl: 3, areas: ['jumping'], sub: ['kb_swing', 'box_jump'] },
+    ['Strecksprung', 'Schnellkraft', 'Körpergewicht', 'Viertelkniebeuge, so hoch wie möglich springen, weich landen und neu ansetzen.']],
+  ['box_jump', 'Box jump', 'Power', 'Box', 'reps', 1, 4, 'Jump onto the box, land quietly in a half squat, step down.',
+    { pat: 'power', req: 'box', lvl: 3, areas: ['jumping'], sub: ['jump_squat', 'kb_swing'] },
+    ['Box Jump', 'Schnellkraft', 'Box', 'Auf die Box springen, leise in der halben Kniebeuge landen, heruntersteigen.']],
+  ['foam_roll', 'Foam roller: legs', 'Mobility', 'Foam roller', 'time', 1, null, 'Roll quads, calves and glutes slowly; pause on tight spots.',
+    { pat: 'mobility', req: 'roller', lvl: 1, areas: ['floor'], sub: ['hip_flexor'] },
+    ['Faszienrolle: Beine', 'Mobilität', 'Faszienrolle', 'Oberschenkel, Waden und Gesäß langsam rollen; an festen Stellen kurz halten.']],
+  ['wgs', 'World’s greatest stretch', 'Mobility', 'Bodyweight', 'reps', 2, 5, 'Lunge, elbow to the instep, then rotate the arm to the ceiling.',
+    { pat: 'mobility', lvl: 1, uni: true, sub: ['hip_flexor', 'thoracic_rotation'] },
+    ['Weltbeste Dehnung', 'Mobilität', 'Körpergewicht', 'Ausfallschritt, Ellbogen zum Fußgewölbe, dann den Arm zur Decke drehen.']],
+  ['row_warm', 'Rowing machine warm-up', 'Whole body', 'Rowing machine', 'time', 1, null, 'Easy strokes: legs, then body, then arms; build to a light sweat.',
+    { pat: 'warm', req: 'rower', lvl: 1 },
+    ['Aufwärmen auf dem Rudergerät', 'Ganzkörper', 'Rudergerät', 'Lockere Züge: erst Beine, dann Oberkörper, dann Arme; bis zum leichten Schwitzen.']],
+];
+for (const [id, name, focus, equip, mode, sides, tempo, cue, meta, de] of EX_NEW)
+  EXERCISES[id] = { name, focus, equip, mode, sides, ...(tempo ? { tempo } : {}), cue, ...meta, de };
+const SP_LVL = { none: 2, some: 3, experienced: 3 };
+const _spHas = (ctx, req) => !req || req.split('|').some(g => g.split('+').every(k => ctx.eq.has(k)));
+// Does one exercise fit the day (equipment there, the skip list, experience)? Power moves: experienced; pogo hops also with the bone focus.
+function _spFits(id, ctx) {
+  const e = EXERCISES[id];
+  if (!e || !e.pat || ctx.skip.has(id) || (e.areas || []).some(a => ctx.skip.has(a)) || !_spHas(ctx, e.req)) return false;
+  if (e.lvl > SP_LVL[ctx.exp]) return false;
+  if (e.pat === 'power' && !(ctx.exp === 'experienced' || (e.lvl <= 2 && ctx.exp === 'some' && ctx.focus.has('bone')))) return false;
+  return true;
+}
+// how much load the exercise can carry on this day: barbell 3, machine 2.5, dumbbells / kettlebell 2, pull-up 2, single-leg 1.5, bodyweight 1
+function _spLoad(id, ctx) {
+  const e = EXERCISES[id];
+  if (e.load === 'ext') return /barbell/.test(e.req || '') ? 3 : e.req === 'gym' ? 2.5 : 2;
+  if (e.load === 'opt' && _spHas(ctx, 'dumbbells|kettlebell')) return e.uni ? 2.2 : 2;
+  if (e.heavy) return 2;
+  return e.uni ? 1.5 : 1;
+}
+/** The equipment of a day: home (the profile's list) or the gym (everything, machines and cables included). */
+function _spCtx(P, gym) {
+  const eq = new Set(gym ? [...SP_EQUIP, 'gym'] : P.equip);
+  eq.add('bodyweight');
+  return { place: gym ? 'gym' : 'home', eq, skip: new Set(P.skip), exp: P.exp, focus: new Set(P.focus), P };
+}
+// Substitutions for the day: the neighbours in the graph first (breadth first, two steps), then the same pattern; up to 3.
+function _spSubs(id, ctx, used) {
+  const out = [], seen = new Set([id]);
+  let ring = [id];
+  for (let d = 0; d < 2 && out.length < 3; d++) {
+    const next = [];
+    for (const x of ring) for (const y of EXERCISES[x].sub || []) {
+      if (seen.has(y) || !EXERCISES[y]) continue;
+      seen.add(y); next.push(y);
+      if (_spFits(y, ctx) && !used.has(y) && out.length < 3) out.push(y);
+    }
+    ring = next;
+  }
+  const pat = EXERCISES[id].pat;
+  for (const y of Object.keys(EXERCISES)) if (out.length < 3 && !seen.has(y) && EXERCISES[y].pat === pat && _spFits(y, ctx) && !used.has(y)) { seen.add(y); out.push(y); }
+  return out.map(y => ({ id: y, name: EXERCISES[y].name, equip: EXERCISES[y].eq2 || EXERCISES[y].equip }));
+}
+const SP_DOSE = {   // sets, reps (lo–hi), rest after a pair (s), reps in reserve and RPE (text)
+  aa: { sets: 2, lo: 12, hi: 15, rest: 60 }, max: { sets: 3, lo: 4, hi: 6, rest: 150 },
+  maint: { sets: 2, lo: 4, hi: 6, rest: 120 }, deload: { sets: 2, lo: 6, hi: 8, rest: 90 },
+};
+const SP_LOADTXT = {
+  aa: 'Moderate weight: 3–4 reps in reserve (RPE 6–7); add a little each week while the reps stay clean',
+  max: 'Heavy: about 2 reps in reserve (RPE 8); add weight when all sets feel easier',
+  maint: 'Heavy but short: 2–3 reps in reserve (RPE 7–8)',
+  deload: 'Light: about half your usual weight, 4 reps in reserve',
+  bwaa: 'Controlled: 3–4 reps in reserve',
+  bw: 'Slow 3 s lowering; stop 1–2 reps before your form breaks',
+  core: 'Stop a set before your form breaks', mob: 'Easy range, no pain', power: 'Full effort, full rest; stop when the height drops', warm: 'Easy',
+};
+const SP_SLOTS = {
+  str: [['squat', 'single'], ['pull'], ['hinge'], ['calf'], ['single', 'squat'], ['push'], ['anti_ext', 'anti_rot', 'anti_lat'], ['carry', 'anti_lat']],
+  maint: [['squat', 'single'], ['anti_ext', 'anti_rot', 'anti_lat'], ['hinge'], ['calf'], ['pull'], ['single', 'squat']],
+  core: [['anti_ext'], ['anti_rot'], ['anti_lat'], ['hip', 'hinge'], ['carry', 'rotation'], ['anti_ext', 'anti_rot', 'anti_lat']],
+};
+const SP_CORE_WAVE = [{ rounds: 3, hold: 30, reps: 8 }, { rounds: 2, hold: 45, reps: 10 }, { rounds: 4, hold: 20, reps: 6 }];
+const SP_NAME = { aa: 'Strength: foundation', max: 'Strength: heavy', maint: 'Strength maintenance', deload: 'Strength deload', core: 'Core & stability', mob: 'Mobility' };
+const SP_WHY = {
+  aa: 'First weeks of a strength block: muscles, tendons and technique get ready for heavy loads.',
+  max: 'Base phase: heavy, low-rep strength for climbs and sprints, without much extra muscle mass.',
+  maint: 'Build phase: one short heavy session holds the strength you built.',
+  deload: 'Recovery week: lighter strength keeps the habit without adding fatigue.',
+  core: 'A stable trunk and hips keep your position steady when you get tired.',
+  mob: 'Mobility keeps you loose without adding fatigue.',
+};
+const SP_DESC = {
+  aa: 'Foundation: moderate weights, more reps, learn the moves.',
+  max: 'Heavy, few reps, long rests: quality over quantity.',
+  maint: 'Maintenance: two heavy sets, nothing to failure.',
+  deload: 'Deload: fewer sets, light weights.',
+};
+/**
+ * One strength, core or mobility session from the athlete's profile (B92).
+ * kind 'STR' | 'MAINT' | 'DELOAD' | 'CORE' | 'MOB'; o = { ctx (_spCtx), step 0–2, weeks (strength weeks in a row), v (rotation
+ * counter: weeks since FMT_EPOCH), k (session of that kind in the week, 0 or 1), minutes (target) }.
+ */
+function _spSession(kind, o) {
+  const ctx = o.ctx, P = ctx.P, step = Math.max(0, Math.min(STR_MAX_STEP, o.step || 0)), v = o.v || 0, k = o.k || 0;
+  const block = kind === 'CORE' ? 'core' : kind === 'MOB' ? 'mob' : kind === 'MAINT' ? 'maint' : kind === 'DELOAD' ? 'deload'
+    : (o.weeks || 0) < (P.exp === 'none' ? 4 : 3) ? 'aa' : 'max';
+  const want = P.minutes || (block === 'aa' || block === 'max' ? 45 : 30);
+  const T = 60 * (block === 'core' ? Math.min(want, 30) : block === 'mob' ? Math.min(want, 20) : block === 'maint' || block === 'deload' ? Math.min(want, 30) : want);
+  const used = new Set(), E = id => EXERCISES[id];
+  const rowWarm = _spFits('row_warm', ctx);
+  const cands = (pats, f) => Object.keys(EXERCISES).filter(id => pats.includes(E(id).pat) && _spFits(id, ctx) && !used.has(id) && (!f || f(id)));
+  const item = (id, sets, n, extra) => {
+    const e = E(id), time = e.mode === 'time', range = Array.isArray(n);
+    const nTxt = range ? `${n[0]}–${n[1]}` : `${n}`, side = e.sides === 2 ? ' per side' : '';
+    const per = time ? n * e.sides : (range ? (n[0] + n[1]) / 2 : n) * e.sides * (e.tempo || 3);
+    return { id, name: e.name, focus: e.focus, equip: e.eq2 || e.equip, cue: e.cue, sets,
+             reps: time ? `${n} s${side}` : `${nTxt}${side}`, dose: `${sets} × ${time ? `${n} s` : nTxt}${side}`,
+             pattern: e.pat, _work: per, ...extra };
+  };
+  let warm = [], groups = [], restRound = 0, rounds = null, warmS = 0;
+  if (block === 'mob') {
+    warmS = 60;
+    const pool = cands(['mobility']);
+    const first = pool.includes('foam_roll') ? ['foam_roll'] : [];
+    const rest = pool.filter(x => x !== 'foam_roll');
+    const order = first.concat(rest.map((_, i) => rest[(v + k + i) % rest.length]));
+    for (const id of order) { used.add(id); groups.push([item(id, 2, E(id).mode === 'time' ? (id === 'foam_roll' ? 90 : 45) : 8, { load: SP_LOADTXT.mob, rest: 15 })]); }
+    restRound = 15;
+  } else if (block === 'core') {
+    warmS = 120;
+    const W = SP_CORE_WAVE[(v + k) % 3], cyc = Math.floor((v + 3 * k) / 3);
+    rounds = W.rounds;
+    SP_SLOTS.core.forEach((pats, si) => {
+      const c = cands(pats, id => !(E(id).pat === 'hinge' && E(id).load === 'ext') && E(id).pat !== 'power')
+        .sort((a, b) => E(a).lvl - E(b).lvl || a.localeCompare(b));
+      if (!c.length) return;
+      const id = c[(cyc + si) % c.length]; used.add(id);
+      const n = E(id).mode === 'time' ? (E(id).pat === 'carry' || /carry/.test(id) ? 30 : W.hold + 5 * step) : W.reps + step;
+      groups.push([item(id, rounds, n, { load: SP_LOADTXT.core, rest: 15 })]);
+    });
+    restRound = 60;
+  } else {
+    const D = SP_DOSE[block];
+    warmS = rowWarm ? 0 : 120;
+    if (rowWarm) { used.add('row_warm'); warm.push(item('row_warm', 1, 300, { warm: true, load: SP_LOADTXT.warm, reps: '5 min', dose: '5 min' })); }
+    else for (const id of ['hip_hinge', ctx.skip.has('floor') ? 'band_walk' : 'clamshell']) if (!ctx.skip.has(id) && (id === 'hip_hinge' || _spFits(id, ctx))) { used.add(id); warm.push(item(id, 1, 8, { warm: true, load: SP_LOADTXT.warm })); }
+    // power first (experienced, or pogo hops with the bone focus), not in foundation weeks or a deload
+    const powerOn = (block === 'max' || block === 'maint') && (ctx.focus.has('strength') || ctx.focus.has('bone'));
+    if (powerOn) {
+      const pw = cands(['power']).concat(_spFits('kb_swing', ctx) && ctx.exp === 'experienced' ? ['kb_swing'] : []).sort();
+      if (pw.length) { const id = pw[Math.floor(v / 4) % pw.length]; used.add(id); groups.push([item(id, block === 'maint' ? 2 : 3, 5, { load: SP_LOADTXT.power, rest: 60, power: true })]); }
+    }
+    const slots = SP_SLOTS[block === 'maint' ? 'maint' : 'str'].slice();
+    if (ctx.focus.has('resilience')) slots.splice(4, 0, ['hip']);
+    const sets = D.sets + (block === 'aa' && step >= 1 ? 1 : 0) + (block === 'max' && step >= 2 && P.exp !== 'none' ? 1 : 0);
+    const picked = [];
+    slots.forEach((pats, si) => {
+      // the first lower-body slot takes squat or single-leg, whichever loads more; later slots keep to their own pattern when they can
+      let c = cands(pats, id => E(id).pat !== 'power');
+      if (si > 0 && c.some(id => E(id).pat === pats[0])) c = c.filter(id => E(id).pat === pats[0]);
+      if (!c.length) return;
+      const sc = id => _spLoad(id, ctx) - 0.1 * pats.indexOf(E(id).pat);
+      c.sort((a, b) => sc(b) - sc(a) || a.localeCompare(b));
+      const top = c.filter(id => sc(id) >= sc(c[0]) - 0.5);
+      // lifts: the heaviest options, the same for a 4-week block (A / B for the second session); core moves rotate every 3 weeks
+      const main = ['squat', 'single', 'hinge', 'pull', 'push', 'calf'].includes(pats[0]);
+      const id = main ? top[(Math.floor(v / 4) + k) % top.length] : c[(Math.floor(v / 3) + k) % c.length];
+      used.add(id);
+      const e = E(id), lift = ['squat', 'single', 'hinge', 'pull', 'push', 'calf'].includes(e.pat);
+      const bw = _spLoad(id, ctx) < 2;
+      let n, load;
+      if (e.mode === 'time') { n = 30 + 5 * step; load = SP_LOADTXT.core; }
+      else if (!lift) { n = 8 + step; load = SP_LOADTXT.core; }
+      else if (e.heavy) { n = block === 'aa' || block === 'deload' ? [3, 6] : [4, 8]; load = SP_LOADTXT.bw; }        // pull-ups: hard with bodyweight alone
+      else if (bw && block !== 'aa' && block !== 'deload') { n = [8, 12]; load = SP_LOADTXT.bw; }
+      else if (e.pat === 'calf') { n = block === 'aa' ? [15, 20] : [10, 12]; load = bw ? (block === 'aa' ? SP_LOADTXT.bwaa : SP_LOADTXT.bw) : SP_LOADTXT[block]; }
+      else { n = bw && block === 'aa' ? [12, 15] : [D.lo, D.hi]; load = bw ? (block === 'aa' ? SP_LOADTXT.bwaa : SP_LOADTXT.bw) : SP_LOADTXT[block]; }
+      if (lift && e.load === 'opt' && !bw) load = 'Hold dumbbells or a kettlebell. ' + load;
+      picked.push(item(id, lift ? sets : Math.min(sets, 2), n, { load }));
+    });
+    for (let i = 0; i < picked.length; i += 2) groups.push(picked.slice(i, i + 2));
+    restRound = D.rest;
+  }
+  // time: warm-up, then per group sets × (work of the group + rest); core and mobility: rounds of the circuit
+  const est = () => {
+    const w = warmS + warm.reduce((x, e) => x + e._work + 10, 0);
+    if (block === 'core') return w + rounds * (groups.reduce((x, g) => x + g[0]._work + 15, 0) + restRound);
+    if (block === 'mob') return w + groups.reduce((x, g) => x + g[0].sets * (g[0]._work + restRound), 0);
+    return w + groups.reduce((x, g) => x + Math.max(...g.map(e => e.sets)) * (g.reduce((y, e) => y + e._work, 0) + (g[0].power ? 60 : restRound)), 0);
+  };
+  const minN = block === 'core' ? 4 : block === 'mob' ? 3 : 2;
+  const lastNonPower = () => groups.length > 1 || !groups[0] || !groups[0][0].power;
+  while (est() > T + 60 && groups.length > minN && lastNonPower()) {
+    const g = groups[groups.length - 1];
+    if (g.length > 1) g.pop(); else groups.pop();
+  }
+  if (block === 'core') while (est() > T + 60 && rounds > 2) { rounds--; groups.forEach(g => g.forEach(e => { e.sets = rounds; e.dose = e.dose.replace(/^\d+/, rounds); })); }
+  if (block !== 'core' && block !== 'mob') {
+    while (est() > T + 60 && restRound > 90) restRound -= 30;
+    while (est() > T + 60 && warm.length > 1) warm.pop();
+    // time left over: one more set on the main lifts (up to 4), never in a deload
+    let guard = 0;
+    while (block !== 'deload' && est() < T - 360 && guard++ < 6) {
+      const e = groups.flat().find(x => !x.power && x.sets < 4 && ['squat', 'single', 'hinge'].includes(x.pattern) && !x.bumped);
+      if (!e) break;
+      e.sets++; e.bumped = true; e.dose = e.dose.replace(/^\d+/, e.sets);
+      if (est() > T + 60) { e.sets--; e.dose = e.dose.replace(/^\d+/, e.sets); break; }
+    }
+  }
+  const restTxt = s => (s < 120 ? `Rest ${s} s` : s % 60 ? `Rest ${Math.floor(s / 60)} min ${s % 60} s` : `Rest ${s / 60} min`);
+  const L = 'ABCDEFGH';
+  const exs = warm.map(e => ({ ...e, rest: 0 })).concat(groups.flatMap((g, gi) => g.map((e, j) => {
+    const r = block === 'core' || block === 'mob' ? e.rest : g[0].power ? 60 : j === g.length - 1 ? restRound : 0;
+    return { ...e, group: block === 'core' || block === 'mob' ? undefined : g.length > 1 ? `${L[gi]}${j + 1}` : L[gi], rest: r, restText: r ? restTxt(r) : undefined };
+  })));
+  for (const e of exs) { e.subs = e.warm ? [] : _spSubs(e.id, ctx, used); delete e._work; delete e.bumped; }
+  const secs = est(), minutes = Math.round(secs / 60);
+  const code = block === 'core' ? 'CORE' : block === 'mob' ? 'MOB' : 'STR';
+  const power = exs.some(e => e.power);
+  return { code, name: SP_NAME[block] + (power && block === 'max' ? ' and power' : ''), zone: block === 'core' ? 'Core' : block === 'mob' ? 'Mobility' : 'Strength',
+           minutes, dur: minutes, step, rounds: block === 'core' ? rounds : null, deload: block === 'deload', maintenance: block === 'maint',
+           exercises: exs, place: ctx.place, block, why: SP_WHY[block], level: step + 1 };
+}
+// Indoor rowing (B92): an easy row (Z2) as the alternative to an easy ride or run, or rower intervals as the alternative to
+// a key session in the base phase. TSS from duration and effort like hrTSS: hours × IF² × 100 (easy IF 0.70, hard 0.90).
+function _spRow(kind, min) {
+  if (kind === 'z2') {
+    const m = Math.max(20, Math.min(60, Math.round(min / 5) * 5)), tss = Math.round(m / 60 * 0.49 * 100);
+    return { kind, name: 'Easy row', minutes: m, tss, text: `Rower instead: ${m} min easy, 18–22 strokes per minute, heart rate in your Z2. About ${tss} TSS.` };
+  }
+  const tss = Math.round((20 / 60 * 0.81 + 26 / 60 * 0.36) * 100);
+  return { kind: 'int', name: 'Rower intervals', minutes: 46, tss,
+           text: `No bike? Rower instead: 10 min easy, 5 × 4 min hard (RPE 7–8) with 2 min easy, 8 min easy. About ${tss} TSS.` };
+}
+/** Strength settings for the apps: the stored profile (or the defaults), a summary line and the options with their labels. */
+function _spOut(FB) {
+  const P = FB.strength || _spClean({});
+  const parts = [SP_LABEL.where[P.gym || P.where === 'home' ? P.where : 'home']];
+  if (P.gym && P.where !== 'home') parts.push(P.gymDays.length === 0 ? 'gym any day' : P.gymDays.length === 1 ? `gym on ${_DN[P.gymDays[0] % 7]}` : `gym on ${P.gymDays.map(d => _DN[d % 7]).join(', ').replace(/, ([^,]*)$/, ' and $1')}`);
+  parts.push(P.equip.filter(x => x !== 'bodyweight').length ? `${P.equip.filter(x => x !== 'bodyweight').length} pieces of equipment` : 'bodyweight only');
+  parts.push(`${FB.coreTarget} a week`);
+  if (P.minutes) parts.push(`${P.minutes} min`);
+  const opt = o => Object.entries(o).map(([key, label]) => ({ key, label }));
+  return { set: !!FB.strength, count: FB.coreTarget, stored: P, summary: parts.join(' · '),
+           options: { where: opt(SP_LABEL.where), equip: opt(SP_LABEL.equip), focus: opt(SP_LABEL.focus), exp: opt(SP_LABEL.exp),
+                      areas: opt(SP_LABEL.areas), dbKind: opt(SP_LABEL.dbKind), minutes: SP_MIN.slice(),
+                      exercises: Object.keys(EXERCISES).filter(id => EXERCISES[id].pat && EXERCISES[id].pat !== 'warm').map(id => ({ key: id, label: EXERCISES[id].name })) } };
+}
 const FEEL = { 2: 'worse than usual', 3: 'normal', 4: 'good', 5: 'great' };
 const TAGS = { legs: 'have heavy legs', stress: 'are stressed', sleep: 'slept badly', sore: 'are sore' };
 const TAG_SHORT = { legs: 'heavy legs', stress: 'stressed', sleep: 'slept badly', sore: 'sore' };
@@ -234,13 +634,14 @@ function _feedback(c) {
   const F = (c.feedback || []).filter(f => f && f.type)
     .sort((a, b) => String(a.created || a.date || '').localeCompare(String(b.created || b.date || '')));
   const avail = {}, feel = {}, rpe = {}, eps = [];
-  let pattern = null, coreTarget = 2;
+  let pattern = null, coreTarget = 2, strength = null;
   for (const f of F) {
     if (f.type === 'avail') { if (f.minutes == null) delete avail[f.date]; else avail[f.date] = Math.max(0, +f.minutes); }
     else if (f.type === 'feel') { if (f.value == null) delete feel[f.date]; else feel[f.date] = f; }
     else if (f.type === 'rpe') { if (f.value == null) delete rpe[f.activity]; else rpe[f.activity] = +f.value; }
     else if (f.type === 'pattern') pattern = f.days || null;
     else if (f.type === 'core') coreTarget = f.value == null ? 2 : Math.max(0, Math.min(4, +f.value));
+    else if (f.type === 'strength') strength = f.value === null ? null : _spClean(f.strength) || strength;   // B92: newest wins as a whole
     else if (f.type === 'sick') {
       const open = eps.find(e => !e.end);
       if (open) { if (f.value === 'body') open.sev = 'body'; }
@@ -275,7 +676,7 @@ function _feedback(c) {
   const P = _planInputs(F);
   const cap0 = cap;
   const capP = d => (P.blocked(d) || P.skips.has(d)) ? 0 : cap0(d);
-  return { cap: capP, illness, feel, rpe, coreTarget, pattern, open, ...P };
+  return { cap: capP, illness, feel, rpe, coreTarget, pattern, open, strength, ...P };
 }
 // Season plan inputs (B59), validated: invalid entries are ignored (the Worker and the Mac inbox drop them already).
 const BLOCK_REASONS = ['holiday', 'travel', 'illness', 'other'];
@@ -451,7 +852,9 @@ const _DE_MARKS = '\uE000\uE001\uE002\uE003\uE004\uE005\uE006';
 const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', 'monday', 'from', 'to', 'sport', 'phase', 'level', 'effect', 'state',
   'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
   'sheet', 'confidence', 'ftpSource', 'ftpConfidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
-  'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family']);   // B85
+  'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family',   // B85
+  'pattern', 'place', 'block', 'group']);   // B92
+const _DE_SKIPTREE = new Set(['stored']);   // B92: the stored strength profile (keys and ids) stays as it is
 // The German table is built on first use (German output or the DE tests), not at load: building it costs ~100 ms of CPU,
 // which together with the session variants broke the Worker's startup limit (engine 36).
 let _DE_TABLE = null;
@@ -2953,6 +3356,59 @@ Object.assign(_DE_RAW, {
   }
   Object.assign(_DE_RAW, add);
 })();
+// B92: strength profile and model: exercise library, doses, load guidance, session texts, rowing, settings labels
+(() => {
+  const o = {
+    '# × #': '# × #', '# × # s': '# × # s', '# × #–#': '# × #–#', '# × #–# per side': '# × #–# pro Seite', '#–#': '#–#', '#–# per side': '#–# pro Seite',
+    'Rest # s': 'Pause # s', 'Rest # min': 'Pause # min', 'Rest # min # s': 'Pause # min # s',
+    'Moderate weight: #–# reps in reserve (RPE #–#); add a little each week while the reps stay clean':
+      'Mittleres Gewicht: #–# Wiederholungen in Reserve (RPE #–#); jede Woche etwas mehr, solange die Wiederholungen sauber bleiben',
+    'Heavy: about # reps in reserve (RPE #); add weight when all sets feel easier': 'Schwer: etwa # Wiederholungen in Reserve (RPE #); mehr Gewicht, wenn sich alle Sätze leichter anfühlen',
+    'Heavy but short: #–# reps in reserve (RPE #–#)': 'Schwer, aber kurz: #–# Wiederholungen in Reserve (RPE #–#)',
+    'Light: about half your usual weight, # reps in reserve': 'Leicht: etwa die Hälfte deines üblichen Gewichts, # Wiederholungen in Reserve',
+    'Controlled: #–# reps in reserve': 'Kontrolliert: #–# Wiederholungen in Reserve',
+    'Slow # s lowering; stop #–# reps before your form breaks': 'Langsam in # s absenken; # bis # Wiederholungen vor dem Formverlust aufhören',
+    'Stop a set before your form breaks': 'Beende den Satz, bevor die Technik nachlässt', 'Easy range, no pain': 'Lockerer Bewegungsumfang, kein Schmerz',
+    'Full effort, full rest; stop when the height drops': 'Volle Kraft, volle Pause; aufhören, wenn die Höhe nachlässt', 'Easy': 'Locker',
+    'Hold dumbbells or a kettlebell': 'Halte Kurzhanteln oder eine Kettlebell',
+    'Strength: foundation': 'Kraft: Grundlage', 'Strength: heavy': 'Kraft: schwer', 'Strength: heavy and power': 'Kraft: schwer und Schnellkraft',
+    'Strength deload': 'Kraft: Entlastung',
+    'First weeks of a strength block: muscles, tendons and technique get ready for heavy loads': 'Erste Wochen eines Kraftblocks: Muskeln, Sehnen und Technik bereiten sich auf schwere Lasten vor',
+    'Base phase: heavy, low-rep strength for climbs and sprints, without much extra muscle mass': 'Grundlagenphase: schwere Kraft mit wenigen Wiederholungen für Anstiege und Sprints, ohne viel zusätzliche Muskelmasse',
+    'Build phase: one short heavy session holds the strength you built': 'Aufbauphase: eine kurze, schwere Einheit hält die aufgebaute Kraft',
+    'Recovery week: lighter strength keeps the habit without adding fatigue': 'Erholungswoche: leichtere Kraft hält die Gewohnheit, ohne zu ermüden',
+    'A stable trunk and hips keep your position steady when you get tired': 'Ein stabiler Rumpf und stabile Hüften halten deine Position, wenn du müde wirst',
+    'Mobility keeps you loose without adding fatigue': 'Mobilität hält dich locker, ohne zu ermüden',
+    'Foundation: moderate weights, more reps, learn the moves': 'Grundlage: mittlere Gewichte, mehr Wiederholungen, Bewegungen lernen',
+    'Heavy, few reps, long rests: quality over quantity': 'Schwer, wenige Wiederholungen, lange Pausen: Qualität vor Menge',
+    'Maintenance: two heavy sets, nothing to failure': 'Erhalt: zwei schwere Sätze, nichts bis zum Muskelversagen',
+    'Deload: fewer sets, light weights': 'Entlastung: weniger Sätze, leichte Gewichte',
+    'At the gym': 'Im Studio', 'At home': 'Zu Hause', 'After the run': 'Nach dem Lauf',
+    'Slow and controlled; stop a set before your form breaks': 'Langsam und kontrolliert; brich einen Satz ab, bevor die Form bricht',
+    'No gym day fits the strength session this week: a home version instead': 'Diese Woche passt kein Studiotag für die Krafteinheit: stattdessen eine Version für zu Hause',
+    'Easy row': 'Lockeres Rudern', 'Rower intervals': 'Intervalle auf dem Rudergerät', 'No bike': 'Kein Rad',
+    'Rower instead: # min easy, #–# strokes per minute, heart rate in your Z#': 'Stattdessen Rudergerät: # min locker, #–# Schläge pro Minute, Herzfrequenz in deiner Z#',
+    'Rower instead: # min easy, # × # min hard (RPE #–#) with # min easy, # min easy': 'Stattdessen Rudergerät: # min locker, # × # min hart (RPE #–#) mit # min locker, # min locker',
+    'About # TSS': 'Etwa # TSS',
+    'gym any day': 'Studio an jedem Tag', 'gym on §': 'Studio am §', 'gym on ¦': 'Studio am ¦', '# pieces of equipment': '# Geräte', 'bodyweight only': 'nur Körpergewicht',
+    '# a week': '# pro Woche',
+    'Dumbbell or kettlebell': 'Kurzhantel oder Kettlebell', 'Dumbbell, kettlebell or a full bag': 'Kurzhantel, Kettlebell oder ein voller Rucksack',
+    'Whole body': 'Ganzkörper', 'Grip and core': 'Griff und Core', 'Shoulders': 'Schultern', 'Calves and feet': 'Waden und Füße', 'Power': 'Schnellkraft',
+    // settings labels
+    'Home': 'Zu Hause', 'Gym': 'Studio', 'Home and gym': 'Zu Hause und im Studio', 'Mat': 'Matte', 'Resistance bands': 'Widerstandsbänder',
+    'Mini bands': 'Minibänder', 'Dumbbells': 'Kurzhanteln', 'Kettlebells': 'Kettlebells', 'Barbell and rack': 'Langhantel und Ständer', 'Bench': 'Bank',
+    'Pull-up bar': 'Klimmzugstange', 'Swiss ball': 'Gymnastikball', 'Suspension trainer (TRX)': 'Schlingentrainer (TRX)', 'Step or box': 'Stepper oder Box',
+    'Foam roller': 'Faszienrolle', 'Rowing machine': 'Rudergerät', 'Bodyweight only': 'Nur Körpergewicht',
+    'Core and stability': 'Core und Stabilität', 'Strength for power': 'Kraft für mehr Leistung', 'Injury resilience': 'Belastbarkeit', 'Bone health': 'Knochengesundheit',
+    'New to weights': 'Neu im Krafttraining', 'Some experience': 'Etwas Erfahrung', 'Experienced': 'Erfahren',
+    'Overhead': 'Über Kopf', 'Deep knee bend': 'Tiefe Kniebeuge', 'Floor work': 'Übungen am Boden', 'Jumping': 'Springen', 'Kneeling': 'Knien',
+    'Heavy load on the spine': 'Schwere Last auf der Wirbelsäule', 'Weight on the wrists': 'Gewicht auf den Handgelenken', 'Adjustable': 'Verstellbar', 'Fixed weights': 'Feste Gewichte',
+  };
+  const strip = t => t.replace(/[.!?]$/, '');
+  for (const e of Object.values(EXERCISES)) if (e.de) { o[e.name] = e.de[0]; o[e.focus] = o[e.focus] || e.de[1]; o[e.equip] = e.de[2]; o[strip(e.cue)] = strip(e.de[3]); }
+  const n = t => t.replace(/\d+(?:\.\d+)?/g, '#');
+  for (const k of Object.keys(o)) if (_DE_RAW[n(k)] === undefined) _DE_RAW[n(k)] = n(o[k]);
+})();
 // DE_TABLE>>
 return (() => { const o = Object.create(null), mk = s => s.replace(/\{\S\d\}|[#§¶µ¦¤‡]/g, ch => ch.length > 1 ? ch : _DE_MK[ch]);
   for (const k of Object.keys(_DE_RAW)) o[mk(k)] = mk(_DE_RAW[k]); return o; })();
@@ -3100,6 +3556,7 @@ function _deSentences(s, names) {
   return out;
 }
 function _deify(v, names, k) {
+  if (k !== undefined && _DE_SKIPTREE.has(k)) return v;
   if (typeof v === 'string') return k !== undefined && _DE_SKIP.has(k) ? v : _deStr(v, names);
   if (Array.isArray(v)) return v.map(x => _deify(x, names, k));
   if (v && typeof v === 'object') { const o = {}; for (const kk of Object.keys(v)) o[kk] = _deify(v[kk], names, kk); return o; }
@@ -6823,16 +7280,75 @@ function _coachPlan(c, S, acts, weeks, d6) {
     .filter(i => i >= coreFrom && !isIll(i) && !(i === todayIdx && lvl && lvl !== 'g'))   // no extras on a reduced day
     .filter(i => !noCore(i))
     .sort((a, b) => rank(a) - rank(b) || a - b);
-  let strDone = firstKind === restKind;
-  for (const i of cand) {
-    if (needCore <= 0 || near(i)) continue;
-    const k = !strDone && !beforeKey(i) && fitsKind(i, firstKind) ? firstKind : restKind;
-    if (!fitsKind(i, k)) continue;
-    if (k === firstKind) strDone = true;
-    coreDays.set(i, k); needCore--;
-  }
   // progression step (B18): strength weeks in a row, minus a step after a hard strength session
   const prog = _strStep(past, acts, today, FB);
+  // B92: with a strength profile the sessions come from the pattern model (_spSession) for the equipment of the day
+  const SPF = FB.strength;
+  const spWeek = Math.round(_span(FMT_EPOCH, days[0]) / 7);
+  const gymOn = !!(SPF && SPF.gym && SPF.where !== 'home');
+  const gymDay = i => gymOn && (SPF.gymDays.length === 0 || SPF.gymDays.includes(i + 1));
+  const heavyK = k => k === 'STR' || k === 'MAINT' || k === 'DELOAD';
+  const spBuild = (i, kd, k) => _spSession(kd, { ctx: _spCtx(SPF, gymDay(i) && (heavyK(kd) || SPF.where === 'gym')),
+    step: heavyK(kd) && k === 0 ? prog.step : prog.base, weeks: prog.weeks, v: spWeek, k: k || 0 });
+  const spBuilt = new Map();
+  if (SPF) {
+    // what the week gets: race season and illness mobility only; recovery week one deload; build one maintenance session;
+    // base up to two strength sessions (one when the focus is only core or mobility); the rest core (the last mobility with that focus)
+    const N = FB.coreTarget, ill7 = ill.some(x => x) || !!FB.open;
+    const raceSeason = ['peak', 'taper', 'raceweek', 'race', 'recovery'].includes(phKey) || type === 'peak' || type === 'taper';
+    const restOf = n => { const r = Array(Math.max(0, n)).fill('CORE'); if (SPF.focus.includes('mobility') && r.length >= 2) r[r.length - 1] = 'MOB'; return r; };
+    let kinds;
+    if (raceSeason || (type === 'recovery' && ill7)) kinds = Array(N).fill('MOB');
+    else if (type === 'recovery') kinds = N ? ['DELOAD', ...Array(N - 1).fill('MOB')] : [];
+    else if (phKey === 'build') kinds = N ? ['MAINT', ...restOf(N - 1)] : [];
+    else {
+      const nStr = Math.min(N, SPF.focus.length && !SPF.focus.some(f => f === 'strength' || f === 'bone' || f === 'resilience') ? 1 : 2);
+      kinds = [...Array(nStr).fill('STR'), ...restOf(N - nStr)];
+    }
+    kinds = kinds.slice(Math.min(kinds.length, coreDone.size));          // sessions already done this week count from the front
+    // placement: heavy sessions never the day before a key session (nor the day after a strength session last Sunday), ideally
+    // on the key day itself (hard days hard), then rest and easy days; at least 48 h between any two (near); gym only on gym days
+    const strYest = acts.some(a => a.kind === 'strength' && a.date === _addDays(days[0], -1));
+    const EASY = ['REC', 'RECR', 'END', 'ENDR', 'OPEN'];
+    let homeNote = false;
+    for (const kd of kinds) {
+      if (needCore <= 0) break;
+      const heavy = heavyK(kd);
+      const ok = (i, strict) => !near(i) && !coreDays.has(i) && (!heavy || (!beforeKey(i) && !(i === 0 && strYest))) &&
+        (!heavy || !strict || SPF.where !== 'gym' || !gymOn || gymDay(i));
+      const sc = i => {
+        const b = fin[i] ? fin[i].base : 'REST', key = !!(fin[i] && fin[i].key);
+        let x = heavy ? (key ? 0 : b === 'REST' ? 1 : EASY.includes(b) ? 1.5 : /^LONG/.test(b) ? 4 : 3) : rank(i);
+        if (SPF.days.includes(i + 1)) x -= 2;
+        if (heavy && gymDay(i)) x -= 0.5;
+        return x + i * 0.01;
+      };
+      let best = null;
+      for (const strict of [true, false]) {
+        for (const i of cand) {
+          if (!ok(i, strict)) continue;
+          const sx = spBuild(i, kd, 0);
+          if (cap[i] != null && cap[i] - ((fin[i] && fin[i].dur) || 0) < sx.minutes) continue;
+          const v = sc(i);
+          if (!best || v < best.v) best = { i, v };
+        }
+        if (best) { if (!strict) homeNote = true; break; }
+      }
+      if (best) { coreDays.set(best.i, kd); needCore--; }
+    }
+    const seen = {};
+    for (const i of [...coreDays.keys()].sort((a, b) => a - b)) { const kd = coreDays.get(i), g = heavyK(kd) ? 'H' : kd; seen[g] = (seen[g] || 0) + 1; spBuilt.set(i, spBuild(i, kd, seen[g] - 1)); }
+    if (homeNote && [...spBuilt.values()].some(x => x.place === 'home' && x.code === 'STR')) notes.push('No gym day fits the strength session this week: a home version instead.');
+  } else {
+    let strDone = firstKind === restKind;
+    for (const i of cand) {
+      if (needCore <= 0 || near(i)) continue;
+      const k = !strDone && !beforeKey(i) && fitsKind(i, firstKind) ? firstKind : restKind;
+      if (!fitsKind(i, k)) continue;
+      if (k === firstKind) strDone = true;
+      coreDays.set(i, k); needCore--;
+    }
+  }
   if (needCore > 0 && FB.coreTarget > 0 && !ill.slice(todayIdx).some(x => x === 'neck' || x === 'body') && evOn &&
       [...Array(7).keys()].some(i => i >= coreFrom && noCore(i)))
     notes.push(`${needCore === 1 ? 'One core session' : `${needCore} core sessions`} fewer this week: no core around the race. Back to ${FB.coreTarget} next week.`);
@@ -6840,14 +7356,21 @@ function _coachPlan(c, S, acts, weeks, d6) {
     notes.push(`${needCore === 1 ? 'One core session doesn\'t' : `${needCore} core sessions don't`} fit this week with 48 h between them. That's fine; aim for ${FB.coreTarget} next week.`);
 
   // the week's strength session takes the rating nudge (the next strength session); the core sessions use the base step
-  if (prog.why && [...coreDays.values()].some(k => k === 'STR' || k === 'MAINT')) notes.push(prog.why);
+  if (prog.why && [...coreDays.values()].some(k => k === 'STR' || k === 'MAINT' || k === 'DELOAD')) notes.push(prog.why);
   const strIdx = [...coreDays.keys()].filter(i => coreDays.get(i) === 'STR' || coreDays.get(i) === 'MAINT').sort((a, b) => a - b)[0];
   const plan = days.map((d, i) => {
     const done = wk.filter(a => a.date === d);
     const status = i < firstPlan ? (d === today ? 'today-done' : 'past') : (d === today ? 'today' : 'future');
     const kind = coreDays.get(i);
-    let extra = null;
-    if (kind) {
+    let extra = null, row = null;
+    if (kind && SPF) {                                         // B92: the profile model
+      extra = { ...spBuilt.get(i) };
+      const after = fin[i] && fin[i].key ? (c._sport === 'running' ? 'After the run. ' : 'After the ride. ') : '';
+      const where = extra.place === 'gym' ? 'At the gym. ' : 'At home. ';
+      const note = extra.block === 'mob' ? (type === 'recovery' ? 'Deload week: mobility only. ' : 'Mobility only this week. ')
+                 : extra.block === 'core' ? `${extra.rounds} rounds of the circuit. Slow and controlled; stop a set before your form breaks.` : SP_DESC[extra.block];
+      extra.desc = (where + after + note).trim();
+    } else if (kind) {
       const step = i === strIdx ? prog.step : prog.base;
       extra = _strSess(kind, step, { deload: type === 'recovery' });
       const after = fin[i] && fin[i].key ? 'After the ride. ' : '';
@@ -6858,7 +7381,13 @@ function _coachPlan(c, S, acts, weeks, d6) {
                  : kind === 'STR' ? 'Heavier with each step: add load when the last reps are still clean.' : '');
       extra.desc = extra.desc.trim();
     }
-    return { date: d, i, status, done, sess: fin[i], adj: adj[i] || null, extra, coreDone: coreDone.has(i), cap: cap[i], ill: ill[i],
+    // B92: indoor rowing as the alternative to an easy ride or run (and to a base-phase key session) when a rower is there that day
+    if (SPF && i >= firstPlan && fin[i] && (SPF.equip.includes('rower') || gymDay(i))) {
+      const s0 = fin[i];
+      if (['END', 'ENDR', 'REC', 'RECR'].includes(s0.base) && s0.dur >= 20) row = _spRow('z2', s0.dur);
+      else if (s0.key && !s0.race && !s0.test && phKey === 'base' && !isIll(i)) row = _spRow('int', s0.dur);
+    }
+    return { date: d, i, status, done, sess: fin[i], adj: adj[i] || null, extra, row, coreDone: coreDone.has(i), cap: cap[i], ill: ill[i],
              evs: ER.dayEv[i] || null, role: role(i) ? role(i).role : null, weather: WXI[i] || null };
   });
   for (const i of Object.keys(raceS)) if (raceS[i].tss && fin[i] && fin[i].race && ill[i] !== 'body') {
@@ -8164,12 +8693,14 @@ function _model(c, todayIso) {
       strength: p.done.filter(a => a.kind === 'strength').map(a => ({ id: a.id, name: a.name, dur: _fmtH(a.mt) })),
       extra: p.extra ? { code: p.extra.code, name: p.extra.name, zone: p.extra.zone, dur: _fmtH(p.extra.dur * 60),
                          minutes: p.extra.dur, desc: p.extra.desc, exercises: p.extra.exercises, rounds: p.extra.rounds,
-                         step: p.extra.step, deload: p.extra.deload, maintenance: p.extra.maintenance } : null,
+                         step: p.extra.step, deload: p.extra.deload, maintenance: p.extra.maintenance,
+                         place: p.extra.place, block: p.extra.block, why: p.extra.why, level: p.extra.level } : null,   // B92 (profile only)
       coreDone: p.coreDone, cap: p.cap, ill: p.ill,
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: s.key,
                   dur: s.dur ? _fmtH(s.dur * 60) : null, minutes: s.dur, tss: s.tss, desc: s.desc,
                   pw: s.pw || null, hr: s.hr || null,
                   alt: P.ranRecently && s.base === 'END' && c._sport === 'cycling' ? `Alternative: easy run ${Math.min(60, s.dur)} min at HR ${s.hr}.` : null,
+                  row: p.row || undefined,                                     // B92: indoor rowing alternative (with a rower)
                   adj: p.adj, why: P.short.why[p.i] || null, struct: s.struct || null, short: !!s.short, test: s.test || undefined, reduced: !!s.reduced,
                   level: s.level, levelText: s.levelText, late: s.late,     // B76 progression (absent on easy days)
                   cadence: s.cadence || undefined,                          // B78: "55–65 rpm" when the session has a cadence target
@@ -8305,7 +8836,7 @@ function _model(c, todayIso) {
     mode: c._hr ? 'hr' : 'power', lthr: L, lthrMethod: c._Lm || null,
     lthrAuto: PR.autoL, lthrAutoMethod: PR.autoM,
     lthrSource: _LTHR_SRC[c._Lm] || null, modePref: PR.pref, modeNote,
-    todayCard, insights, raceDay: RD, kpis, plan, week, season: SEA ? SEA.season : undefined, weeks: weekRows, chart, activityWeeks: actWeeks,
+    todayCard, insights, raceDay: RD, kpis, plan, week, strength: _spOut(_feedback(c)), season: SEA ? SEA.season : undefined, weeks: weekRows, chart, activityWeeks: actWeeks,
     compliance: COMP.sessions.length ? { days: COMP.days, sessions: COMP.sessions.map(_compOut),
                                          keyTotal: COMP.sessions.filter(r => r.key).length,
                                          keyCompleted: COMP.sessions.filter(r => r.key && r.status === 'completed').length } : undefined,
@@ -9442,7 +9973,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 36;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime)
+const ENGINE_VERSION = 37;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B92)
 const API_COMPAT = 1;
 
 return {
