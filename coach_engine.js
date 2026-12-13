@@ -3263,6 +3263,33 @@ function _bands(a, c) {
   return [a.mt, 0, 0];
 }
 
+// ── Time in zones (Fitness tab) ───────────────────────────────────────────────
+// Seconds per zone over the last 7, 28 and 42 days (coach.json carries per-ride zones for about 6 weeks).
+// Power: training rides with a power stream (a.z, Z1–Z7). Heart rate: whole-session average HR of training rides
+// against threshold HR (the cut points of model.zones.hr), runs against the run threshold HR (RUN_HR_Z). Numbers only.
+const ZT_DAYS = [7, 28, 42];
+function _zoneTime(c, acts, today) {
+  const L = _lthr(c), RL = c._rt && c._rt.lthr;
+  const bikeCut = [0.81, 0.89, 0.95, 1.0], runCut = [0.85, 0.90, 0.95, 1.0];
+  const bin = (hr, base, cuts) => { const p = hr / base; let i = 0; while (i < cuts.length && p >= cuts[i]) i++; return i; };
+  const windows = ZT_DAYS.map(days => {
+    const from = _addDays(today, -(days - 1));
+    const w = acts.filter(a => a.kind === 'training' && a.date >= from && a.date <= today && a.mt > 0);
+    const rides = w.filter(a => /Ride/.test(a.sport_type || '')), runs = w.filter(a => /Run/.test(a.sport_type || ''));
+    const pz = rides.filter(a => Array.isArray(a.z) && a.z.length === 7);
+    const power = [0, 0, 0, 0, 0, 0, 0]; pz.forEach(a => a.z.forEach((s, i) => power[i] += s || 0));
+    const hrRides = L ? rides.filter(a => a.hr > 0) : [];
+    const hr = [0, 0, 0, 0, 0]; hrRides.forEach(a => hr[bin(a.hr, L, bikeCut)] += a.mt);
+    const hrRuns = RL ? runs.filter(a => a.hr > 0) : [];
+    const runHr = [0, 0, 0, 0, 0]; hrRuns.forEach(a => runHr[bin(a.hr, RL, runCut)] += a.mt);
+    return { days, from,
+             power: pz.length ? power.map(Math.round) : null, powerRides: pz.length,
+             hr: hrRides.length ? hr.map(Math.round) : null, hrRides: hrRides.length,
+             runHr: hrRuns.length ? runHr.map(Math.round) : null, hrRuns: hrRuns.length };
+  });
+  return { windows };
+}
+
 // ── Readiness from Apple Health (HRV-guided training) ─────────────────────────
 // Baseline = days d-67 … d-8: mean ± SD of ln(HRV); normal range = mean ± 0.5 SD
 // (smallest worthwhile change, Plews / Kiviniemi). The 7-day rolling mean drives
@@ -8293,6 +8320,7 @@ function _model(c, todayIso) {
                          paceSource: c._rt.method ? RUN_PACE_SRC[c._rt.method] : null, paceConfidence: c._rt.confidence, best: c._rt.source,
                          paceOverride: PR.runPace, lthr: c._rt.lthr, lthrMethod: c._rt.lthrMethod, lthrSource: RUN_LTHR_SRC[c._rt.lthrMethod] } },
     load: c._load, runZones: _runZones(c._rt),
+    zoneTime: _zoneTime(c, acts, S.today),   // Fitness tab: seconds per zone over 7 / 28 / 42 days (engine 36)
     runProgression: c._sport === 'cycling' ? undefined : RUN_FAMS.map(f => {
       const lv = c._lvlRun[f], st = RUN_LADDER[f][_runIdx(f, lv)];
       return { family: f, name: RUN_FAM_NAME[f], level: +lv.toFixed(1), step: _runLabel(f, st) };
@@ -9399,7 +9427,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 35;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91)
+const ENGINE_VERSION = 36;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime)
 const API_COMPAT = 1;
 
 return {

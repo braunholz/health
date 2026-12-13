@@ -6589,6 +6589,468 @@
           }
         }
       }
+    },
+    "No fitness data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fitnessdaten"
+          }
+        }
+      }
+    },
+    "Pull to refresh to load your data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Laden nach unten ziehen."
+          }
+        }
+      }
+    },
+    "Time in zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit in Zonen"
+          }
+        }
+      }
+    },
+    "Your zones and how long you spent in each" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Zonen und wie lange du in jeder warst"
+          }
+        }
+      }
+    },
+    "Slow changes over weeks, not single days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsame Veränderungen über Wochen, nicht einzelne Tage"
+          }
+        }
+      }
+    },
+    "Best efforts of the last 90 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestleistungen der letzten 90 Tage"
+          }
+        }
+      }
+    },
+    "Chart range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum der Diagramme"
+          }
+        }
+      }
+    },
+    "Zone window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum der Zonen"
+          }
+        }
+      }
+    },
+    "Power zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leistungszonen"
+          }
+        }
+      }
+    },
+    "Heart-rate zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzzonen"
+          }
+        }
+      }
+    },
+    "Run heart-rate zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzzonen Laufen"
+          }
+        }
+      }
+    },
+    "1 ride with power" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Fahrt mit Leistung"
+          }
+        }
+      }
+    },
+    "%lld rides with power" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fahrten mit Leistung"
+          }
+        }
+      }
+    },
+    "1 ride, by its average heart rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Fahrt, nach ihrer Durchschnittsherzfrequenz"
+          }
+        }
+      }
+    },
+    "%lld rides, by their average heart rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Fahrten, nach ihrer Durchschnittsherzfrequenz"
+          }
+        }
+      }
+    },
+    "1 run, by its average heart rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Lauf, nach seiner Durchschnittsherzfrequenz"
+          }
+        }
+      }
+    },
+    "%lld runs, by their average heart rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Läufe, nach ihrer Durchschnittsherzfrequenz"
+          }
+        }
+      }
+    },
+    "No rides with power in this window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fahrten mit Leistung in diesem Zeitraum."
+          }
+        }
+      }
+    },
+    "No rides with heart rate in this window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fahrten mit Herzfrequenz in diesem Zeitraum."
+          }
+        }
+      }
+    },
+    "No runs with heart rate in this window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Läufe mit Herzfrequenz in diesem Zeitraum."
+          }
+        }
+      }
+    },
+    "Time in zones comes with the next coach update. Pull to refresh." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeit in Zonen kommt mit dem nächsten Coach-Update. Zum Aktualisieren nach unten ziehen."
+          }
+        }
+      }
+    },
+    "Anaerobic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anaerob"
+          }
+        }
+      }
+    },
+    "Max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximal"
+          }
+        }
+      }
+    },
+    "7 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Tage"
+          }
+        }
+      }
+    },
+    "%lld weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Wochen"
+          }
+        }
+      }
+    },
+    "Weekly hours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunden pro Woche"
+          }
+        }
+      }
+    },
+    "Training time per week, without commutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingszeit pro Woche, ohne Pendelfahrten"
+          }
+        }
+      }
+    },
+    "Best power by month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste Leistung pro Monat"
+          }
+        }
+      }
+    },
+    "Best 1, 5, 20 and 60 minutes of the last 12 months" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste 1, 5, 20 und 60 Minuten der letzten 12 Monate"
+          }
+        }
+      }
+    },
+    "Rides with a power meter show up here once they are synced." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fahrten mit Powermeter erscheinen hier, sobald sie synchronisiert sind."
+          }
+        }
+      }
+    },
+    "Power curve, profile and records" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leistungskurve, Profil und Bestwerte"
+          }
+        }
+      }
+    },
+    "set manually" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "manuell gesetzt"
+          }
+        }
+      }
+    },
+    "in 7 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in 7 Tagen"
+          }
+        }
+      }
+    },
+    "at %.1f kg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bei %.1f kg"
+          }
+        }
+      }
+    },
+    "no weight yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch kein Gewicht"
+          }
+        }
+      }
+    },
+    "Run pace zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace-Zonen Laufen"
+          }
+        }
+      }
+    },
+    "Pace zones come from your threshold pace; time per pace zone is not measured yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Pace-Zonen kommen aus deiner Schwellenpace; die Zeit pro Pace-Zone wird noch nicht gemessen."
+          }
+        }
+      }
+    },
+    "%lld sessions · %lld TSS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Einheiten · %lld TSS"
+          }
+        }
+      }
+    },
+    "average per week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt pro Woche"
+          }
+        }
+      }
+    },
+    "Weekly training hours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsstunden pro Woche"
+          }
+        }
+      }
+    },
+    "Average %@ per week, latest week %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchschnitt %@ pro Woche, letzte Woche %@"
+          }
+        }
+      }
+    },
+    "Easy %lld%% · Z3 %lld%% · Z4+ %lld%% (guide 80 · 10 · 10)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locker %lld%% · Z3 %lld%% · Z4+ %lld%% (Richtwert 80 · 10 · 10)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

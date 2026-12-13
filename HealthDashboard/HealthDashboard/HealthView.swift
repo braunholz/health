@@ -8,7 +8,7 @@ struct ChartPoint: Identifiable {
     var id: Date { date }
 }
 
-/// Training load (fitness / fatigue / form) and recovery metrics from Apple Health.
+/// Recovery metrics from Apple Health. Training load and VO2max live on the Fitness tab.
 struct HealthView: View {
     @EnvironmentObject var store: DataStore
     @EnvironmentObject var health: HealthSync
@@ -43,7 +43,6 @@ struct HealthView: View {
     private var content: some View {
         // merged once per redraw (it was rebuilt and re-sorted for every chart and tile)
         let metrics = self.metrics
-        let load = loadSeries
         return ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -56,17 +55,12 @@ struct HealthView: View {
                 }
                 .pickerStyle(.segmented)
 
-                SectionHeader(title: "Training load", subtitle: "Same load model as the Coach tab")
-                ChartCard(title: TrainingLoadChart.title(load.points), subtitle: "Fitness, fatigue and form") { expanded in
-                    TrainingLoadChart(points: load.points, tss: load.tss, expanded: expanded, domain: window)
-                }
-
                 SectionHeader(title: "Recovery", subtitle: "From Apple Health")
                 AppleHealthCard()
                 recoveryTiles(metrics)
                 if let trends = store.coach?.trends {
                     SectionHeader(title: "Trends", subtitle: "Slow changes over weeks, not single days. Tap a card for its chart.")
-                    TrendsSection(trends: trends) { chart in
+                    TrendsSection(trends: trends, charts: ["hrv", "rhr", "sleep"]) { chart in
                         withAnimation { proxy.scrollTo("chart-" + chart, anchor: .top) }
                     }
                 }
@@ -74,12 +68,6 @@ struct HealthView: View {
                 metricCard("Resting heart rate", unit: "bpm", color: Palette.fitness, points: points(\.resting_hr, in: metrics)).id("chart-rhr")
                 metricCard("Sleep", unit: "h", color: Palette.training, points: points(\.sleep_hours, in: metrics)).id("chart-sleep")
                 SleepDetailSection(metrics: metrics)
-                if let vo2 = store.summary?.vo2, !vo2.weeks.isEmpty {
-                    ChartCard(title: "VO2max", subtitle: "Cycling estimate merged with Apple Watch") { expanded in
-                        VO2Chart(data: vo2, days: days, expanded: expanded, domain: window)
-                    }
-                    .id("chart-vo2")
-                }
                 metricCard("Steps", unit: "", color: Palette.sport("Walk"), points: metrics.compactMap { m in
                     guard let d = m.day, d >= cutoff, let s = m.steps else { return nil }
                     return ChartPoint(date: d, value: Double(s))
@@ -106,36 +94,6 @@ struct HealthView: View {
             guard let d = m.day, d >= cutoff, let v = m[keyPath: kp] else { return nil }
             return ChartPoint(date: d, value: v)
         }
-    }
-
-    // MARK: - Training load
-
-    /// The PMC dates parsed once per export (thousands of DateFormatter parses ran on every redraw of this tab).
-    private static var pmcDays: (key: String, days: [Date?])?
-
-    private func parsedPMCDays(_ dates: [String]) -> [Date?] {
-        let key = "\(store.summary?.exported_at ?? "")|\(dates.count)|\(dates.first ?? "")|\(dates.last ?? "")"
-        if let c = Self.pmcDays, c.key == key { return c.days }
-        let days = dates.map { Fmt.localDate($0) }
-        Self.pmcDays = (key, days)
-        return days
-    }
-
-    private var loadSeries: (points: [TrainingLoadChart.Point], tss: [Date: Double]) {
-        guard let pmc = store.summary?.pmc, let dates = pmc.dates else { return ([], [:]) }
-        let days = parsedPMCDays(dates)
-        let cut = cutoff
-        var out: [TrainingLoadChart.Point] = []
-        var tss: [Date: Double] = [:]
-        for (i, day) in days.enumerated() {
-            guard let d = day else { continue }
-            if let v = pmc.tss?[safe: i] ?? nil { tss[d] = v }
-            guard d >= cut else { continue }
-            if let v = pmc.ctl?[safe: i] ?? nil { out.append(.init(date: d, series: "Fitness", value: v)) }
-            if let v = pmc.atl?[safe: i] ?? nil { out.append(.init(date: d, series: "Fatigue", value: v)) }
-            if let v = pmc.tsb?[safe: i] ?? nil { out.append(.init(date: d, series: "Form", value: v)) }
-        }
-        return (out, tss)
     }
 
     // MARK: - Recovery tiles (last 7 days with data vs the 30 days before)
@@ -165,6 +123,8 @@ struct HealthView: View {
 
 struct TrendsSection: View {
     let trends: CoachTrends
+    /// Charts this screen has; a trend whose chart lives elsewhere (VO2max is on the Fitness tab) is not a link.
+    var charts: Set<String>? = nil
     var onSelect: (String) -> Void
 
     var body: some View {
@@ -177,7 +137,7 @@ struct TrendsSection: View {
                     Text(trends.summary).font(.footnote).foregroundColor(.secondary)
                 }
                 ForEach(trends.metrics) { m in
-                    if let chart = m.chart, m.status == "ok" {
+                    if let chart = m.chart, m.status == "ok", charts?.contains(chart) ?? true {
                         Button { onSelect(chart) } label: { TrendCard(metric: m, linked: true) }
                             .buttonStyle(.plain)
                             .accessibilityHint("Shows the chart")

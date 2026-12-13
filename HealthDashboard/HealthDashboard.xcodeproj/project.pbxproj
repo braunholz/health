@@ -61,6 +61,7 @@
 		AB770001000000000000000B /* PowerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB770001000000000000000A /* PowerModels.swift */; };
 		AB78000700000000000000A2 /* IllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB78000700000000000000A1 /* IllustrationView.swift */; };
 		AB770002000000000000000B /* PowerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB770002000000000000000A /* PowerView.swift */; };
+		F17E55000000000000000B01 /* FitnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17E55000000000000000A01 /* FitnessView.swift */; };
 		AA0C2602000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2601000000000000000A /* Localizable.xcstrings */; };
 		AA0C2604000000000000000A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2603000000000000000A /* InfoPlist.xcstrings */; };
 		AA0C2606000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2605000000000000000A /* Localizable.xcstrings */; };
@@ -156,6 +157,7 @@
 		AB770001000000000000000A /* PowerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerModels.swift; sourceTree = "<group>"; };
 		AB78000700000000000000A1 /* IllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllustrationView.swift; sourceTree = "<group>"; };
 		AB770002000000000000000A /* PowerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerView.swift; sourceTree = "<group>"; };
+		F17E55000000000000000A01 /* FitnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessView.swift; sourceTree = "<group>"; };
 		AA0C2601000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		AA0C2603000000000000000A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		AA0C2605000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -217,6 +219,7 @@
 				AA000026000000000000000A /* DataStore.swift */,
 				AA000027000000000000000A /* ActivitiesView.swift */,
 				AB770002000000000000000A /* PowerView.swift */,
+				F17E55000000000000000A01 /* FitnessView.swift */,
 				AB770001000000000000000A /* PowerModels.swift */,
 				AB78000700000000000000A1 /* IllustrationView.swift */,
 				AA000028000000000000000A /* ActivityRowView.swift */,
@@ -393,6 +396,7 @@
 				AA000043000000000000000A /* DataStore.swift in Sources */,
 				AA000044000000000000000A /* ActivitiesView.swift in Sources */,
 				AB770002000000000000000B /* PowerView.swift in Sources */,
+				F17E55000000000000000B01 /* FitnessView.swift in Sources */,
 				AB770001000000000000000B /* PowerModels.swift in Sources */,
 				AB78000700000000000000A2 /* IllustrationView.swift in Sources */,
 				AA000045000000000000000A /* ActivityRowView.swift in Sources */,
