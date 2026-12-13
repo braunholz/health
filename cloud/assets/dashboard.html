@@ -343,6 +343,28 @@
   .trend-card:has(.trend-btn:hover) { box-shadow: 0 0 0 1.5px var(--orange) inset; }
   .trend-chart { margin-top: 4px; }
   .trend-btn:focus-visible, .rec-link:focus-visible, a.ccon:focus-visible, .rec-more > summary:focus-visible, #rec-range button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  /* Fitness hero (Fitness tab): same card language as the Recovery Today block */
+  .fit-btn { display: flex; gap: 16px; align-items: center; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  .fit-btn .cg { width: 96px; height: 96px; flex: none; }
+  .fit-row { margin-top: 12px; padding-top: 12px; border-top: .5px solid var(--c-sep, var(--border)); border-radius: 0; }
+  .fit-big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .fit-unit { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .fit-st { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+  .fit-st svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
+  .fit-mean { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .fit-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .fit-tile { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .fit-tile .trend-spark { width: 100%; height: 36px; display: block; }
+  .fit-2nd { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fit-sp { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; gap: 2px; min-height: 20px; }
+  .fit-rowsp { flex: 0 0 40%; display: flex; flex-direction: column; gap: 2px; align-self: center; }
+  .fit-rowsp .trend-spark { width: 100%; height: 36px; display: block; }
+  .fit-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .fit-tile:hover, .fit-hero:has(.fit-btn:hover) { box-shadow: 0 0 0 1.5px var(--orange) inset; }
+  .fit-btn:hover .ctd-eb { color: inherit; }
+  .fit-btn:focus-visible, .fit-tile:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .trend-spark.lv-fit { color: var(--pv-accent, var(--orange)); }
+  .fit-tile .trend-spark.lv-g { color: var(--c-g); } .fit-tile .trend-spark.lv-a { color: var(--c-a); }
   .rec-night-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .rec-stages { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; }
   .rec-stages i { display: block; min-width: 3px; }
@@ -1585,6 +1607,8 @@
 <!-- Training / PMC page -->
 <main id="training-page" class="hidden">
   <div class="src-banner hidden" data-src-banner></div>
+  <!-- Fitness hero: form and fitness, then FTP, VO2max and run threshold tiles; each opens its details (engine numbers) -->
+  <div id="fit-hero"></div>
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px">
     <h2 style="font-size:18px;font-weight:700">Performance Management</h2>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1649,7 +1673,7 @@
   <!-- Status + recommendations row -->
   <div class="pmc-status-row" style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:14px">
     <!-- Training state badge -->
-    <div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:20px">
+    <div class="card" id="pmc-state-card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:20px">
       
       <div id="pmc-state-label" style="font-size:16px;font-weight:700">—</div>
       <div id="pmc-state-desc"  style="font-size:12px;color:var(--muted);text-align:center;max-width:180px">—</div>
@@ -1662,7 +1686,7 @@
   </div>
 
   <!-- PMC chart -->
-  <div class="card" style="margin-bottom:14px">
+  <div class="card" id="pmc-chart-card" style="margin-bottom:14px">
     <div class="card-title" style="justify-content:space-between">
       <span id="pmc-title">Fitness, fatigue and form</span>
       <span style="font-size:11px;color:var(--muted)">CTL=42d fitness · ATL=7d fatigue · TSB=CTL−ATL</span>
@@ -2868,6 +2892,32 @@ const I18N_DE = {
  "After longer nights your resting heart rate tends to be lower": "Nach längeren Nächten ist dein Ruhepuls meist niedriger",
  "No clear links in your data yet.": "Noch keine klaren Zusammenhänge in deinen Daten.",
  "Weight": "Gewicht",
+ "Shows your load status": "Zeigt deinen Laststatus",
+ "in 6 weeks": "in 6 Wochen",
+ "in 7 days": "in 7 Tagen",
+ "Unchanged": "Unverändert",
+ "Your training load over the last 6 weeks": "Deine Trainingslast der letzten 6 Wochen",
+ "Shows the training load chart": "Zeigt das Diagramm der Trainingslast",
+ "Shows details": "Zeigt Details",
+ "Set by you": "Von dir festgelegt",
+ "No weight yet": "Noch kein Gewicht",
+ "Best 20 min by month": "Beste 20 min pro Monat",
+ "Power you can hold for about an hour": "Leistung, die du etwa eine Stunde halten kannst",
+ "Steady over 6 weeks": "Stabil über 6 Wochen",
+ "How much oxygen you can use at full effort": "Wie viel Sauerstoff du bei voller Belastung nutzen kannst",
+ "Run threshold": "Laufschwelle",
+ "Threshold HR": "Schwellenpuls",
+ "Pace you can hold for about an hour": "Tempo, das du etwa eine Stunde halten kannst",
+ "Form and fitness": "Form und Fitness",
+ "Very tired. Ease off until form climbs back above −30.": "Sehr müde. Nimm Last raus, bis die Form wieder über −30 steigt.",
+ "Tired in a useful way: the load is building fitness. Keep easy days easy.": "Müde auf nützliche Weise: Die Last baut Fitness auf. Halte lockere Tage locker.",
+ "Balanced: little fatigue, little freshness.": "Ausgeglichen: wenig Müdigkeit, wenig Frische.",
+ "A good time for a hard session or a race.": "Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen.",
+ "Fitness can slip if it stays like this, so add some training.": "Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr.",
+ "Cycling estimate": "Schätzung vom Radfahren",
+ "Apple Watch, calibrated": "Apple Watch, kalibriert",
+ "Weekly VO2max, 13 weeks": "VO2max pro Woche, 13 Wochen",
+ "6 weeks": "6 Wochen",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -6349,6 +6399,151 @@ document.addEventListener('submit', ev => {
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !document.getElementById('cc-panel').classList.contains('hidden')) coachChatClose(); });
 
+// ── Fitness hero (Fitness tab) ────────────────────────────────────────────────
+// Same card language as the Recovery Today block: (1) form gauge with its zone and fitness with its 6-week change
+// (M.glance.form, M.fitnessTrend), (2) tiles for FTP with W/kg, VO2max and, outside cycling mode, the run threshold.
+// Each block opens its details: form → load status, fitness → PMC chart, FTP → Power tab, VO2max → its card, run → Coach thresholds.
+let _fitM = null, _fitMc = null, _fitPw = null, _fitPwSrc = null;
+const FIT_FORM_TEXT = {
+  overreaching: 'Very tired. Ease off until form climbs back above −30.',
+  productive: 'Tired in a useful way: the load is building fitness. Keep easy days easy.',
+  neutral: 'Balanced: little fatigue, little freshness.',
+  fresh: 'A good time for a hard session or a race.',
+  detraining: 'Fitness can slip if it stays like this, so add some training.',
+};
+const fitNum = (n, d) => { const s = Math.abs(n).toFixed(d); return (n < 0 && +s !== 0 ? '−' : '') + (LANG === 'de' ? s.replace('.', ',') : s); };
+// line of daily or monthly values that fills its box (gaps stay open); decoration only, the numbers are in the text
+// leading and trailing gaps are dropped, so a short series still spans the full width; base = dashed line at that value
+function fitTrim(v) { const a = v.findIndex(x => x != null); if (a < 0) return []; let b = v.length - 1; while (v[b] == null) b--; return v.slice(a, b + 1); }
+function fitSpark(values, level, base) {
+  values = fitTrim(values);
+  const n = values.length, nums = values.filter(v => v != null);
+  if (n < 2 || nums.length < 2) return '';
+  let lo = Math.min(...nums), hi = Math.max(...nums);
+  const pad = Math.max((hi - lo) * 0.15, 0.5); lo -= pad; hi += pad;
+  const W = 120, H = 36, X = i => (2 + i / (n - 1) * (W - 6)).toFixed(1), Y = v => (H - 3 - (v - lo) / (hi - lo) * (H - 6)).toFixed(1);
+  let d = '', pen = false;
+  values.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i)} ${Y(v)}`; pen = true; });
+  const bl = base != null ? `<line x1="0" x2="${W}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--muted)" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>` : '';
+  return `<svg class="trend-spark lv-${level}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bl}<path class="line" d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function fitModel() {
+  if (!_coach || typeof CoachEngine === 'undefined') return null;
+  if (_fitMc !== _coach) { webFbApply(); _fitM = CoachEngine.model(_coach, undefined, { lang: LANG }); _fitMc = _coach; }
+  return _fitM;
+}
+// best 20 min by month (the evidence behind the FTP), from power.json via CoachEngine.power; once per data set
+function fitPower() {
+  const P = window._STATIC && window._STATIC.power;
+  if (!P) return null;
+  if (_fitPwSrc !== P) {
+    _fitPwSrc = P;
+    try { _fitPw = CoachEngine.power(P, { window: '90d', sport: 'all', sex: PW.sex, ftp: (_coach && _coach.ftp) || null, lang: LANG }); } catch (e) { _fitPw = null; }
+  }
+  return _fitPw;
+}
+function fitVo2() {
+  const V = window._STATIC && window._STATIC.vo2;
+  if (!V || !V.latest || V.latest.value == null) return null;
+  const vals = (V.weeks || []).slice(-13).map(w => w.merged != null ? w.merged : null);
+  let li = -1; for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) { li = i; break; }
+  const delta = li >= 6 && vals[li - 6] != null ? vals[li] - vals[li - 6] : null;
+  return { value: V.latest.value, vals, delta, weight: V.latest.weight_kg || null };
+}
+// fitness row: 40 % of the card, the tiles' sparkline height, dashed line at the start value, start and end values under it
+function fitRowSpark(spark) {
+  const v = fitTrim(spark || []), nums = v.filter(x => x != null);
+  if (nums.length < 2) return '';
+  return `<span class="fit-rowsp" aria-hidden="true">${fitSpark(v, 'fit', nums[0])}<span class="fit-ends"><span>${Math.round(nums[0])}</span><span>${t('6 weeks')}</span><span>${Math.round(nums[nums.length - 1])}</span></span></span>`;
+}
+async function renderFitHero() {
+  const el = document.getElementById('fit-hero');
+  if (!el) return;
+  if (_coach === undefined) _coach = await apiFetch('/api/coach');
+  const M = fitModel();
+  if (!M) { el.innerHTML = ''; return; }
+  const F = _glance(M).form, T = M.fitnessTrend, SM = M.sport || 'cycling';
+  let top = '';
+  if (F && isFinite(F.tsb)) {
+    const zc = F.zone ? _FORM_COL[F.zone] || 'n' : 'n', sg = F.tsb > 0 ? '+' : F.tsb < 0 ? '−' : '', expl = t(FIT_FORM_TEXT[F.zone] || '');
+    top += `<button type="button" class="fit-btn" onclick="fitGo('form')" aria-label="${escHtml(`${t('Form')} ${sg}${Math.abs(Math.round(F.tsb))}, ${F.label || ''}. ${expl} ${t('Shows your load status')}`)}">
+      <div class="cg">${_formGauge(F)}<div class="cg-v"><b>${sg}${Math.abs(Math.round(F.tsb))}</b></div></div>
+      <div style="flex:1;min-width:180px"><div class="ctd-eb">${t('Form')}</div><div class="crd-lvl" style="color:${_lvlText(zc)}">${escHtml(F.label || '')}</div>
+      <div class="fit-mean" style="font-size:13px">${escHtml(expl)}</div></div><span class="cchev" aria-hidden="true">›</span></button>`;
+  }
+  const ctl = T && T.ctl != null ? T.ctl : F && F.ctl != null ? F.ctl : null;
+  if (ctl != null) {
+    const d = T && T.delta42 != null ? T.delta42 : F && F.ctlDelta7 != null ? F.ctlDelta7 : null, unit = T && T.delta42 != null ? t('in 6 weeks') : t('in 7 days');
+    const r = d == null ? 0 : Math.round(d);
+    const chLv = r >= 1 ? 'g' : r <= -5 ? 'a' : 'n';
+    const ch = d == null ? '' : `<span class="fit-st" style="color:${_lvlText(chLv)}">${r >= 1 ? `↗ +${r}` : r <= -1 ? `↘ −${Math.abs(r)}` : `→ ${t('Unchanged')}`} ${unit}</span>`;
+    const spoken = `${t('Fitness')} ${Math.round(ctl)}${d != null ? `, ${r >= 0 ? '+' : '−'}${Math.abs(r)} ${unit}` : ''}. ${t('Your training load over the last 6 weeks')}. ${t('Shows the training load chart')}`;
+    top += `<button type="button" class="fit-btn${top ? ' fit-row' : ''}" onclick="fitGo('pmc')" aria-label="${escHtml(spoken)}">
+      <div style="flex:1;min-width:0"><div class="ctd-eb">${t('Fitness')}</div><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="fit-big">${Math.round(ctl)}</span>${ch}</div>
+      <div class="fit-mean">${t('Your training load over the last 6 weeks')}</div></div>
+      ${fitRowSpark(T && T.spark)}<span class="cchev" aria-hidden="true">›</span></button>`;
+  }
+  const tiles = [];
+  // one composition for every tile: label → value + unit → secondary line → status line → sparkline (full width) + caption → meaning
+  const tile = o => {
+    const spoken = [`${o.title} ${o.value}${o.unit ? ' ' + o.unit : ''}`, o.second && o.second.text, o.status && o.status.text, o.mean, t('Shows details')].filter(Boolean).join('. ');
+    return `<button type="button" class="card fit-tile" onclick="fitGo('${o.go}')" aria-label="${escHtml(spoken)}">
+      <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(o.title)}</span><span class="cchev" aria-hidden="true">›</span></span>
+      <span><span class="fit-big">${escHtml(o.value)}</span>${o.unit ? `<span class="fit-unit">${escHtml(o.unit)}</span>` : ''}</span>
+      ${o.second ? `<span class="fit-2nd" style="${o.second.level ? `color:${_lvlText(o.second.level)}` : ''}">${escHtml(o.second.text)}</span>` : ''}
+      ${o.status ? `<span class="fit-st" style="color:${_lvlText(o.status.level)}">${_stIcon(o.status.level)}${escHtml(o.status.text)}</span>` : ''}
+      <span class="fit-sp">${o.spark ? o.spark + (o.cap ? `<span class="fit-mean">${escHtml(o.cap)}</span>` : '') : ''}</span>
+      <span class="fit-mean">${escHtml(o.mean)}</span></button>`;
+  };
+  const V = fitVo2();
+  if (SM !== 'running' && M.ftp > 0) {
+    const P = fitPower(), kg = (P && P.weight) || (V && V.weight);
+    const FI = M.ftpInfo, conf = FI && FI.confidence;
+    const lv = conf === 'high' ? 'g' : conf === 'low' ? 'a' : 'n';
+    const st = conf === 'manual' ? t('Set by you') : conf ? t(conf[0].toUpperCase() + conf.slice(1) + ' confidence') : '';
+    const s20 = P && P.trend && P.trend.series.find(x => x.d === 1200), sp = s20 ? fitSpark(s20.w, 'fit') : '';
+    tiles.push(tile({ go: 'ftp', title: 'FTP', value: String(M.ftp), unit: 'W', second: { text: kg ? `${fitNum(M.ftp / kg, 2)} W/kg` : t('No weight yet') },
+      status: st ? { text: st, level: lv } : null, spark: sp, cap: sp ? t('Best 20 min by month') : '', mean: t('Power you can hold for about an hour') }));
+  }
+  if (V) {
+    const d = V.delta, lv = d == null ? 'n' : d >= 0.5 ? 'g' : d <= -0.5 ? 'a' : 'n';
+    const ch = d == null ? '' : d >= 0.5 ? `↗ ${LANG === 'de' ? 'Plus' : 'Up'} ${fitNum(d, 1)} ${t('in 6 weeks')}` : d <= -0.5 ? `↘ ${LANG === 'de' ? 'Minus' : 'Down'} ${fitNum(-d, 1)} ${t('in 6 weeks')}` : `→ ${t('Steady over 6 weeks')}`;
+    const src = { cycling: 'Cycling estimate', apple: 'Apple Watch, calibrated', apple_raw: 'Apple Watch' }[(window._STATIC.vo2.latest || {}).source];
+    const sp = fitSpark(V.vals, 'fit');
+    tiles.push(tile({ go: 'vo2', title: 'VO2max', value: fitNum(V.value, 1), unit: 'ml/kg/min', second: ch ? { text: ch, level: lv } : null,
+      status: src ? { text: t(src), level: 'n' } : null, spark: sp, cap: sp ? t('Weekly VO2max, 13 weeks') : '', mean: t('How much oxygen you can use at full effort') }));
+  }
+  const R = M.thresholds && M.thresholds.run;
+  if (SM !== 'cycling' && R && (R.paceText || R.lthr)) {
+    const conf = R.paceConfidence, lv = conf === 'high' ? 'g' : conf === 'low' ? 'a' : 'n';
+    const st = conf ? t(conf[0].toUpperCase() + conf.slice(1) + ' confidence') : R.paceMethod === 'override' ? t('Set by you') : '';
+    const pace = R.paceText ? R.paceText.replace(' /km', '') : null;
+    tiles.push(tile({ go: 'run', title: t('Run threshold'), value: pace || String(R.lthr), unit: pace ? '/km' : 'bpm',
+      second: pace && R.lthr ? { text: `${t('Threshold HR')} ${R.lthr} bpm` } : null, status: st ? { text: st, level: lv } : null,
+      spark: '', cap: '', mean: t('Pace you can hold for about an hour') }));
+  }
+  el.innerHTML = (top ? `<section class="card rec-hero fit-hero" aria-label="${escHtml(t('Form and fitness'))}">${top}</section>` : '') +
+    (tiles.length ? `<div class="fit-tiles">${tiles.join('')}</div>` : '');
+}
+function fitFlash(id) {
+  const e = document.getElementById(id);
+  if (!e || e.classList.contains('hidden')) return false;
+  e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.classList.remove('card-flash'); void e.offsetWidth; e.classList.add('card-flash');
+  return true;
+}
+function fitGo(k) {
+  if (k === 'form') return fitFlash('pmc-state-card');
+  if (k === 'pmc') return fitFlash('pmc-chart-card');
+  if (k === 'vo2') return fitFlash('vo2-card');
+  if (k === 'ftp') return switchTab('power');
+  if (k === 'run') {
+    switchTab('coach');
+    let n = 0;
+    const go = () => { const e = document.getElementById('cd-ftp'); if (!e || !document.getElementById('cd-ftp-b').innerHTML) return ++n < 30 ? setTimeout(go, 100) : 0; coachOpenDetail('cd-ftp'); };
+    go();
+  }
+}
+
 // ── PMC ───────────────────────────────────────────────────────────────────────
 let pmcRangeDays = 365;
 
@@ -6364,6 +6559,7 @@ function setPMCRange(days) {
 }
 
 async function loadPMC() {
+  renderFitHero();
   const ftpInput = document.getElementById('pmc-ftp-input').value;
   const days     = pmcRangeDays || 3650;
   let url = `/api/pmc?days=${days}`;
@@ -6379,6 +6575,7 @@ async function loadPMC() {
 
   renderPMC(data);
   renderVO2(days, data.dates);
+  renderFitHero();                 // again: VO2max and power data may have arrived since
   requestAnimationFrame(() => _syncHealthX(data.dates));
 }
 

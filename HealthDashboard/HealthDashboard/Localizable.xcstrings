@@ -8074,6 +8074,391 @@
           }
         }
       }
+    },
+    "Set by you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von dir festgelegt"
+          }
+        }
+      }
+    },
+    "High confidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hohe Sicherheit"
+          }
+        }
+      }
+    },
+    "Medium confidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittlere Sicherheit"
+          }
+        }
+      }
+    },
+    "Low confidence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geringe Sicherheit"
+          }
+        }
+      }
+    },
+    "No weight yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Gewicht"
+          }
+        }
+      }
+    },
+    "Best 20 min by month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste 20 min pro Monat"
+          }
+        }
+      }
+    },
+    "Power you can hold for about an hour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leistung, die du etwa eine Stunde halten kannst"
+          }
+        }
+      }
+    },
+    "Up %@ in 6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus %@ in 6 Wochen"
+          }
+        }
+      }
+    },
+    "Down %@ in 6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minus %@ in 6 Wochen"
+          }
+        }
+      }
+    },
+    "Steady over 6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stabil über 6 Wochen"
+          }
+        }
+      }
+    },
+    "How much oxygen you can use at full effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel Sauerstoff du bei voller Belastung nutzen kannst"
+          }
+        }
+      }
+    },
+    "Threshold HR %lld bpm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwellenpuls %lld bpm"
+          }
+        }
+      }
+    },
+    "Pace you can hold for about an hour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo, das du etwa eine Stunde halten kannst"
+          }
+        }
+      }
+    },
+    "Run threshold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufschwelle"
+          }
+        }
+      }
+    },
+    "Shows what form means and your load numbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, was Form bedeutet, und deine Lastwerte"
+          }
+        }
+      }
+    },
+    "Shows the training load chart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt das Diagramm der Trainingslast"
+          }
+        }
+      }
+    },
+    "in 6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in 6 Wochen"
+          }
+        }
+      }
+    },
+    "Unchanged %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unverändert %@"
+          }
+        }
+      }
+    },
+    "Your training load over the last 6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingslast der letzten 6 Wochen"
+          }
+        }
+      }
+    },
+    "Watts per kilo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watt pro Kilo"
+          }
+        }
+      }
+    },
+    "FTP divided by your weight (%@ kg). It matters most on climbs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FTP geteilt durch dein Gewicht (%@ kg). Zählt vor allem am Berg."
+          }
+        }
+      }
+    },
+    "Add your weight in Apple Health or Settings to see W/kg." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Gewicht in Apple Health oder in den Einstellungen ein, um W/kg zu sehen."
+          }
+        }
+      }
+    },
+    "Your FTP follows your best 20 to 60 minute efforts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine FTP folgt deinen besten Anstrengungen von 20 bis 60 Minuten"
+          }
+        }
+      }
+    },
+    "Cycling: best 5-min power %@ W at %@ kg gives %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radfahren: beste 5-min-Leistung %@ W bei %@ kg ergibt %@."
+          }
+        }
+      }
+    },
+    "Apple Watch, from outdoor runs and walks: %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch, aus Läufen und Gehen im Freien: %@."
+          }
+        }
+      }
+    },
+    "The two are merged into one weekly value. It changes slowly; a single ride does not move it much." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide werden zu einem Wochenwert zusammengeführt. Er ändert sich langsam; eine einzelne Fahrt bewegt ihn kaum."
+          }
+        }
+      }
+    },
+    "Very tired. Ease off until form climbs back above −30." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr müde. Nimm Last raus, bis die Form wieder über −30 steigt."
+          }
+        }
+      }
+    },
+    "Tired in a useful way: the load is building fitness. Keep easy days easy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Müde auf nützliche Weise: Die Last baut Fitness auf. Halte lockere Tage locker."
+          }
+        }
+      }
+    },
+    "Balanced: little fatigue, little freshness." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeglichen: wenig Müdigkeit, wenig Frische."
+          }
+        }
+      }
+    },
+    "A good time for a hard session or a race." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein guter Zeitpunkt für eine harte Einheit oder ein Rennen."
+          }
+        }
+      }
+    },
+    "Fitness can slip if it stays like this, so add some training." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleibt es so, kann Fitness verloren gehen: trainiere etwas mehr."
+          }
+        }
+      }
+    },
+    "Cycling estimate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzung vom Radfahren"
+          }
+        }
+      }
+    },
+    "Apple Watch, calibrated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch, kalibriert"
+          }
+        }
+      }
+    },
+    "Weekly VO2max, 13 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO2max pro Woche, 13 Wochen"
+          }
+        }
+      }
+    },
+    "6 weeks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 Wochen"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
