@@ -18,12 +18,7 @@ enum FitnessSheet: Identifiable, Hashable {
         case .ftp: return "ftp"
         case .vo2: return "vo2"
         case .run: return "run"
-        case .yoy(let k):
-            switch k {
-            case .volume(let m): return "yoy-" + m.rawValue
-            case .fitness: return "yoy-fitness"
-            case .power: return "yoy-power"
-            }
+        case .yoy(let k): return "yoy-" + k.id
         }
     }
 }

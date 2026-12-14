@@ -245,15 +245,22 @@ extension YearCompare {
     /// "14 Dec" from "12-14"
     static func dayMonth(_ md: String) -> String {
         guard let d = Fmt.localDate("2000-\(md)") else { return md }
-        return Fmt.dayMonth(d)
+        return d.formatted(.dateTime.day().month(.abbreviated))
     }
 }
 
 /// What a "vs last year" tile opens.
-enum YearCompareKind: Hashable {
+enum YearCompareKind: Hashable, Identifiable {
     case volume(YearCompare.Measure)
     case fitness
     case power
+    var id: String {
+        switch self {
+        case .volume(let m): return m.rawValue
+        case .fitness: return "fitness"
+        case .power: return "power"
+        }
+    }
 }
 
 // MARK: - Sheet
