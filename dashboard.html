@@ -353,6 +353,8 @@
   .fit-st svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
   .fit-mean { font-size: 12px; color: var(--muted); line-height: 1.4; }
   .fit-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .fit-tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* vs last year: 3 + 3 (Hours, Distance, Elevation / Load, Fitness, 20 min) */
+  @media (max-width: 700px) { .fit-tiles3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .fit-tile { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .fit-tile .trend-spark { width: 100%; height: 36px; display: block; }
   .fit-2nd { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -3190,6 +3192,9 @@ const I18N_DE = {
  "7-day average, 90 days": "7-Tage-Mittel, 90 Tage",
  "Signals": "Signale",
  "Today against your usual range. Tap for the chart.": "Heute gegen deinen üblichen Bereich. Tippen für das Diagramm.",
+ "Above your usual range": "Über deinem üblichen Bereich",
+ "Below your usual range": "Unter deinem üblichen Bereich",
+ "Readiness compares with": "Bereitschaft vergleicht mit",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -5144,7 +5149,7 @@ function renderCoachDetails(M) {
     const rows = (RD.contributors && RD.contributors.length ? RD.contributors : RD.items.map(i => ({ ...i, score: null }))).map(i => {
       const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="${t('Show the chart on the Health tab')}"` : '';
       return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
-        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
+        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? escHtml(t('Readiness compares with') + ' ' + i.normal) : ''}</span>` +
         (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)} score ${i.score} of 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
     }).join('');
     const H = (RD.history || []).filter(h => h);
@@ -7102,7 +7107,7 @@ function renderFitYoY() {
   el.classList.toggle('hidden', !tiles.length);
   if (!tiles.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="rec-trends-head"><h3 class="rec-h3" id="fit-yoy-h">${t('Vs last year')}</h3><span class="trend-txt">${t('1 January to today, against the same days last year')}</span></div>
-    <div class="fit-tiles" role="group" aria-labelledby="fit-yoy-h">${tiles.join('')}</div>
+    <div class="fit-tiles fit-tiles3" role="group" aria-labelledby="fit-yoy-h">${tiles.join('')}</div>
     <section class="card hidden" id="fit-yoy-detail" aria-live="polite" style="margin-bottom:14px"></section>`;
 }
 // a tile opens its comparison in the card under the tiles: cumulative by week (this year solid, last year dashed),
@@ -7512,24 +7517,34 @@ function recYoY(m) {
   const d = m.unit === 'h' ? recDelta(y.delta) : `${y.delta < 0 ? '−' : '+'}${recNum(Math.abs(y.delta), m.unit === 'kg' ? 1 : 0)} ${m.unit}`;
   return { sym, level, text: y.dir === 'flat' ? t('About the same as a year ago') : `${d} ${t('vs a year ago')}` };
 }
+// One usual range per metric on the whole tab (review 14 Dec): the engine's trend band (M.trends.metrics[].band), the band the
+// charts shade and their captions name. The readiness contributors' own normal range appears only in the readiness detail
+// (Coach), labelled as what readiness compares against. Tile value = the latest day of the chart's own series (last 7 days).
+function recLatest(k) {
+  const from = recAdd(_recM.today, -7), r = recRows().slice().reverse().find(x => x[k] > 0 && isFinite(x[k]));
+  return r && r.date >= from ? { v: +r[k], date: r.date } : null;
+}
+function recFmt(k, v) {
+  return k === 'sleep' ? [planHours(v), ''] : k === 'resp' ? [recNum(v, 1), '/min'] : k === 'weight' ? [recNum(v, 1), 'kg'] : [String(Math.round(v)), REC_FIELD[k][0]];
+}
+function recBand(k, b) { return k === 'weight' ? `${recNum(b.lo, 1)}–${recNum(b.hi, 1)} kg` : recBandText(k, b); }
+function recPos(k, v, b) {
+  if (v >= b.lo && v <= b.hi) return { text: t('In your usual range'), level: 'g' };
+  const above = v > b.hi, good = (REC_TILE[k] || [])[2];
+  return { text: t(above ? 'Above your usual range' : 'Below your usual range'), level: good == null ? 'n' : good === above ? 'g' : 'a' };
+}
 function recRenderTiles(M) {
-  const el = document.getElementById('rec-tiles'), RD = M.readiness, T = M.trends;
-  const con = (RD && RD.hasData && RD.contributors) || [], cOf = k => con.find(c => c.key === k) || (k === 'hrv' ? con.find(c => c.key === 'hrv7') : null);
-  const keys = ['hrv', 'rhr', 'sleep'], recent = recRows().slice(-3).some(r => r.resp > 0);
-  if (cOf('resp') || recent) keys.push('resp'); else if (recTm('weight') && recTm('weight').status === 'ok') keys.push('weight');
+  const el = document.getElementById('rec-tiles'), T = M.trends;
+  const keys = ['hrv', 'rhr', 'sleep'];
+  if (recLatest('resp')) keys.push('resp'); else if (recTm('weight') && recTm('weight').status === 'ok') keys.push('weight');
   const tiles = keys.map(k => {
-    const c = cOf(k), m = recTm(k), ok = m && m.status === 'ok' ? m : null, [title, mean] = REC_TILE[k];
-    let value = c ? c.value : ok ? ok.valueText : null;
-    if (!value && k === 'resp') { const r = recRows().slice().reverse().find(x => x.resp > 0); if (r) value = `${recNum(r.resp, 1)} /min`; }
-    if (!value) return '';
-    let unit = '';
-    if (k !== 'sleep') { const i = value.lastIndexOf(' '); if (i > 0) { unit = value.slice(i + 1); value = value.slice(0, i); } }
-    const lv = c ? c.level : ok ? ok.level : 'n', st = c && ['g', 'a', 'r'].includes(c.level)
-      ? { g: 'In your usual range', a: 'A little off your usual', r: 'Well off your usual' }[c.level] : '';
+    const now = recLatest(k), m = recTm(k), ok = m && m.status === 'ok' ? m : null, [title, mean] = REC_TILE[k];
+    if (!now) return '';
+    const [value, unit] = recFmt(k, now.v), b = ok && ok.band && ok.band.lo <= ok.band.hi ? ok.band : null;
     const sp = ok ? fitSpark(ok.spark || [], 'fit') : '';
     return uiTile({ click: `recTileGo('${k}')`, title: t(title), value, unit,
-      second: c && c.normal ? { text: `${t('usual')} ${c.normal}` } : ok && ok.changeText ? { text: ok.changeText } : null,
-      status: st ? { text: t(st), level: lv } : null, yoy: recYoY(ok), spark: sp, cap: sp ? t('7-day average, 90 days') : '', mean: t(mean) });
+      second: b ? { text: `${t('usual')} ${recBand(k, b)}` } : null, status: b ? recPos(k, now.v, b) : null,
+      yoy: recYoY(ok), spark: sp, cap: sp ? t('7-day average, 90 days') : '', mean: t(mean) });
   }).filter(Boolean);
   const sub = T && T.hasData ? escHtml(T.summary) : t('Today against your usual range. Tap for the chart.');
   el.innerHTML = tiles.length ? `<div class="rec-trends-head"><h3 class="rec-h3" id="rec-tiles-h">${t('Signals')}</h3><span class="trend-txt">${sub}</span></div>

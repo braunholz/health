@@ -9207,6 +9207,39 @@
           }
         }
       }
+    },
+    "Above your usual range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über deinem üblichen Bereich"
+          }
+        }
+      }
+    },
+    "Below your usual range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter deinem üblichen Bereich"
+          }
+        }
+      }
+    },
+    "Readiness compares with: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereitschaft vergleicht mit: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

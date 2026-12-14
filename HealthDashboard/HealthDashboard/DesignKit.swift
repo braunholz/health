@@ -349,20 +349,24 @@ struct HeroSparkline: View {
 }
 
 
-/// Status tiles two per row (rows share the taller tile's height, so sparklines line up); one column at accessibility sizes.
+/// Status tiles in rows (rows share the tallest tile's height, so sparklines line up): two per row on a phone, three on a
+/// regular-width screen (iPad), one column at accessibility sizes. Order is row by row.
 struct TileGrid: View {
     let tiles: [HeroTile.Item]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         if typeSize.isAccessibilitySize {
             VStack(spacing: 10) { ForEach(tiles) { HeroTile(t: $0) } }
         } else {
+            let n = sizeClass == .regular ? 3 : 2
             Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { i in
+                ForEach(Array(stride(from: 0, to: tiles.count, by: n)), id: \.self) { i in
                     GridRow {
-                        HeroTile(t: tiles[i])
-                        if i + 1 < tiles.count { HeroTile(t: tiles[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                        ForEach(i..<(i + n), id: \.self) { j in
+                            if j < tiles.count { HeroTile(t: tiles[j]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                        }
                     }
                 }
             }

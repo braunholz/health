@@ -278,22 +278,6 @@ enum HealthTiles {
         }
     }
 
-    static func levelWord(_ level: String) -> String? {
-        switch level {
-        case "g": return L("In your usual range")
-        case "a": return L("A little off your usual")
-        case "r": return L("Well off your usual")
-        default: return nil
-        }
-    }
-
-    /// "58 ms" → ("58", "ms"); sleep "7 h 50" stays whole.
-    static func split(_ value: String, key: String) -> (String, String?) {
-        if key == "sleep" { return (value, nil) }
-        guard let i = value.lastIndex(of: " ") else { return (value, nil) }
-        return (String(value[..<i]), String(value[value.index(after: i)...]))
-    }
-
     /// The direction that is good for a metric: up for HRV and sleep, down for resting HR; nil = neither (weight, breathing).
     static func goodUp(_ key: String) -> Bool? {
         switch key {
@@ -322,38 +306,78 @@ enum HealthTiles {
 
     static func items(model: CoachModel?, metrics: [HealthMetric], onTap: @escaping (String) -> Void) -> [HeroTile.Item] {
         var keys = ["hrv", "rhr", "sleep"]
-        let recentResp = metrics.suffix(3).contains { $0.resp_rate != nil }
-        if contributor(model, "resp") != nil || recentResp { keys.append("resp") }
+        if latest("resp", in: metrics) != nil { keys.append("resp") }
         else if trend(model, "weight") != nil { keys.append("weight") }
         return keys.compactMap { item($0, model: model, metrics: metrics, onTap: onTap) }
     }
 
-    private static func item(_ key: String, model: CoachModel?, metrics: [HealthMetric], onTap: @escaping (String) -> Void) -> HeroTile.Item? {
-        let c = contributor(model, key), t = trend(model, key)
-        let found: (String, String?)?
-        if let c {
-            found = split(c.value, key: key)
-        } else if let v = t?.valueText {
-            found = split(v, key: key)
-        } else if key == "resp", let r = metrics.last(where: { $0.resp_rate != nil })?.resp_rate {
-            found = (Fmt.number(r, decimals: 1), "/min")
-        } else {
-            found = nil
+    // One usual range per metric on the whole Health tab (review 14 Dec): the engine's trend band (`trends.metrics[].band`, the
+    // 3 months before this week, mean ± 0.5 SD), the same band the charts shade. The readiness contributors' own normal range
+    // (a 60-day window) appears only in the readiness sheet, labelled as what readiness compares against.
+
+    static func keyPath(_ key: String) -> KeyPath<HealthMetric, Double?> {
+        switch key {
+        case "hrv": return \.hrv_ms
+        case "rhr": return \.resting_hr
+        case "sleep": return \.sleep_hours
+        case "resp": return \.resp_rate
+        default: return \.weight_kg
         }
-        guard let found else { return nil }
-        let (value, unit) = found
-        let second: String? = c?.normal.flatMap { $0.isEmpty ? nil : String(format: L("usual %@"), $0) } ?? t?.changeText
-        let level = c?.level ?? t?.level ?? "n"
-        let status = c.flatMap { levelWord($0.level) }
+    }
+
+    /// The latest value of the chart's own series within the last 7 days, with its date.
+    static func latest(_ key: String, in metrics: [HealthMetric]) -> (value: Double, day: Date)? {
+        let kp = keyPath(key)
+        let from = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        guard let m = metrics.last(where: { $0[keyPath: kp] != nil }), let d = m.day, d >= from, let v = m[keyPath: kp] else { return nil }
+        return (v, d)
+    }
+
+    /// Value and unit as the tile shows them ("60" "ms", "7 h 17" nil).
+    static func format(_ key: String, _ v: Double) -> (String, String?) {
+        switch key {
+        case "hrv": return (Fmt.number(v), "ms")
+        case "rhr": return (Fmt.number(v), "bpm")
+        case "sleep": return (hoursMinutes(v * 60), nil)
+        case "resp": return (Fmt.number(v, decimals: 1), "/min")
+        default: return (Fmt.number(v, decimals: 1), "kg")
+        }
+    }
+
+    /// "58–65 ms", "6 h 45–7 h 28" from the trend band (rounded like the web's chart caption).
+    static func bandText(_ key: String, _ b: CoachTrendBand) -> String {
+        switch key {
+        case "sleep": return "\(hoursMinutes(b.lo * 60))–\(hoursMinutes(b.hi * 60))"
+        case "weight": return "\(Fmt.number(b.lo, decimals: 1))–\(Fmt.number(b.hi, decimals: 1)) kg"
+        default: return "\(Fmt.number(b.lo.rounded()))–\(Fmt.number(b.hi.rounded())) \(key == "rhr" ? "bpm" : "ms")"
+        }
+    }
+
+    /// Where today's value sits against the trend band: inside (g), or above / below (g when that is the good side, a when not,
+    /// n for metrics without a good side).
+    static func position(_ key: String, _ v: Double, _ b: CoachTrendBand) -> (text: String, level: String) {
+        if v >= b.lo && v <= b.hi { return (L("In your usual range"), "g") }
+        let above = v > b.hi
+        let level = goodUp(key).map { $0 == above ? "g" : "a" } ?? "n"
+        return (above ? L("Above your usual range") : L("Below your usual range"), level)
+    }
+
+    private static func item(_ key: String, model: CoachModel?, metrics: [HealthMetric], onTap: @escaping (String) -> Void) -> HeroTile.Item? {
+        let t = trend(model, key)
+        guard let now = latest(key, in: metrics) else { return nil }
+        let (value, unit) = format(key, now.value)
+        let band = t?.band.flatMap { $0.lo <= $0.hi ? $0 : nil }
+        let second: String? = band.map { String(format: L("usual %@"), bandText(key, $0)) }
+        let pos = band.map { position(key, now.value, $0) }
         let spark = HeroSparkline.trimmed(t?.spark ?? [])
         let hasSpark = spark.compactMap { $0 }.count >= 2
         let y = yoy(t)
         var spoken = "\(title(key)) \(value)\(unit.map { " " + $0 } ?? "")"
         if let second { spoken += ", \(second)" }
-        if let status { spoken += ". \(status)" }
+        if let pos { spoken += ". \(pos.text)" }
         spoken += ". \(meaning(key))."
         return HeroTile.Item(id: key, title: title(key), value: value, unit: unit, second: second,
-                             status: status, level: level,
+                             status: pos?.text, level: pos?.level ?? "n",
                              spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("7-day average, 90 days") : nil,
                              meaning: meaning(key), spoken: spoken, action: { onTap(key) },
                              yoy: y?.text, yoyLevel: y?.level ?? "n", yoySymbol: y?.symbol)
@@ -399,19 +423,24 @@ struct HealthMetricSheet: View {
         let c = HealthTiles.contributor(model, key), t = HealthTiles.trend(model, key)
         let band: ClosedRange<Double>? = t?.band.flatMap { $0.lo <= $0.hi ? $0.lo...$0.hi : nil }
         CoachSheetFrame(title: HealthTiles.title(key)) {
-            if let c {
+            if let now = HealthTiles.latest(key, in: metrics) {
+                let f = HealthTiles.format(key, now.value)
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
-                        Eyebrow(c.label)
-                        Text(verbatim: c.value).font(.title.weight(.bold)).monospacedDigit()
-                        if let w = HealthTiles.levelWord(c.level) {
-                            Label(w, systemImage: Palette.levelSymbol(c.level))
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.levelText(c.level))
+                        Eyebrow(Fmt.dayMonth(now.day))
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(verbatim: f.0).font(.title.weight(.bold)).monospacedDigit()
+                            if let u = f.1 { Text(verbatim: u).font(.footnote).foregroundStyle(.secondary) }
                         }
-                        if let n = c.normal, !n.isEmpty {
-                            Text(String(format: L("usual %@"), n)).font(.subheadline).foregroundStyle(.secondary)
+                        if let b = t?.band, b.lo <= b.hi {
+                            let p = HealthTiles.position(key, now.value, b)
+                            Label(p.text, systemImage: Palette.levelSymbol(p.level))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.levelText(p.level))
+                            Text(String(format: L("usual %@"), HealthTiles.bandText(key, b))).font(.subheadline).foregroundStyle(.secondary)
                         }
-                        Text(c.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if let c {
+                            Text(c.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)
