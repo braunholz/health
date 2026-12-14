@@ -104,6 +104,7 @@ struct WeekDetailView: View {
 struct ExtraSessionView: View {
     let extra: CoachExtra
     @State private var ticked: Set<String> = []
+    @State private var detail: CoachExercise?
 
     private var label: String {
         switch extra.code {
@@ -132,14 +133,18 @@ struct ExtraSessionView: View {
             if let list = extra.exercises, !list.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(list) { e in
-                        Button {
-                            if ticked.contains(e.id) { ticked.remove(e.id) } else { ticked.insert(e.id) }
-                        } label: {
-                            HStack(alignment: .top, spacing: 10) {
+                        HStack(alignment: .top, spacing: 10) {
+                            Button {
+                                if ticked.contains(e.id) { ticked.remove(e.id) } else { ticked.insert(e.id) }
+                            } label: {
                                 Image(systemName: ticked.contains(e.id) ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
                                     .foregroundStyle(ticked.contains(e.id) ? Palette.form : Color.secondary)
-                                    .accessibilityHidden(true)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(e.name), \(e.dose)")
+                            .accessibilityValue(ticked.contains(e.id) ? "Done" : "Not done yet")
+                            Button { detail = e } label: {     // B99: the row opens how to do it (ExerciseDetail.swift)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                                         if let g = e.group {      // B93: pair label, A1 then A2, then rest
@@ -168,19 +173,19 @@ struct ExtraSessionView: View {
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
-                                Spacer(minLength: 0)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows how to do it")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(e.name), \(e.dose)")
-                        .accessibilityHint(ticked.contains(e.id) ? "Done" : "Not done yet")
+                        .padding(.vertical, 6)
                         Divider()
                     }
                 }
             }
         }
+        .sheet(item: $detail) { e in ExerciseDetailSheet(row: e, place: extra.place) }
     }
 }
 
