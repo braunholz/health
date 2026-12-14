@@ -67,12 +67,18 @@ t('gravel A race (build): one gravel session in the second key slot, explanation
   assert.ok(g.struct && g.levelText && g.why);
 });
 
-t('weak durability: the gravel session comes first and uses 30/30 surges', () => {
+t('weak durability: the gravel session comes first and its surge formats lead the rotation (a weighting, not a fixed pick)', () => {
   const m = run([ev(BUILD, 'gravel', 6)], { durab: durab(3, 84) });
   assert.deepEqual(keys(m), ['GRV', 'SST']);
-  const g = m.plan.days.find(d => d.sess && d.sess.code === 'GRV').sess;
-  assert.equal(g.struct.sub.kind, '3030'); assert.match(g.name, /30\/30/);
-  assert.ok(m.plan.why.some(x => /fatigue resistance is low .*84%.*30\/30s and the long ride's late efforts come first/.test(x)));
+  assert.ok(m.plan.days.find(d => d.sess && d.sess.code === 'GRV').sess.format);
+  assert.ok(m.plan.why.some(x => /fatigue resistance is low .*84%.*so surges and the long ride's late efforts come first/.test(x)));
+  // 12 weeks of the rotation in the build: weak durability brings more surge formats than good durability
+  const fmts = (d) => Array.from({ length: 12 }, (_, i) => add(TODAY, 7 * i)).map(w => {
+    const c = { ...JSON.parse(FIX), feedback: [ev(add(TODAY, 16 * 7 - 1), 'gravel', 6)], durab: d };
+    return E.progression.rotation(c, 'GRV', w, TODAY).f; });
+  const surge = (L) => L.filter(f => ['3030', 'ss', 'sfin'].includes(f)).length, W = fmts(durab(3, 84)), G = fmts(durab(3, 97));
+  assert.ok(surge(W) > surge(G), `${W.join(' ')} / ${G.join(' ')}`);
+  assert.ok(new Set(W).size >= 4, W.join(' '));
   // good durability keeps the ladder's choice and order
   assert.deepEqual(keys(run([ev(BUILD, 'gravel', 6)], { durab: durab(3, 97) })), ['SST', 'GRV']);
 });
@@ -120,28 +126,28 @@ const play = (d) => {
 };
 
 t('low-cadence torque: cadence in the session, FIT secondary target and .zwo; .mrc unchanged', () => {
-  const s = E.progression.session(C, 'GRV', 1);
-  assert.equal(s.name, 'Low-cadence torque'); assert.equal(s.cadence, '55–65 rpm');
-  assert.deepEqual(Array.from(s.struct.cad), [55, 65]); assert.match(s.desc, /55–65 rpm, seated/);
+  const s = E.progression.session(C, 'GRV', 1, { fmt: 'torque' });
+  assert.equal(s.name, 'Low-cadence torque'); assert.equal(s.cadence, '50–60 rpm');
+  assert.deepEqual(Array.from(s.struct.cad), [50, 60]); assert.match(s.desc, /50–60 rpm, seated/);
   const x = asExport(s), d = decodeFit(Uint8Array.from(E.workout.fit(x, P)));
   assert.deepEqual(d.warnings, []);
   const work = d.messages.workout_step.filter(w => w.wkt_step_name === 'Work');
   assert.equal(work.length, 1);
-  assert.deepEqual([work[0].secondary_target_type, work[0].secondary_custom_target_value_low, work[0].secondary_custom_target_value_high], [3, 55, 65]);
+  assert.deepEqual([work[0].secondary_target_type, work[0].secondary_custom_target_value_low, work[0].secondary_custom_target_value_high], [3, 50, 60]);
   assert.equal(work[0].target_type, 4);                                        // power stays the primary target
   assert.ok(d.messages.workout_step.filter(w => w.wkt_step_name !== 'Work').every(w => w.secondary_target_type == null || w.secondary_target_type === 255));
   assert.equal(play(d).reduce((a, w) => a + w.duration_value / 1000, 0), x.minutes * 60);
-  assert.match(E.workout.zwo(x, P), /<IntervalsT Repeat="4" OnDuration="360" OffDuration="240" OnPower="0\.88" OffPower="0\.55" Cadence="60"\/>/);
+  assert.match(E.workout.zwo(x, P), /<IntervalsT Repeat="3" OnDuration="240" OffDuration="180" OnPower="0\.88" OffPower="0\.55" Cadence="55"\/>/);
   assert.match(E.workout.mrc(x, P).split('[COURSE DATA]')[1], /^\n[\d.\t\n]+\[END COURSE DATA\]\n$/);   // minutes + % only
   // sessions without a cadence keep the FIT layout without the secondary fields
   const v = decodeFit(Uint8Array.from(E.workout.fit(asExport(E.progression.session(C, 'VO2', 4)), P)));
   assert.ok(v.messages.workout_step.every(w => w.secondary_target_type === undefined));
 });
 
-t('every gravel step: valid files, durations add up, names per kind', () => {
+t('every gravel format and step: valid files, durations add up, names per format', () => {
   const names = new Set();
-  E.progression.ladder.GRV.forEach(st => {
-    const s = E.progression.session(C, 'GRV', st.lv), x = asExport(s);
+  for (const fmt of E.progression.formatOrder.GRV) E.progression.ladder.GRV.forEach(st => {
+    const s = E.progression.session(C, 'GRV', st.lv, { fmt }), x = asExport(s);
     names.add(s.name);
     assert.equal(s.level, st.lv); assert.ok(s.key);
     const d = decodeFit(Uint8Array.from(E.workout.fit(x, P)));
@@ -151,12 +157,12 @@ t('every gravel step: valid files, durations add up, names per kind', () => {
     const h = E.progression.session(C, 'GRV', st.lv, { mode: 'hr' });
     assert.equal(h.pw, null); assert.ok(h.hr && h.desc);
   });
-  assert.deepEqual([...names].sort(), ['Gravel surges 30/30', 'Low-cadence torque', 'Sweet spot with sprints', 'Tempo with surges']);
+  assert.deepEqual([...names].filter(x => !/^Gravel surges (20\/40|40\/20|15\/15)$/.test(x)).sort(),
+    ['Gravel surges 30/30', 'Low-cadence torque', 'Sweet spot into surges', 'Sweet spot with sprints', 'Tempo with surges']);
   const L = E.progression.ladder.GRV.map(s => s.lv);
   assert.ok(L.length >= 6 && L.length <= 8 && L[0] === 1 && L[L.length - 1] === 10);
   assert.deepEqual(Array.from(E.progression.ladder.GRV, s => E.progression.label('GRV', s)),
-    ['4 × 6 min at 55–65 rpm', '2 × 8 × 30/30 s', '2 × 12 min with sprints', '5 × 6 min at 55–65 rpm', '3 × 8 × 30/30 s',
-     '3 × 12 min with sprints', '3 × 15 min tempo with surges', '3 × 10 × 30/30 s']);
+    ['2 × 6 × 30/30 s', '2 × 8 × 30/30 s', '2 × 10 × 30/30 s', '3 × 8 × 30/30 s', '3 × 10 × 30/30 s', '4 × 8 × 30/30 s', '4 × 10 × 30/30 s', '4 × 12 × 30/30 s']);
 });
 
 console.log(`coach gravel: ${n} tests passed (engine v${E.engineVersion})`);
