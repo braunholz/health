@@ -1,4 +1,4 @@
-// Session formats (variety): VO2max, threshold and sweet spot rotate across formats with their own ladders on the
+// Session formats (variety): VO2max, threshold, sweet spot, anaerobic and gravel rotate across formats with their own ladders on the
 // shared level scale; the rotation is weighted by phase, race demand and the power-curve limiter. SYNTHETIC data only
 // (tests/fixtures/coach.json, hand-made events, peaks and 30 s power series).
 //   TZ=Europe/Berlin node tests/test_coach_variety.mjs
@@ -20,14 +20,16 @@ let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
 
 const P = E.progression, F = P.formats, ORDER = P.formatOrder;
-const CLASSIC = { VO2: 'long', THR: 'long', SST: 'steady' };
-const FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85 };            // the family's lower bound (fraction of FTP)
+const CLASSIC = { VO2: 'long', THR: 'long', SST: 'steady', AN: 'reps', GRV: '3030' };
+const FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85, AN: 1.0, GRV: 0.80 };            // the family's lower bound (fraction of FTP)
+const WEXP = { AN: 2, GRV: 2 };                                // AN and GRV weight the intensity squared
 const SHORT = ['3015', '3030', '4020', '6060'];
 const sess = (fam, fmt, lv, o = {}) => P.session(FIX, fam, lv, { fmt, ...o });
 const prof = (s, o = {}) => E.workout.profile({ ...s, minutes: s.dur }, { ftp: FTP, lthr: 170, mode: 'power', ...o });
 // time-in-zone work: seconds above the family's floor, weighted by intensity
-const work = (fam, s) => prof(s).segs.filter((g) => g.lvl >= FLOOR[fam]).reduce((a, g) => a + g.sec * g.lvl, 0);
-const LV = { VO2: [1, 2, 3, 4, 5, 6, 7, 8.5, 10], THR: [1, 2, 3, 4.5, 5.5, 7, 8, 10], SST: [1, 2.5, 4, 5, 6.5, 8, 10] };
+const work = (fam, s) => prof(s).segs.filter((g) => g.lvl >= FLOOR[fam] - 1e-9).reduce((a, g) => a + g.sec * g.lvl ** (WEXP[fam] || 1), 0);
+const LV = { VO2: [1, 2, 3, 4, 5, 6, 7, 8.5, 10], THR: [1, 2, 3, 4.5, 5.5, 7, 8, 10], SST: [1, 2.5, 4, 5, 6.5, 8, 10], AN: [1, 2, 3, 4, 5, 6, 7, 8.5, 10],
+  GRV: [1, 2, 3, 4.5, 6, 7, 8.5, 10] };
 
 // a fixture athlete at fixed levels (VO2 4.5, THR 4.5) whose formats rotate; compliance off so each week is its own plan
 const athlete = (extra = {}) => ({ ...J(FIX), _progPin: { VO2: 4.5, THR: 4.5, SST: 4 }, _fmtPin: false, _noComp: true, ...extra });
@@ -42,6 +44,7 @@ t('every format has a full ladder on the shared level scale, and every rep plus 
     for (const s of L) assert.equal(s.fmt, f);
   }
   assert.deepEqual(J(P.ladder.VO2), J(F.VO2.long)); assert.deepEqual(J(P.ladder.THR), J(F.THR.long));
+  assert.deepEqual(J(P.ladder.AN), J(F.AN.reps)); assert.deepEqual(J(P.ladder.GRV), J(F.GRV['3030']));
 });
 
 const VAR = P.variants, SLOTS = P.slots;
@@ -91,7 +94,8 @@ t('shapes a coach would write: descending blocks, hard starts', () => {
 });
 
 const POOL = Object.fromEntries(Object.keys(ORDER).map((fam) => [fam, LV[fam].map((_, i) => ORDER[fam].reduce((a, f) => a + VAR[fam][f][i].length, 0))]));
-t('pool: at least 28 different workouts per family at every level; no structure twice in a format ladder; caps cover 13 weeks', () => {
+const POOL_MIN = { VO2: 28, THR: 28, SST: 28, GRV: 20, AN: 12 };
+t('pool: at least 28 different workouts per family at every level (gravel 20, anaerobic 12); no structure twice in a format ladder; caps cover 13 weeks', () => {
   for (const fam of Object.keys(ORDER)) {
     let tot = 0;
     for (const f of ORDER[fam]) {
@@ -100,7 +104,7 @@ t('pool: at least 28 different workouts per family at every level; no structure 
       VAR[fam][f].forEach((L, i) => assert.equal(P.signature(L[0]), P.signature(F[fam][f][i]), 'slot 0 is the ladder step'));
       tot += SLOTS[fam][f];
     }
-    POOL[fam].forEach((n, i) => assert.ok(n >= 28, `${fam} level ${LV[fam][i]}: ${n} workouts`));
+    POOL[fam].forEach((n, i) => assert.ok(n >= POOL_MIN[fam], `${fam} level ${LV[fam][i]}: ${n} workouts`));
     // a format comes at most SLOTS times in 13 weeks; together they cover the 12 weeks before plus this one, so the
     // least-recently-used fallback (tested below) never repeats a bike key session within 12 weeks
     assert.ok(tot >= 13, `${fam}: ${tot}`);
@@ -120,7 +124,7 @@ t('profile: the segments add up to the session minutes for every format, level, 
 
 t('names, labels and struct: each format has its own name; blocks carry an aggregate for older readers', () => {
   const names = new Set(), all = (fam, f) => LV[fam].flatMap((lv, i) => VAR[fam][f][i].map((_, v) => sess(fam, f, lv, { variant: v })));
-  for (const fam of Object.keys(ORDER)) for (const f of ORDER[fam]) all(fam, f).forEach((s) => names.add(s.name.replace(/ [\d-]+$/, '')));
+  for (const fam of ['VO2', 'THR', 'SST']) for (const f of ORDER[fam]) all(fam, f).forEach((s) => names.add(s.name.replace(/ [\d-]+$/, '')));
   assert.equal(names.size, ORDER.VO2.length + ORDER.THR.length + ORDER.SST.length + 1);   // VO2 mix: mixed set and pyramid
   assert.ok(all('THR', 'desc').every((s) => /^Threshold \d+(-\d+)+$/.test(s.name)));
   assert.ok(all('VO2', 'mix').some((s) => s.name === 'VO2max pyramid') && all('VO2', 'mix').some((s) => s.name === 'VO2max mixed set'));
@@ -334,6 +338,75 @@ t('morning brief: a pyramid or descending set reads as its block list, in German
   const en = J(E.model(c, '2026-11-21')).brief, de = J(E.model(c, '2026-11-21', { lang: 'de' })).brief;
   assert.match(en.title, /Threshold \d+(-\d+)+ min$/); assert.match(de.title, /Schwelle \d+(-\d+)+ min$/);
   for (const l of de.lines) assert.doesNotMatch(l, /\b(at|the|your)\b/, l);
+});
+
+// ── gravel (GRV) and anaerobic (AN) formats (B90 follow-up) ─────────────────────
+t('gravel and anaerobic: shapes a coach would write; every format has its own name', () => {
+  const all = (fam, f) => VAR[fam][f].flat();
+  for (const s of all('AN', 'hold')) assert.ok(s.sub.aS <= s.onS / 3, `attack ${s.sub.aS} s in ${s.onS} s`);
+  for (const s of all('AN', 'sets')) assert.ok(s.sub.aS <= (s.sub.aS + s.sub.bS) / 3 + 1e-9, `${s.sub.aS}/${s.sub.bS}`);
+  for (const s of [...all('GRV', 'sprint'), ...all('GRV', 'tsurge')]) assert.ok(s.sub.bS <= (s.sub.aS + s.sub.bS) / 3, `${s.sub.bS} s kick every ${s.sub.aS + s.sub.bS} s`);
+  for (const s of all('GRV', 'torque')) { assert.ok(s.onS >= 180 && s.cad && s.cad[1] - s.cad[0] === 10, P.label('GRV', s)); }
+  for (const s of all('AN', 'adesc')) {                        // descending in even steps, the same in every round
+    const L = s.blocks.map((b) => b.onS), m = L.slice(0, L.findIndex((x, j) => j > 0 && x > L[j - 1]) > 0 ? L.findIndex((x, j) => j > 0 && x > L[j - 1]) : L.length);
+    const d = m.slice(1).map((x, i) => m[i] - x);
+    assert.ok(d.every((x) => x > 0 && x === d[0]), m.join('-'));
+    assert.ok(s.blocks.every((b, j) => b.p >= s.blocks[j - (j % m.length)].p), 'targets rise through a round');
+  }
+  for (const s of all('AN', 'apyr')) { const L = s.blocks.map((b) => b.onS); assert.deepEqual(L, [...L].reverse(), L.join('-')); }
+  const names = (fam) => new Set(ORDER[fam].flatMap((f) => LV[fam].flatMap((lv, i) => VAR[fam][f][i].map((_, v) => sess(fam, f, lv, { variant: v }).name.replace(/ \d+\/\d+$/, '')))));
+  assert.deepEqual([...names('GRV')].sort(), ['Gravel surges', 'Low-cadence torque', 'Sweet spot into surges', 'Sweet spot with sprints', 'Tempo with surges']);
+  assert.deepEqual([...names('AN')].sort(), ['Anaerobic descending', 'Anaerobic intervals', 'Anaerobic pyramid', 'Anaerobic sets', 'Attack and hold']);
+  const ss = new Set(LV.GRV.flatMap((lv, i) => VAR.GRV.ss[i].map((_, v) => sess('GRV', 'ss', lv, { variant: v }).name)));
+  assert.ok(ss.size >= 3, [...ss].join(' | '));                // 20/40, 40/20 and 15/15 surge sets
+  for (const [fam, f] of [['GRV', 'sfin'], ['AN', 'adesc'], ['AN', 'apyr']]) for (const s of LV[fam].map((lv) => sess(fam, f, lv))) {
+    assert.ok(Array.isArray(s.struct.blocks) && s.struct.blocks.length >= 2); assert.equal(s.struct.reps, s.struct.blocks.reduce((a, b) => a + b.reps, 0));
+  }
+  // heart-rate mode: surge sets and anaerobic efforts by feel, the hold and the steady gravel formats by bands; German complete
+  assert.match(sess('GRV', 'ss', 6, { mode: 'hr' }).hr, /^by feel/); assert.match(sess('AN', 'sets', 6, { mode: 'hr' }).hr, /^by feel/);
+  assert.match(sess('AN', 'hold', 6, { mode: 'hr' }).hr, /bpm on the hold$/); assert.match(sess('GRV', 'tsurge', 6, { mode: 'hr' }).hr, /^\d+–\d+ bpm$/);
+  for (const fam of ['GRV', 'AN']) for (const f of ORDER[fam]) for (const mode of ['power', 'hr']) {
+    const s = sess(fam, f, 6, { mode, variant: 1 });
+    for (const k of ['desc', 'name']) { const d = E.de.str(s[k]); assert.notEqual(d, s[k]); assert.doesNotMatch(d, /\b(the|with|easy|each|then|your|after|between|warm-up|cool-down|surges?|attack)\b/, d); }
+  }
+});
+
+// a gravel A race on Sat 6 Mar (the fixture plan of the report: low-cadence torque as the key session in almost every week)
+const GEV = { id: 'g1', type: 'event', created: '2026-11-01T10:00:00Z', date: '2027-03-06', name: 'Gravel race', priority: 'A', value: 'A', sport: 'gravel', duration_h: 6 };
+const gravel = (extra = {}) => ({ ...J(FIX), feedback: [...(FIX.feedback || []), GEV], _noComp: true, ...extra });
+const grvWeeks = (c, from, k) => Array.from({ length: k }, (_, i) => add(from, 7 * i)).map((mon) => ({ mon,
+  s: J(E.model(c, mon)).plan.days.map((d) => d.sess).find((x) => x && x.code === 'GRV') || null }));
+const grvCheck = (W, name) => {
+  const G = W.filter((w) => w.s);
+  G.forEach((w, i) => G.slice(0, i).forEach((x) => assert.ok(!same(x.s, w.s), `${name}: ${w.mon} repeats ${x.mon}: ${w.s.name} ${sig(w.s)}`)));
+  W.forEach((w, i) => { if (i && w.s && W[i - 1].s) assert.notEqual(w.s.format.id, W[i - 1].s.format.id, `${name}: ${W[i - 1].mon} and ${w.mon} both ${w.s.format.id}`); });
+  return G;
+};
+t('gravel A race over 12 weeks: no gravel session twice (near-identical counts), no format back to back, the rotation is varied', () => {
+  // levels from the fixture's history (the reported plan) and pinned levels
+  const H = grvCheck(grvWeeks(gravel(), '2026-12-07', 12), 'history');
+  assert.ok(H.length >= 7, H.map((w) => w.mon).join(' '));
+  assert.ok(new Set(H.map((w) => w.s.format.id)).size >= 5, H.map((w) => w.s.format.id).join(' '));
+  const Pn = grvCheck(grvWeeks(gravel({ _progPin: { VO2: 4.5, THR: 4.5, SST: 4, GRV: 4.5 }, _fmtPin: false }), '2026-11-30', 12), 'pinned');
+  assert.ok(Pn.length >= 7 && new Set(Pn.map((w) => w.s.format.id)).size >= 5, Pn.map((w) => w.s.format.id).join(' '));
+  for (const w of Pn) { assert.equal(w.s.format.id, w.s.struct.fmt); assert.ok(w.s.format.why && w.s.format.why.endsWith('.')); }
+  // the rotation itself: 12 weeks in a row, never back to back, at least three formats in any four
+  const R = weeks(12).map((mon) => P.rotation(gravel(), 'GRV', mon, mon).f);
+  R.slice(1).forEach((f, i) => assert.notEqual(f, R[i], R.join(' ')));
+  for (let i = 0; i + 4 <= 12; i++) assert.ok(new Set(R.slice(i, i + 4)).size >= 3, R.join(' '));
+  // the same week on a later day keeps its gravel session
+  const mon = H[2].mon, later = J(E.model(gravel(), add(mon, 1))).plan.days.map((d) => d.sess).find((x) => x && x.code === 'GRV');
+  if (later) assert.equal(sig(later), sig(H[2].s));
+});
+
+t('anaerobic: a punchy road race puts anaerobic sessions in the peak weeks, each a different format and workout', () => {
+  const pun = { id: 'e1', type: 'event', created: '2026-11-01T10:00:00Z', date: '2027-02-07', name: 'Test race', priority: 'A', value: 'A', sport: 'road', duration_h: 1 };
+  const R = weeks(12).map((mon) => P.rotation({ ...J(FIX), _noComp: true, feedback: [...(FIX.feedback || []), pun] }, 'AN', mon, mon).f);
+  R.slice(1).forEach((f, i) => assert.notEqual(f, R[i], R.join(' ')));
+  for (let i = 0; i + 4 <= 12; i++) assert.ok(new Set(R.slice(i, i + 4)).size >= 3, R.join(' '));
+  const st = P.rotationState('AN'), picks = [];
+  for (let i = 0; i < 40; i++) picks.push(J(P.rotationStep(st, 'AN', 'none')));
+  picks.forEach((x, i) => assert.ok(picks.slice(Math.max(0, i - 12), i + 1).filter((y) => y.f === x.f).length <= SLOTS.AN[x.f]));
 });
 
 if (process.env.SHOW) console.log(JSON.stringify({ MIX, LIM }, null, 1));
