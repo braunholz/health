@@ -9,9 +9,18 @@ import Charts
 // month) and summary.vo2. This view only reads and draws them.
 
 /// What the Fitness tab opens as a sheet: one `.sheet(item:)`, like HealthView.
-enum FitnessSheet: String, Identifiable {
+enum FitnessSheet: Identifiable, Hashable {
     case form, ftp, vo2, run
-    var id: String { rawValue }
+    case yoy(YearCompareKind)          // a "vs last year" tile
+    var id: String {
+        switch self {
+        case .form: return "form"
+        case .ftp: return "ftp"
+        case .vo2: return "vo2"
+        case .run: return "run"
+        case .yoy(let k): return "yoy-" + k.id
+        }
+    }
 }
 
 struct FitnessHero: View {
@@ -21,29 +30,15 @@ struct FitnessHero: View {
     var onSheet: (FitnessSheet) -> Void
     var onLoadChart: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-    private var stacked: Bool { typeSize.isAccessibilitySize }
+    /// "vs a year ago" line of the VO2max tile (Progress vs last year), nil when there is no value 52 weeks back.
+    var vo2YoY: YoYDelta? = nil
     private var sport: String { coach?.sportMode ?? "cycling" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let coach { FitnessLoadCard(model: coach, onForm: { onSheet(.form) }, onFitness: onLoadChart) }
             let tiles = self.tiles
-            if !tiles.isEmpty {
-                if stacked {
-                    VStack(spacing: 10) { ForEach(tiles) { HeroTile(t: $0) } }
-                } else {
-                    // Grid rows: both tiles of a row take the taller one's height, so the sparklines line up
-                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                        ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { i in
-                            GridRow {
-                                HeroTile(t: tiles[i])
-                                if i + 1 < tiles.count { HeroTile(t: tiles[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
-                            }
-                        }
-                    }
-                }
-            }
+            if !tiles.isEmpty { TileGrid(tiles: tiles) }
         }
     }
 
@@ -127,7 +122,10 @@ struct FitnessHero: View {
                              secondSymbol: change == nil ? nil : symbol, secondLevel: level,
                              status: status, statusSymbol: "applewatch", level: "n",
                              spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("Weekly VO2max, 13 weeks") : nil,
-                             meaning: meaning, spoken: spoken, action: { onSheet(.vo2) })
+                             meaning: meaning, spoken: spoken, action: { onSheet(.vo2) },
+                             yoy: vo2YoY.map { String(format: L("A year ago %@"), Fmt.number($0.then, decimals: 1)) + " · " + $0.text(percent: false, decimals: 1, suffix: "") },
+                             yoyLevel: vo2YoY.map { abs($0.diff) < 0.5 ? "n" : $0.level(percent: false, decimals: 1, downLevel: "a") } ?? "n",
+                             yoySymbol: vo2YoY.map { abs($0.diff) < 0.5 ? "equal" : $0.symbol(percent: false, decimals: 1) })
     }
 
     private var runTile: HeroTile.Item? {
@@ -278,127 +276,6 @@ struct FitnessLoadCard: View {
         var out = "\(L(Terms.t("Fitness"))) \(ctl.map { Fmt.number($0, decimals: 0) } ?? "")"
         if let c = change { out += ", \(c.text)" }
         return out + ". " + L("Your training load over the last 6 weeks")
-    }
-}
-
-// MARK: - Tile
-
-struct HeroTile: View {
-    struct Item: Identifiable {
-        let id: String
-        let title: String
-        let value: String
-        let unit: String?
-        let second: String?
-        var secondSymbol: String? = nil
-        var secondLevel: String? = nil
-        let status: String?
-        var statusSymbol: String? = nil
-        let level: String
-        let spark: [Double?]
-        let sparkCaption: String?
-        let meaning: String
-        let spoken: String
-        let action: () -> Void
-    }
-    let t: Item
-
-    var body: some View {
-        Button(action: t.action) {
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(t.title.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(verbatim: t.value).font(.title2.weight(.bold)).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        if let u = t.unit { Text(verbatim: u).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
-                    }
-                    if let s = t.second {
-                        HStack(spacing: 4) {
-                            if let sym = t.secondSymbol { Image(systemName: sym).font(.caption.weight(.bold)) }
-                            Text(verbatim: s).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .foregroundStyle(t.secondLevel.map { Palette.levelText($0) } ?? Color.primary)
-                    }
-                    if let st = t.status {
-                        HStack(spacing: 4) {
-                            Image(systemName: t.statusSymbol ?? Palette.levelSymbol(t.level)).font(.caption2.weight(.bold))
-                            Text(verbatim: st).font(.caption.weight(.semibold))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(Palette.levelText(t.level))
-                    }
-                    Spacer(minLength: 0)
-                    if !t.spark.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HeroSparkline(values: t.spark, color: Palette.fitness)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: HeroSparkline.height)
-                            if let c = t.sparkCaption { Text(verbatim: c).font(.caption2).foregroundStyle(.secondary) }
-                        }
-                    }
-                    Text(verbatim: t.meaning).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t.spoken)
-        .accessibilityHint(L("Shows details"))
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// A small line of daily or monthly values, gaps left open; decoration only (the numbers are in the text).
-struct HeroSparkline: View {
-    let values: [Double?]
-    let color: Color
-    var baseline: Double? = nil            // light dashed line at the start value, so a rise or drop reads at a glance
-
-    static let height: CGFloat = 34
-
-    /// Leading and trailing gaps dropped, so a short series still spans the full width.
-    static func trimmed(_ v: [Double?]) -> [Double?] {
-        guard let a = v.firstIndex(where: { $0 != nil }), let b = v.lastIndex(where: { $0 != nil }) else { return [] }
-        return Array(v[a...b])
-    }
-
-    private struct Pt: Identifiable { let id: Int; let value: Double }
-
-    var body: some View {
-        let pts = values.enumerated().compactMap { i, v in v.map { Pt(id: i, value: $0) } }
-        let lo = pts.map(\.value).min() ?? 0, hi = pts.map(\.value).max() ?? 1
-        let pad = max((hi - lo) * 0.15, 0.5)
-        Chart {
-            if let baseline {
-                RuleMark(y: .value("Start", baseline))
-                    .foregroundStyle(Color.secondary.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-            }
-            ForEach(pts) { p in
-                LineMark(x: .value("Index", p.id), y: .value("Value", p.value))
-                    .foregroundStyle(color)
-                    .interpolationMethod(.monotone)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                if p.id == pts.last?.id {
-                    PointMark(x: .value("Index", p.id), y: .value("Value", p.value))
-                        .foregroundStyle(color).symbolSize(18)
-                }
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartXScale(domain: 0...max(values.count - 1, 1))
-        .chartYScale(domain: (lo - pad)...(hi + pad))
-        .accessibilityHidden(true)
     }
 }
 

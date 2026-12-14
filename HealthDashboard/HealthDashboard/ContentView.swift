@@ -1,6 +1,7 @@
 import SwiftUI
 
-enum AppTab: Hashable { case coach, plan, fitness, health, more }
+/// Tab order (DECISIONS 2026-12-14): Coach, Fitness, Health, Plan, More.
+enum AppTab: Hashable { case coach, fitness, health, plan, more }
 
 /// Screens behind the More tab. Our own list rather than the system "More" (which iOS adds from the sixth tab on):
 /// the system one pushes each tab's NavigationStack inside its own navigation controller (two bars on iOS 17) and
@@ -41,10 +42,6 @@ struct ContentView: View {
                 .tabItem { Label("Coach", systemImage: "figure.outdoor.cycle") }
                 .tag(AppTab.coach)
 
-            NavigationStack { PlanView().toolbar { settingsButton } }
-                .tabItem { Label("Plan", systemImage: "calendar") }
-                .tag(AppTab.plan)
-
             NavigationStack { FitnessView().toolbar { settingsButton } }
                 .tabItem { Label("Fitness", systemImage: "bolt.heart") }
                 .tag(AppTab.fitness)
@@ -52,6 +49,10 @@ struct ContentView: View {
             NavigationStack { HealthView().toolbar { settingsButton } }
                 .tabItem { Label("Health", systemImage: "heart.text.square") }
                 .tag(AppTab.health)
+
+            NavigationStack { PlanView().toolbar { settingsButton } }
+                .tabItem { Label("Plan", systemImage: "calendar") }
+                .tag(AppTab.plan)
 
             NavigationStack(path: $morePath) {
                 MoreView()

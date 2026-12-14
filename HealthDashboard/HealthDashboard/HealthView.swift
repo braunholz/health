@@ -8,14 +8,15 @@ struct ChartPoint: Identifiable {
     var id: Date { date }
 }
 
-/// What the Health tab can open as a sheet: the Coach's readiness sheet, or today's session.
+/// What the Health tab opens as a sheet: the Coach's readiness sheet, or one metric's chart and explanation (a tile).
 private enum HealthSheet: String, Identifiable {
-    case readiness, session
+    case readiness, hrv, rhr, sleep, resp, weight
     var id: String { rawValue }
 }
 
-/// Recovery from Apple Health (B92), in this order: Today (the Coach's readiness), recovery warning,
-/// this week vs your usual, last night, charts, and a collapsed "More". Training load and VO2max live on the Fitness tab.
+/// Health tab (B92), in the page structure shared with Coach and Fitness (DECISIONS 2026-12-14): eyebrow, readiness hero
+/// with today's action line, tiles for HRV, resting HR, sleep and breathing rate or weight (tap → chart and explanation),
+/// last night, charts, and a collapsed "More". Today's session lives on the Coach tab; training load and VO2max on Fitness.
 struct HealthView: View {
     @EnvironmentObject var store: DataStore
     @EnvironmentObject var health: HealthSync
@@ -44,13 +45,16 @@ struct HealthView: View {
         .background(Palette.background)
         .navigationTitle("Health")
         .sheet(item: $sheet) { s in
-            if let model = store.coach {
+            Group {
                 switch s {
-                case .readiness: ReadinessSheet(model: model)
-                case .session:
-                    if let d = model.todayPlan { SessionDetailSheet(day: d, model: model) }
+                case .readiness:
+                    if let model = store.coach { ReadinessSheet(model: model) }
+                default:
+                    HealthMetricSheet(key: s.rawValue, model: store.coach, metrics: metrics)
                 }
             }
+            .environmentObject(store)
+            .environmentObject(health)
         }
     }
 
@@ -71,30 +75,31 @@ struct HealthView: View {
     private var content: some View {
         // merged once per redraw (it was rebuilt and re-sorted for every chart and tile)
         let metrics = self.metrics
-        return ScrollViewReader { proxy in
-        ScrollView {
+        let tiles = HealthTiles.items(model: store.coach, metrics: metrics) { key in
+            if let s = HealthSheet(rawValue: key) { sheet = s }
+        }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // 1. Eyebrow
+                PageEyebrow(L("Recovery from Apple Health"))
                 SourceHealthBanner()
 
-                // 1. Today
-                SectionHeader(title: "Today", subtitle: "How recovered you are, from Apple Health")
+                // 2. Hero: the Coach's readiness, same score and label, with today's action line
                 if let model = store.coach {
-                    TodayRecoveryCard(model: model,
-                                      onReadiness: { sheet = .readiness },
-                                      onSession: { sheet = .session })
+                    ReadinessHeroCard(model: model, onReadiness: { sheet = .readiness })
                 }
                 if !health.connected || health.lastError != nil { AppleHealthCard() }
+                if let w = store.coach?.trends?.warning {
+                    StaleBanner(text: w.text, symbol: "exclamationmark.triangle")
+                }
 
-                if let trends = store.coach?.trends {
-                    // 2. Recovery warning
-                    if let w = trends.warning {
-                        StaleBanner(text: w.text, symbol: "exclamationmark.triangle")
-                    }
-                    // 3. This week vs your usual
-                    SectionHeader(title: "Trends", subtitle: "This week vs your usual. Tap for the chart.")
-                    TrendsSection(trends: trends, charts: ["hrv", "rhr", "sleep"], keys: ["hrv", "rhr", "sleep"], showWarning: false) { chart in
-                        withAnimation { proxy.scrollTo("chart-" + chart, anchor: .top) }
-                    }
+                // 3. Tiles: the signals behind readiness, each opening its chart and explanation
+                if !tiles.isEmpty {
+                    SectionHeader(title: "Signals", subtitle: store.coach?.trends.flatMap { $0.hasData ? $0.summary : nil }
+                                  ?? "Today against your usual range. Tap for the chart.")
+                    TileGrid(tiles: tiles)
+                    Text("A change counts only when it is bigger than your normal day-to-day swing. Not medical advice.")
+                        .font(.caption2).foregroundColor(.secondary)
                 }
 
                 // 4. Last night
@@ -110,26 +115,15 @@ struct HealthView: View {
                 }
                 .pickerStyle(.segmented)
                 metricCard("HRV (ms) · higher than your usual is good", name: "HRV", unit: "ms", color: Palette.form,
-                           points: points(\.hrv_ms, in: metrics), band: usual("hrv")).id("chart-hrv")
+                           points: points(\.hrv_ms, in: metrics), band: usual("hrv"))
                 metricCard("Resting heart rate (bpm) · lower than your usual is good", name: "Resting heart rate", unit: "bpm", color: Palette.fitness,
-                           points: points(\.resting_hr, in: metrics), band: usual("rhr")).id("chart-rhr")
+                           points: points(\.resting_hr, in: metrics), band: usual("rhr"))
                 metricCard("Sleep per night", name: "Sleep", unit: "h", color: Palette.training,
-                           points: points(\.sleep_hours, in: metrics), band: usual("sleep")).id("chart-sleep")
+                           points: points(\.sleep_hours, in: metrics), band: usual("sleep"))
 
                 // 6. More (collapsed). "What moves your recovery" (correlations) is not on iOS: the phone has no per-day training load series to relate to.
-                moreSection(metrics)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-        }
-        .refreshable { await store.refresh() }
-        }
-    }
-
-    private func moreSection(_ metrics: [HealthMetric]) -> some View {
-        Card {
-            DisclosureGroup(isExpanded: $moreOpen) {
-                VStack(alignment: .leading, spacing: 16) {
+                MoreDisclosure(isExpanded: $moreOpen,
+                               hint: (L("Shows weight, steps and sync"), L("Collapses weight, steps and sync"))) {
                     if let w = trend("weight"), w.status == "ok" {
                         TrendCard(metric: w, linked: false)
                     }
@@ -140,12 +134,11 @@ struct HealthView: View {
                     })
                     AppleHealthCard()
                 }
-                .padding(.top, 12)
-            } label: {
-                Text("More").font(.title3.weight(.semibold))
             }
-            .accessibilityHint(L(moreOpen ? "Collapses weight, steps and sync" : "Shows weight, steps and sync"))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
+        .refreshable { await store.refresh() }
     }
 
     private func metricCard(_ title: String, name: String, unit: String, color: Color, points: [ChartPoint], band: ClosedRange<Double>? = nil) -> some View {
@@ -165,12 +158,11 @@ struct HealthView: View {
     }
 }
 
-// MARK: - Today: the Coach's readiness (same score and label) with the signals behind it
+// MARK: - Hero: the Coach's readiness (same score and label), its summary and today's action line
 
-struct TodayRecoveryCard: View {
+struct ReadinessHeroCard: View {
     let model: CoachModel
     var onReadiness: () -> Void
-    var onSession: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var ringScaled: CGFloat = 96
@@ -179,33 +171,19 @@ struct TodayRecoveryCard: View {
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 if let r = model.readiness, r.hasData {
                     Button(action: onReadiness) { header(r) }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spoken(r))
-                        .accessibilityHint("Shows what goes into it")
-                    let list = contributors(r)
-                    if !list.isEmpty {
-                        VStack(spacing: 0) {
-                            ForEach(Array(list.enumerated()), id: \.offset) { i, c in
-                                if i > 0 { Divider().padding(.vertical, 8) }
-                                row(c)
-                            }
-                        }
-                    }
+                        .accessibilityHint(L("Shows what goes into it"))
+                        .accessibilityAddTraits(.isButton)
                     if let action = actionLine {
+                        Divider()
                         Label(action, systemImage: "arrow.right.circle")
                             .font(.subheadline.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let day = model.todayPlan, day.sess != nil {
-                        Button(action: onSession) {
-                            Label("Today's session", systemImage: "calendar").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Palette.tint)
                     }
                 } else {
                     HStack(spacing: 14) {
@@ -227,6 +205,7 @@ struct TodayRecoveryCard: View {
             ReadinessRing(score: r.score, band: band, approx: r.approx == true, hasData: r.hasData,
                           diameter: ring, lineWidth: max(Tokens.Stroke.ringLarge, ring * Tokens.Stroke.ringLarge / Tokens.Size.ringLarge))
             VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(L("Readiness"))
                 Text(r.label).font(.title3.weight(.bold)).foregroundStyle(Palette.levelText(band))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(r.summary).font(.subheadline).foregroundStyle(.secondary)
@@ -234,9 +213,10 @@ struct TodayRecoveryCard: View {
             }
             if !wide {
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                ChevronMark()
             }
         }
+        .contentShape(Rectangle())
     }
 
     private func spoken(_ r: CoachReadiness) -> String {
@@ -247,51 +227,245 @@ struct TodayRecoveryCard: View {
         return out
     }
 
-    /// The signals behind the score; older engines send only the tiles.
-    private func contributors(_ r: CoachReadiness) -> [CoachReadinessContributor] {
-        if let c = r.contributors, !c.isEmpty { return c }
-        return r.items.map { CoachReadinessContributor(key: $0.key, label: $0.label, value: $0.value, detail: $0.detail, level: $0.level) }
-    }
-
-    private func row(_ c: CoachReadinessContributor) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: Palette.levelSymbol(c.level))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Palette.level(c.level))
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(c.label).font(.subheadline)
-                if let n = c.normal, !n.isEmpty {
-                    Text(String(format: L("usual %@"), n)).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            Text(c.value).font(.subheadline.weight(.semibold)).monospacedDigit()
-                .foregroundStyle(Palette.levelText(c.level))
-                .multilineTextAlignment(.trailing)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rowSpoken(c))
-    }
-
-    private func rowSpoken(_ c: CoachReadinessContributor) -> String {
-        var out = "\(c.label) \(c.value)"
-        if let n = c.normal, !n.isEmpty { out += ", " + String(format: L("usual %@"), n) }
-        switch c.level {
-        case "g": out += ", " + L("in your usual range")
-        case "a": out += ", " + L("a little off your usual")
-        case "r": out += ", " + L("well off your usual")
-        default: break
-        }
-        return out
-    }
-
     /// One line: what to do today (the engine's reason, else its headline).
     private var actionLine: String? {
         if let r = model.todayCard?.reason, !r.isEmpty { return r }
         if let h = model.todayCard?.headline, !h.isEmpty { return h }
         return nil
+    }
+}
+
+// MARK: - Tiles: HRV, resting HR, sleep, breathing rate or weight
+
+enum HealthTiles {
+    /// The readiness contributor of a key ("hrv" also matches the engine's 7-day "hrv7").
+    static func contributor(_ model: CoachModel?, _ key: String) -> CoachReadinessContributor? {
+        guard let r = model?.readiness, r.hasData else { return nil }
+        let list = r.contributors ?? r.items.map { CoachReadinessContributor(key: $0.key, label: $0.label, value: $0.value, detail: $0.detail, level: $0.level) }
+        return list.first { $0.key == key } ?? (key == "hrv" ? list.first { $0.key == "hrv7" } : nil)
+    }
+
+    static func trend(_ model: CoachModel?, _ key: String) -> CoachTrendMetric? {
+        model?.trends?.metrics.first { $0.key == key && $0.status == "ok" }
+    }
+
+    static func title(_ key: String) -> String {
+        switch key {
+        case "hrv": return "HRV"
+        case "rhr": return L("Resting HR")
+        case "sleep": return L("Sleep")
+        case "resp": return L("Breathing rate")
+        default: return L("Weight")
+        }
+    }
+
+    static func meaning(_ key: String) -> String {
+        switch key {
+        case "hrv": return L("Higher than your usual is good")
+        case "rhr": return L("Lower than your usual is good")
+        case "sleep": return L("Time asleep last night")
+        case "resp": return L("Breaths per minute while asleep")
+        default: return L("Body weight, 7-day average")
+        }
+    }
+
+    static func color(_ key: String) -> Color {
+        switch key {
+        case "hrv": return Palette.form
+        case "rhr": return Palette.fitness
+        case "sleep": return Palette.training
+        default: return Palette.fatigue
+        }
+    }
+
+    /// The direction that is good for a metric: up for HRV and sleep, down for resting HR; nil = neither (weight, breathing).
+    static func goodUp(_ key: String) -> Bool? {
+        switch key {
+        case "hrv", "sleep": return true
+        case "rhr": return false
+        default: return nil
+        }
+    }
+
+    /// "+4 ms vs a year ago" from the engine's lastYear (the last 4 weeks vs the same 4 weeks a year ago).
+    static func yoy(_ t: CoachTrendMetric?) -> (text: String, level: String, symbol: String)? {
+        guard let t, let y = t.lastYear else { return nil }
+        let delta: String
+        if t.unit == "h" {
+            let m = Int((abs(y.delta) * 60).rounded())
+            delta = (y.delta < 0 ? "\u{2212}" : "+") + (m >= 60 ? hoursMinutes(Double(m)) : "\(m) min")
+        } else {
+            delta = (y.delta < 0 ? "\u{2212}" : "+") + Fmt.number(abs(y.delta), decimals: t.unit == "kg" ? 1 : 0) + " " + t.unit
+        }
+        let symbol = y.dir == "up" ? "arrowtriangle.up.fill" : y.dir == "down" ? "arrowtriangle.down.fill" : "equal"
+        var level = "n"
+        if let up = goodUp(t.key), y.dir != "flat" { level = (y.dir == "up") == up ? "g" : "a" }
+        let text = y.dir == "flat" ? L("About the same as a year ago") : String(format: L("%@ vs a year ago"), delta)
+        return (text, level, symbol)
+    }
+
+    static func items(model: CoachModel?, metrics: [HealthMetric], onTap: @escaping (String) -> Void) -> [HeroTile.Item] {
+        var keys = ["hrv", "rhr", "sleep"]
+        if latest("resp", in: metrics) != nil { keys.append("resp") }
+        else if trend(model, "weight") != nil { keys.append("weight") }
+        return keys.compactMap { item($0, model: model, metrics: metrics, onTap: onTap) }
+    }
+
+    // One usual range per metric on the whole Health tab (review 14 Dec): the engine's trend band (`trends.metrics[].band`, the
+    // 3 months before this week, mean ± 0.5 SD), the same band the charts shade. The readiness contributors' own normal range
+    // (a 60-day window) appears only in the readiness sheet, labelled as what readiness compares against.
+
+    static func keyPath(_ key: String) -> KeyPath<HealthMetric, Double?> {
+        switch key {
+        case "hrv": return \.hrv_ms
+        case "rhr": return \.resting_hr
+        case "sleep": return \.sleep_hours
+        case "resp": return \.resp_rate
+        default: return \.weight_kg
+        }
+    }
+
+    /// The latest value of the chart's own series within the last 7 days, with its date.
+    static func latest(_ key: String, in metrics: [HealthMetric]) -> (value: Double, day: Date)? {
+        let kp = keyPath(key)
+        let from = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        guard let m = metrics.last(where: { $0[keyPath: kp] != nil }), let d = m.day, d >= from, let v = m[keyPath: kp] else { return nil }
+        return (v, d)
+    }
+
+    /// Value and unit as the tile shows them ("60" "ms", "7 h 17" nil).
+    static func format(_ key: String, _ v: Double) -> (String, String?) {
+        switch key {
+        case "hrv": return (Fmt.number(v), "ms")
+        case "rhr": return (Fmt.number(v), "bpm")
+        case "sleep": return (hoursMinutes(v * 60), nil)
+        case "resp": return (Fmt.number(v, decimals: 1), "/min")
+        default: return (Fmt.number(v, decimals: 1), "kg")
+        }
+    }
+
+    /// "58–65 ms", "6 h 45–7 h 28" from the trend band (rounded like the web's chart caption).
+    static func bandText(_ key: String, _ b: CoachTrendBand) -> String {
+        switch key {
+        case "sleep": return "\(hoursMinutes(b.lo * 60))–\(hoursMinutes(b.hi * 60))"
+        case "weight": return "\(Fmt.number(b.lo, decimals: 1))–\(Fmt.number(b.hi, decimals: 1)) kg"
+        default: return "\(Fmt.number(b.lo.rounded()))–\(Fmt.number(b.hi.rounded())) \(key == "rhr" ? "bpm" : "ms")"
+        }
+    }
+
+    /// Where today's value sits against the trend band: inside (g), or above / below (g when that is the good side, a when not,
+    /// n for metrics without a good side).
+    static func position(_ key: String, _ v: Double, _ b: CoachTrendBand) -> (text: String, level: String) {
+        if v >= b.lo && v <= b.hi { return (L("In your usual range"), "g") }
+        let above = v > b.hi
+        let level = goodUp(key).map { $0 == above ? "g" : "a" } ?? "n"
+        return (above ? L("Above your usual range") : L("Below your usual range"), level)
+    }
+
+    private static func item(_ key: String, model: CoachModel?, metrics: [HealthMetric], onTap: @escaping (String) -> Void) -> HeroTile.Item? {
+        let t = trend(model, key)
+        guard let now = latest(key, in: metrics) else { return nil }
+        let (value, unit) = format(key, now.value)
+        let band = t?.band.flatMap { $0.lo <= $0.hi ? $0 : nil }
+        let second: String? = band.map { String(format: L("usual %@"), bandText(key, $0)) }
+        let pos = band.map { position(key, now.value, $0) }
+        let spark = HeroSparkline.trimmed(t?.spark ?? [])
+        let hasSpark = spark.compactMap { $0 }.count >= 2
+        let y = yoy(t)
+        var spoken = "\(title(key)) \(value)\(unit.map { " " + $0 } ?? "")"
+        if let second { spoken += ", \(second)" }
+        if let pos { spoken += ". \(pos.text)" }
+        spoken += ". \(meaning(key))."
+        return HeroTile.Item(id: key, title: title(key), value: value, unit: unit, second: second,
+                             status: pos?.text, level: pos?.level ?? "n",
+                             spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("7-day average, 90 days") : nil,
+                             meaning: meaning(key), spoken: spoken, action: { onTap(key) },
+                             yoy: y?.text, yoyLevel: y?.level ?? "n", yoySymbol: y?.symbol)
+    }
+}
+
+// MARK: - Metric sheet: one tile's value, explanation, chart with the usual range, and the trend vs last year
+
+struct HealthMetricSheet: View {
+    let key: String
+    let model: CoachModel?
+    let metrics: [HealthMetric]
+    @State private var days = 90
+
+    private var kp: KeyPath<HealthMetric, Double?> {
+        switch key {
+        case "hrv": return \.hrv_ms
+        case "rhr": return \.resting_hr
+        case "sleep": return \.sleep_hours
+        case "resp": return \.resp_rate
+        default: return \.weight_kg
+        }
+    }
+    private var unit: String {
+        switch key {
+        case "hrv": return "ms"
+        case "rhr": return "bpm"
+        case "sleep": return "h"
+        case "resp": return "/min"
+        default: return "kg"
+        }
+    }
+
+    private var points: [ChartPoint] {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+        return metrics.compactMap { m in
+            guard let d = m.day, d >= cutoff, let v = m[keyPath: kp] else { return nil }
+            return ChartPoint(date: d, value: v)
+        }
+    }
+
+    var body: some View {
+        let c = HealthTiles.contributor(model, key), t = HealthTiles.trend(model, key)
+        let band: ClosedRange<Double>? = t?.band.flatMap { $0.lo <= $0.hi ? $0.lo...$0.hi : nil }
+        CoachSheetFrame(title: HealthTiles.title(key)) {
+            if let now = HealthTiles.latest(key, in: metrics) {
+                let f = HealthTiles.format(key, now.value)
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Eyebrow(Fmt.dayMonth(now.day))
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(verbatim: f.0).font(.title.weight(.bold)).monospacedDigit()
+                            if let u = f.1 { Text(verbatim: u).font(.footnote).foregroundStyle(.secondary) }
+                        }
+                        if let b = t?.band, b.lo <= b.hi {
+                            let p = HealthTiles.position(key, now.value, b)
+                            Label(p.text, systemImage: Palette.levelSymbol(p.level))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.levelText(p.level))
+                            Text(String(format: L("usual %@"), HealthTiles.bandText(key, b))).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        if let c {
+                            Text(c.detail).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(HealthTiles.meaning(key)).font(.subheadline.weight(.semibold))
+                        if band != nil { Text("Shaded: your usual range").font(.caption).foregroundStyle(.secondary) }
+                    }
+                    Picker("Range", selection: $days) {
+                        Text("1M").tag(30)
+                        Text("3M").tag(90)
+                        Text("6M").tag(180)
+                        Text("1Y").tag(365)
+                    }
+                    .pickerStyle(.segmented)
+                    let start = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+                    MetricChart(title: HealthTiles.title(key), unit: unit, color: HealthTiles.color(key), points: points,
+                                domain: start...Date(), band: band)
+                }
+            }
+            if let t { TrendCard(metric: t, linked: false) }
+            Text("Not medical advice.").font(.caption2).foregroundStyle(.secondary)
+        }
     }
 }
 

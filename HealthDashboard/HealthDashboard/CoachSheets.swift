@@ -243,7 +243,7 @@ struct ReadinessSheet: View {
                 }
             }
             if let n = c.normal, !n.isEmpty {
-                Text("Your normal: \(n)").font(.caption).foregroundStyle(.secondary)
+                Text("Readiness compares with: \(n)").font(.caption).foregroundStyle(.secondary)
             }
             if let p = c.penalty, p > 0 {
                 Text("Takes \(Int(p)) points off the score").font(.caption).foregroundStyle(.secondary)

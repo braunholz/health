@@ -8657,6 +8657,589 @@
           }
         }
       }
+    },
+    "%@ by week, cumulative" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Woche, aufsummiert"
+          }
+        }
+      }
+    },
+    "%@ vs a year ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ggü. Vorjahr"
+          }
+        }
+      }
+    },
+    "1 Jan to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Jan. bis %@"
+          }
+        }
+      }
+    },
+    "1 January to today, against the same days last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Januar bis heute, gegen dieselben Tage im Vorjahr"
+          }
+        }
+      }
+    },
+    "7-day average, 90 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7-Tage-Mittel, 90 Tage"
+          }
+        }
+      }
+    },
+    "A little off your usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwas außerhalb deines Üblichen"
+          }
+        }
+      }
+    },
+    "A year ago %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor einem Jahr %@"
+          }
+        }
+      }
+    },
+    "A year ago: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor einem Jahr: %@"
+          }
+        }
+      }
+    },
+    "About the same as a year ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwa wie vor einem Jahr"
+          }
+        }
+      }
+    },
+    "Best 20 min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste 20 min"
+          }
+        }
+      }
+    },
+    "Best efforts from rides with a power meter, 1 January to today, against 1 January to the same date last year. This is not an FTP estimate for last year." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestleistungen aus Fahrten mit Powermeter, 1. Januar bis heute, gegen 1. Januar bis zum selben Datum im Vorjahr. Das ist keine FTP-Schätzung für das Vorjahr."
+          }
+        }
+      }
+    },
+    "Best power, this year vs the same span last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste Leistung, dieses Jahr gegen denselben Zeitraum im Vorjahr"
+          }
+        }
+      }
+    },
+    "Body weight, 7-day average" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Körpergewicht, 7-Tage-Mittel"
+          }
+        }
+      }
+    },
+    "Breaths per minute while asleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemzüge pro Minute im Schlaf"
+          }
+        }
+      }
+    },
+    "Climbing since 1 January" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höhenmeter seit 1. Januar"
+          }
+        }
+      }
+    },
+    "Collapses the trends" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet die Trends aus"
+          }
+        }
+      }
+    },
+    "Cumulative by week, this year and last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufsummiert pro Woche, dieses und letztes Jahr"
+          }
+        }
+      }
+    },
+    "Dashed: last year, the whole year. Solid: this year to today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestrichelt: Vorjahr, das ganze Jahr. Durchgezogen: dieses Jahr bis heute."
+          }
+        }
+      }
+    },
+    "Dashed: your fitness on this day last year." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestrichelt: deine Fitness an diesem Tag im Vorjahr."
+          }
+        }
+      }
+    },
+    "Distance since 1 January" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strecke seit 1. Januar"
+          }
+        }
+      }
+    },
+    "Fitness over the last 12 months" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitness der letzten 12 Monate"
+          }
+        }
+      }
+    },
+    "Higher than your usual is good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höher als üblich ist gut"
+          }
+        }
+      }
+    },
+    "In your usual range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deinem üblichen Bereich"
+          }
+        }
+      }
+    },
+    "Last year to %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorjahr bis %@: %@"
+          }
+        }
+      }
+    },
+    "Lower than your usual is good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedriger als üblich ist gut"
+          }
+        }
+      }
+    },
+    "Measure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe"
+          }
+        }
+      }
+    },
+    "Moving time since 1 January" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegungszeit seit 1. Januar"
+          }
+        }
+      }
+    },
+    "Not medical advice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein medizinischer Rat."
+          }
+        }
+      }
+    },
+    "Recovery from Apple Health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung aus Apple Health"
+          }
+        }
+      }
+    },
+    "Same as last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie im Vorjahr"
+          }
+        }
+      }
+    },
+    "Same span last year: %@ W" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleicher Zeitraum im Vorjahr: %@ W"
+          }
+        }
+      }
+    },
+    "Shows this year against last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt dieses Jahr gegen das Vorjahr"
+          }
+        }
+      }
+    },
+    "Shows weekly hours, best power by month and VO2max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt Wochenstunden, beste Leistung pro Monat und VO2max"
+          }
+        }
+      }
+    },
+    "Signals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signale"
+          }
+        }
+      }
+    },
+    "This year, cumulative" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Jahr, aufsummiert"
+          }
+        }
+      }
+    },
+    "Time asleep last night" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafdauer letzte Nacht"
+          }
+        }
+      }
+    },
+    "Training and progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training und Fortschritt"
+          }
+        }
+      }
+    },
+    "Training load (TSS) since 1 January" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingslast (TSS) seit 1. Januar"
+          }
+        }
+      }
+    },
+    "Vs last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gegen Vorjahr"
+          }
+        }
+      }
+    },
+    "Well off your usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deutlich außerhalb deines Üblichen"
+          }
+        }
+      }
+    },
+    "Year to date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit Jahresbeginn"
+          }
+        }
+      }
+    },
+    "Your 6-week training load today and on this day last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine 6-Wochen-Trainingslast heute und an diesem Tag im Vorjahr"
+          }
+        }
+      }
+    },
+    "Your best 20 minutes this year vs the same weeks last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine besten 20 Minuten dieses Jahr gegen dieselben Wochen im Vorjahr"
+          }
+        }
+      }
+    },
+    "hours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stunden"
+          }
+        }
+      }
+    },
+    "vs a year ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ggü. Vorjahr"
+          }
+        }
+      }
+    },
+    "vs last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ggü. Vorjahr"
+          }
+        }
+      }
+    },
+    "year to date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "seit Jahresbeginn"
+          }
+        }
+      }
+    },
+    "Today against your usual range. Tap for the chart." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute gegen deinen üblichen Bereich. Tippen für das Diagramm."
+          }
+        }
+      }
+    },
+    "last year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorjahr"
+          }
+        }
+      }
+    },
+    "Both years count the same days, 1 January to today's date, and the same sports." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Jahre zählen dieselben Tage, 1. Januar bis zum heutigen Datum, und dieselben Sportarten."
+          }
+        }
+      }
+    },
+    "Above your usual range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über deinem üblichen Bereich"
+          }
+        }
+      }
+    },
+    "Below your usual range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter deinem üblichen Bereich"
+          }
+        }
+      }
+    },
+    "Readiness compares with: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereitschaft vergleicht mit: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

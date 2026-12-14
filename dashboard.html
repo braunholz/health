@@ -353,6 +353,8 @@
   .fit-st svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
   .fit-mean { font-size: 12px; color: var(--muted); line-height: 1.4; }
   .fit-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .fit-tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* vs last year: 3 + 3 (Hours, Distance, Elevation / Load, Fitness, 20 min) */
+  @media (max-width: 700px) { .fit-tiles3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .fit-tile { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .fit-tile .trend-spark { width: 100%; height: 36px; display: block; }
   .fit-2nd { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -365,6 +367,21 @@
   .fit-btn:focus-visible, .fit-tile:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
   .trend-spark.lv-fit { color: var(--pv-accent, var(--orange)); }
   .fit-tile .trend-spark.lv-g { color: var(--c-g); } .fit-tile .trend-spark.lv-a { color: var(--c-a); }
+  /* Page structure (DECISIONS 2026-12-14): eyebrow over the page title; vs last year line and table */
+  .page-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+  .page-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .page-head .ph-meta { font-size: 12px; color: var(--muted); }
+  .fit-yoy { font-variant-numeric: tabular-nums; }
+  .yoy-tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin: 4px 0 6px; }
+  .yoy-tbl th, .yoy-tbl td { padding: 5px 6px; text-align: right; border-bottom: .5px solid var(--c-sep, var(--border)); }
+  .yoy-tbl th[scope="row"] { text-align: left; font-weight: 600; }
+  .yoy-tbl thead th { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .yoy-tbl tr.on th[scope="row"] .rec-link { text-decoration: underline; }
+  .yoy-tbl .rec-link { padding: 2px 0; color: inherit; }
+  .coach-ytd { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 10px; padding: 10px 0 0; border: 0; border-top: .5px solid var(--c-sep, var(--border)); background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .coach-ytd .cchev { margin-left: auto; }
+  .coach-ytd:hover b { text-decoration: underline; }
+  .coach-ytd:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: 2px; }
   .rec-night-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .rec-stages { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; }
   .rec-stages i { display: block; min-width: 3px; }
@@ -630,9 +647,9 @@
     --c-gF: rgba(141,184,122,.18); --c-aF: rgba(224,179,65,.18); --c-rF: rgba(229,134,96,.18); --c-nF: rgba(120,120,128,.24);
     --c-sep: rgba(84,84,88,.6);
   }
-  .chead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .chead { display: flex; align-items: baseline; gap: 2px 12px; margin-bottom: 14px; flex-wrap: wrap; }
   .chead h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-  .chead-date { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .chead-date { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; order: -1; flex-basis: 100%; }   /* page eyebrow over the title, like Fitness and Health */
   .chead-info { margin-left: auto; }
   .cinfo-btn { border: none; background: var(--c-fill); color: var(--c-tint); font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 16px; cursor: pointer; }
   .cinfo-btn:hover { filter: brightness(.95); }
@@ -1499,11 +1516,11 @@
   <div id="athlete-wrap" class="hidden"></div>
   <nav class="tab-nav" id="main-tabs" style="display:none">
     <button class="tab-btn active" id="tab-coach"    onclick="switchTab('coach')">Coach</button>
+    <button class="tab-btn" id="tab-training" onclick="switchTab('training')">Fitness</button>
+    <button class="tab-btn" id="tab-recovery" onclick="switchTab('recovery')">Health</button>
     <button class="tab-btn" id="tab-plan"     onclick="switchTab('plan')">Plan</button>
     <button class="tab-btn" id="tab-overview" onclick="switchTab('overview')">Activities</button>
     <button class="tab-btn" id="tab-power"    onclick="switchTab('power')">Power</button>
-    <button class="tab-btn" id="tab-training" onclick="switchTab('training')">Fitness</button>
-    <button class="tab-btn" id="tab-recovery" onclick="switchTab('recovery')">Health</button>
     <button class="tab-btn" id="tab-map"      onclick="switchTab('map')">Map</button>
     <button class="tab-btn" id="tab-gear"     onclick="switchTab('gear')">Gear</button>
     <button class="tab-btn" id="tab-how"      onclick="switchTab('how')">How it works</button>
@@ -1781,8 +1798,12 @@
 <!-- Training / PMC page -->
 <main id="training-page" class="hidden">
   <div class="src-banner hidden" data-src-banner></div>
+  <!-- Page structure (DECISIONS 2026-12-14): eyebrow + title, hero, tiles, vs last year, detail sections, More -->
+  <div class="page-head"><span class="ctd-eb">Training and progress</span><h2>Fitness</h2></div>
   <!-- Fitness hero: form and fitness, then FTP, VO2max and run threshold tiles; each opens its details (engine numbers) -->
   <div id="fit-hero"></div>
+  <!-- Progress vs last year: year to date, fitness a year ago, best 20 min (hidden without a full last year) -->
+  <div id="fit-yoy" class="hidden"></div>
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px">
     <h2 style="font-size:18px;font-weight:700">Performance Management</h2>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1891,18 +1912,18 @@
 <main id="recovery-page" class="hidden">
   <div class="src-banner hidden" data-src-banner></div>
   <div id="health-section" class="hidden">
-    <div class="rec-head">
-      <h2 style="font-size:18px;font-weight:700">Recovery</h2>
-      <span id="health-data-range" style="font-size:12px;color:var(--muted)"></span>
+    <!-- Page structure (DECISIONS 2026-12-14): eyebrow + title, readiness hero, signal tiles, last night, charts, More -->
+    <div class="page-head rec-head"><span class="ctd-eb">Recovery from Apple Health</span><h2>Health</h2>
+      <span id="health-data-range" class="ph-meta"></span>
     </div>
 
-    <!-- 1. Today: the engine readiness, the same number as the Coach view -->
+    <!-- 1. Hero: the engine readiness (the Coach view's own number), its summary and today's action line -->
     <div id="rec-today"></div>
-    <!-- 2. Recovery warning (only when present) -->
+    <!-- Recovery warning (only when present) -->
     <div id="rec-warning"></div>
-    <!-- 3. This week vs your usual (CoachEngine trends); a card opens its chart in place -->
-    <div id="health-trends" style="margin-bottom:14px"></div>
-    <!-- 4. Last night -->
+    <!-- 2. Tiles: HRV, resting HR, sleep, breathing rate or weight; each opens its chart -->
+    <div id="rec-tiles"></div>
+    <!-- 3. Last night -->
     <div id="rec-night" style="margin-bottom:14px"></div>
 
     <!-- 5. Charts: one range control, band = the engine's usual range -->
@@ -1918,16 +1939,19 @@
       <div class="card-title" id="title-hrv">HRV (ms) · higher than your usual is good</div>
       <div id="chart-hrv" style="height:200px" role="img" aria-label="HRV chart"></div>
       <div class="trend-txt" id="cap-hrv"></div>
+      <div class="trend-txt" id="tt-hrv"></div>
     </div>
     <div class="card" style="margin-bottom:10px" id="rec-card-rhr">
       <div class="card-title" id="title-rhr">Resting heart rate (bpm) · lower than your usual is good</div>
       <div id="chart-rhr" style="height:200px" role="img" aria-label="Resting heart rate chart"></div>
       <div class="trend-txt" id="cap-rhr"></div>
+      <div class="trend-txt" id="tt-rhr"></div>
     </div>
     <div class="card" style="margin-bottom:14px" id="rec-card-sleep">
       <div class="card-title" id="title-sleep">Sleep per night</div>
       <div id="chart-sleep" style="height:190px" role="img" aria-label="Sleep per night chart"></div>
       <div class="trend-txt" id="cap-sleep"></div>
+      <div class="trend-txt" id="tt-sleep"></div>
     </div>
 
     <!-- 6. More: weight, steps, what moves your recovery -->
@@ -2553,6 +2577,7 @@
         <div class="cstrip-head" id="coach-strip-head"></div>
         <div class="ui-week" id="coach-strip" role="group" aria-label="Days of this week"></div>
         <div class="ui-legend" id="coach-strip-legend"></div>
+        <div class="hidden" id="coach-ytd"></div>
         <div class="illus-row hidden" id="coach-week-done" style="margin-top:10px"></div>
         <div class="cday-x hidden" id="coach-dayx" role="region" aria-live="polite"></div>
       </section>
@@ -3125,6 +3150,51 @@ const I18N_DE = {
  "Apple Watch, calibrated": "Apple Watch, kalibriert",
  "Weekly VO2max, 13 weeks": "VO2max pro Woche, 13 Wochen",
  "6 weeks": "6 Wochen",
+ "Training and progress": "Training und Fortschritt",
+ "Recovery from Apple Health": "Erholung aus Apple Health",
+ "Vs last year": "Gegen Vorjahr",
+ "1 January to today, against the same days last year": "1. Januar bis heute, gegen dieselben Tage im Vorjahr",
+ "vs last year": "ggü. Vorjahr",
+ "vs a year ago": "ggü. Vorjahr",
+ "Last year to": "Vorjahr bis",
+ "This year, cumulative": "Dieses Jahr, aufsummiert",
+ "Hours": "Stunden",
+ "Moving time since 1 January": "Bewegungszeit seit 1. Januar",
+ "Distance since 1 January": "Strecke seit 1. Januar",
+ "Climbing since 1 January": "Höhenmeter seit 1. Januar",
+ "Training load (TSS) since 1 January": "Trainingslast (TSS) seit 1. Januar",
+ "A year ago": "Vor einem Jahr",
+ "Your 6-week training load today and on this day last year": "Deine 6-Wochen-Trainingslast heute und an diesem Tag im Vorjahr",
+ "Best 20 min": "Beste 20 min",
+ "Same span last year": "Gleicher Zeitraum im Vorjahr",
+ "Your best 20 minutes this year vs the same weeks last year": "Deine besten 20 Minuten dieses Jahr gegen dieselben Wochen im Vorjahr",
+ "Fitness over the last 12 months": "Fitness der letzten 12 Monate",
+ "Dashed: your fitness on this day last year.": "Gestrichelt: deine Fitness an diesem Tag im Vorjahr.",
+ "Best power, this year vs the same span last year": "Beste Leistung, dieses Jahr gegen denselben Zeitraum im Vorjahr",
+ "Best efforts from rides with a power meter, 1 January to today, against 1 January to the same date last year. This is not an FTP estimate for last year.": "Bestleistungen aus Fahrten mit Powermeter, 1. Januar bis heute, gegen 1. Januar bis zum selben Datum im Vorjahr. Das ist keine FTP-Schätzung für das Vorjahr.",
+ "Power curve, profile and records": "Leistungskurve, Profil und Rekorde",
+ "1 Jan to": "1. Jan. bis",
+ "by week, cumulative": "pro Woche, aufsummiert",
+ "Cumulative by week, this year and last year": "Aufsummiert pro Woche, dieses und letztes Jahr",
+ "Dashed: last year, the whole year. Solid: this year to today.": "Gestrichelt: Vorjahr, das ganze Jahr. Durchgezogen: dieses Jahr bis heute.",
+ "Both years count the same days, 1 January to today's date, and the same sports.": "Beide Jahre zählen dieselben Tage, 1. Januar bis zum heutigen Datum, und dieselben Sportarten.",
+ "Year to date": "Seit Jahresbeginn",
+ "Shows this year against last year": "Zeigt dieses Jahr gegen das Vorjahr",
+ "Higher than your usual is good": "Höher als üblich ist gut",
+ "Lower than your usual is good": "Niedriger als üblich ist gut",
+ "Time asleep last night": "Schlafdauer letzte Nacht",
+ "Breaths per minute while asleep": "Atemzüge pro Minute im Schlaf",
+ "Body weight, 7-day average": "Körpergewicht, 7-Tage-Mittel",
+ "About the same as a year ago": "Etwa wie vor einem Jahr",
+ "In your usual range": "In deinem üblichen Bereich",
+ "A little off your usual": "Etwas außerhalb deines Üblichen",
+ "Well off your usual": "Deutlich außerhalb deines Üblichen",
+ "7-day average, 90 days": "7-Tage-Mittel, 90 Tage",
+ "Signals": "Signale",
+ "Today against your usual range. Tap for the chart.": "Heute gegen deinen üblichen Bereich. Tippen für das Diagramm.",
+ "Above your usual range": "Über deinem üblichen Bereich",
+ "Below your usual range": "Unter deinem üblichen Bereich",
+ "Readiness compares with": "Bereitschaft vergleicht mit",
 };
 const LANG = (function () {
   try { const v = localStorage.getItem('hcLang'); if (v === 'de' || v === 'en') return v; } catch (e) {}
@@ -4447,6 +4517,7 @@ async function loadCoach() {
   renderCoachPlan(M);
   renderCoachWeeks(M);
   renderCoachActivities(M);
+  try { renderCoachYtd(); } catch (e) { console.warn('ytd', e); }
   webRenderBars();
   webTermsDom(webTermsPlain());
 }
@@ -5078,7 +5149,7 @@ function renderCoachDetails(M) {
     const rows = (RD.contributors && RD.contributors.length ? RD.contributors : RD.items.map(i => ({ ...i, score: null }))).map(i => {
       const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="gotoHealthChart('${k}');return false" title="${t('Show the chart on the Health tab')}"` : '';
       return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
-        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? 'usual ' + escHtml(i.normal) : ''}</span>` +
+        `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r" style="color:${_lvlText(i.level)}">${i.normal ? escHtml(t('Readiness compares with') + ' ' + i.normal) : ''}</span>` +
         (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)} score ${i.score} of 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
     }).join('');
     const H = (RD.history || []).filter(h => h);
@@ -6221,7 +6292,7 @@ function renderPower() {
 }
 
 // ── Tab switching ─────────────────────────────────────────────────────────────
-const TABS = ['coach', 'plan', 'overview', 'power', 'training', 'recovery', 'map', 'gear', 'how'];
+const TABS = ['coach', 'training', 'recovery', 'plan', 'overview', 'power', 'map', 'gear', 'how'];   // DECISIONS 2026-12-14: Coach, Fitness, Health, Plan first
 
 function switchTab(tab) {
   if (tab === 'power' && webSportNow() === 'running') tab = 'coach';        // B85: no power tab in running mode
@@ -6838,6 +6909,19 @@ function fitRowSpark(spark) {
   if (nums.length < 2) return '';
   return `<span class="fit-rowsp" aria-hidden="true">${fitSpark(v, 'fit', nums[0])}<span class="fit-ends"><span>${Math.round(nums[0])}</span><span>${t('6 weeks')}</span><span>${Math.round(nums[nums.length - 1])}</span></span></span>`;
 }
+// One composition for every status tile of Coach, Fitness and Health (DECISIONS 2026-12-14; iOS `HeroTile`):
+// label + chevron → value + unit → delta line → status line → vs last year → sparkline (full width) + caption → meaning
+function uiTile(o) {
+  const spoken = [`${o.title} ${o.value}${o.unit ? ' ' + o.unit : ''}`, o.second && o.second.text, o.status && o.status.text, o.yoy && o.yoy.text, o.mean, t('Shows details')].filter(Boolean).join('. ');
+  return `<button type="button" class="card fit-tile ui-tile" onclick="${o.click}" aria-label="${escHtml(spoken)}">
+    <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(o.title)}</span><span class="cchev" aria-hidden="true">›</span></span>
+    <span><span class="fit-big">${escHtml(o.value)}</span>${o.unit ? `<span class="fit-unit">${escHtml(o.unit)}</span>` : ''}</span>
+    ${o.second ? `<span class="fit-2nd" style="${o.second.level ? `color:${_lvlText(o.second.level)}` : ''}">${escHtml(o.second.text)}</span>` : ''}
+    ${o.status ? `<span class="fit-st" style="color:${_lvlText(o.status.level)}">${o.status.icon === false ? '' : _stIcon(o.status.level)}${escHtml(o.status.text)}</span>` : ''}
+    ${o.yoy ? `<span class="fit-st fit-yoy" style="color:${_lvlText(o.yoy.level)}"><span aria-hidden="true">${o.yoy.sym}</span>${escHtml(o.yoy.text)}</span>` : ''}
+    <span class="fit-sp">${o.spark ? o.spark + (o.cap ? `<span class="fit-mean">${escHtml(o.cap)}</span>` : '') : ''}</span>
+    <span class="fit-mean">${escHtml(o.mean)}</span></button>`;
+}
 async function renderFitHero() {
   const el = document.getElementById('fit-hero');
   if (!el) return;
@@ -6865,18 +6949,7 @@ async function renderFitHero() {
       <div class="fit-mean">${t('Your training load over the last 6 weeks')}</div></div>
       ${fitRowSpark(T && T.spark)}<span class="cchev" aria-hidden="true">›</span></button>`;
   }
-  const tiles = [];
-  // one composition for every tile: label → value + unit → secondary line → status line → sparkline (full width) + caption → meaning
-  const tile = o => {
-    const spoken = [`${o.title} ${o.value}${o.unit ? ' ' + o.unit : ''}`, o.second && o.second.text, o.status && o.status.text, o.mean, t('Shows details')].filter(Boolean).join('. ');
-    return `<button type="button" class="card fit-tile ui-tile" onclick="fitGo('${o.go}')" aria-label="${escHtml(spoken)}">
-      <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(o.title)}</span><span class="cchev" aria-hidden="true">›</span></span>
-      <span><span class="fit-big">${escHtml(o.value)}</span>${o.unit ? `<span class="fit-unit">${escHtml(o.unit)}</span>` : ''}</span>
-      ${o.second ? `<span class="fit-2nd" style="${o.second.level ? `color:${_lvlText(o.second.level)}` : ''}">${escHtml(o.second.text)}</span>` : ''}
-      ${o.status ? `<span class="fit-st" style="color:${_lvlText(o.status.level)}">${_stIcon(o.status.level)}${escHtml(o.status.text)}</span>` : ''}
-      <span class="fit-sp">${o.spark ? o.spark + (o.cap ? `<span class="fit-mean">${escHtml(o.cap)}</span>` : '') : ''}</span>
-      <span class="fit-mean">${escHtml(o.mean)}</span></button>`;
-  };
+  const tiles = [], tile = o => uiTile({ ...o, click: `fitGo('${o.go}')` });
   const V = fitVo2();
   if (SM !== 'running' && M.ftp > 0) {
     const P = fitPower(), kg = (P && P.weight) || (V && V.weight);
@@ -6893,7 +6966,8 @@ async function renderFitHero() {
     const src = { cycling: 'Cycling estimate', apple: 'Apple Watch, calibrated', apple_raw: 'Apple Watch' }[(window._STATIC.vo2.latest || {}).source];
     const sp = fitSpark(V.vals, 'fit');
     tiles.push(tile({ go: 'vo2', title: 'VO2max', value: fitNum(V.value, 1), unit: 'ml/kg/min', second: ch ? { text: ch, level: lv } : null,
-      status: src ? { text: t(src), level: 'n' } : null, spark: sp, cap: sp ? t('Weekly VO2max, 13 weeks') : '', mean: t('How much oxygen you can use at full effort') }));
+      status: src ? { text: t(src), level: 'n' } : null, spark: sp, cap: sp ? t('Weekly VO2max, 13 weeks') : '', mean: t('How much oxygen you can use at full effort'),
+      yoy: yoyVo2Line() }));
   }
   const R = M.thresholds && M.thresholds.run;
   if (SM !== 'cycling' && R && (R.paceText || R.lthr)) {
@@ -6906,6 +6980,7 @@ async function renderFitHero() {
   }
   el.innerHTML = (top ? `<section class="card rec-hero fit-hero" aria-label="${escHtml(t('Form and fitness'))}">${top}</section>` : '') +
     (tiles.length ? `<div class="fit-tiles">${tiles.join('')}</div>` : '');
+  renderFitYoY();
 }
 function fitFlash(id) {
   const e = document.getElementById(id);
@@ -6924,6 +6999,173 @@ function fitGo(k) {
     const go = () => { const e = document.getElementById('cd-ftp'); if (!e || !document.getElementById('cd-ftp-b').innerHTML) return ++n < 30 ? setTimeout(go, 100) : 0; coachOpenDetail('cd-ftp'); };
     go();
   }
+}
+
+// ── Progress vs last year (owner, 14 Dec; DECISIONS 2026-12-14) ─────────────────
+// Like for like (1 January to today vs 1 January to the same date last year), from data the page already has, hidden when
+// last year has too little data. Same rules as iOS YearCompare.swift: year to date from _STATIC.activities (the sport mode's
+// sports); fitness today vs 365 days ago from _STATIC.pmc; best power this year vs the same span last year from
+// CoachEngine.power (window year, compare sameago; never an FTP guess for last year); VO2max vs 52 weeks ago.
+const YOY_M = [['hours', 'Hours', 'h'], ['distance', 'Distance', 'km'], ['elevation', 'Elevation', 'm'], ['load', 'Training load', 'TSS']];
+const YOY_MEAN = { hours: 'Moving time since 1 January', distance: 'Distance since 1 January', elevation: 'Climbing since 1 January', load: 'Training load (TSS) since 1 January' };
+let _yoyKey = 'hours', _yoyCache = null, _yoyPw = null, _yoyPwSrc = null;
+function yoyToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+const yoyVal = { hours: a => (a.moving_time || 0) / 3600, distance: a => (a.distance || 0) / 1000, elevation: a => a.total_elevation_gain || 0, load: a => a.tss || 0 };
+const yoyFmt = (k, v) => k === 'hours' && v < 10 ? fitNum(v, 1) : Math.round(v).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-GB');
+function yoyDoy(d) { const y = +d.slice(0, 4), m = +d.slice(5, 7), dd = +d.slice(8, 10), c = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  return c[m - 1] + dd + (((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) && m > 2 ? 1 : 0); }
+function yoySport(a, sm) { const st = a.sport_type || '', ride = /Ride$/.test(st), run = /Run$/.test(st); return sm === 'running' ? run : sm === 'both' ? ride || run : ride; }
+// ▲ +18 % / ▼ −3 % / = ; level g up, `down` when down
+function yoyDelta(now, then, pct, dec, down) {
+  const v = pct ? (then > 0 ? (now - then) / then * 100 : 0) : now - then, r = pct ? Math.round(v) : +v.toFixed(dec || 0);
+  const sym = r > 0 ? '▲' : r < 0 ? '▼' : '=', level = r > 0 ? 'g' : r < 0 ? (down || 'n') : 'n';
+  const num = pct ? `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r)} %` : `${r > 0 ? '+' : r < 0 ? '−' : '±'}${fitNum(Math.abs(r), dec || 0)}`;
+  return { sym, level, num, r };
+}
+function yoyYtd() {
+  const acts = (window._STATIC && window._STATIC.activities) || [], M = fitModel(), sm = (M && M.sport) || 'cycling', today = yoyToday();
+  const key = `${acts.length}|${sm}|${today}`;
+  if (_yoyCache && _yoyCache.key === key) return _yoyCache.v;
+  const y = +today.slice(0, 4); let md = today.slice(5); if (md === '02-29') md = '02-28';
+  const toThen = `${y - 1}-${md}`, mine = acts.filter(a => yoySport(a, sm) && a.start_date_local);
+  const first = mine.reduce((m, a) => { const d = a.start_date_local.slice(0, 10); return !m || d < m ? d : m; }, '');
+  let v = null;
+  if (first && first <= `${y - 1}-01-15`) {
+    const z = () => ({ hours: 0, distance: 0, elevation: 0, load: 0 }), now = z(), then = z(), wn = {}, wt = {};
+    YOY_M.forEach(([k]) => { wn[k] = Array(53).fill(0); wt[k] = Array(53).fill(0); });
+    let cThen = 0;
+    for (const a of mine) {
+      const d = a.start_date_local.slice(0, 10), ty = d >= `${y}-01-01` && d <= today, ly = d >= `${y - 1}-01-01` && d <= `${y - 1}-12-31`;
+      if (!ty && !ly) continue;
+      const w = Math.min(52, Math.floor((yoyDoy(d) - 1) / 7));
+      for (const [k] of YOY_M) { const x = yoyVal[k](a); if (ty) { now[k] += x; wn[k][w] += x; } if (ly) { wt[k][w] += x; if (d <= toThen) then[k] += x; } }
+      if (ly && d <= toThen) cThen++;
+    }
+    if (cThen >= 3) {
+      const tw = Math.min(52, Math.floor((yoyDoy(today) - 1) / 7)), cum = arr => { let r = 0; return arr.map(x => (r += x)); };
+      YOY_M.forEach(([k]) => { wn[k] = cum(wn[k].slice(0, tw + 1)); wt[k] = cum(wt[k]); });
+      v = { year: y, md, now, then, wn, wt };
+    }
+  }
+  _yoyCache = { key, v };
+  return v;
+}
+function yoyFitness() {
+  const S = window._STATIC && window._STATIC.pmc, P = S && (S[1095] || S['1095'] || S[365] || S['365']);
+  if (!P || !P.dates || !P.ctl) return null;
+  const today = P.dates[P.dates.length - 1], ago = recAdd(today, -365), i = P.dates.indexOf(ago);
+  if (i < 0 || P.ctl[i] == null || P.ctl[i] < 5) return null;
+  const now = P.ctl[P.ctl.length - 1], from = Math.max(0, i - 30);
+  return { now, then: P.ctl[i], ago, x: P.dates.slice(from), y: P.ctl.slice(from) };
+}
+function yoyPower() {
+  const P = window._STATIC && window._STATIC.power;
+  if (!P || typeof CoachEngine === 'undefined') return null;
+  if (_yoyPwSrc !== P) {
+    _yoyPwSrc = P;
+    try { _yoyPw = CoachEngine.power(P, { window: 'year', compare: 'sameago', today: yoyToday(), sport: 'all', sex: PW.sex, ftp: (_coach && _coach.ftp) || null, lang: LANG }); } catch (e) { _yoyPw = null; }
+  }
+  return _yoyPw;
+}
+function yoyPowerAt(R, d) {
+  if (!R || !R.curve || !R.compareCurve || !R.window || R.window.key !== 'year') return null;
+  const i = (R.durations || []).indexOf(d), a = i >= 0 ? R.curve[i] : null, b = i >= 0 ? R.compareCurve[i] : null;
+  return a && b && b.w > 0 ? { now: a.w, then: b.w } : null;
+}
+function yoyVo2Line() {
+  const V = window._STATIC && window._STATIC.vo2, ws = (V && V.weeks) || [];
+  if (!V || !V.latest || V.latest.value == null) return null;
+  let li = -1; for (let i = ws.length - 1; i >= 0; i--) if (ws[i].merged != null) { li = i; break; }
+  const w = [52, 51, 53].map(b => ws[li - b]).find(x => x && x.merged != null);
+  if (li < 0 || !w) return null;
+  const D = yoyDelta(V.latest.value, w.merged, false, 1, 'a'), flat = Math.abs(V.latest.value - w.merged) < 0.5;
+  return { sym: flat ? '=' : D.sym, level: flat ? 'n' : D.level, text: `${t('A year ago')} ${fitNum(w.merged, 1)} · ${D.num}` };
+}
+function yoyDayMonth(md) { return new Date(`2000-${md}T12:00:00Z`).toLocaleDateString(LANG === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+function renderFitYoY() {
+  const el = document.getElementById('fit-yoy');
+  if (!el) return;
+  const Y = yoyYtd(), F = yoyFitness(), SM = (fitModel() && fitModel().sport) || 'cycling', P20 = SM !== 'running' ? yoyPowerAt(yoyPower(), 1200) : null, tiles = [];
+  if (Y) for (const [k, n, u] of YOY_M) {
+    const a = Y.now[k], b = Y.then[k];
+    if (!(b > 0) || (k === 'load' && !a)) continue;
+    const D = yoyDelta(a, b, true);
+    tiles.push(uiTile({ click: `yoyOpen('${k}')`, title: t(n), value: yoyFmt(k, a), unit: u, second: { text: `${D.sym} ${D.num} ${t('vs last year')}`, level: D.level },
+      status: { text: `${t('Last year to')} ${yoyDayMonth(Y.md)}: ${yoyFmt(k, b)} ${u}`, level: 'n', icon: false },
+      spark: fitSpark(Y.wn[k], 'fit'), cap: t('This year, cumulative'), mean: t(YOY_MEAN[k]) }));
+  }
+  if (F) {
+    const D = yoyDelta(F.now, F.then, false, 0, 'a');
+    tiles.push(uiTile({ click: "yoyOpen('fitness')", title: t('Fitness'), value: String(Math.round(F.now)), unit: '', second: { text: `${D.sym} ${D.num} ${t('vs a year ago')}`, level: D.level },
+      status: { text: `${t('A year ago')}: ${Math.round(F.then)}`, level: 'n', icon: false }, spark: '', mean: t('Your 6-week training load today and on this day last year') }));
+  }
+  if (P20) {
+    const D = yoyDelta(P20.now, P20.then, true, 0, 'a');
+    tiles.push(uiTile({ click: "yoyOpen('power')", title: t('Best 20 min'), value: String(Math.round(P20.now)), unit: 'W', second: { text: `${D.sym} ${D.num} ${t('vs last year')}`, level: D.level },
+      status: { text: `${t('Same span last year')}: ${Math.round(P20.then)} W`, level: 'n', icon: false }, spark: '', mean: t('Your best 20 minutes this year vs the same weeks last year') }));
+  }
+  el.classList.toggle('hidden', !tiles.length);
+  if (!tiles.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="rec-trends-head"><h3 class="rec-h3" id="fit-yoy-h">${t('Vs last year')}</h3><span class="trend-txt">${t('1 January to today, against the same days last year')}</span></div>
+    <div class="fit-tiles fit-tiles3" role="group" aria-labelledby="fit-yoy-h">${tiles.join('')}</div>
+    <section class="card hidden" id="fit-yoy-detail" aria-live="polite" style="margin-bottom:14px"></section>`;
+}
+// a tile opens its comparison in the card under the tiles: cumulative by week (this year solid, last year dashed),
+// fitness over the last 12 months with the year-ago value, or best 5 / 20 / 60 min against the same span last year
+function yoyOpen(k) {
+  const box = document.getElementById('fit-yoy-detail');
+  if (!box) return;
+  const acc = pwVar('--pv-accent') || '#C2562B', mut = pwVar('--pv-tertiary') || '#8E867E';
+  let html = '', plot = null;
+  if (k === 'fitness') {
+    const F = yoyFitness(); if (!F) return;
+    html = `<div class="card-title">${t('Fitness over the last 12 months')}</div><div id="fit-yoy-chart" style="height:220px" role="img" aria-label="${escHtml(t('Fitness over the last 12 months'))}"></div>
+      <div class="trend-txt">${t('Dashed: your fitness on this day last year.')}</div>`;
+    plot = [[{ x: F.x, y: F.y, type: 'scatter', mode: 'lines', line: { color: acc, width: 2.5 }, name: t('Fitness'), hovertemplate: '%{x}: %{y:.0f}<extra></extra>' }],
+      { shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: F.then, y1: F.then, line: { color: mut, width: 1, dash: 'dash' } }], showlegend: false }];
+  } else if (k === 'power') {
+    const R = yoyPower(), rows = [[300, '5 min'], [1200, '20 min'], [3600, '60 min']].map(([d, l]) => { const p = yoyPowerAt(R, d); if (!p) return '';
+      const D = yoyDelta(p.now, p.then, true, 0, 'a');
+      return `<tr><th scope="row">${l}</th><td>${Math.round(p.now)} W</td><td class="text-muted">${Math.round(p.then)} W</td><td style="color:${_lvlText(D.level)}"><span aria-hidden="true">${D.sym}</span> ${D.num}</td></tr>`; }).join('');
+    html = `<div class="card-title">${t('Best power, this year vs the same span last year')}</div>
+      <table class="yoy-tbl"><thead><tr><th></th><th>${new Date().getFullYear()}</th><th>${new Date().getFullYear() - 1}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="trend-txt">${t('Best efforts from rides with a power meter, 1 January to today, against 1 January to the same date last year. This is not an FTP estimate for last year.')}</div>
+      <button type="button" class="rec-link" onclick="switchTab('power')">${t('Power curve, profile and records')} ›</button>`;
+  } else {
+    const Y = yoyYtd(); if (!Y) return;
+    _yoyKey = k;
+    const m = YOY_M.find(x => x[0] === k), rows = YOY_M.map(([kk, n, u]) => { const b = Y.then[kk]; if (!(b > 0)) return ''; const D = yoyDelta(Y.now[kk], b, true);
+      return `<tr${kk === k ? ' class="on"' : ''}><th scope="row"><button type="button" class="rec-link" onclick="yoyOpen('${kk}')" aria-pressed="${kk === k}">${t(n)}</button></th><td>${yoyFmt(kk, Y.now[kk])} ${u}</td><td class="text-muted">${yoyFmt(kk, b)} ${u}</td><td style="color:${_lvlText(D.level)}"><span aria-hidden="true">${D.sym}</span> ${D.num}</td></tr>`; }).join('');
+    html = `<div class="card-title">${t('1 Jan to')} ${yoyDayMonth(Y.md)}</div>
+      <table class="yoy-tbl"><thead><tr><th></th><th>${Y.year}</th><th>${Y.year - 1}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="rec-sub" style="margin-top:10px">${escHtml(t(m[1]))} · ${t('by week, cumulative')}</div>
+      <div id="fit-yoy-chart" style="height:220px" role="img" aria-label="${escHtml(t('Cumulative by week, this year and last year'))}"></div>
+      <div class="trend-txt">${t('Dashed: last year, the whole year. Solid: this year to today.')} ${t("Both years count the same days, 1 January to today's date, and the same sports.")}</div>`;
+    const wk = n => Array.from({ length: n }, (_, i) => i + 1);
+    plot = [[{ x: wk(Y.wt[k].length), y: Y.wt[k], type: 'scatter', mode: 'lines', line: { color: mut, width: 1.5, dash: 'dash' }, name: String(Y.year - 1), hovertemplate: `${Y.year - 1} · ${t('Week')} %{x}: %{y:.0f} ${m[2]}<extra></extra>` },
+      { x: wk(Y.wn[k].length), y: Y.wn[k], type: 'scatter', mode: 'lines', line: { color: acc, width: 2.5 }, name: String(Y.year), hovertemplate: `${Y.year} · ${t('Week')} %{x}: %{y:.0f} ${m[2]}<extra></extra>` }],
+      { showlegend: true, legend: { orientation: 'h', y: 1.12 }, xaxis: { title: { text: t('Week') }, range: [1, 53] } }];
+  }
+  box.innerHTML = html; box.classList.remove('hidden');
+  if (plot) { const L = plotBase(); Plotly.newPlot('fit-yoy-chart', plot[0], { ...L, ...plot[1], xaxis: { ...L.xaxis, ...(plot[1].xaxis || {}) }, margin: { l: 44, r: 10, t: 10, b: 36 } }, { displayModeBar: false, responsive: true }); }
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); box.classList.remove('card-flash'); void box.offsetWidth; box.classList.add('card-flash');
+}
+// Coach: one line under the week strip ("Year to date 312 h · ▲ +18 % vs last year"); tap → Fitness, the comparison open
+function renderCoachYtd() {
+  const el = document.getElementById('coach-ytd');
+  if (!el) return;
+  const Y = yoyYtd(), a = Y && Y.now.hours, b = Y && Y.then.hours;
+  if (!Y || !(b > 0)) { el.innerHTML = ''; el.classList.add('hidden'); return; }
+  const D = yoyDelta(a, b, true);
+  el.classList.remove('hidden');
+  el.innerHTML = `<button type="button" class="coach-ytd" onclick="yoyGo('hours')" aria-label="${escHtml(`${t('Year to date')}: ${yoyFmt('hours', a)} h. ${D.num} ${t('vs last year')}. ${t('Shows this year against last year')}`)}">
+    <span class="ctd-eb">${t('Year to date')}</span> <b>${yoyFmt('hours', a)} h</b> <span style="color:${_lvlText(D.level)}"><span aria-hidden="true">${D.sym}</span> ${D.num} ${t('vs last year')}</span><span class="cchev" aria-hidden="true">›</span></button>`;
+}
+function yoyGo(k) {
+  switchTab('training');
+  let n = 0;
+  const go = () => { if (!document.getElementById('fit-yoy-detail')) return ++n < 30 ? setTimeout(go, 100) : 0; yoyOpen(k); };
+  go();
 }
 
 // ── PMC ───────────────────────────────────────────────────────────────────────
@@ -7190,11 +7432,12 @@ function renderPMC(data) {
 }
 
 // ── Recovery tab (B92) ────────────────────────────────────────────────────────
-// One answer first, then the evidence: (1) Today = the engine readiness, the same number and label as the Coach view,
-// (2) recovery warning, (3) this week vs your usual (CoachEngine trends; a card opens its chart in place), (4) last night,
-// (5) charts with one range control and the engine's usual range as the band, (6) More: weight, steps, what moves your recovery.
+// The page structure shared with Coach and Fitness (DECISIONS 2026-12-14): (1) hero = the engine readiness, the same number and
+// label as the Coach view, with today's action line, (2) recovery warning, (3) tiles for HRV, resting HR, sleep and breathing rate
+// or weight (CoachEngine contributors and trends, vs last year; a tile brings its chart into view), (4) last night, (5) charts
+// with one range control and the engine's usual range as the band, (6) More: weight, steps, what moves your recovery.
 // Every number comes from CoachEngine.model(); the charts read the same per-day rows (coach.health).
-let _recDays = 90, _recM = null, _recCorr = null, _recOpen = new Set();
+let _recDays = 90, _recM = null, _recCorr = null;
 const REC_SLEEP_GOAL = 7.5;                       // h: the engine's sleep target (7 h 30)
 const REC_FIELD = { hrv: ['ms', 0], rhr: ['bpm', 0], sleep: ['h', 1] };
 const recNum = (n, d) => { const s = Math.abs(n).toFixed(d); return (n < 0 && +s !== 0 ? '−' : '') + (LANG === 'de' ? s.replace('.', ',') : s); };
@@ -7229,40 +7472,27 @@ async function loadRecovery() {
   document.getElementById('health-data-range').textContent = days.length ? `${days[0]} → ${days[days.length - 1]} · ${days.length} ${t('days with data')}` : '';
   const mo = document.getElementById('rec-more');
   if (!mo._recBound) { mo._recBound = true; mo.addEventListener('toggle', () => { if (mo.open) recRenderMore(); }); }
-  recRenderToday(M); recRenderWarning(M); recRenderTrends(M); recRenderNight(M);
+  recRenderToday(M); recRenderWarning(M); recRenderTiles(M); recRenderNight(M);
   recDrawCharts();
   if (mo.open) recRenderMore();
   const el = document.getElementById('recovery-page'); el.querySelectorAll('.js-plotly-plot').forEach(p => { try { Plotly.Plots.resize(p); } catch (e) {} });
 }
 
-// 1. Today: the engine readiness (M.readiness, the Coach view's own number), its contributors, one action line
+// 1. Hero: the engine readiness (M.readiness, the Coach view's own number), its summary and one action line. Today's
+// session lives on the Coach tab only (DECISIONS 2026-12-14); the contributors are the tiles below.
 function recRenderToday(M) {
   const el = document.getElementById('rec-today'), RD = M.readiness;
   if (!RD) { el.innerHTML = ''; return; }
   const has = RD.score != null, band = RD.band && RD.band !== 'n' ? RD.band : RD.level, word = RD.bandLabel || RD.label;
   const conf = ['high', 'medium', 'low'].includes(RD.confidence)
     ? `<span class="crd-conf" title="${escHtml(RD.confidenceNote || '')}">${RD.confidence === 'high' ? '●' : RD.confidence === 'medium' ? '◐' : '○'} ${t(RD.confidence[0].toUpperCase() + RD.confidence.slice(1) + ' confidence')}</span>` : '';
-  const rows = (RD.contributors || []).filter(i => ['hrv7', 'hrv', 'rhr', 'sleep'].includes(i.key)).map(i => {
-    const k = _readyChart(i), tag = k ? 'a' : 'div', at = k ? ` href="#" onclick="recShowChart('${k}');return false" title="${escHtml(t('Show the chart'))}"` : '';
-    return `<${tag} class="ccon"${at}><span class="ccon-n">${escHtml(i.label)}${k ? ' ›' : ''}</span><span class="ccon-v">${escHtml(i.value)}</span>` +
-      `<span class="ccon-d">${escHtml(i.detail || '')}</span><span class="ccon-r">${i.normal ? escHtml(t('usual') + ' ' + i.normal) + ' · ' : ''}${_stWord(i.level, true)}</span>` +
-      (i.score != null ? `<span class="ccon-m" role="img" aria-label="${escHtml(i.label)}: ${i.score} / 100"><i style="width:${Math.max(3, i.score)}%;background:${_lvlVar(i.level)}"></i></span>` : '') + `</${tag}>`;
-  }).join('');
-  const T = M.todayCard, today = (M.plan.days || []).find(d => d.isToday), s = today && today.sess;
+  const T = M.todayCard;
   const act = T && T.headline
-    ? `<div class="rec-act"><div><span class="ctd-eb">${t('Today')}</span><div><b>${escHtml(T.headline)}</b>${T.reason ? ` <span class="text-muted">${escHtml(T.reason)}</span>` : ''}</div></div>` +
-      `<button type="button" class="rec-link" onclick="recGoToday()">${t(s && s.code !== 'REST' ? "See today's session" : 'See the plan')} ›</button></div>` : '';
+    ? `<div class="rec-act"><div><span class="ctd-eb">${t('Today')}</span><div><b>${escHtml(T.headline)}</b>${T.reason ? ` <span class="text-muted">${escHtml(T.reason)}</span>` : ''}</div></div></div>` : '';
   const ring = has ? `<div class="cg" role="img" aria-label="${escHtml(t('Readiness') + ' ' + RD.score + ' / 100, ' + word)}">${_readyRing(RD)}<div class="cg-v"><b>${RD.approx ? '~' : ''}${RD.score}</b><small>/ 100</small></div></div>` : '';
   el.innerHTML = `<section class="card rec-hero" aria-labelledby="rec-today-h"><div class="crd-top">${ring}
     <div style="flex:1;min-width:200px"><div class="ctd-eb" id="rec-today-h">${t('Readiness')}</div><div class="crd-lvl" style="color:${_lvlText(band)}">${escHtml(word || t('No data'))}</div>
-    <div>${escHtml(RD.summary || '')}</div>${conf}</div></div>${rows ? `<div class="cgrp-t">${t('What goes into it')}</div>${rows}` : ''}${act}</section>`;
-}
-function recGoToday() {
-  switchTab('coach');
-  let n = 0;
-  const go = () => { const e = document.getElementById('coach-today'); if (!e || !e.children.length) return ++n < 30 ? setTimeout(go, 100) : 0;
-    e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.classList.remove('card-flash'); void e.offsetWidth; e.classList.add('card-flash'); };
-  go();
+    <div>${escHtml(RD.summary || '')}</div>${conf}</div></div>${act}</section>`;
 }
 
 // 2. Recovery warning (only when present)
@@ -7271,35 +7501,65 @@ function recRenderWarning(M) {
   el.innerHTML = W ? `<div class="cready cb-a" role="note"><b>${t('Recovery warning')}</b><div class="cready-sum">${escHtml(W.text)}</div></div>` : '';
 }
 
-// 3. This week vs your usual: HRV, resting HR, sleep (engine trend cards); a card opens its chart in place
-function recRenderTrends(M) {
-  const el = document.getElementById('health-trends'), T = M.trends;
-  if (!T) { el.innerHTML = ''; return; }
-  const ARROW = { up: '↗', down: '↘', flat: '→' };
-  const head = `<div class="rec-trends-head"><span class="rec-h3" id="rec-trends-h">${t('Trends')}</span>${T.hasData ? `<span class="trend-txt">${t('This week vs your usual. Tap for the chart.')}</span>` : ''}</div>`;
-  if (!T.hasData) { el.innerHTML = head + `<div class="card trend-txt">${escHtml(T.summary)}</div>`; return; }
-  const cards = T.metrics.filter(m => REC_FIELD[m.key]).map(m => {
-    const ok = m.status === 'ok', k = m.key;
-    const top = ok
-      ? `<button type="button" class="trend-btn" aria-expanded="${_recOpen.has(k)}" aria-controls="rec-tc-${k}" onclick="recToggleTrend('${k}')">
-          <span class="trend-top"><span><span style="display:block;font-size:13px;font-weight:600">${escHtml(m.label)}</span>
-          <span><span class="trend-val">${escHtml(m.valueText)}</span> ${_cb(m.level, `${ARROW[m.dir] || '→'} ${m.changeText}`)}</span></span>
-          ${_trendSpark(m.spark, m.band, m.level)}<span class="cchev trend-chev" aria-hidden="true">›</span></span></button>`
-      : `<div style="font-size:13px;font-weight:600">${escHtml(m.label)}</div>`;
-    return `<div class="card trend-card${_recOpen.has(k) ? ' exp' : ''}" id="rec-tcard-${k}">${top}<div class="trend-txt">${escHtml(m.text)}</div>${m.yearText ? `<div class="trend-txt">${escHtml(m.yearText)}</div>` : ''}` +
-      (ok ? `<div class="trend-chart${_recOpen.has(k) ? '' : ' hidden'}" id="rec-tc-${k}"><div id="rec-tch-${k}" style="height:190px" role="img" aria-label="${escHtml(m.label)}"></div><div class="trend-txt" id="rec-tcap-${k}"></div></div>` : '') + `</div>`;
-  }).join('');
-  el.innerHTML = head + (T.warning ? '' : `<div class="trend-txt" style="margin-bottom:8px">${escHtml(T.summary)}</div>`) + `<div class="trend-grid">${cards}</div>
-    <div class="trend-txt" style="margin-top:6px">${t('A change counts only when it is bigger than your normal day-to-day swing. Not medical advice.')}</div>`;
-  _recOpen.forEach(k => recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k));
+// 3. Tiles: the signals behind readiness in the shared tile composition (uiTile): today's value, usual range, status,
+// vs last year (the engine's trends lastYear: the last 4 weeks vs the same 4 weeks a year ago), 90-day sparkline, meaning.
+// A tile brings its chart into view; the trend sentences sit under each chart.
+const REC_TILE = {
+  hrv: ['HRV', 'Higher than your usual is good', true], rhr: ['Resting HR', 'Lower than your usual is good', false],
+  sleep: ['Sleep', 'Time asleep last night', true], resp: ['Breathing rate', 'Breaths per minute while asleep', null],
+  weight: ['Weight', 'Body weight, 7-day average', null],
+};
+function recYoY(m) {
+  const y = m && m.lastYear;
+  if (!y) return null;
+  const sym = y.dir === 'up' ? '▲' : y.dir === 'down' ? '▼' : '=', good = (REC_TILE[m.key] || [])[2];
+  const level = y.dir === 'flat' || good == null ? 'n' : (y.dir === 'up') === good ? 'g' : 'a';
+  const d = m.unit === 'h' ? recDelta(y.delta) : `${y.delta < 0 ? '−' : '+'}${recNum(Math.abs(y.delta), m.unit === 'kg' ? 1 : 0)} ${m.unit}`;
+  return { sym, level, text: y.dir === 'flat' ? t('About the same as a year ago') : `${d} ${t('vs a year ago')}` };
 }
-function recToggleTrend(k) {
-  const box = document.getElementById('rec-tc-' + k), card = document.getElementById('rec-tcard-' + k);
-  if (!box) return;
-  const open = box.classList.contains('hidden');
-  box.classList.toggle('hidden', !open); card.classList.toggle('exp', open);
-  card.querySelector('.trend-btn').setAttribute('aria-expanded', open);
-  if (open) { _recOpen.add(k); recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k); } else _recOpen.delete(k);
+// One usual range per metric on the whole tab (review 14 Dec): the engine's trend band (M.trends.metrics[].band), the band the
+// charts shade and their captions name. The readiness contributors' own normal range appears only in the readiness detail
+// (Coach), labelled as what readiness compares against. Tile value = the latest day of the chart's own series (last 7 days).
+function recLatest(k) {
+  const from = recAdd(_recM.today, -7), r = recRows().slice().reverse().find(x => x[k] > 0 && isFinite(x[k]));
+  return r && r.date >= from ? { v: +r[k], date: r.date } : null;
+}
+function recFmt(k, v) {
+  return k === 'sleep' ? [planHours(v), ''] : k === 'resp' ? [recNum(v, 1), '/min'] : k === 'weight' ? [recNum(v, 1), 'kg'] : [String(Math.round(v)), REC_FIELD[k][0]];
+}
+function recBand(k, b) { return k === 'weight' ? `${recNum(b.lo, 1)}–${recNum(b.hi, 1)} kg` : recBandText(k, b); }
+function recPos(k, v, b) {
+  if (v >= b.lo && v <= b.hi) return { text: t('In your usual range'), level: 'g' };
+  const above = v > b.hi, good = (REC_TILE[k] || [])[2];
+  return { text: t(above ? 'Above your usual range' : 'Below your usual range'), level: good == null ? 'n' : good === above ? 'g' : 'a' };
+}
+function recRenderTiles(M) {
+  const el = document.getElementById('rec-tiles'), T = M.trends;
+  const keys = ['hrv', 'rhr', 'sleep'];
+  if (recLatest('resp')) keys.push('resp'); else if (recTm('weight') && recTm('weight').status === 'ok') keys.push('weight');
+  const tiles = keys.map(k => {
+    const now = recLatest(k), m = recTm(k), ok = m && m.status === 'ok' ? m : null, [title, mean] = REC_TILE[k];
+    if (!now) return '';
+    const [value, unit] = recFmt(k, now.v), b = ok && ok.band && ok.band.lo <= ok.band.hi ? ok.band : null;
+    const sp = ok ? fitSpark(ok.spark || [], 'fit') : '';
+    return uiTile({ click: `recTileGo('${k}')`, title: t(title), value, unit,
+      second: b ? { text: `${t('usual')} ${recBand(k, b)}` } : null, status: b ? recPos(k, now.v, b) : null,
+      yoy: recYoY(ok), spark: sp, cap: sp ? t('7-day average, 90 days') : '', mean: t(mean) });
+  }).filter(Boolean);
+  const sub = T && T.hasData ? escHtml(T.summary) : t('Today against your usual range. Tap for the chart.');
+  el.innerHTML = tiles.length ? `<div class="rec-trends-head"><h3 class="rec-h3" id="rec-tiles-h">${t('Signals')}</h3><span class="trend-txt">${sub}</span></div>
+    <div class="fit-tiles" role="group" aria-labelledby="rec-tiles-h" style="margin-bottom:6px">${tiles.join('')}</div>
+    <div class="trend-txt" style="margin-bottom:14px">${t('A change counts only when it is bigger than your normal day-to-day swing. Not medical advice.')}</div>` : '';
+  // trend sentences (this week vs your usual, vs a year ago) under each chart
+  REC_KEYS.forEach(k => { const e = document.getElementById('tt-' + k), m = recTm(k);
+    if (e) e.textContent = m ? [m.text, m.yearText].filter(Boolean).join(' ') : ''; });
+}
+function recTileGo(k) {
+  if (REC_KEYS.includes(k)) return recShowChart(k);
+  if (k === 'weight') { const mo = document.getElementById('rec-more'); mo.open = true; recRenderMore();
+    const e = document.getElementById('chart-weight'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  const n = document.getElementById('rec-night');      // breathing rate: last night's overnight readings
+  if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); n.classList.remove('card-flash'); void n.offsetWidth; n.classList.add('card-flash'); }
 }
 // a contributor row or a link elsewhere: bring that chart (the one in the charts section) into view, briefly highlighted
 function recShowChart(k) {
@@ -7340,7 +7600,6 @@ function setRecRange(days) {
 }
 function recDrawCharts() {
   REC_KEYS.forEach(k => recChart(`chart-${k}`, `cap-${k}`, k));
-  _recOpen.forEach(k => recChart(`rec-tch-${k}`, `rec-tcap-${k}`, k));
 }
 const REC_KEYS = ['hrv', 'rhr', 'sleep'];
 const REC_TITLE = { hrv: 'HRV', rhr: 'Resting heart rate', sleep: 'Sleep per night' };

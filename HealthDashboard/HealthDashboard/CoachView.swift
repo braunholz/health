@@ -22,6 +22,7 @@ struct CoachView: View {
     @State private var showGlossary = false
     @State private var sheet: CoachSheet?
     @State private var chat: CoachChatRequest?
+    @State private var yearSheet: YearCompareKind?     // the "Year to date" line under the week strip
     @ObservedObject private var fb = FeedbackStore.shared
     @AppStorage("focusAsked") private var focusAsked = false
 
@@ -59,6 +60,11 @@ struct CoachView: View {
                 .environmentObject(HealthSync.shared)
                 .onAppear { Perf.sheetAppeared() }
         }
+        .sheet(item: $yearSheet) { k in
+            YearCompareSheet(kind: k, ytd: YearCompare.ytd(store.activities, sport: store.coach?.sportMode ?? "cycling"),
+                             fitness: nil, power: nil)
+                .environmentObject(store)
+        }
         .onChange(of: sheet?.id) { _, id in
             if let id { Perf.sheetRequested(id) }
         }
@@ -88,6 +94,7 @@ struct CoachView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                PageEyebrow(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 SyncStatusBanner()
                 SourceHealthBanner()
                 if store.syncIsStale {
@@ -155,6 +162,10 @@ struct CoachView: View {
             WeekDots(plan: model.plan, glance: glance, next: model.todayCard?.next, showSport: model.showsSportIcons,
                      onDay: { sheet = .day($0) },
                      onWeek: { sheet = .week })
+            // Progress vs last year: one line, nothing without a full last year
+            if let ytd = YearCompare.ytd(store.activities, sport: model.sportMode) {
+                YearToDateLine(ytd: ytd) { yearSheet = .volume(.hours) }
+            }
         case "insights":
             ForEach(insights) { insight in
                 InsightCard(insight: insight, action: insightAction(insight, model))
