@@ -356,7 +356,7 @@ enum HealthTiles {
                              status: status, level: level,
                              spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("7-day average, 90 days") : nil,
                              meaning: meaning(key), spoken: spoken, action: { onTap(key) },
-                             yoy: y?.text, yoyLevel: y?.level ?? "n", yoySymbol: y?.symbol, sparkColor: color(key))
+                             yoy: y?.text, yoyLevel: y?.level ?? "n", yoySymbol: y?.symbol)
     }
 }
 
