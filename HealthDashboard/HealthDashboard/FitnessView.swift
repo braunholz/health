@@ -13,7 +13,9 @@ struct FitnessView: View {
     @AppStorage(Terms.key) private var plain = false
     @StateObject private var powerVM = PowerViewModel()
     @State private var power: PowerResult?
+    @State private var powerYear: PowerResult?        // window year, compare sameago: best power vs the same span last year
     @State private var sheet: FitnessSheet?
+    @State private var moreOpen = false
 
     private var coach: CoachModel? { store.coach }
     private var sport: String { coach?.sportMode ?? "cycling" }
@@ -45,6 +47,8 @@ struct FitnessView: View {
                     case .vo2:
                         if let v = store.summary?.vo2 { VO2DetailSheet(data: v) }
                     case .run: FTPSheet(model: model)
+                    case .yoy(let k):
+                        YearCompareSheet(kind: k, ytd: ytd, fitness: YearCompare.fitness(store.summary?.pmc), power: powerYear)
                     }
                 }
                 .environmentObject(store)
@@ -63,9 +67,21 @@ struct FitnessView: View {
         return ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // 1. Eyebrow, 2. hero (form and fitness), 3. tiles (FTP, VO2max, run): FitnessHero
+                PageEyebrow(L("Training and progress"))
                 FitnessHero(coach: coach, vo2: store.summary?.vo2, power: power,
                             onSheet: { sheet = $0 },
-                            onLoadChart: { withAnimation { proxy.scrollTo("fitness-load", anchor: .top) } })
+                            onLoadChart: { withAnimation { proxy.scrollTo("fitness-load", anchor: .top) } },
+                            vo2YoY: YearCompare.vo2(store.summary?.vo2))
+
+                // 4. Progress vs last year (hidden when last year has too little data)
+                let yoy = YearCompare.tiles(ytd: ytd, fitness: YearCompare.fitness(store.summary?.pmc)?.delta,
+                                            power20: showsBike ? YearCompare.power(powerYear, duration: 1200) : nil,
+                                            onTap: { sheet = .yoy($0) })
+                if !yoy.isEmpty {
+                    SectionHeader(title: "Vs last year", subtitle: "1 January to today, against the same days last year")
+                    TileGrid(tiles: yoy)
+                }
 
                 SectionHeader(title: "Training load", subtitle: "Same load model as the Coach tab")
                     .id("fitness-load")
@@ -77,12 +93,16 @@ struct FitnessView: View {
                 SectionHeader(title: "Time in zones", subtitle: "Your zones and how long you spent in each")
                 zones
 
-                SectionHeader(title: "Trends", subtitle: "Slow changes over weeks, not single days")
-                trends
-
                 if showsBike && (coach?.powerVisible ?? true) {
                     SectionHeader(title: "Power", subtitle: "Best efforts of the last 90 days")
                     powerSection
+                }
+
+                // 6. More (collapsed): the slow trends
+                MoreDisclosure(isExpanded: $moreOpen,
+                               hint: (L("Shows weekly hours, best power by month and VO2max"), L("Collapses the trends"))) {
+                    Text("Slow changes over weeks, not single days").font(.footnote).foregroundStyle(.secondary)
+                    trends
                 }
             }
             .padding(.horizontal, 16)
@@ -249,13 +269,25 @@ struct FitnessView: View {
     private var powerKey: PowerKey { PowerKey(rev: store.powerSource?.rev ?? 0, options: powerOptions) }
 
     private func loadPower() async {
-        guard showsBike, let src = store.powerSource else { power = nil; return }
+        guard showsBike, let src = store.powerSource else { power = nil; powerYear = nil; return }
         let opts = powerOptions
-        if let hit = powerVM.cached(src, opts) { power = hit; return }
-        let r = await powerVM.load(source: src, options: opts, engineSources: store.workoutEngineSources)
+        if let hit = powerVM.cached(src, opts) { power = hit } else {
+            let r = await powerVM.load(source: src, options: opts, engineSources: store.workoutEngineSources)
+            if Task.isCancelled { return }
+            power = r
+        }
+        // this year vs the same span last year (Progress vs last year): same engine, another window
+        var y = opts
+        y.window = "year"
+        y.compare = "sameago"
+        if let hit = powerVM.cached(src, y) { powerYear = hit; return }
+        let r = await powerVM.load(source: src, options: y, engineSources: store.workoutEngineSources)
         if Task.isCancelled { return }
-        power = r
+        powerYear = r
     }
+
+    /// Year to date of both years from the activity list; nil without a full last year.
+    private var ytd: YearCompare.YTD? { YearCompare.ytd(store.activities, sport: sport) }
 
     // MARK: Training load (moved here from the Health tab)
 
