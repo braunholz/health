@@ -586,6 +586,759 @@ const _durTxt = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 
 const _firstSentence = t => { const m = String(t || '').match(/^.*?[.!?](?=\s|$)/); return m ? m[0] : String(t || ''); };
 const RPE = { 1: 'felt easy', 2: 'felt moderate', 3: 'felt hard', 4: 'felt very hard', 5: 'was too hard to finish' };
 
+// ── Exercise detail (B99) ─────────────────────────────────────────────────────
+// How to do every exercise of both libraries (B18 and B93): 3–5 steps, 2–3 common mistakes ("Watch out: … → instead …")
+// in English and German, and an animated line figure. Not part of the model (no payload, no model time): the apps ask for one
+// exercise when its detail opens, CoachEngine.exercise(id, opts) / exerciseJSON (iOS). The library is a literal inside
+// _exdLib(), built on first use (Worker startup).
+// Figure: a 2D line figure in units of about 1.8 cm (standing height ~96, floor y = 0, y up). Keyframe =
+//   [pelvis x, y, torso angle (deg, 90 = upright), head tilt, near ankle x, y, far ankle x, y, near hand x, y, far hand x, y,
+//    near foot angle, far foot angle (null: flat when the ankle is near the floor, else at right angles to the shin),
+//    spine curve (+ rounds the back, − arches it), shoulder width (front view: < 1 when the trunk turns)]
+// Hands are in world units, or relative to the shoulders (r: 1; x along the front of the trunk, y along the trunk).
+// Knees and elbows come from two-bone IK, so bones keep their length in every frame; side views face right and the knee
+// bends to the front of the leg, the elbow to the back of the arm (b overrides per limb: kN kF eN eF as + / −). Views: s side,
+// f front, t top (no floor). Turns that a flat chain cannot show (clamshell, 90/90, open book, a knee lifted toward the
+// camera) set that middle joint per keyframe (o) and are exempt from the bone-length check (tests/test_coach_exercises.mjs).
+// Props (p) move with a joint: [kind, anchor, dx, dy, …]; anchor '~x' = offset along the trunk (front, up). Scene (s) is static.
+const EXD_J = ['head', 'neck', 'pelvis', 'sN', 'eN', 'hN', 'sF', 'eF', 'hF', 'pN', 'kN', 'aN', 'tN', 'pF', 'kF', 'aF', 'tF'];
+const EXD_LEN = { th: 24, sh: 23, ua: 16, fa: 15, ft: 8, trunk: 30, sho: 27, head: 9, hr: 6.5 };
+const _exdDir = d => [Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)];
+const _exdAdd = (a, v, k) => [a[0] + v[0] * k, a[1] + v[1] * k];
+// two-bone IK: root a, target b, bones l1 / l2, s = +1 the middle joint on the counter-clockwise side of a→b, −1 clockwise.
+// An unreachable target is pulled in along a→b (the test fails on that), so the bones never stretch.
+function _exdIK(a, b, l1, l2, s) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d0 = Math.hypot(dx, dy) || 1e-6;
+  const d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(l1 + l2 - 1e-4, d0)), ux = dx / d0, uy = dy / d0;
+  const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  return [[a[0] + ux * x - uy * h * s, a[1] + uy * x + ux * h * s], [a[0] + ux * d, a[1] + uy * d], d0 - d];
+}
+// One pose: f = keyframe values (interpolated), ov = explicit middle joints {kN, kF, eN, eF}. Returns the 17 joints (EXD_J),
+// the spine curve and the unreached distance of each limb (tests).
+function _exdPose(X, f, ov) {
+  const [px, py, T, H, anx, any, afx, afy, hnx, hny, hfx, hfy, fN, fF, c, sw] = f;
+  const front = X.v === 'f', u = _exdDir(T), cc = [-u[1], u[0]], cw = [u[1], -u[0]];
+  const P = [px, py], neck = _exdAdd(P, u, EXD_LEN.trunk), sc = _exdAdd(P, u, EXD_LEN.sho), head = _exdAdd(neck, _exdDir(T + (H || 0)), EXD_LEN.head);
+  const so = front ? 9 * (sw == null ? 1 : sw) : 0, ho = front ? 5 : 0;
+  const sN = _exdAdd(sc, cc, so), sF = _exdAdd(sc, cc, -so), pN = _exdAdd(P, cc, ho), pF = _exdAdd(P, cc, -ho);
+  const hand = (x, y) => (X.r ? [sc[0] + cw[0] * x + u[0] * y, sc[1] + cw[1] * x + u[1] * y] : [x, y]);
+  const b = X.b || (front ? '-+-+' : '++--'), sg = i => (b[i] === '-' ? -1 : 1), miss = {};
+  const limb = (root, tgt, l1, l2, s, mid, key) => {
+    if (mid) return [mid, tgt];
+    const r = _exdIK(root, tgt, l1, l2, s); miss[key] = r[2]; return r;
+  };
+  const [kN, aN] = limb(pN, [anx, any], EXD_LEN.th, EXD_LEN.sh, sg(0), ov.kN, 'N');
+  const [kF, aF] = limb(pF, [afx, afy], EXD_LEN.th, EXD_LEN.sh, sg(1), ov.kF, 'F');
+  const [eN, hN] = limb(sN, hand(hnx, hny), EXD_LEN.ua, EXD_LEN.fa, sg(2), ov.eN, 'hN');
+  const [eF, hF] = limb(sF, hand(hfx, hfy), EXD_LEN.ua, EXD_LEN.fa, sg(3), ov.eF, 'hF');
+  const toe = (a, k, ang, side) => {
+    if (ang != null) return _exdAdd(a, _exdDir(ang), front ? 4 : EXD_LEN.ft);
+    if (a[1] <= 4.5) return front ? [a[0] + side * 3, a[1] - 2.6] : [a[0] + 7.6, a[1] - 2.5];
+    const l = Math.hypot(a[0] - k[0], a[1] - k[1]) || 1, s = [(a[0] - k[0]) / l, (a[1] - k[1]) / l];
+    return front ? _exdAdd(a, s, 3) : _exdAdd(a, [-s[1], s[0]], EXD_LEN.ft);
+  };
+  const tN = toe(aN, kN, fN, -1), tF = toe(aF, kF, fF, 1);
+  return { pts: [head, neck, P, sN, eN, hN, sF, eF, hF, pN, kN, aN, tN, pF, kF, aF, tF], c: c || 0, u, cc, cw, sc, miss };
+}
+// props of one pose as drawing primitives: ['l', x1, y1, x2, y2, style], ['c', x, y, r, fill, style], ['r', x, y, w, h, fill, style]
+// (y up, x / y of a rect = its lower left corner); style e = equipment, b = band.
+function _exdProps(X, Q) {
+  const J = Object.fromEntries(EXD_J.map((k, i) => [k, Q.pts[i]]));
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  J.hM = mid(J.hN, J.hF); J.aM = mid(J.aN, J.aF); J.sh = Q.sc;
+  const at = (a, dx, dy) => {
+    if (a[0] === '~') { const p = J[a.slice(1)]; return [p[0] + Q.cw[0] * (dx || 0) + Q.u[0] * (dy || 0), p[1] + Q.cw[1] * (dx || 0) + Q.u[1] * (dy || 0)]; }
+    return [J[a][0] + (dx || 0), J[a][1] + (dy || 0)];
+  };
+  const out = [];
+  for (const p of X.p || []) {
+    const k = p[0];
+    if (k === 'db') { const [x, y] = at(p[1], p[2], p[3]);
+      if (X.v === 'f') out.push(['r', x - 6.5, y - 3.2, 3, 6.4, 1, 'e'], ['r', x + 3.5, y - 3.2, 3, 6.4, 1, 'e'], ['l', x - 3.5, y, x + 3.5, y, 'e']);
+      else out.push(['c', x, y, 3.4, 1, 'e']); }
+    else if (k === 'kb') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y - 1.8, 2.4, 0, 'e'], ['c', x, y - 6.2, 4.6, 1, 'e']); }
+    else if (k === 'bb') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, p[4] || 8.5, 0, 'e'], ['c', x, y, 1.6, 1, 'e']); }
+    else if (k === 'bar') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, 1.7, 1, 'e']); }
+    else if (k === 'ball') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, p[4], 0, 'e']); }
+    else if (k === 'roller') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, 4.6, 0, 'e'], ['c', x, y, 1.2, 1, 'e']); }
+    else if (k === 'band' || k === 'cable') { const [x, y] = at(p[3], p[4], p[5]); out.push(['l', p[1], p[2], x, y, k === 'band' ? 'b' : 'e']); }
+    else if (k === 'bandj') { const a = at(p[1]), z = at(p[2]); out.push(['l', a[0], a[1], z[0], z[1], 'b']); }
+    else if (k === 'seat') { const [x] = at(p[1]); out.push(['r', x - 6, p[2], 12, 3, 1, 'e']); }
+    else if (k === 'seg') { const c = at(p[1], p[2], p[3]), d = _exdDir(p[4]), h = p[5] / 2; out.push(['l', c[0] - d[0] * h, c[1] - d[1] * h, c[0] + d[0] * h, c[1] + d[1] * h, 'e']); }
+    else if (k === 'stick') { const a = _exdAdd(_exdAdd(J.pelvis, Q.cc, 5.5), Q.u, -6), z = _exdAdd(_exdAdd(J.pelvis, Q.cc, 5.5), Q.u, 49); out.push(['l', a[0], a[1], z[0], z[1], 'e']); }
+  }
+  return out;
+}
+// scene macros → primitives
+function _exdScene(X) {
+  const out = [];
+  for (const s of X.s || []) {
+    if (s[0] === 'bench') { const [, x, top, w] = s; out.push(['l', x + 3, top - 4, x + 3, 0, 'e'], ['l', x + w - 3, top - 4, x + w - 3, 0, 'e'], ['r', x, top - 4, w, 4, 1, 'e']); }
+    else if (s[0] === 'box') out.push(['r', s[1], 0, s[2], s[3], 1, 'e']);
+    else if (s[0] === 'mat') out.push(['r', s[1], X.v === 't' ? s[3] : 0, s[2] - s[1], X.v === 't' ? s[4] : 1.2, 1, 'm']);
+    else if (s[0] === 'post') out.push(['l', s[1], 0, s[1], s[2], 'e'], ['l', s[1] - 5, 0, s[1] + 5, 0, 'e']);
+    else out.push(s.length === 5 && s[0] === 'l' ? [...s, 'e'] : s);
+  }
+  return out;
+}
+// interpolated keyframe values (null stays null when both are null)
+function _exdLerp(a, b, t) {
+  const n = Math.max(a.length, b.length), o = [];
+  for (let i = 0; i < n; i++) {
+    const x = a[i], y = b[i];
+    const d = (i === 12 || i === 13) && x != null && y != null ? ((y - x + 540) % 360) - 180 : y - x;   // feet: the short way round
+    o.push(x == null && y == null ? null : x == null ? y : y == null ? x : x + d * t);
+  }
+  return o;
+}
+// keyframes with the automatic foot angles resolved (so a flat foot and a pointed one interpolate smoothly)
+function _exdFeet(X) {
+  return X.k.map((f, i) => {
+    if (f[12] != null && f[13] != null) return f;
+    const Q = _exdPose(X, f, _exdOv(X, i)), ang = (a, t) => Math.atan2(t[1] - a[1], t[0] - a[0]) * 180 / Math.PI;
+    const g = f.slice(); while (g.length < 14) g.push(null);
+    if (g[12] == null) g[12] = ang(Q.pts[11], Q.pts[12]);
+    if (g[13] == null) g[13] = ang(Q.pts[15], Q.pts[16]);
+    return g;
+  });
+}
+const _exdOv = (X, i) => (X.o && X.o[i]) || {};
+function _exdOvLerp(X, i, j, t) {
+  const a = _exdOv(X, i), b = _exdOv(X, j), o = {};
+  for (const k of ['kN', 'kF', 'eN', 'eF']) if (a[k] && b[k]) o[k] = [a[k][0] + (b[k][0] - a[k][0]) * t, a[k][1] + (b[k][1] - a[k][1]) * t];
+  return o;
+}
+const _exdR = v => Math.round(v * 10) / 10;
+function _exdFrame(X, f, ov) {
+  const Q = _exdPose(X, f, ov), fl = X.flip ? -1 : 1;
+  const j = []; for (const p of Q.pts) j.push(_exdR(p[0] * fl), _exdR(p[1]));
+  const g = _exdProps(X, Q).map(pr => _exdFlipPrim(pr, fl));
+  return { j, c: _exdR(Q.c * fl), g, _miss: Q.miss };
+}
+function _exdFlipPrim(p, fl) {
+  const r = p.map(v => (typeof v === 'number' ? _exdR(v) : v));
+  if (fl > 0) return r;
+  if (r[0] === 'l') { r[1] = -r[1]; r[3] = -r[3]; }
+  else if (r[0] === 'c') r[1] = -r[1];
+  else if (r[0] === 'r') r[1] = _exdR(-r[1] - r[3]);
+  return r;
+}
+const EXD_STEPS = 8;   // samples per keyframe segment (the apps interpolate between them)
+// The figure of one exercise: keyframes (Reduce Motion), the sampled path (animation), the static scene and the bounds.
+function _exdFigure(X) {
+  const K = _exdFeet(X), frames = K.map((f, i) => _exdFrame(X, f, _exdOv(X, i)));
+  const path = [];
+  for (let i = 0; i + 1 < K.length; i++) {
+    const seg = [];
+    for (let s = 0; s <= EXD_STEPS; s++) { const t = s / EXD_STEPS; seg.push(_exdFrame(X, _exdLerp(K[i], K[i + 1], t), _exdOvLerp(X, i, i + 1, t))); }
+    path.push(seg);
+  }
+  const scene = _exdScene(X).map(pr => _exdFlipPrim(pr, X.flip ? -1 : 1));
+  let x0 = Infinity, y0 = X.v === 't' ? Infinity : 0, x1 = -Infinity, y1 = -Infinity;
+  const grow = (x, y, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
+  const prim = p => { if (p[0] === 'l') { grow(p[1], p[2], 1); grow(p[3], p[4], 1); } else if (p[0] === 'c') grow(p[1], p[2], p[3] + 1); else { grow(p[1], p[2], 1); grow(p[1] + p[3], p[2] + p[4], 1); } };
+  for (const seg of path) for (const fr of seg) {
+    for (let i = 0; i < fr.j.length; i += 2) grow(fr.j[i], fr.j[i + 1], i === 0 ? EXD_LEN.hr + 1 : 2);
+    fr.g.forEach(prim);
+  }
+  scene.forEach(prim);
+  return { view: X.v || 's', rep: X.rep || 2800, frames, path, scene, box: [x0, y0, x1, y1].map(_exdR) };
+}
+// The library (geometry and text), built on first use. st = steps [en, de]; mi = mistakes [watch out en, instead en, de, de];
+// alt = what the animation shows (VoiceOver / alt text) [en, de].
+let _EXD = null;
+function _exdLib() {
+  return _EXD || (_EXD = {
+    plank: { v: 's', s: [['mat', -80, 22]],
+      k: [[-25.6, 9.5, 18.3, 0, -71.2, 3.5, -71.2, 3.5, 15, 2, 14, 2, 185, 185],
+          [-26.8, 14.3, 7.8, 0, -73.1, 7.9, -73.1, 7.9, 15, 2, 14, 2]],
+      alt: ['from the knees up into a straight forearm plank', 'von den Knien in einen geraden Unterarmstütz'],
+      st: [['Forearms on the mat, elbows under the shoulders, hands relaxed.', 'Unterarme auf die Matte, Ellbogen unter den Schultern, Hände locker.'],
+           ['Step the feet back and lift the knees: head, hips and heels in one line.', 'Füße nach hinten setzen und die Knie anheben: Kopf, Hüfte und Fersen in einer Linie.'],
+           ['Draw the belly button in a little and squeeze the glutes.', 'Bauchnabel leicht einziehen und das Gesäß anspannen.'],
+           ['Breathe slowly and steadily; hold for the set time.', 'Ruhig und gleichmäßig atmen; die vorgegebene Zeit halten.']],
+      mi: [['the hips sag and the lower back arches', 'tuck the pelvis slightly and squeeze the glutes', 'die Hüfte sackt durch und der untere Rücken fällt ins Hohlkreuz', 'das Becken leicht aufrichten und das Gesäß anspannen'],
+           ['the hips pike up toward the ceiling', 'lower them until shoulders, hips and heels line up', 'die Hüfte ragt nach oben', 'sie absenken, bis Schultern, Hüfte und Fersen eine Linie bilden'],
+           ['holding the breath', 'breathe out slowly and keep breathing', 'die Luft anhalten', 'langsam ausatmen und weiteratmen']] },
+    side_plank: { v: 'f', b: '++--', s: [['mat', -82, 22]],
+      k: [[-31, 14, 26, 0, -75, 12.7, -72.4, 3, -32, 22, 15, 2, 190, 190],
+          [-28.4, 19.8, 14.8, 0, -75, 12.7, -72.4, 3, -29, 27, 15, 2, 190, 190]],
+      alt: ['lifting the hips from the mat into a straight side plank', 'die Hüfte von der Matte in einen geraden Seitstütz heben'],
+      st: [['Lie on your side, elbow under the shoulder, forearm on the mat.', 'Auf die Seite legen, Ellbogen unter der Schulter, Unterarm auf der Matte.'],
+           ['Stack the feet and hips; head in line with the spine.', 'Füße und Hüften übereinander; Kopf in Verlängerung der Wirbelsäule.'],
+           ['Press the forearm down and lift the hips until the body is straight.', 'Den Unterarm in den Boden drücken und die Hüfte heben, bis der Körper gerade ist.'],
+           ['Hold and breathe; switch sides after the set time.', 'Halten und atmen; nach der vorgegebenen Zeit die Seite wechseln.']],
+      mi: [['the hips sink toward the mat', 'push the lower hip up and keep the body in one line', 'die Hüfte sinkt Richtung Matte', 'die untere Hüfte nach oben schieben und den Körper in einer Linie halten'],
+           ['the top hip rolls forward or back', 'keep the hips stacked, one above the other', 'die obere Hüfte kippt nach vorn oder hinten', 'die Hüften übereinander halten'],
+           ['the shoulder shrugs up to the ear', 'push the floor away and keep the neck long', 'die Schulter zieht zum Ohr', 'den Boden wegdrücken und den Nacken lang lassen']] },
+    dead_bug: { v: 's', s: [['mat', -60, 50]],
+      k: [[0, 7, 180, 0, 23, 31, 21.5, 31, -27, 37.5, -28.5, 37.5],
+          [0, 7, 180, 0, 23, 31, 46, 10, -56, 9, -28.5, 37.5]],
+      alt: ['lowering one arm and the opposite leg while the back stays down', 'einen Arm und das gegenüberliegende Bein absenken, der Rücken bleibt am Boden'],
+      st: [['Lie on your back, arms pointing to the ceiling, hips and knees bent to 90 degrees.', 'Auf den Rücken legen, Arme zur Decke, Hüfte und Knie 90 Grad gebeugt.'],
+           ['Press the lower back gently into the floor.', 'Den unteren Rücken sanft in den Boden drücken.'],
+           ['Breathing out, slowly lower one arm overhead and the opposite leg toward the floor.', 'Mit dem Ausatmen einen Arm über den Kopf und das gegenüberliegende Bein langsam Richtung Boden senken.'],
+           ['Stop just above the floor, come back and switch sides.', 'Knapp über dem Boden stoppen, zurückführen und die Seite wechseln.']],
+      mi: [['the lower back lifts off the floor', 'lower the leg less far and keep the back down', 'der untere Rücken hebt vom Boden ab', 'das Bein weniger weit absenken und den Rücken unten halten'],
+           ['moving fast and swinging', 'move slowly, about 4 seconds per rep', 'schnell und mit Schwung bewegen', 'langsam bewegen, etwa 4 Sekunden pro Wiederholung'],
+           ['holding the breath', 'breathe out as the arm and leg go down', 'die Luft anhalten', 'ausatmen, während Arm und Bein sinken']] },
+    bird_dog: { v: 's', s: [['mat', -55, 70]],
+      k: [[0, 26, 12.85, 0, -23, 3, -24, 3, 27.3, 1.5, 26.3, 1.5, 182, 182],
+          [0, 26, 12.85, 0, -23, 3, -46.8, 27, 56.8, 33, 26.3, 1.5, 182]],
+      alt: ['reaching one arm forward and the opposite leg back from all fours', 'aus dem Vierfüßlerstand einen Arm nach vorn und das gegenüberliegende Bein nach hinten strecken'],
+      st: [['On all fours: hands under the shoulders, knees under the hips.', 'Vierfüßlerstand: Hände unter den Schultern, Knie unter der Hüfte.'],
+           ['Brace the trunk lightly, back flat like a table.', 'Den Rumpf leicht anspannen, Rücken flach wie ein Tisch.'],
+           ['Reach one arm forward and the opposite leg back until both are level with the body.', 'Einen Arm nach vorn und das gegenüberliegende Bein nach hinten strecken, bis beide auf Körperhöhe sind.'],
+           ['Pause, return slowly and switch sides.', 'Kurz halten, langsam zurück und die Seite wechseln.']],
+      mi: [['the hips turn open as the leg lifts', 'keep both hip bones pointing at the floor', 'die Hüfte dreht sich beim Beinheben auf', 'beide Hüftknochen zum Boden zeigen lassen'],
+           ['the leg lifts too high and the back arches', 'stop at hip height and reach long instead of high', 'das Bein geht zu hoch und der Rücken fällt ins Hohlkreuz', 'auf Hüfthöhe stoppen und lang statt hoch strecken'],
+           ['the head drops or tips back', 'look at the floor just ahead of the hands', 'der Kopf hängt oder geht in den Nacken', 'auf den Boden knapp vor den Händen schauen']] },
+    copenhagen: { v: 'f', b: '++--', s: [['bench', -88, 29, 28], ['mat', -60, 25]],
+      k: [[-28, 15, 25, 0, -73.8, 32, -70, 3, -28, 23, 15, 2, 180, 190],
+          [-27, 27, 0, 0, -73.8, 32, -73.8, 22, -26, 38, 15, 2, 180, 180]],
+      alt: ['lifting the hips with the top leg on a bench, seen from the front', 'die Hüfte heben, das obere Bein liegt auf der Bank, von vorn gesehen'],
+      st: [['Lie on your side next to a bench, elbow under the shoulder.', 'Seitlich neben eine Bank legen, Ellbogen unter der Schulter.'],
+           ['Put the top leg on the bench: the inside of the foot, or the knee for an easier version.', 'Das obere Bein auf die Bank legen: die Innenseite des Fußes, leichter mit dem Knie.'],
+           ['Lift the hips until the body is straight and bring the bottom leg up toward the bench.', 'Die Hüfte heben, bis der Körper gerade ist, und das untere Bein Richtung Bank anheben.'],
+           ['Hold and breathe, then switch sides.', 'Halten und atmen, dann die Seite wechseln.']],
+      mi: [['the hips drop or pike', 'keep shoulders, hips and feet in one line', 'die Hüfte sackt ab oder knickt ein', 'Schultern, Hüfte und Füße in einer Linie halten'],
+           ['starting with the foot on the bench when it is too hard', 'start with the knee on the bench and move out to the foot later', 'mit dem Fuß auf der Bank beginnen, obwohl es zu schwer ist', 'mit dem Knie auf der Bank anfangen und später zum Fuß wechseln'],
+           ['the top hip rolls forward', 'keep the hips stacked', 'die obere Hüfte kippt nach vorn', 'die Hüften übereinander halten']] },
+    glute_bridge: { v: 's', s: [['mat', -48, 36]],
+      k: [[0, 7, 180, 0, 26, 3, 26, 3, 2.8, 2.5, 2.8, 2.5],
+          [-5.4, 24.2, 215, -35, 26, 3, 26, 3, 2.8, 2.5, 2.8, 2.5]],
+      alt: ['lifting the hips from the floor into a bridge', 'die Hüfte vom Boden in die Brücke heben'],
+      st: [['Lie on your back, knees bent, feet flat and hip-width apart.', 'Auf den Rücken legen, Knie gebeugt, Füße flach und hüftbreit.'],
+           ['Press the heels down and lift the hips until knees, hips and shoulders line up.', 'Die Fersen in den Boden drücken und die Hüfte heben, bis Knie, Hüfte und Schultern eine Linie bilden.'],
+           ['Squeeze the glutes for a second at the top, ribs down.', 'Oben eine Sekunde das Gesäß anspannen, Rippen unten.'],
+           ['Lower slowly; breathe out on the way up.', 'Langsam absenken; beim Hochgehen ausatmen.']],
+      mi: [['arching the lower back to get higher', 'stop when the body is straight and squeeze the glutes', 'mit einem Hohlkreuz höher kommen wollen', 'stoppen, wenn der Körper gerade ist, und das Gesäß anspannen'],
+           ['pushing through the toes', 'press through the heels', 'über die Zehen drücken', 'über die Fersen drücken'],
+           ['the knees fall in or out', 'keep the knees in line with the feet', 'die Knie fallen nach innen oder außen', 'die Knie in Linie mit den Füßen halten']] },
+    single_leg_bridge: { v: 's', s: [['mat', -48, 36]],
+      k: [[0, 7, 180, 0, 26, 3, 33, 40, 2.8, 2.5, 2.8, 2.5],
+          [-5.4, 24.2, 215, -35, 26, 3, 33.2, 50.7, 2.8, 2.5, 2.8, 2.5]],
+      alt: ['lifting the hips on one leg, the other leg straight', 'die Hüfte auf einem Bein heben, das andere Bein gestreckt'],
+      st: [['Lie on your back, one foot flat on the floor, the other leg straight and raised.', 'Auf den Rücken legen, ein Fuß flach am Boden, das andere Bein gestreckt in der Luft.'],
+           ['Press through the heel of the floor foot and lift the hips.', 'Über die Ferse des Standbeins drücken und die Hüfte heben.'],
+           ['Keep the hips level at the top and squeeze the glute.', 'Oben die Hüfte waagerecht halten und das Gesäß anspannen.'],
+           ['Lower slowly, finish the reps and switch legs.', 'Langsam absenken, die Wiederholungen beenden und das Bein wechseln.']],
+      mi: [['the hip on the free-leg side drops', 'keep both hips at the same height, and lift less high if you need to', 'die Hüfte auf der Seite des freien Beins sinkt ab', 'beide Hüften auf gleicher Höhe halten und notfalls weniger hoch heben'],
+           ['the lower back arches at the top', 'keep the ribs down and stop when the body is straight', 'oben entsteht ein Hohlkreuz', 'die Rippen unten halten und stoppen, wenn der Körper gerade ist'],
+           ['the free leg bends or swings', 'keep it straight and still', 'das freie Bein beugt sich oder schwingt', 'es gestreckt und ruhig halten']] },
+    clamshell: { v: 'f', b: '++-+', s: [['mat', -62, 30]], p: [['bandj', 'kN', 'kF']],
+      k: [[0, 10, 180, 0, -4, 3, -4, 8, -56, 3, -18, 3, 190, 190],
+          [0, 10, 180, 0, -4, 3, -4, 8, -56, 3, -18, 3, 190, 190]],
+      o: [{ kN: [20, 6], kF: [21, 11], eF: [-21, 13] }, { kN: [20, 6], kF: [16, 27], eF: [-21, 13] }],
+      alt: ['opening the top knee while the feet stay together, seen from the front', 'das obere Knie öffnen, die Füße bleiben zusammen, von vorn gesehen'],
+      st: [['Lie on your side, hips and knees bent, feet together; rest the head on your arm.', 'Auf die Seite legen, Hüfte und Knie gebeugt, Füße zusammen; den Kopf auf den Arm legen.'],
+           ['Stack the hips; a mini band above the knees if you have one.', 'Die Hüften übereinander; ein Miniband über den Knien, falls vorhanden.'],
+           ['Keeping the feet together, open the top knee as far as the pelvis stays still.', 'Die Füße zusammenhalten und das obere Knie so weit öffnen, wie das Becken ruhig bleibt.'],
+           ['Close slowly; finish the reps and switch sides.', 'Langsam schließen; die Wiederholungen beenden und die Seite wechseln.']],
+      mi: [['the pelvis rolls back as the knee opens', 'open less far and keep the hips stacked', 'das Becken rollt beim Öffnen nach hinten', 'weniger weit öffnen und die Hüften übereinander halten'],
+           ['the feet come apart', 'keep the heels touching', 'die Füße gehen auseinander', 'die Fersen zusammenhalten'],
+           ['rushing the reps', 'open and close slowly, about 2 seconds each way', 'die Wiederholungen hetzen', 'langsam öffnen und schließen, je etwa 2 Sekunden']] },
+    goblet_squat: { v: 's', r: 1, p: [['kb', 'hM', 0, 3]],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, 9, -10, 8, -10],
+          [-14, 24, 58, -10, 1.5, 3, -1.5, 3, 9, -10, 8, -10]],
+      alt: ['squatting from standing to the bottom position, weight at the chest', 'Kniebeuge vom Stand in die tiefe Position, Gewicht vor der Brust'],
+      st: [['Hold a dumbbell or kettlebell at the chest, feet a little wider than hip-width, toes slightly out.', 'Kurzhantel oder Kettlebell vor der Brust halten, Füße etwas breiter als hüftbreit, Zehen leicht nach außen.'],
+           ['Brace the trunk and breathe in.', 'Den Rumpf anspannen und einatmen.'],
+           ['Sit down between the heels, knees tracking over the toes, chest up.', 'Zwischen die Fersen setzen, Knie über den Zehen, Brust aufrecht.'],
+           ['Go as deep as you can with a flat back, then stand up and breathe out.', 'So tief, wie es mit geradem Rücken geht, dann aufstehen und ausatmen.']],
+      mi: [['the knees cave inward', 'push them out over the middle toes', 'die Knie fallen nach innen', 'sie über die mittleren Zehen nach außen schieben'],
+           ['the heels lift off the floor', 'keep the weight over the whole foot and widen the stance a little', 'die Fersen heben ab', 'das Gewicht auf dem ganzen Fuß lassen und den Stand etwas verbreitern'],
+           ['the lower back rounds at the bottom', 'stop just above that point', 'der untere Rücken rundet sich unten', 'knapp darüber stoppen']] },
+    split_squat: { v: 's', r: 1,
+      k: [[-1, 44, 90, 0, 20, 3, -22, 6, 1.5, -30, 0, -30, null, -40],
+          [-3, 27, 88, 0, 20, 3, -22, 6, 1.5, -30, 0, -30, null, -40]],
+      alt: ['lowering the back knee straight down in a split stance', 'im Schrittstand das hintere Knie senkrecht absenken'],
+      st: [['Take a long split stance: front foot flat, back heel lifted.', 'Einen langen Schrittstand einnehmen: vorderer Fuß flach, hintere Ferse angehoben.'],
+           ['Torso upright, hands on the hips or holding weights.', 'Oberkörper aufrecht, Hände an der Hüfte oder mit Gewichten.'],
+           ['Lower the back knee straight down until it almost touches the floor.', 'Das hintere Knie senkrecht absenken, bis es fast den Boden berührt.'],
+           ['Push up through the front foot; finish the reps, then switch legs.', 'Über den vorderen Fuß hochdrücken; die Wiederholungen beenden, dann das Bein wechseln.']],
+      mi: [['the stance is too short and the front heel lifts', 'step longer so the front shin stays nearly upright', 'der Schritt ist zu kurz und die vordere Ferse hebt ab', 'länger stellen, damit das vordere Schienbein fast senkrecht bleibt'],
+           ['the front knee falls inward', 'keep it over the middle of the foot', 'das vordere Knie fällt nach innen', 'es über der Fußmitte halten'],
+           ['leaning forward and pushing off the back leg', 'stay upright and drive through the front foot', 'nach vorn lehnen und vom hinteren Bein abdrücken', 'aufrecht bleiben und über den vorderen Fuß drücken']] },
+    bulgarian_split_squat: { v: 's', r: 1, s: [['bench', -42, 24, 22]],
+      k: [[-2, 45, 85, 0, 16, 3, -32, 27, 1.5, -30, 0, -30, null, 185],
+          [-6, 28, 80, 0, 16, 3, -32, 27, 1.5, -30, 0, -30, null, 185]],
+      alt: ['lowering on the front leg with the back foot on a bench', 'auf dem vorderen Bein absenken, der hintere Fuß liegt auf der Bank'],
+      st: [['Stand in front of a bench and put the top of the back foot on it.', 'Vor eine Bank stellen und den hinteren Fuß mit dem Spann darauf legen.'],
+           ['Place the front foot far enough forward that the shin stays nearly upright at the bottom.', 'Den vorderen Fuß so weit vorn aufsetzen, dass das Schienbein unten fast senkrecht bleibt.'],
+           ['Lower straight down under control until the front thigh is about level.', 'Kontrolliert senkrecht absenken, bis der vordere Oberschenkel etwa waagerecht ist.'],
+           ['Push up through the whole front foot; switch legs after the set.', 'Über den ganzen vorderen Fuß hochdrücken; nach dem Satz das Bein wechseln.']],
+      mi: [['the front foot is too close to the bench', 'step further out so the knee does not shoot far past the toes', 'der vordere Fuß steht zu nah an der Bank', 'weiter nach vorn stellen, damit das Knie nicht weit über die Zehen schiebt'],
+           ['the front knee caves in', 'keep it in line with the foot', 'das vordere Knie fällt nach innen', 'es in Linie mit dem Fuß halten'],
+           ['bouncing out of the bottom', 'lower slowly and pause for a moment', 'unten abfedern', 'langsam absenken und kurz halten']] },
+    step_up: { v: 's', r: 1, s: [['box', 8, 26, 22]],
+      k: [[-4, 46, 82, 0, 16, 25, -6, 3, 1.5, -30, 0, -30],
+          [14, 71, 90, 0, 16, 25, 10, 31, 1.5, -30, 0, -30]],
+      alt: ['stepping up onto a box with one leg', 'mit einem Bein auf eine Box steigen'],
+      st: [['Put the whole foot on a step or box at about knee height or lower.', 'Den ganzen Fuß auf eine Stufe oder Box setzen, etwa kniehoch oder niedriger.'],
+           ['Lean slightly forward over the front foot.', 'Leicht nach vorn über den vorderen Fuß lehnen.'],
+           ['Push through the front foot and stand up tall on the box.', 'Über den vorderen Fuß drücken und aufrecht auf der Box stehen.'],
+           ['Lower slowly with the same leg; finish the reps, then switch.', 'Mit demselben Bein langsam absenken; die Wiederholungen beenden, dann wechseln.']],
+      mi: [['pushing off the back leg', 'let the back foot only touch the floor lightly', 'vom hinteren Bein abdrücken', 'den hinteren Fuß nur leicht aufsetzen'],
+           ['the front knee caves in', 'keep it over the middle of the foot', 'das vordere Knie fällt nach innen', 'es über der Fußmitte halten'],
+           ['dropping down fast', 'lower under control', 'schnell herunterfallen', 'kontrolliert absenken']] },
+    rdl_single: { v: 's', p: [['db', 'hN', 0, 0]],
+      k: [[0, 49.5, 90, 0, 1.5, 3, -6, 8, 2, 47, -1, 47],
+          [-14, 46, 10, 0, 1.5, 3, -59.9, 37.9, 13, 21, 11, 21]],
+      alt: ['hinging forward on one leg, the free leg reaching back', 'auf einem Bein nach vorn neigen, das freie Bein streckt sich nach hinten'],
+      st: [['Stand on one leg, knee soft; hold a weight in the opposite hand, or none.', 'Auf einem Bein stehen, Knie leicht gebeugt; ein Gewicht in der anderen Hand oder ohne.'],
+           ['Hinge at the hip: the chest goes forward as the free leg goes back, in one line.', 'In der Hüfte beugen: Brust nach vorn, das freie Bein nach hinten, in einer Linie.'],
+           ['Lower until the trunk is about level or the hamstring pulls.', 'Absenken, bis der Oberkörper etwa waagerecht ist oder der Beinbeuger zieht.'],
+           ['Drive the hip forward to stand up; switch legs after the set.', 'Die Hüfte nach vorn schieben, um aufzurichten; nach dem Satz das Bein wechseln.']],
+      mi: [['the back rounds while reaching for the floor', 'keep the back flat and stop higher', 'der Rücken rundet sich beim Greifen Richtung Boden', 'den Rücken gerade halten und höher stoppen'],
+           ['the hip of the free leg opens to the side', 'keep both hips facing the floor', 'die Hüfte des freien Beins dreht nach außen auf', 'beide Hüften zum Boden zeigen lassen'],
+           ['bending the standing knee into a squat', 'keep a soft but fixed knee and push the hips back', 'das Standbein in eine Kniebeuge beugen', 'das Knie leicht gebeugt fixieren und die Hüfte nach hinten schieben']] },
+    hip_hinge: { v: 's', r: 1, p: [['stick']],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, -5.5, 3, -5.5, -24],
+          [-12, 46, 35, 0, 1.5, 3, -1.5, 3, -5.5, 3, -5.5, -24]],
+      alt: ['pushing the hips back with a stick along the spine', 'die Hüfte mit einem Stab am Rücken nach hinten schieben'],
+      st: [['Hold a stick along your back: one hand behind the neck, one at the lower back.', 'Einen Stab am Rücken halten: eine Hand hinter dem Nacken, eine am unteren Rücken.'],
+           ['The stick touches the back of the head, the upper back and the tailbone.', 'Der Stab berührt Hinterkopf, oberen Rücken und Steißbein.'],
+           ['Soft knees: push the hips back and lean forward until the hamstrings pull.', 'Knie leicht gebeugt: die Hüfte nach hinten schieben und nach vorn neigen, bis die Beinbeuger ziehen.'],
+           ['Drive the hips forward to stand up, keeping all three contacts.', 'Die Hüfte nach vorn schieben, um aufzurichten, alle drei Kontaktpunkte bleiben.']],
+      mi: [['the stick leaves the head or the tailbone', 'the back is rounding: hinge less deep', 'der Stab verliert den Kontakt zu Kopf oder Steißbein', 'der Rücken rundet sich: weniger tief beugen'],
+           ['bending the knees into a squat', 'push the hips back, the shins stay nearly upright', 'die Knie in eine Kniebeuge beugen', 'die Hüfte nach hinten schieben, die Schienbeine bleiben fast senkrecht']] },
+    calf_raise: { v: 's', r: 1, s: [['box', 10.5, 30, 14.5]],
+      k: [[3, 57.9, 90, 0, 3.25, 11.1, -10, 26, 1.5, -30, 0, -30, 25, null],
+          [4.5, 67, 90, 0, 4.84, 20.2, -8.5, 35, 1.5, -30, 0, -30, -45, null]],
+      alt: ['rising onto the ball of the foot on a step, then lowering the heel below it', 'auf einer Stufe auf den Fußballen hochdrücken und die Ferse unter die Kante senken'],
+      st: [['Stand on one foot with the ball of the foot on the edge of a step; hold on for balance.', 'Auf einem Fuß stehen, Fußballen auf der Stufenkante; zum Gleichgewicht festhalten.'],
+           ['Let the heel sink below the step until the calf stretches.', 'Die Ferse unter die Kante sinken lassen, bis die Wade dehnt.'],
+           ['Rise as high as you can onto the ball of the foot.', 'So hoch wie möglich auf den Fußballen drücken.'],
+           ['Lower slowly, about 3 seconds; switch legs after the set.', 'Langsam absenken, etwa 3 Sekunden; nach dem Satz das Bein wechseln.']],
+      mi: [['bouncing at the bottom', 'pause briefly in the stretch', 'unten abfedern', 'kurz in der Dehnung halten'],
+           ['only half the range', 'go from the full stretch to the full rise', 'nur die halbe Bewegung', 'von der vollen Dehnung bis ganz nach oben gehen'],
+           ['the ankle rolls out onto the little toe', 'press through the big toe', 'der Knöchel kippt auf den kleinen Zeh', 'über den großen Zeh drücken']] },
+    push_up: { v: 's', s: [['mat', -76, 10]],
+      k: [[-25.5, 23.3, 18.9, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5],
+          [-22.8, 9.3, 1.5, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5]],
+      alt: ['lowering the chest to the floor and pressing back up', 'die Brust zum Boden senken und wieder hochdrücken'],
+      st: [['Hands a little wider than the shoulders, body in one line from head to heels.', 'Hände etwas breiter als die Schultern, Körper in einer Linie von Kopf bis Fersen.'],
+           ['Brace the trunk and squeeze the glutes.', 'Rumpf und Gesäß anspannen.'],
+           ['Lower the chest toward the floor, elbows about 45 degrees from the body.', 'Die Brust Richtung Boden senken, Ellbogen etwa 45 Grad vom Körper.'],
+           ['Press back up and breathe out; hands on a bench make it easier.', 'Wieder hochdrücken und ausatmen; Hände auf einer Bank machen es leichter.']],
+      mi: [['the hips sag', 'tense the glutes and belly and keep the line', 'die Hüfte hängt durch', 'Gesäß und Bauch anspannen und die Linie halten'],
+           ['the elbows flare out wide', 'keep them at about 45 degrees', 'die Ellbogen gehen weit nach außen', 'sie bei etwa 45 Grad halten'],
+           ['going only half-way down', 'lower until the chest is close to the floor, or use a bench', 'nur halb nach unten gehen', 'absenken, bis die Brust nah am Boden ist, oder eine Bank nutzen']] },
+    row: { v: 's', s: [['bench', -46, 23, 62]], p: [['db', 'hN', 0, 0]],
+      k: [[-20, 44, 15, 0, -12, 3, -42, 27, 7, 21.5, 8, 25, null, 182],
+          [-20, 44, 15, 0, -12, 3, -42, 27, -6, 42, 8, 25, null, 182]],
+      alt: ['pulling the weight from a straight arm up to the hip', 'das Gewicht vom gestreckten Arm zur Hüfte ziehen'],
+      st: [['One knee and one hand on a bench, the other foot on the floor; back flat.', 'Ein Knie und eine Hand auf der Bank, der andere Fuß am Boden; Rücken gerade.'],
+           ['Let the weight hang from a straight arm under the shoulder.', 'Das Gewicht am gestreckten Arm unter der Schulter hängen lassen.'],
+           ['Pull the elbow back toward the hip and squeeze the shoulder blade.', 'Den Ellbogen Richtung Hüfte ziehen und das Schulterblatt anziehen.'],
+           ['Lower slowly to a straight arm; switch sides after the set.', 'Langsam bis zum gestreckten Arm absenken; nach dem Satz die Seite wechseln.']],
+      mi: [['twisting the torso to lift the weight', 'keep the shoulders and hips square to the floor', 'den Oberkörper aufdrehen, um das Gewicht zu heben', 'Schultern und Hüfte parallel zum Boden halten'],
+           ['pulling the hand toward the chest', 'lead with the elbow toward the hip', 'mit der Hand zur Brust ziehen', 'mit dem Ellbogen zur Hüfte führen'],
+           ['shrugging the shoulder to the ear', 'pull the shoulder blade down and back', 'die Schulter zum Ohr ziehen', 'das Schulterblatt nach hinten unten ziehen']] },
+    hip_flexor: { v: 's', r: 1, s: [['mat', -40, 35]],
+      k: [[-4, 28, 90, 0, 22, 3, -26, 4, 3, -25, 2, -25, null, 182],
+          [2, 27, 92, 0, 22, 3, -26, 4, 3, -25, 2, -25, null, 182]],
+      alt: ['shifting forward in a kneeling lunge to open the front of the hip', 'im knienden Ausfallschritt nach vorn schieben, die vordere Hüfte öffnet sich'],
+      st: [['Kneel on one knee on a mat or cushion, the other foot flat in front.', 'Auf ein Knie gehen, auf Matte oder Kissen, der andere Fuß steht flach vorn.'],
+           ['Tuck the pelvis: tail under, glute of the back leg tensed.', 'Das Becken aufrichten: Steiß nach unten, Gesäß des hinteren Beins angespannt.'],
+           ['Shift the hips forward until you feel a stretch at the front of the back hip.', 'Die Hüfte nach vorn schieben, bis vorn an der hinteren Hüfte eine Dehnung spürbar ist.'],
+           ['Hold and breathe calmly; switch sides.', 'Halten und ruhig atmen; die Seite wechseln.']],
+      mi: [['arching the lower back to go further', 'keep the pelvis tucked; the stretch comes from the tuck', 'ins Hohlkreuz gehen, um weiter zu kommen', 'das Becken aufgerichtet lassen; die Dehnung kommt aus dem Aufrichten'],
+           ['the front knee drifts far past the toes', 'shift the hips, not the knee', 'das vordere Knie schiebt weit über die Zehen', 'die Hüfte schieben, nicht das Knie']] },
+    hip_switch: { v: 'f',
+      k: [[0, 8, 90, 0, -22, 1.5, -18, 2.5, -4, 24, 4, 24, 200, 200],
+          [0, 8, 90, 0, -26, 3, 26, 3, -4, 24, 4, 24, 240, 300],
+          [0, 8, 90, 0, 18, 2.5, 22, 1.5, -4, 24, 4, 24, 340, 340]],
+      o: [{ kN: [-27, 4], kF: [2, 3] }, { kN: [-14, 26], kF: [14, 26] }, { kN: [-2, 3], kF: [27, 4] }],
+      alt: ['switching both knees from one side to the other while seated, seen from the front', 'im Sitzen beide Knie von einer Seite zur anderen wechseln, von vorn gesehen'],
+      st: [['Sit on the floor, feet wide, knees bent about 90 degrees.', 'Auf den Boden setzen, Füße weit auseinander, Knie etwa 90 Grad gebeugt.'],
+           ['Sit tall; arms forward, or hands lightly behind you if needed.', 'Aufrecht sitzen; Arme nach vorn oder die Hände bei Bedarf leicht hinter dem Körper.'],
+           ['Let both knees fall to one side until both legs form a 90-degree angle.', 'Beide Knie zu einer Seite fallen lassen, bis beide Beine einen 90-Grad-Winkel bilden.'],
+           ['Lift them through the middle and lower them to the other side.', 'Über die Mitte anheben und zur anderen Seite ablegen.']],
+      mi: [['slumping back onto the hands', 'sit tall and use the hands only as long as you need them', 'zurück auf die Hände sacken', 'aufrecht sitzen und die Hände nur so lange nutzen wie nötig'],
+           ['forcing the range', 'move only as far as it stays comfortable', 'die Bewegung erzwingen', 'nur so weit gehen, wie es angenehm bleibt']] },
+    thoracic_rotation: { v: 't', s: [['mat', -52, 34, -6, 72]],
+      k: [[0, 30, 180, 0, 23, 54, 23, 54, -27, 60, -27, 60],
+          [0, 30, 180, 0, 23, 54, 23, 54, -34, 31, -27, 60],
+          [0, 30, 180, 0, 23, 54, 23, 54, -27, 0, -27, 60]],
+      o: [{ eN: [-27, 45] }, { eN: [-30.5, 31] }, { eN: [-27, 15] }],
+      alt: ['opening the top arm from the front to the back, seen from above', 'den oberen Arm von vorn nach hinten öffnen, von oben gesehen'],
+      st: [['Lie on your side, knees bent and stacked, arms straight in front at shoulder height.', 'Auf die Seite legen, Knie gebeugt und übereinander, Arme gestreckt vor dem Körper auf Schulterhöhe.'],
+           ['Keep the knees together on the floor.', 'Die Knie zusammen am Boden lassen.'],
+           ['Open the top arm in an arc to the other side and follow the hand with your eyes.', 'Den oberen Arm im Bogen zur anderen Seite öffnen und der Hand mit den Augen folgen.'],
+           ['Breathe out as you open and return slowly; switch sides after the set.', 'Beim Öffnen ausatmen und langsam zurück; nach dem Satz die Seite wechseln.']],
+      mi: [['the knees lift off the floor', 'keep them stacked and down; only the upper back turns', 'die Knie heben vom Boden ab', 'sie übereinander unten lassen; nur der obere Rücken dreht'],
+           ['forcing the arm to the floor', 'open only as far as the upper back turns', 'den Arm auf den Boden zwingen', 'nur so weit öffnen, wie der obere Rücken mitdreht']] },
+    cat_cow: { v: 's', s: [['mat', -40, 45]],
+      k: [[0, 26, 12.85, -30, -23, 3, -24, 3, 27.3, 1.5, 26.3, 1.5, 182, 182, 6],
+          [0, 26, 12.85, 25, -23, 3, -24, 3, 27.3, 1.5, 26.3, 1.5, 182, 182, -5]],
+      alt: ['rounding and arching the back on all fours', 'im Vierfüßlerstand den Rücken runden und durchhängen lassen'],
+      st: [['On all fours: hands under the shoulders, knees under the hips.', 'Vierfüßlerstand: Hände unter den Schultern, Knie unter der Hüfte.'],
+           ['Breathing out, round the back up and tuck the chin and the tail.', 'Mit dem Ausatmen den Rücken nach oben runden, Kinn und Steiß einrollen.'],
+           ['Breathing in, let the belly sink, lift the chest and look slightly forward.', 'Mit dem Einatmen den Bauch sinken lassen, die Brust heben und leicht nach vorn schauen.'],
+           ['Move slowly through the whole spine.', 'Langsam durch die ganze Wirbelsäule bewegen.']],
+      mi: [['moving only the neck or the lower back', 'let the movement travel through the whole spine', 'nur den Nacken oder den unteren Rücken bewegen', 'die Bewegung durch die ganze Wirbelsäule laufen lassen'],
+           ['rushing', 'match the movement to slow breathing', 'hetzen', 'die Bewegung an ruhiges Atmen koppeln']] },
+    bw_squat: { v: 's', r: 1, s: [['box', -26, 20, 21]],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, 29, 0, 28, 0],
+          [-14, 25, 55, -10, 1.5, 3, -1.5, 3, 29, 0, 28, 0]],
+      alt: ['sitting back to a box and standing up again', 'nach hinten auf eine Box setzen und wieder aufstehen'],
+      st: [['Stand in front of a chair or box, feet hip-width, arms forward.', 'Vor einen Stuhl oder eine Box stellen, Füße hüftbreit, Arme nach vorn.'],
+           ['Push the hips back and lower until you just touch the box.', 'Die Hüfte nach hinten schieben und absenken, bis du die Box gerade berührst.'],
+           ['Keep the weight on the whole foot and the chest up.', 'Das Gewicht auf dem ganzen Fuß lassen, Brust aufrecht.'],
+           ['Stand up without rocking; breathe out on the way up.', 'Ohne Schwung aufstehen; beim Aufstehen ausatmen.']],
+      mi: [['dropping onto the box', 'touch it lightly and stay tense', 'auf die Box plumpsen', 'sie nur leicht berühren und angespannt bleiben'],
+           ['rocking forward to stand up', 'lean forward a little first and push through the heels', 'mit Schwung nach vorn aufstehen', 'vorher etwas vorlehnen und über die Fersen drücken'],
+           ['the knees cave inward', 'push them out over the toes', 'die Knie fallen nach innen', 'sie über die Zehen nach außen schieben']] },
+    back_squat: { v: 's', r: 1, p: [['bb', '~sh', -5, 1, 6]],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, -2, 1, -2.5, 1],
+          [-15, 25, 50, -15, 1.5, 3, -1.5, 3, -2, 1, -2.5, 1]],
+      alt: ['squatting with a barbell on the upper back', 'Kniebeuge mit der Langhantel auf dem oberen Rücken'],
+      st: [['Set the bar in the rack at chest height; step under it with the bar on the upper back, not the neck.', 'Die Stange im Ständer auf Brusthöhe einhängen; darunter treten, Stange auf dem oberen Rücken, nicht auf dem Nacken.'],
+           ['Stand up with it, take two steps back, feet about shoulder-width.', 'Mit der Stange aufrichten, zwei Schritte zurück, Füße etwa schulterbreit.'],
+           ['Breathe in and brace, then sit down to just above parallel, knees over the toes.', 'Einatmen und den Rumpf anspannen, dann bis knapp über parallel absenken, Knie über den Zehen.'],
+           ['Drive up through the whole foot; set the safety bars of the rack.', 'Über den ganzen Fuß kraftvoll hochdrücken; die Sicherheitsablagen des Ständers einstellen.']],
+      mi: [['the hips shoot up first out of the bottom', 'drive the chest and hips up together', 'die Hüfte schießt unten zuerst hoch', 'Brust und Hüfte gemeinsam hochdrücken'],
+           ['the knees cave inward', 'push them out over the toes', 'die Knie fallen nach innen', 'sie über die Zehen nach außen schieben'],
+           ['losing the brace at the bottom', 'hold the breath and tension until you are past the hardest part', 'unten die Rumpfspannung verlieren', 'Luft und Spannung halten, bis die schwerste Stelle geschafft ist']] },
+    leg_press: { v: 's', s: [['l', -4, 16, -30, 44], ['r', -10, 12, 18, 3, 1], ['l', 0, 12, 0, 0], ['l', -8, 0, 8, 0]], p: [['seg', 'aN', 2.5, 2.5, 135, 26]],
+      k: [[0, 20, 135, 0, 35.5, 49.8, 35.5, 49.8, 2, 20, 1, 20, 125, 125],
+          [0, 20, 135, 0, 22.5, 36.8, 22.5, 36.8, 2, 20, 1, 20, 125, 125]],
+      alt: ['lowering the sled until the knees bend to about 90 degrees and pressing it back', 'den Schlitten absenken, bis die Knie etwa 90 Grad gebeugt sind, und zurückdrücken'],
+      st: [['Sit with the back and hips flat against the seat, feet hip-width in the middle of the plate.', 'Rücken und Hüfte flach am Sitz, Füße hüftbreit in der Mitte der Platte.'],
+           ['Release the safety catches and hold the side handles.', 'Die Sicherungen lösen und die seitlichen Griffe halten.'],
+           ['Lower the sled until the knees bend to about 90 degrees.', 'Den Schlitten absenken, bis die Knie etwa 90 Grad gebeugt sind.'],
+           ['Press back up without locking the knees.', 'Wieder hochdrücken, ohne die Knie durchzustrecken.']],
+      mi: [['the lower back lifts off the seat at the bottom', 'lower the sled less far', 'unten hebt der untere Rücken vom Sitz ab', 'den Schlitten weniger tief absenken'],
+           ['snapping the knees straight at the top', 'stop just before full extension', 'oben die Knie ruckartig durchstrecken', 'kurz vor der vollen Streckung stoppen'],
+           ['the heels lift off the plate', 'press through the whole foot', 'die Fersen heben von der Platte ab', 'über den ganzen Fuß drücken']] },
+    reverse_lunge: { v: 's', r: 1,
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, 1.5, -30, 0, -30],
+          [-21, 27, 90, 0, 1.5, 3, -44, 6, 1.5, -30, 0, -30, null, -40]],
+      alt: ['stepping back into a lunge and returning to standing', 'nach hinten in den Ausfallschritt treten und zurück in den Stand'],
+      st: [['Stand tall, feet hip-width, weights at your sides if you use them.', 'Aufrecht stehen, Füße hüftbreit, Gewichte seitlich, falls du welche nutzt.'],
+           ['Take a long step back and lower the back knee toward the floor.', 'Einen langen Schritt nach hinten machen und das hintere Knie Richtung Boden senken.'],
+           ['Keep the front shin about upright and the torso tall.', 'Das vordere Schienbein etwa senkrecht und den Oberkörper aufrecht halten.'],
+           ['Push up through the front heel and step back to standing.', 'Über die vordere Ferse hochdrücken und zurück in den Stand treten.']],
+      mi: [['the step back is too short', 'step long enough for both knees to bend to about 90 degrees', 'der Schritt nach hinten ist zu kurz', 'so weit treten, dass beide Knie etwa 90 Grad gebeugt sind'],
+           ['the front knee caves in', 'keep it over the middle of the foot', 'das vordere Knie fällt nach innen', 'es über der Fußmitte halten'],
+           ['banging the knee on the floor', 'lower under control and stop just above it', 'das Knie auf den Boden schlagen', 'kontrolliert absenken und knapp darüber stoppen']] },
+    db_rdl: { v: 's', p: [['db', 'hN', 0, 0]],
+      k: [[0, 49.5, 90, 0, 1.5, 3, -1.5, 3, 3, 47, 2, 47],
+          [-16, 46, 15, 0, 1.5, 3, -1.5, 3, 10, 23, 9, 23]],
+      alt: ['hinging forward with the weights close to the legs', 'nach vorn neigen, die Gewichte nah an den Beinen'],
+      st: [['Stand hip-width, weights in front of the thighs, knees soft.', 'Hüftbreit stehen, Gewichte vor den Oberschenkeln, Knie leicht gebeugt.'],
+           ['Push the hips back; the weights slide down along the legs.', 'Die Hüfte nach hinten schieben; die Gewichte gleiten an den Beinen entlang nach unten.'],
+           ['Keep the back flat and stop when the hamstrings pull, usually just below the knee.', 'Den Rücken gerade halten und stoppen, wenn die Beinbeuger ziehen, meist knapp unter dem Knie.'],
+           ['Drive the hips forward to stand up and squeeze the glutes.', 'Die Hüfte nach vorn schieben, um aufzurichten, und das Gesäß anspannen.']],
+      mi: [['the back rounds to reach lower', 'keep it flat and stop where the hamstrings pull', 'der Rücken rundet sich, um tiefer zu kommen', 'ihn gerade halten und stoppen, wo die Beinbeuger ziehen'],
+           ['bending the knees into a squat', 'keep the knees soft but fixed and push the hips back', 'die Knie in eine Kniebeuge beugen', 'die Knie leicht gebeugt fixieren und die Hüfte nach hinten schieben'],
+           ['the weights drift away from the legs', 'keep them close, almost touching', 'die Gewichte wandern von den Beinen weg', 'sie nah an den Beinen halten, fast berührend']] },
+    bb_rdl: { v: 's', p: [['bb', 'hM', 0, 0]],
+      k: [[0, 49.5, 90, 0, 1.5, 3, -1.5, 3, 3, 47, 2, 47],
+          [-15, 46, 20, 0, 1.5, 3, -1.5, 3, 9, 25, 8, 25]],
+      alt: ['hinging forward with the barbell sliding along the legs', 'nach vorn neigen, die Langhantel gleitet an den Beinen entlang'],
+      st: [['Hold the bar just outside the thighs, feet hip-width, knees soft.', 'Die Stange knapp außerhalb der Oberschenkel greifen, Füße hüftbreit, Knie leicht gebeugt.'],
+           ['Pull the shoulders back lightly and brace.', 'Die Schultern leicht nach hinten ziehen und den Rumpf anspannen.'],
+           ['Push the hips back; the bar slides down the thighs, back flat.', 'Die Hüfte nach hinten schieben; die Stange gleitet die Oberschenkel hinunter, Rücken gerade.'],
+           ['Stop when the hamstrings pull and drive the hips forward to stand up.', 'Stoppen, wenn die Beinbeuger ziehen, und die Hüfte zum Aufrichten nach vorn schieben.']],
+      mi: [['the back rounds at the bottom', 'stop higher with a flat back', 'der Rücken rundet sich unten', 'mit geradem Rücken höher stoppen'],
+           ['bending the knees into a squat', 'push the hips back; the shins stay nearly upright', 'die Knie in eine Kniebeuge beugen', 'die Hüfte nach hinten schieben; die Schienbeine bleiben fast senkrecht'],
+           ['the bar drifts away from the legs', 'keep it in contact with the thighs', 'die Stange wandert von den Beinen weg', 'sie in Kontakt mit den Oberschenkeln halten']] },
+    kb_swing: { v: 's', rep: 2000, p: [['kb', 'hM', 0, 0]],
+      k: [[-14, 44, 20, 0, 3, 3, -3, 3, -6, 30, -7, 30],
+          [0, 49.7, 92, 0, 3, 3, -3, 3, 30, 74, 29, 74]],
+      alt: ['swinging the kettlebell from between the legs to chest height', 'die Kettlebell zwischen den Beinen nach hinten und auf Brusthöhe schwingen'],
+      st: [['Stand a little wider than hip-width, kettlebell on the floor in front of you.', 'Etwas breiter als hüftbreit stehen, die Kettlebell vor dir am Boden.'],
+           ['Hinge, grab the bell and hike it back between the thighs.', 'In der Hüfte beugen, die Glocke greifen und zwischen den Oberschenkeln nach hinten schwingen.'],
+           ['Snap the hips forward and stand tall; the bell floats to chest height.', 'Die Hüfte explosiv nach vorn bringen und aufrecht stehen; die Glocke schwebt auf Brusthöhe.'],
+           ['Let it fall back into the next hinge; breathe out sharply at the top.', 'Sie in die nächste Beugung zurückfallen lassen; oben kräftig ausatmen.']],
+      mi: [['lifting the bell with the arms', 'let the hips drive it; the arms only guide', 'die Glocke mit den Armen heben', 'die Hüfte arbeiten lassen; die Arme führen nur'],
+           ['squatting instead of hinging', 'push the hips back; the knees bend only a little', 'in die Hocke gehen statt in der Hüfte zu beugen', 'die Hüfte nach hinten schieben; die Knie beugen sich nur leicht'],
+           ['leaning back at the top', 'finish standing straight, glutes tight', 'oben nach hinten lehnen', 'gerade stehend abschließen, Gesäß fest']] },
+    hip_thrust: { v: 's', s: [['bench', -52, 24, 26]], p: [['db', 'hM', 0, 3]],
+      k: [[-2, 12, 147.5, 0, 24, 3, 22.5, 3, 0, 18, -1, 18],
+          [2.2, 26.5, 180, 0, 24, 3, 22.5, 3, 2.2, 32, 1.2, 32]],
+      alt: ['driving the hips up with the upper back on a bench', 'die Hüfte mit dem oberen Rücken auf der Bank hochdrücken'],
+      st: [['Sit on the floor with the shoulder blades against a bench, a weight on the hips (padded).', 'Auf den Boden setzen, Schulterblätter an der Bank, ein Gewicht auf der Hüfte (gepolstert).'],
+           ['Feet flat, about hip-width, placed so the shins are upright at the top.', 'Füße flach, etwa hüftbreit, so gestellt, dass die Schienbeine oben senkrecht sind.'],
+           ['Chin tucked, drive through the heels until the body is level from knees to shoulders.', 'Kinn leicht eingezogen, über die Fersen hochdrücken, bis der Körper von den Knien bis zu den Schultern waagerecht ist.'],
+           ['Squeeze the glutes for a second and lower under control.', 'Eine Sekunde das Gesäß anspannen und kontrolliert absenken.']],
+      mi: [['arching the lower back at the top', 'keep the ribs down and finish with the glutes', 'oben ins Hohlkreuz gehen', 'die Rippen unten halten und mit dem Gesäß abschließen'],
+           ['the feet are too far away or too close', 'place them so the shins are upright at the top', 'die Füße stehen zu weit weg oder zu nah', 'sie so stellen, dass die Schienbeine oben senkrecht sind'],
+           ['the knees fall inward', 'keep them in line with the feet', 'die Knie fallen nach innen', 'sie in Linie mit den Füßen halten']] },
+    ball_curl: { v: 's', p: [['ball', 'aN', 0, -15.7, 14]],
+      k: [[0, 16, 197, 0, 44.7, 29.7, 44.7, 29.7, 4.5, 2.5, 4.5, 2.5],
+          [-3.1, 22.3, 212, 0, 20, 29.7, 20, 29.7, 4.5, 2.5, 4.5, 2.5]],
+      alt: ['rolling the ball in with the heels while the hips stay up', 'den Ball mit den Fersen heranrollen, die Hüfte bleibt oben'],
+      st: [['Lie on your back, heels on a Swiss ball, arms on the floor.', 'Auf den Rücken legen, Fersen auf dem Gymnastikball, Arme am Boden.'],
+           ['Lift the hips until the body is straight from shoulders to heels.', 'Die Hüfte heben, bis der Körper von den Schultern bis zu den Fersen gerade ist.'],
+           ['Pull the heels in and roll the ball toward you; the hips stay up.', 'Die Fersen heranziehen und den Ball zu dir rollen; die Hüfte bleibt oben.'],
+           ['Roll it out slowly to straight legs.', 'Ihn langsam wieder bis zu gestreckten Beinen herausrollen.']],
+      mi: [['the hips drop while the ball rolls', 'keep them lifted the whole time', 'die Hüfte sinkt beim Rollen ab', 'sie die ganze Zeit oben halten'],
+           ['rolling out fast', 'roll out slowly; that is half the work', 'schnell herausrollen', 'langsam herausrollen; das ist die halbe Arbeit']] },
+    incline_push_up: { v: 's', s: [['bench', -4, 24, 34]],
+      k: [[-21.2, 37.2, 38.4, 0, -58, 8, -58, 8, 0, 25, -1, 25],
+          [-13.5, 23.3, 18.9, 0, -57.6, 8, -57.6, 8, 0, 25, -1, 25]],
+      alt: ['lowering the chest to the edge of a bench and pressing up', 'die Brust zur Bankkante senken und hochdrücken'],
+      st: [['Hands on the edge of a bench, table or wall, a little wider than the shoulders.', 'Hände auf die Kante einer Bank, eines Tisches oder an die Wand, etwas breiter als die Schultern.'],
+           ['Walk the feet back until the body is in one line.', 'Mit den Füßen zurückgehen, bis der Körper in einer Linie ist.'],
+           ['Lower the chest to the edge, elbows about 45 degrees from the body.', 'Die Brust zur Kante senken, Ellbogen etwa 45 Grad vom Körper.'],
+           ['Press back up; a lower surface makes it harder.', 'Wieder hochdrücken; eine niedrigere Fläche macht es schwerer.']],
+      mi: [['the hips sag or pike', 'keep head, hips and heels in one line', 'die Hüfte hängt durch oder knickt ein', 'Kopf, Hüfte und Fersen in einer Linie halten'],
+           ['the elbows flare out wide', 'keep them at about 45 degrees', 'die Ellbogen gehen weit nach außen', 'sie bei etwa 45 Grad halten']] },
+    db_bench: { v: 's', s: [['bench', -45, 24, 58]], p: [['db', 'hN', 0, 0]],
+      k: [[0, 30, 180, 0, 22, 3, 20.5, 3, -27, 60, -28, 60],
+          [0, 30, 180, 0, 22, 3, 20.5, 3, -25, 38, -26, 38]],
+      alt: ['lowering the dumbbells to the chest and pressing them up', 'die Kurzhanteln zur Brust senken und hochdrücken'],
+      st: [['Lie on a bench, feet flat on the floor, dumbbells above the chest.', 'Auf die Bank legen, Füße flach am Boden, Kurzhanteln über der Brust.'],
+           ['Pull the shoulder blades back and down.', 'Die Schulterblätter nach hinten unten ziehen.'],
+           ['Lower the dumbbells to the sides of the chest, elbows about 45 degrees from the body.', 'Die Kurzhanteln seitlich zur Brust senken, Ellbogen etwa 45 Grad vom Körper.'],
+           ['Press up and breathe out.', 'Hochdrücken und ausatmen.']],
+      mi: [['the elbows flare out to 90 degrees', 'keep them at about 45 degrees', 'die Ellbogen gehen auf 90 Grad nach außen', 'sie bei etwa 45 Grad halten'],
+           ['the shoulders roll forward at the top', 'keep the shoulder blades back on the bench', 'die Schultern rollen oben nach vorn', 'die Schulterblätter hinten auf der Bank lassen'],
+           ['the hips lift off the bench', 'keep the glutes on the bench and the feet planted', 'die Hüfte hebt von der Bank ab', 'das Gesäß auf der Bank und die Füße fest am Boden lassen']] },
+    db_press: { v: 's', p: [['db', 'hN', 0, 0]],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, 6, 80, 5, 80],
+          [0, 49.7, 90, 0, 1.5, 3, -1.5, 3, 1, 107, 0, 107]],
+      alt: ['pressing the dumbbells from the shoulders to overhead', 'die Kurzhanteln von den Schultern über den Kopf drücken'],
+      st: [['Stand hip-width, dumbbells at the shoulders, palms forward or facing in.', 'Hüftbreit stehen, Kurzhanteln an den Schultern, Handflächen nach vorn oder zueinander.'],
+           ['Brace the trunk: ribs down, glutes tight.', 'Den Rumpf anspannen: Rippen unten, Gesäß fest.'],
+           ['Press straight up until the arms are straight next to the ears.', 'Gerade nach oben drücken, bis die Arme gestreckt neben den Ohren sind.'],
+           ['Lower under control to the shoulders.', 'Kontrolliert zu den Schultern absenken.']],
+      mi: [['arching the lower back as the weights go up', 'keep the ribs down and the glutes tight, with a lighter weight if needed', 'beim Drücken ins Hohlkreuz gehen', 'Rippen unten und Gesäß fest halten, notfalls mit leichterem Gewicht'],
+           ['pressing forward instead of up', 'finish with the weights over the shoulders', 'nach vorn statt nach oben drücken', 'mit den Gewichten über den Schultern abschließen'],
+           ['shrugging the shoulders to the ears', 'keep the neck long', 'die Schultern zu den Ohren ziehen', 'den Nacken lang lassen']] },
+    band_row: { v: 's', s: [['post', 56, 82]], p: [['band', 55, 72, 'hM', 0, 0]],
+      k: [[0, 48, 88, 0, 4, 3, -4, 3, 29, 72, 28, 72],
+          [0, 48, 92, 0, 4, 3, -4, 3, 6, 68, 5, 68]],
+      alt: ['pulling the band from straight arms to the ribs', 'das Band aus gestreckten Armen zu den Rippen ziehen'],
+      st: [['Anchor the band at chest height and step back until it is tight.', 'Das Band auf Brusthöhe befestigen und zurücktreten, bis es gespannt ist.'],
+           ['Stand tall, knees soft, arms straight in front.', 'Aufrecht stehen, Knie leicht gebeugt, Arme gestreckt nach vorn.'],
+           ['Pull the elbows back past the ribs and squeeze the shoulder blades.', 'Die Ellbogen an den Rippen vorbei nach hinten ziehen und die Schulterblätter zusammenziehen.'],
+           ['Return slowly to straight arms.', 'Langsam zu gestreckten Armen zurück.']],
+      mi: [['leaning back to pull', 'stay upright, and step closer if the band is too strong', 'zum Ziehen nach hinten lehnen', 'aufrecht bleiben und näher herangehen, wenn das Band zu stark ist'],
+           ['shrugging the shoulders', 'pull the shoulder blades down and back', 'die Schultern hochziehen', 'die Schulterblätter nach hinten unten ziehen'],
+           ['letting the band snap back', 'control the way back', 'das Band zurückschnellen lassen', 'den Rückweg kontrollieren']] },
+    trx_row: { v: 's', p: [['cable', 30, 115, 'hM', 0, 0]],
+      k: [[-10.1, 38.8, 130, 0, 20, 3, 18.5, 3, -5.5, 80.7, -6.5, 80.7],
+          [4, 47, 110, 0, 20, 3, 18.5, 3, 1, 76.4, 0, 76.4]],
+      alt: ['pulling the chest up to the handles from a lean back', 'aus der Rücklage die Brust zu den Griffen ziehen'],
+      st: [['Hold the handles, walk the feet forward and lean back with straight arms.', 'Die Griffe halten, mit den Füßen nach vorn gehen und mit gestreckten Armen zurücklehnen.'],
+           ['Body straight from head to heels, glutes tight.', 'Körper gerade von Kopf bis Fersen, Gesäß fest.'],
+           ['Pull the chest to the handles, elbows close to the body.', 'Die Brust zu den Griffen ziehen, Ellbogen nah am Körper.'],
+           ['Lower slowly; the further forward the feet, the harder it is.', 'Langsam absenken; je weiter vorn die Füße stehen, desto schwerer.']],
+      mi: [['the hips sag', 'keep the body in one straight line', 'die Hüfte hängt durch', 'den Körper in einer geraden Linie halten'],
+           ['pulling with the chin pushed forward', 'lead with the chest, neck long', 'mit vorgerecktem Kinn ziehen', 'mit der Brust führen, Nacken lang']] },
+    cable_row: { v: 's', s: [['box', -12, 22, 11], ['l', 46, 6, 46, 26], ['post', 52, 34]], p: [['cable', 52, 30, 'hM', 0, 0]],
+      k: [[0, 14, 80, 0, 40, 14, 38.5, 14, 34.5, 41, 33.5, 41, 80, 80],
+          [0, 14, 95, 0, 40, 14, 38.5, 14, 6, 34, 5, 34, 80, 80]],
+      alt: ['pulling the handle from straight arms to the belly while seated', 'im Sitzen den Griff aus gestreckten Armen zum Bauch ziehen'],
+      st: [['Sit tall, feet on the plate, knees slightly bent.', 'Aufrecht sitzen, Füße auf der Platte, Knie leicht gebeugt.'],
+           ['Arms straight; let the shoulders reach forward a little.', 'Arme gestreckt; die Schultern etwas nach vorn lassen.'],
+           ['Pull the handle to the belly and squeeze the shoulder blades.', 'Den Griff zum Bauch ziehen und die Schulterblätter zusammenziehen.'],
+           ['Return slowly; the torso stays almost still.', 'Langsam zurück; der Oberkörper bleibt fast ruhig.']],
+      mi: [['rocking the torso back and forth', 'keep the trunk nearly still and use a lighter weight', 'mit dem Oberkörper vor und zurück schwingen', 'den Rumpf fast ruhig halten und ein leichteres Gewicht nehmen'],
+           ['rounding the back as the arms reach forward', 'sit tall; only the shoulders move forward', 'beim Vorstrecken den Rücken runden', 'aufrecht sitzen; nur die Schultern gehen nach vorn'],
+           ['shrugging at the end of the pull', 'pull the shoulder blades down and back', 'am Ende des Zugs die Schultern hochziehen', 'die Schulterblätter nach hinten unten ziehen']] },
+    lat_pulldown: { v: 's', s: [['box', -12, 22, 21], ['r', 18, 30, 10, 4, 1]], p: [['bar', 'hM', 0, 0], ['cable', 6, 112, 'hM', 0, 0]],
+      k: [[0, 26, 90, 0, 24, 3, 22.5, 3, 3, 83.5, 2, 83.5],
+          [0, 26, 100, 0, 24, 3, 22.5, 3, 4, 60, 3, 60]],
+      alt: ['pulling the bar from overhead to the upper chest', 'die Stange von oben zur oberen Brust ziehen'],
+      st: [['Thighs under the pads, grip the bar a little wider than the shoulders.', 'Oberschenkel unter den Polstern, die Stange etwas breiter als schulterbreit greifen.'],
+           ['Lean back slightly, chest up.', 'Leicht nach hinten lehnen, Brust raus.'],
+           ['Pull the bar to the upper chest, elbows down and back.', 'Die Stange zur oberen Brust ziehen, Ellbogen nach unten und hinten.'],
+           ['Let it rise slowly until the arms are straight.', 'Sie langsam nach oben lassen, bis die Arme gestreckt sind.']],
+      mi: [['leaning far back and swinging', 'stay nearly upright and use a weight you can control', 'weit nach hinten lehnen und schwingen', 'fast aufrecht bleiben und ein kontrollierbares Gewicht nutzen'],
+           ['pulling the bar behind the neck', 'pull it to the front of the upper chest', 'die Stange hinter den Nacken ziehen', 'sie vor die obere Brust ziehen'],
+           ['letting the bar shoot up', 'control the way up', 'die Stange hochschnellen lassen', 'den Weg nach oben kontrollieren']] },
+    pull_up: { v: 's', s: [['c', 3, 112, 1.8, 1], ['l', 3, 112, 3, 118], ['l', -18, 118, 24, 118]],
+      k: [[0, 54.5, 90, 0, 1, 7.7, -1, 7.7, 3, 112, 2, 112],
+          [-6, 71, 90, 0, -4, 24.5, -6, 24.5, 3, 112, 2, 112]],
+      alt: ['pulling up from a hang until the chest nears the bar', 'aus dem Hang hochziehen, bis die Brust nah an der Stange ist'],
+      st: [['Hang from the bar, hands a little wider than the shoulders.', 'An der Stange hängen, Hände etwas breiter als schulterbreit.'],
+           ['Pull the shoulder blades down first, body tense.', 'Zuerst die Schulterblätter nach unten ziehen, Körper angespannt.'],
+           ['Pull the chest toward the bar until the chin is above it.', 'Die Brust Richtung Stange ziehen, bis das Kinn darüber ist.'],
+           ['Lower slowly to straight arms; a band under the feet or knees can help.', 'Langsam bis zu gestreckten Armen absenken; ein Band unter Füßen oder Knien kann helfen.']],
+      mi: [['kicking or swinging to get up', 'keep the legs still and the trunk tense', 'mit Schwung oder Beinkick hochkommen', 'die Beine ruhig und den Rumpf angespannt halten'],
+           ['half reps from bent arms', 'start each rep from straight arms', 'halbe Wiederholungen aus gebeugten Armen', 'jede Wiederholung aus gestreckten Armen beginnen'],
+           ['reaching up with the chin', 'lead with the chest', 'mit dem Kinn nach oben recken', 'mit der Brust führen']] },
+    farmer_carry: { v: 's', r: 1, p: [['kb', 'hN', 0, 0]],
+      k: [[0, 47, 90, 0, 12, 3, -12, 4, 1.5, -30, 0, -30, null, -30],
+          [0, 47, 90, 0, -12, 4, 12, 3, 1.5, -30, 0, -30, -30, null]],
+      alt: ['walking tall with heavy weights at the sides', 'aufrecht mit schweren Gewichten an den Seiten gehen'],
+      st: [['Pick up the weights with a flat back, as in a deadlift.', 'Die Gewichte mit geradem Rücken aufheben, wie beim Kreuzheben.'],
+           ['Stand tall, shoulders down and back, arms long.', 'Aufrecht stehen, Schultern nach hinten unten, Arme lang.'],
+           ['Walk with short, steady steps for the set time.', 'Mit kurzen, ruhigen Schritten die vorgegebene Zeit gehen.'],
+           ['Put the weights down with a flat back.', 'Die Gewichte mit geradem Rücken abstellen.']],
+      mi: [['the shoulders round forward', 'stand tall, chest proud', 'die Schultern fallen nach vorn', 'aufrecht stehen, Brust raus'],
+           ['long, bouncing steps', 'take short, controlled steps', 'lange, federnde Schritte', 'kurze, kontrollierte Schritte machen'],
+           ['lifting the weights with a round back', 'hinge at the hips and keep the back flat', 'die Gewichte mit rundem Rücken anheben', 'in der Hüfte beugen und den Rücken gerade halten']] },
+    suitcase_carry: { v: 'f', p: [['kb', 'hN', 0, 0]],
+      k: [[0, 49.7, 90, 0, -6, 3, 6, 3, -11, 47, 11, 47],
+          [0, 49.7, 90, 0, -6, 3, 6, 9, -11, 47, 11, 47]],
+      o: [{ kF: [5.5, 26.4] }, { kF: [5.8, 30] }],
+      alt: ['walking with a weight in one hand without leaning, seen from the front', 'mit einem Gewicht in einer Hand gehen, ohne zu kippen, von vorn gesehen'],
+      st: [['Pick up one weight with a flat back.', 'Ein Gewicht mit geradem Rücken aufheben.'],
+           ['Stand tall: shoulders level, the trunk braced against the pull.', 'Aufrecht stehen: Schultern auf gleicher Höhe, den Rumpf gegen den Zug anspannen.'],
+           ['Walk with short steps without leaning to either side.', 'Mit kurzen Schritten gehen, ohne zu einer Seite zu kippen.'],
+           ['Switch hands after the set time.', 'Nach der vorgegebenen Zeit die Hand wechseln.']],
+      mi: [['leaning toward the weight', 'stay upright with the shoulders level', 'zum Gewicht hin kippen', 'aufrecht bleiben, die Schultern auf gleicher Höhe'],
+           ['leaning away to balance it', 'brace the trunk and stay straight', 'zur Gegenseite lehnen, um auszugleichen', 'den Rumpf anspannen und gerade bleiben']] },
+    ball_rollout: { v: 's', p: [['ball', 'hM', -14, -16.5, 15]],
+      k: [[2, 26, 45, 0, -22, 5, -22, 5, 46, 31.5, 45, 31.5, 182, 182],
+          [20, 15.3, 33.7, 0, -22, 5, -22, 5, 71, 31.5, 70, 31.5, 182, 182]],
+      alt: ['rolling the ball forward on the forearms from kneeling', 'kniend den Ball auf den Unterarmen nach vorn rollen'],
+      st: [['Kneel in front of a Swiss ball, forearms on the ball.', 'Vor einem Gymnastikball knien, Unterarme auf dem Ball.'],
+           ['Brace the trunk, body straight from knees to head.', 'Den Rumpf anspannen, Körper gerade von den Knien bis zum Kopf.'],
+           ['Roll the ball forward until the hips start to sag, and no further.', 'Den Ball nach vorn rollen, bis die Hüfte nachzugeben beginnt, und nicht weiter.'],
+           ['Pull back with the trunk to the start.', 'Mit dem Rumpf zurück in die Ausgangsposition ziehen.']],
+      mi: [['the lower back sags at the far point', 'roll out less far and keep the line', 'der untere Rücken hängt am weitesten Punkt durch', 'weniger weit rollen und die Linie halten'],
+           ['pushing the hips back to return', 'pull back with the belly; the body stays straight', 'zum Zurückkommen die Hüfte nach hinten schieben', 'mit dem Bauch zurückziehen; der Körper bleibt gerade']] },
+    trx_fallout: { v: 's', p: [['cable', 22, 128, 'hM', 0, 0]],
+      k: [[3.4, 43.5, 60, 0, -20, 4, -21.5, 4, 42.9, 51.9, 41.9, 51.9, -35, -35],
+          [13.1, 36.1, 45, 0, -20, 4, -21.5, 4, 53.4, 76.4, 52.4, 76.4, -35, -35]],
+      alt: ['leaning into the straps with straight arms reaching forward', 'mit gestreckten Armen in die Schlaufen lehnen und nach vorn greifen'],
+      st: [['Face away from the anchor, handles in front at chest height, arms straight.', 'Mit dem Rücken zur Verankerung, Griffe vor der Brust, Arme gestreckt.'],
+           ['Lean forward onto the straps, body straight from heels to head.', 'Nach vorn in die Schlaufen lehnen, Körper gerade von den Fersen bis zum Kopf.'],
+           ['Let the arms rise overhead as the body falls forward, hips in line.', 'Die Arme über den Kopf steigen lassen, während der Körper nach vorn fällt, Hüfte in Linie.'],
+           ['Pull back to the start with straight arms.', 'Mit gestreckten Armen in die Ausgangsposition zurückziehen.']],
+      mi: [['the hips sag at the far point', 'reach less far and keep the body straight', 'die Hüfte hängt am weitesten Punkt durch', 'weniger weit greifen und den Körper gerade halten'],
+           ['bending the elbows', 'keep the arms straight', 'die Ellbogen beugen', 'die Arme gestreckt halten']] },
+    shoulder_tap: { v: 's', s: [['mat', -76, 10]],
+      k: [[-25.5, 23.3, 18.9, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5],
+          [-25.5, 23.3, 18.9, 0, -69.8, 8.1, -69.8, 8.1, -1, 28, 0.5, 1.5]],
+      alt: ['tapping the opposite shoulder from a high plank', 'im hohen Stütz die gegenüberliegende Schulter antippen'],
+      st: [['High plank: hands under the shoulders, feet wider than the hips.', 'Hoher Stütz: Hände unter den Schultern, Füße breiter als die Hüfte.'],
+           ['Brace the trunk and the glutes.', 'Rumpf und Gesäß anspannen.'],
+           ['Lift one hand and tap the opposite shoulder; the hips stay still.', 'Eine Hand heben und die gegenüberliegende Schulter antippen; die Hüfte bleibt ruhig.'],
+           ['Put the hand down and switch sides.', 'Die Hand absetzen und die Seite wechseln.']],
+      mi: [['the hips rock side to side', 'widen the feet and slow down', 'die Hüfte wackelt hin und her', 'die Füße weiter stellen und langsamer werden'],
+           ['the hips sag or pike', 'keep head, hips and heels in one line', 'die Hüfte hängt durch oder knickt ein', 'Kopf, Hüfte und Fersen in einer Linie halten']] },
+    pallof: { v: 's', s: [['post', -36, 74]], p: [['band', -34, 68, 'hM', 0, 0]],
+      k: [[0, 46, 90, 0, 5, 3, -5, 3, 8, 68, 7, 68],
+          [0, 46, 90, 0, 5, 3, -5, 3, 30, 70, 29, 70]],
+      alt: ['pressing the hands straight out against a band that pulls from the side', 'die Hände gegen ein seitlich ziehendes Band gerade nach vorn drücken'],
+      st: [['Stand side-on to the anchor, band at chest height, hands at the chest.', 'Seitlich zur Verankerung stehen, Band auf Brusthöhe, Hände vor der Brust.'],
+           ['Step away until the band is tight; feet hip-width, knees soft.', 'Weggehen, bis das Band gespannt ist; Füße hüftbreit, Knie leicht gebeugt.'],
+           ['Press the hands straight out and resist the turn.', 'Die Hände gerade nach vorn drücken und der Drehung widerstehen.'],
+           ['Hold briefly and bring them back; switch sides after the set.', 'Kurz halten und zurückführen; nach dem Satz die Seite wechseln.']],
+      mi: [['the body turns toward the anchor', 'brace and keep the hips and shoulders square', 'der Körper dreht zur Verankerung', 'anspannen und Hüfte und Schultern gerade halten'],
+           ['the hands drift toward the anchor', 'press straight out from the middle of the chest', 'die Hände wandern zur Verankerung', 'gerade aus der Brustmitte nach vorn drücken']] },
+    woodchop: { v: 'f', s: [['post', 40, 108]], p: [['band', 40, 104, 'hM', 0, 0]],
+      k: [[0, 47, 85, 0, -14, 3, 14, 3, 14, 98, 15, 98, null, null, 0, 0.2],
+          [-2, 44, 100, 0, -14, 3, 14, 3, -16, 46, -15, 46, null, null, 0, 0.2]],
+      alt: ['pulling the band diagonally from high to low, seen from the front', 'das Band diagonal von oben nach unten ziehen, von vorn gesehen'],
+      st: [['Anchor the band high and stand side-on, feet wider than the hips.', 'Das Band hoch befestigen und seitlich stehen, Füße breiter als die Hüfte.'],
+           ['Hold the band with both hands above the shoulder nearest the anchor, arms long.', 'Das Band mit beiden Händen über der Schulter auf der Seite der Verankerung halten, Arme lang.'],
+           ['Pull diagonally down across the body, turning from the hips and upper back.', 'Diagonal nach unten quer über den Körper ziehen und aus Hüfte und oberem Rücken drehen.'],
+           ['Return slowly; switch sides after the set.', 'Langsam zurück; nach dem Satz die Seite wechseln.']],
+      mi: [['pulling only with the arms', 'turn the hips and chest with the hands', 'nur mit den Armen ziehen', 'Hüfte und Brust mit den Händen mitdrehen'],
+           ['rounding the back at the bottom', 'bend the knees a little and stay long', 'unten den Rücken runden', 'die Knie etwas beugen und lang bleiben']] },
+    band_walk: { v: 'f', p: [['bandj', 'kN', 'kF']],
+      k: [[0, 44, 90, 0, -10, 3, 10, 3, -2, 62, 2, 62],
+          [-4, 44, 90, 0, -22, 3, 10, 3, -6, 62, -2, 62]],
+      alt: ['stepping sideways in a half squat with a band above the knees, seen from the front', 'in der halben Kniebeuge mit Band über den Knien seitwärts gehen, von vorn gesehen'],
+      st: [['Mini band above the knees, feet hip-width, half squat.', 'Miniband über den Knien, Füße hüftbreit, halbe Kniebeuge.'],
+           ['Step sideways with one foot, then follow with the other; the band stays tight.', 'Mit einem Fuß seitwärts treten, dann mit dem anderen nachziehen; das Band bleibt gespannt.'],
+           ['Stay low and keep the knees pushed out.', 'Tief bleiben und die Knie nach außen drücken.'],
+           ['Walk the reps one way, then come back the other way.', 'Die Wiederholungen in eine Richtung gehen, dann zurück.']],
+      mi: [['the knees cave inward', 'push them out against the band', 'die Knie fallen nach innen', 'sie gegen das Band nach außen drücken'],
+           ['standing up straight between steps', 'stay in the half squat', 'zwischen den Schritten aufrichten', 'in der halben Kniebeuge bleiben'],
+           ['tilting the trunk to swing the leg', 'keep the trunk upright and still', 'den Oberkörper zur Seite kippen, um das Bein zu schwingen', 'den Oberkörper aufrecht und ruhig halten']] },
+    pogo: { v: 's', rep: 1600, r: 1,
+      k: [[0, 52, 90, 0, 0.5, 6, -1.5, 6, 3, -29, 2, -29, -55, -55],
+          [0, 59, 90, 0, 0.5, 13, -1.5, 13, 3, -29, 2, -29, -70, -70]],
+      alt: ['small quick hops on the balls of the feet', 'kleine, schnelle Sprünge auf den Fußballen'],
+      st: [['Stand tall, feet hip-width, weight on the balls of the feet.', 'Aufrecht stehen, Füße hüftbreit, Gewicht auf den Fußballen.'],
+           ['Hop a few centimetres off the floor, mostly from the ankles.', 'Ein paar Zentimeter vom Boden springen, vor allem aus den Fußgelenken.'],
+           ['Keep the ankles firm and the knees nearly straight; land softly and bounce straight off.', 'Fußgelenke fest, Knie fast gestreckt; weich landen und gleich wieder abspringen.'],
+           ['Stop when the hops get heavy or loud.', 'Aufhören, wenn die Sprünge schwer oder laut werden.']],
+      mi: [['landing on the heels', 'stay on the balls of the feet', 'auf den Fersen landen', 'auf den Fußballen bleiben'],
+           ['bending the knees deeply', 'keep the spring in the ankles', 'die Knie tief beugen', 'die Federung in den Fußgelenken lassen']] },
+    jump_squat: { v: 's', rep: 2200, r: 1,
+      k: [[-6, 40, 70, 0, 1.5, 3, -1.5, 3, -14, -26, -15, -26],
+          [0, 62, 90, 0, 1, 15, -1, 15, 2, 30, 1, 30, -60, -60]],
+      alt: ['jumping up from a quarter squat and landing softly', 'aus einer Viertelkniebeuge hochspringen und weich landen'],
+      st: [['Stand hip-width, swing the arms back and drop into a quarter squat.', 'Hüftbreit stehen, die Arme nach hinten schwingen und in eine Viertelkniebeuge gehen.'],
+           ['Jump as high as you can, swinging the arms up.', 'So hoch wie möglich springen und die Arme nach oben schwingen.'],
+           ['Land softly on the balls of the feet, knees over the toes.', 'Weich auf den Fußballen landen, Knie über den Zehen.'],
+           ['Reset fully before the next jump.', 'Vor dem nächsten Sprung ganz neu ansetzen.']],
+      mi: [['the knees cave in on landing', 'land with the knees over the toes', 'die Knie fallen bei der Landung nach innen', 'mit den Knien über den Zehen landen'],
+           ['stiff, loud landings', 'land quietly and give into the landing', 'steife, laute Landungen', 'leise landen und in die Landung nachgeben'],
+           ['jumping on when tired', 'stop when the height drops', 'müde weiterspringen', 'aufhören, wenn die Höhe nachlässt']] },
+    box_jump: { v: 's', rep: 3200, s: [['box', 28, 32, 30]], r: 1,
+      k: [[-6, 40, 70, 0, 1.5, 3, -1.5, 3, -14, -26, -15, -26],
+          [18, 64, 80, 0, 24, 40, 22.5, 40, 20, 10, 19, 10, -40, -40],
+          [38, 64, 70, 0, 46, 33, 44.5, 33, 22, -12, 21, -12]],
+      alt: ['jumping onto a box and landing in a half squat', 'auf eine Box springen und in der halben Kniebeuge landen'],
+      st: [['Stand about an arm length from a stable box.', 'Etwa eine Armlänge vor einer stabilen Box stehen.'],
+           ['Swing the arms back into a quarter squat, then jump onto the box.', 'Die Arme nach hinten schwingen, in eine Viertelkniebeuge gehen und auf die Box springen.'],
+           ['Land quietly in a half squat with the whole foot on the box.', 'Leise in der halben Kniebeuge landen, der ganze Fuß auf der Box.'],
+           ['Stand up, then step down; do not jump down.', 'Aufrichten, dann heruntersteigen; nicht herunterspringen.']],
+      mi: [['a box so high that you land in a deep squat', 'pick a height you land on in a half squat', 'eine so hohe Box, dass du in der tiefen Hocke landest', 'eine Höhe wählen, auf der du in der halben Kniebeuge landest'],
+           ['jumping back down', 'step down one foot at a time', 'wieder herunterspringen', 'einen Fuß nach dem anderen heruntersteigen'],
+           ['the knees cave in on landing', 'land with the knees over the toes', 'die Knie fallen bei der Landung nach innen', 'mit den Knien über den Zehen landen']] },
+    foam_roll: { v: 's', s: [['c', 30, 5, 5, 0], ['c', 30, 5, 1.2, 1]],
+      k: [[0, 10, 125, 0, 44, 11, 42.5, 11, -20, 2, -21, 2],
+          [-8, 10, 125, 0, 36, 11, 34.5, 11, -20, 2, -21, 2]],
+      alt: ['rolling the calves slowly over the foam roller', 'die Waden langsam über die Faszienrolle rollen'],
+      st: [['Sit with the roller under the calves, hands behind you on the floor.', 'Hinsetzen, die Rolle unter den Waden, Hände hinter dir am Boden.'],
+           ['Lift the hips and roll slowly from below the knee to the ankle.', 'Die Hüfte anheben und langsam von unterhalb des Knies bis zum Knöchel rollen.'],
+           ['Pause on tight spots and breathe calmly.', 'An festen Stellen kurz halten und ruhig atmen.'],
+           ['Do the thighs and glutes the same way.', 'Oberschenkel und Gesäß genauso rollen.']],
+      mi: [['rolling fast back and forth', 'roll slowly, about a hand width per second', 'schnell hin und her rollen', 'langsam rollen, etwa eine Handbreit pro Sekunde'],
+           ['rolling over the knee or the back of the knee', 'stay on the muscle', 'über das Knie oder die Kniekehle rollen', 'auf dem Muskel bleiben'],
+           ['pressing so hard that you tense up', 'use a pressure you can relax into', 'so stark drücken, dass du dich verspannst', 'einen Druck wählen, bei dem du locker bleibst']] },
+    wgs: { v: 's',
+      k: [[-10, 24, 15, 0, 22, 3, -52, 8, 18, 2, 17, 2, null, -30],
+          [-10, 22, 10, 0, 22, 3, -52, 8, 12, 14, 17, 2, null, -30],
+          [-10, 24, 15, 0, 22, 3, -52, 8, 16, 61, 17, 2, null, -30]],
+      alt: ['lunge, elbow to the instep, then the arm turns up to the ceiling', 'Ausfallschritt, Ellbogen zum Fußgewölbe, dann dreht der Arm zur Decke'],
+      st: [['Step into a long lunge, both hands on the floor inside the front foot.', 'In einen langen Ausfallschritt gehen, beide Hände innen neben dem vorderen Fuß auf dem Boden.'],
+           ['Keep the back leg long and lower the inside elbow toward the instep of the front foot.', 'Das hintere Bein lang lassen und den inneren Ellbogen Richtung Fußgewölbe des vorderen Fußes senken.'],
+           ['Turn the chest open and reach the same arm to the ceiling; look at the hand.', 'Die Brust aufdrehen und denselben Arm zur Decke strecken; der Hand nachschauen.'],
+           ['Put the hand back down, finish the reps and switch sides.', 'Die Hand zurück auf den Boden, die Wiederholungen beenden und die Seite wechseln.']],
+      mi: [['the back knee sags to the floor', 'keep the back leg long and active', 'das hintere Knie sinkt auf den Boden', 'das hintere Bein lang und aktiv halten'],
+           ['turning only the arm', 'turn the chest with it', 'nur den Arm drehen', 'die Brust mitdrehen']] },
+    row_warm: { v: 's', s: [['l', -40, 8, 50, 8], ['c', 58, 16, 9, 0], ['l', 44, 8, 40, 24]], p: [['seat', 'pelvis', 8], ['cable', 54, 16, 'hM', 0, 0], ['bar', 'hM', 0, 0]],
+      k: [[8, 13, 70, 0, 38, 14, 36.5, 14, 40, 22, 39, 22, 70, 70],
+          [-8, 13, 105, 0, 38, 14, 36.5, 14, -6, 30, -7, 30, 70, 70]],
+      alt: ['one stroke on the rowing machine: legs, then body, then arms', 'ein Zug auf dem Rudergerät: Beine, dann Oberkörper, dann Arme'],
+      st: [['Strap the feet in; start at the front with the shins upright and the arms straight.', 'Die Füße festschnallen; vorn beginnen, Schienbeine senkrecht, Arme gestreckt.'],
+           ['Push with the legs first, then lean back slightly, then pull the handle to the lower ribs.', 'Zuerst mit den Beinen drücken, dann leicht zurücklehnen, dann den Griff zu den unteren Rippen ziehen.'],
+           ['Return in reverse order: arms, body, then legs.', 'In umgekehrter Reihenfolge zurück: Arme, Oberkörper, dann Beine.'],
+           ['Keep it easy, a steady rhythm until you are lightly sweating.', 'Locker bleiben, gleichmäßiger Rhythmus bis zum leichten Schwitzen.']],
+      mi: [['pulling with the arms before the legs have pushed', 'legs, body, arms, in that order', 'mit den Armen ziehen, bevor die Beine gedrückt haben', 'Beine, Oberkörper, Arme, in dieser Reihenfolge'],
+           ['rounding the back at the front', 'sit tall and tip forward from the hips', 'vorn den Rücken runden', 'aufrecht sitzen und aus der Hüfte nach vorn kippen'],
+           ['rushing the return', 'come forward slowly, about twice as long as the drive', 'hastig nach vorn rollen', 'langsam nach vorn kommen, etwa doppelt so lange wie der Zug']] },
+  });
+}
+const _exdMis = (m, de) => (de ? `Achtung: ${m[2]} → stattdessen ${m[3]}.` : `Watch out: ${m[0]} → instead ${m[1]}.`);
+const _exdName = (id, de) => { const e = EXERCISES[id]; return !de ? e.name : e.de ? e.de[0] : _deStr(e.name); };
+const _exdEquip = (id, de) => { const e = EXERCISES[id], s = e.eq2 || e.equip; return !de ? s : e.de && !e.eq2 ? e.de[2] : _deStr(s); };
+const EXD_VIEW = { f: ['Seen from the front', 'Von vorn gesehen'], t: ['Seen from above', 'Von oben gesehen'] };
+/**
+ * One exercise for the detail sheet (B99): name, focus, equipment, cue, steps, mistakes, the figure and the swaps, in the
+ * language of opts.lang ('de' or English). null for an unknown id. opts = { lang, subs, profile, gym }: subs = the swaps of
+ * the session row (ids or {id}); without them the swaps come from the strength profile (or bodyweight) for home or the gym.
+ * figure = { view, rep (ms per rep, there and back), frames (keyframes: Reduce Motion), path (EXD_STEPS + 1 samples per
+ * keyframe segment), scene (static primitives), box [x0, y0, x1, y1] (y up, floor y = 0) }; a frame = { j: 17 joints as
+ * x, y pairs in EXD_J order, c: spine curve, g: moving primitives }.
+ */
+function _exercise(id, opts) {
+  const o = opts || {}, de = o.lang === 'de', e = EXERCISES[id], X = e && _exdLib()[id];
+  if (!X) return null;
+  const tr = s => (de ? _deStr(s) : s), L = de ? 1 : 0;
+  const subs = Array.isArray(o.subs) ? o.subs.map(s => (s && typeof s === 'object' ? s.id : s)).filter(s => typeof s === 'string' && EXERCISES[s] && s !== id)
+    : e.pat && e.pat !== 'warm' ? _spSubs(id, _spCtx(_spClean(o.profile || {}), !!o.gym), new Set()).map(s => s.id) : [];
+  const name = _exdName(id, de);
+  return { id, name, focus: de && e.de ? e.de[1] : tr(e.focus), equip: _exdEquip(id, de), cue: de && e.de ? e.de[3] : tr(e.cue),
+           steps: X.st.map(s => s[L]), mistakes: X.mi.map(m => _exdMis(m, de)), alt: `Animation: ${name}, ${X.alt[L]}`,
+           viewLabel: EXD_VIEW[X.v] ? EXD_VIEW[X.v][L] : null, figure: _exdFigure(X),
+           swaps: subs.map(s => ({ id: s, name: _exdName(s, de), equip: _exdEquip(s, de) })) };
+}
 // ── Matching indoor workouts (Zwift, MyWhoosh) ───────────────────────────────
 // c.workouts: your own library, measured from your rides (workouts_lib.py). WORKOUT_CATALOG: classics from
 // the platforms' libraries you haven't ridden yet, with structures from their published descriptions.
@@ -10003,7 +10756,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 40;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras)
+const ENGINE_VERSION = 41;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change
 const API_COMPAT = 1;
 
 return {
@@ -10076,6 +10829,11 @@ return {
                  session: (c, code, level, opts) => { const o = opts || {}, fam = code.replace(/^(END|LONG)\d+$/, '$1');
                    const cc = { ...c, _hr: o.mode === 'hr', _lvl: { [fam]: level }, ...(o.fmt ? { _fmt: { [fam]: o.fmt } } : {}), ...(o.variant != null ? { _fmtVar: { [fam]: o.variant } } : {}) };
                    return _sess(cc, code, 1, 1, !!o.short, o.venue || null); } },
+  // Exercise detail (B99): one exercise of the B18 / B93 library for the detail sheet, on demand (not in the model).
+  // opts = { lang, subs (the session row's swaps), profile (strength profile), gym }; ids / lib for tests and tools
+  exercise: (id, opts) => _exercise(String(id), opts || {}),
+  exerciseJSON: (id, optsJson) => JSON.stringify(_exercise(String(id), JSON.parse(optsJson || '{}'))),
+  exercises: { ids: () => Object.keys(_exdLib()), lib: () => _exdLib(), pose: (id, f, ov) => _exdPose(_exdLib()[id], f, ov || {}), joints: EXD_J, len: EXD_LEN, steps: EXD_STEPS },
   workoutProfileJSON: (sessJson, optsJson) => JSON.stringify(_wkProfile(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
   workoutExportJSON: (sessJson, optsJson) => JSON.stringify(_wkExport(JSON.parse(sessJson), JSON.parse(optsJson || '{}'))),
 };
