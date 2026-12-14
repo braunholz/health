@@ -1313,6 +1313,161 @@
     }
     .cc-bar .cc-form { background: var(--pv-sunken); }
   }
+  /* ── Shared visual language (ui-*): Coach, Plan, Health and Fitness use the same pieces ──
+     card tile with hover ring and chevron (as the Fitness tiles), eyebrow, metric + unit, sport icon tile tinted by intensity,
+     intensity bar, zone pill (dot + word, never colour alone), key marker, status pill, text action. Tokens only (light + dark). */
+  .ui-eb { font-size: var(--pv-font-eyebrow-size); font-weight: var(--pv-font-eyebrow-weight); letter-spacing: var(--pv-font-eyebrow-tracking); text-transform: uppercase; color: var(--pv-secondary); }
+  .ui-tile { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ui-tile:hover, .ui-hov:hover { box-shadow: 0 0 0 1.5px var(--pv-accent) inset; }
+  .ui-tile:focus-visible, .ui-hov:focus-visible, .ui-link:focus-visible, .ui-day:focus-visible, .pl-tc:focus-visible, .pl-ex > summary:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: 2px; }
+  .ui-big { font-size: var(--pv-font-metric-size); font-weight: var(--pv-font-metric-weight); letter-spacing: var(--pv-font-metric-tracking); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .ui-unit { font-size: 12px; color: var(--pv-secondary); font-weight: 500; margin-left: 3px; }
+  .ui-ico { --z: var(--pv-track); width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center; color: var(--pv-ink);
+            background: color-mix(in srgb, var(--z) 26%, var(--pv-card)); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--z) 60%, transparent); }
+  .ui-ico svg { width: 24px; height: 24px; }
+  .ui-ico.s { width: 32px; height: 32px; border-radius: 9px; } .ui-ico.s svg { width: 18px; height: 18px; }
+  .ui-ico.xs { width: 22px; height: 22px; border-radius: 6px; } .ui-ico.xs svg { width: 14px; height: 14px; }
+  .ui-ico.done { --z: var(--pv-ready); color: var(--pv-ready-text); }
+  .ui-ico.rest { background: var(--pv-sunken); box-shadow: none; color: var(--pv-tertiary); }
+  .ui-zbar { width: 4px; border-radius: 2px; align-self: stretch; background: var(--z, var(--pv-track)); flex: none; }
+  .ui-zp { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--pv-secondary); white-space: nowrap; }
+  .ui-zp i { width: 9px; height: 9px; border-radius: 3px; background: var(--z, var(--pv-track)); flex: none; }
+  .ui-key { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--pv-accent-text); background: var(--pv-accent-wash);
+            border-radius: 9px; padding: 1px 8px; white-space: nowrap; letter-spacing: 0; text-transform: none; }
+  .ui-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--pv-ink); background: var(--pv-sunken); border-radius: 11px;
+             padding: 2px 9px 2px 7px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .ui-pill svg { width: 13px; height: 13px; flex: none; }
+  .ui-pill b { font-weight: 600; color: var(--pv-secondary); }
+  .ui-pill.key { background: var(--pv-accent-wash); } .ui-pill.key b, .ui-pill.key .ui-star { color: var(--pv-accent-text); }
+  .ui-pill.done { background: color-mix(in srgb, var(--pv-ready) 14%, var(--pv-card)); } .ui-pill.done svg { color: var(--pv-ready-text); }
+  .ui-pill.race { background: none; box-shadow: inset 0 0 0 1px var(--pv-accent); color: var(--pv-accent-text); font-weight: 600; }
+  .ui-star { color: var(--pv-accent); font-size: 11px; line-height: 1; }
+  .ui-link { appearance: none; background: none; border: 0; padding: 4px 6px; margin: -4px -6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--pv-accent-text);
+             cursor: pointer; border-radius: 6px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; min-height: 32px; }
+  .ui-link:hover { text-decoration: underline; }
+  .ui-link .cchev { color: inherit; }
+  .ui-meta { font-size: 13px; color: var(--pv-secondary); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .ui-meta > b { color: var(--pv-ink); font-weight: 600; }
+  .ui-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--pv-secondary); margin-top: 10px; }
+  .ui-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .ui-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+  .ui-sw-done { background: var(--pv-accent); } .ui-sw-plan { background: color-mix(in srgb, var(--pv-accent) 22%, transparent); box-shadow: inset 0 0 0 1px var(--pv-accent); }
+  .ui-sw-usual { height: 0 !important; border-top: 1.5px dashed var(--pv-secondary); border-radius: 0 !important; }
+
+  /* Coach: today's session card */
+  .ctd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .ctd-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; width: 100%; margin-top: 14px; padding: 12px;
+              background: var(--pv-sunken); border: 0; border-radius: var(--pv-radius-inner); color: inherit; font: inherit; text-align: left; }
+  button.ctd-card { cursor: pointer; }
+  .ctd-card .ctd-name { font-size: 17px; font-weight: 600; line-height: 1.25; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctd-card .ui-meta { margin-top: 2px; }
+  .ctd-prof { grid-column: 1 / -1; margin-top: 8px; }
+  .ctd-prof svg { display: block; width: 100%; height: 56px; border-radius: 6px; }
+  .ctd-card .cchev { font-size: 18px; color: var(--pv-tertiary); }
+  .ctd-act .cbtn.primary { padding: 0 16px; }
+
+  /* Coach: week strip as a seven-day row of bars (bar height = minutes, colour = intensity; solid = done, tinted = planned) */
+  .ui-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .ui-day { appearance: none; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
+            padding: 8px 4px 8px; border-radius: var(--pv-radius-control); min-width: 0; position: relative; transition: background-color var(--pv-motion-fast) ease-out; }
+  .ui-day:hover { background: var(--pv-sunken); }
+  .ui-day.today { background: var(--pv-accent-wash); }
+  .ui-day.sel { box-shadow: inset 0 0 0 1.5px var(--pv-ink); }
+  .ui-day .cd-w { font-size: 11px; }
+  .ui-day.today .cd-n { color: var(--pv-accent-text); font-weight: 700; }
+  .ui-day-bar { position: relative; width: 100%; max-width: 46px; height: 72px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 2px; margin-top: 2px; }
+  .ui-day-bar > i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--z) 42%, var(--pv-card)); box-shadow: inset 0 0 0 1.5px var(--z); flex: none; }
+  .ui-day-bar > i.done { background: var(--z); box-shadow: none; }
+  .ui-day-bar > i.miss { background: none; box-shadow: inset 0 0 0 1.2px var(--pv-tertiary); border: 0; outline: 1.2px dashed var(--pv-tertiary); outline-offset: -1.2px; }
+  .ui-day-bar > .cdot { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 22px; height: 22px; font-size: 11px; }
+  .ui-day-bar > .cdot.rest { bottom: 0; }
+  .ui-day-bar > .cdot.ok, .ui-day-bar > .cdot.part { background: var(--pv-card); color: var(--pv-ready-text); }
+  .ui-day-bar > .cdot.part { color: var(--pv-ease-text); }
+  .ui-day-bar > .cdot.plan { position: static; transform: none; border: 0; width: auto; height: 14px; line-height: 14px; color: var(--pv-accent); background: none; font-size: 13px; text-align: center; }
+  .ui-day-bar > .cdot.plan:empty { display: none; }
+  .ui-day .cd-nm { font-size: 11.5px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em; }
+  .ui-day .cd-du { font-size: 11.5px; font-weight: 600; color: var(--pv-ink); min-height: 1.2em; }
+  .ui-day.past:not(.today) .cd-nm, .ui-day.past:not(.today) .cd-du { color: var(--pv-secondary); }
+  .ui-day .ui-today { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+                      background: var(--pv-accent); color: var(--pv-on-button); border-radius: 8px; padding: 0 6px; line-height: 16px; white-space: nowrap; }
+  .c-strip { padding-top: 18px; }
+  .cins { transition: box-shadow var(--pv-motion-fast) ease-out; } .cins:hover { filter: none; box-shadow: 0 0 0 1.5px var(--pv-accent) inset; }
+
+  /* Plan: season timeline (load bars per week, phase bands, races, month row) */
+  .pl-head .ui-eb { margin-bottom: 2px; }
+  .pl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  .pl-stat { background: var(--pv-sunken); border-radius: var(--pv-radius-inner); padding: 9px 12px; min-width: 0; }
+  .pl-stat .ui-big { font-size: 20px; } .pl-stat .ui-meta { font-size: 12px; }
+  .pl-tl { margin-top: 16px; }
+  .pl-tl-g { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 4px; }
+  .pl-tl-bars { position: relative; height: 104px; align-items: end; }
+  .pl-tc { appearance: none; border: 0; background: none; font: inherit; color: inherit; padding: 16px 0 0; margin: 0; height: 100%; position: relative; display: flex; align-items: flex-end;
+           justify-content: center; border-radius: 6px 6px 0 0; cursor: pointer; min-width: 0; }
+  div.pl-tc { cursor: default; }
+  button.pl-tc:hover { background: var(--pv-sunken); }
+  .pl-tc.now { background: var(--pv-accent-wash); }
+  .pl-tc.sel { box-shadow: inset 0 0 0 1.5px var(--pv-ink); }
+  .pl-tc > .b { position: relative; display: block; width: 72%; max-width: 30px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--pv-accent) 22%, transparent);
+                box-shadow: inset 0 0 0 1px var(--pv-accent); }
+  .pl-tc > .b.past { background: var(--pv-accent); box-shadow: none; opacity: .75; }
+  .pl-tc > .b.rec { background: color-mix(in srgb, var(--pv-tertiary) 22%, transparent); box-shadow: inset 0 0 0 1px var(--pv-tertiary); }
+  .pl-tc > .b > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--pv-accent); border-radius: 0 0 2px 2px; }
+  .pl-tc .fl { position: absolute; top: 0; left: 50%; transform: translateX(-50%); color: var(--pv-accent-text); display: flex; }
+  .pl-tc .fl svg { width: 15px; height: 15px; } .pl-tc .fl.c svg { width: 12px; height: 12px; opacity: .8; }
+  .pl-usual { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--pv-secondary); pointer-events: none; opacity: .7; }
+  .pl-usual span { position: absolute; right: 0; top: -16px; font-size: 10.5px; color: var(--pv-secondary); background: var(--pv-card); padding: 0 3px; }
+  .pl-tl-ph { margin-top: 4px; column-gap: 0; }
+  .pl-tl-ph > span { height: 20px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap;
+                     background: color-mix(in srgb, var(--ph, var(--pv-track)) 50%, var(--pv-card)); color: var(--pv-ink); border-left: 2px solid var(--pv-card); }
+  .pl-tl-ph > span:first-child { border-radius: 6px 0 0 6px; border-left: 0; } .pl-tl-ph > span:last-child { border-radius: 0 6px 6px 0; }
+  .pl-tl-ph > span.past { background: var(--pv-sunken); color: var(--pv-secondary); }
+  .pl-tl-ms { margin-top: 4px; column-gap: 0; }
+  .pl-tl-ms > span { font-size: 11px; color: var(--pv-secondary); border-left: .5px solid var(--pv-hairline); padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-base { --ph: var(--pv-zone1); } .ph-build { --ph: var(--pv-zone3); } .ph-peak { --ph: var(--pv-zone5); } .ph-taper { --ph: var(--pv-zone2); }
+  .ph-race { --ph: var(--pv-accent); } .ph-recovery, .ph-transition, .ph-off { --ph: var(--pv-tertiary); } .ph-maintain { --ph: var(--pv-zone2); }
+  .pl-ph { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--pv-secondary); }
+  .pl-ph i { width: 10px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--ph, var(--pv-track)) 55%, var(--pv-card)); box-shadow: inset 0 0 0 1px var(--ph, var(--pv-track)); }
+  /* Plan: week rows with key sessions as pills */
+  .pl-row .pl-title { gap: 6px 8px; }
+  .pl-row .pl-wt { font-weight: 600; }
+  .pl-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .pl-hrs b { display: block; color: var(--pv-ink); font-weight: 600; font-size: 14px; text-align: right; }
+  .pl-hrs small { display: block; font-size: 11.5px; text-align: right; }
+  /* Plan: week detail day rows */
+  .pl-wstats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
+  .pl-wstats > div { display: flex; flex-direction: column; } .pl-wstats .ui-big { font-size: 20px; }
+  .pl-days { background: var(--pv-card); border-radius: var(--pv-radius-inner); border: .5px solid var(--pv-hairline); overflow: hidden; }
+  .pl-detail .pl-day { grid-template-columns: 50px auto minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 14px 12px 12px; align-items: start; }
+  .pl-detail .pl-day.today { box-shadow: inset 3px 0 0 var(--pv-accent); background: color-mix(in srgb, var(--pv-accent-wash) 60%, var(--pv-card)); padding-left: 12px; }
+  .pl-detail .pl-day.past > :not(.pl-dw) { opacity: .78; }
+  .pl-dw { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding-top: 2px; }
+  .pl-dw .pl-dn { font-size: 13.5px; } .pl-dw .ui-key { margin-top: 3px; }
+  .pl-dico { display: flex; gap: 8px; align-self: stretch; }
+  .pl-dname { font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; line-height: 1.3; }
+  .pl-dbody .ui-meta { margin-top: 2px; font-size: 12.5px; }
+  .pl-dbody .pl-ds { margin-top: 3px; line-height: 1.4; }
+  .pl-dside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .pl-dur { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pl-sub2 { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding-top: 8px; border-top: .5px dashed var(--pv-hairline); }
+  .pl-sub2 > div { flex: 1; min-width: 0; }
+  .pl-ex { margin-top: 2px; }
+  .pl-ex > summary { list-style: none; display: inline-flex; align-items: center; gap: 3px; color: var(--pv-accent-text); font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 28px; border-radius: 6px; }
+  .pl-ex > summary::-webkit-details-marker { display: none; }
+  .pl-ex > summary .cchev { transition: transform var(--pv-motion-fast); color: inherit; }
+  .pl-ex[open] > summary .cchev { transform: rotate(90deg); }
+  .pl-done { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--pv-ready-text); }
+  .pl-done svg { width: 14px; height: 14px; }
+  @media (max-width: 700px) {
+    .ctd-card { padding: 10px; }
+    .ui-week { gap: 2px; }
+    .ui-day { padding: 8px 0 6px; } .ui-day .cd-nm { display: none; } .ui-day-bar { height: 48px; } .ui-day .cd-du { font-size: 10.5px; }
+    .pl-tl-bars { height: 84px; } .pl-tl-g { column-gap: 2px; } .pl-tl-ph > span { font-size: 0; } .pl-tl-ph > span.wide { font-size: 10.5px; }
+    .pl-detail { padding: 12px 10px 14px; }
+    .pl-detail .pl-day { grid-template-columns: 40px auto minmax(0, 1fr); padding: 10px; gap: 8px 10px; }
+    .pl-dside { grid-column: 3; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 14px; }
+    .pl-dside .pl-dur { display: none; }
+    .pl-detail .pl-actions { grid-column: 3; }
+  }
 </style>
 </head>
 <body>
@@ -2376,7 +2531,8 @@
 
       <section class="card c-strip" id="coach-strip-card" aria-label="This week">
         <div class="cstrip-head" id="coach-strip-head"></div>
-        <div class="cstrip" id="coach-strip" role="group" aria-label="Days of this week"></div>
+        <div class="ui-week" id="coach-strip" role="group" aria-label="Days of this week"></div>
+        <div class="ui-legend" id="coach-strip-legend"></div>
         <div class="illus-row hidden" id="coach-week-done" style="margin-top:10px"></div>
         <div class="cday-x hidden" id="coach-dayx" role="region" aria-live="polite"></div>
       </section>
@@ -4540,6 +4696,28 @@ function illusSvg(kind, caption, detail, size) {
 }
 function raceCountdown(days) { return days <= 0 ? 'Race day' : days === 1 ? 'Race tomorrow' : `Race in ${days} days`; }
 
+// ── Shared visual language (ui-*): sport icon tile, intensity colour, zone pill, key marker, pills. Used by Coach and Plan;
+//    same card language as the Health Today block and the Fitness hero. Line icons (1.6 px), colours from tokens only. ──
+const UI_SVG = {
+  bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9.5h7l2.5 7M9 9.5l3.5 7h-7M15 6.5h2.5M16 9.5 15 6.5"/>',
+  run: '<circle cx="15" cy="4.5" r="2"/><path d="M6.5 12.5 9 9.5l4 .5 2.5 4 3 1M13 10l-2.5 5 3 2.5-1 4.5M10.5 15l-1.5 2.5-4 .5"/>',
+  core: '<path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/>',
+  rest: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>',
+  flag: '<path d="M5 3v18M5 4h13l-2.5 4 2.5 4H5"/>',
+  check: '<path d="M5 12.5 10 17.5 19 7"/>',
+};
+UI_SVG.multi = UI_SVG.bike;
+function uiSvg(k) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${UI_SVG[k] || UI_SVG.bike}</svg>`; }
+const uiZone = zi => zi != null && zi >= 0 ? `var(--pv-zone${Math.min(6, zi) + 1})` : 'var(--pv-track)';
+// icon tile: kind bike / run / multi / core / rest / done; zi tints it by intensity; label for screen readers (else decoration)
+function uiIco(kind, zi, size, label) {
+  const cls = kind === 'rest' ? ' rest' : kind === 'done' ? ' done' : '';
+  return `<span class="ui-ico${size ? ' ' + size : ''}${cls}" style="--z:${uiZone(zi)}"${label ? ` role="img" aria-label="${escHtml(label)}"` : ' aria-hidden="true"'}>${uiSvg(kind === 'done' ? 'check' : kind)}</span>`;
+}
+function uiZp(s) { return s && s.zone && s.zi >= 0 ? `<span class="ui-zp" style="--z:${uiZone(s.zi)}"><i aria-hidden="true"></i>${escHtml(s.zone)}</span>` : ''; }
+function uiKey() { return `<span class="ui-key"><span class="ui-star" aria-hidden="true">★</span>${escHtml(t('Key session'))}</span>`; }
+const uiDurMin = s => { const m = /(?:(\d+)\s*h)?\s*(\d+)?\s*(?:min)?/.exec(String(s || '')); return m ? (+(m[1] || 0)) * 60 + (+(m[2] || 0)) : 0; };   // "1 h 19" → 79, "45 min" → 45
+
 // ── Today card ──
 function _chipHtml(t) { return `<span class="cchip${/^(Power|HR|Pace) /.test(t) ? ' t' : ''}">${escHtml(t)}</span>`; }
 // ── Sport mode (B85, B17): sport icon, pace targets, bricks. Every model field is optional: an older engine (no M.sport)
@@ -4599,14 +4777,20 @@ function renderCoachToday(M) {
   if (!chips) { chips = []; if (s && s.sport === 'run' && s.pace) chips.push('Pace ' + s.pace); else if (s && s.pw) chips.push('Power ' + s.pw); if (s && s.hr) chips.push('HR ' + s.hr); if (M.mode === 'hr') chips.reverse(); }
   const isHr = M.mode === 'hr';
   if (isHr) chips = chips.slice().sort((a, b) => (/^HR /.test(b) ? 1 : 0) - (/^HR /.test(a) ? 1 : 0));   // HR mode: heart rate first
-  let h = `<h3 class="ctd-h">${escHtml(headline)}</h3>`;
+  const dayWord = new Date(d.date + 'T12:00:00').toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+  let h = `<div class="ctd-top"><span class="ui-eb">${t('Today')} · ${escHtml(dayWord)}</span>${s && s.key && !doneAct ? uiKey() : ''}</div><h3 class="ctd-h">${escHtml(headline)}</h3>`;
+  let sdP = null;
   if (s && s.code !== 'REST' && !(doneAct && !s.minutes)) {
-    const sdP = d.isPast ? null : _sdProfile(M, d);
-    h += `<${sdP ? `button type="button" class="ctd-sess sd-open" onclick="openSessionDetail('c','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}"` : 'div class="ctd-sess"'}>${_sessIcon(s)}<div><div class="ctd-eb">${t('Today')}${s.key ? ` · <span class="cstar">★</span> ${t('key session')}` : ''}</div><div class="ctd-name">${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>` +
-         `<div class="ctd-meta">${s.dur ? `${escHtml(s.dur)} · ~${s.tss} TSS` : ''}${_lvlTxt(s)}</div></div>${sdP ? '<span class="cchev" aria-hidden="true" style="margin-left:auto">›</span>' : ''}</${sdP ? 'button' : 'div'}>`;
-    if (sdP) h += _sdMiniHtml('c', d, sdP);
+    // the session as one card: icon tinted by intensity, name, duration · TSS · zone, the interval profile; the whole card opens the session
+    sdP = d.isPast ? null : _sdProfile(M, d);
+    const kind = sessKind(s) || 'bike', tag = sdP ? 'button' : 'div';
+    const meta = [s.dur ? `<b>${escHtml(s.dur)}</b>` : '', s.tss != null && s.minutes > 0 ? `<span>~${s.tss} TSS</span>` : '', uiZp(s), _lvlTxt(s) ? `<span>${_lvlTxt(s).replace(/^\s*·\s*/, '')}</span>` : ''].filter(Boolean).join('');
+    h += `<${tag}${sdP ? ` type="button" class="ctd-card sd-open ui-hov" onclick="openSessionDetail('c','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}, ${escHtml(s.dur || '')}"` : ' class="ctd-card"'}>` +
+      `${uiIco(doneAct ? 'done' : kind, s.zi, '', t(SPORT_WORD[kind]))}<span><span class="ctd-name">${escHtml(s.name)} ${venueIco(s)}</span><span class="ui-meta">${meta}</span></span>` +
+      `${sdP ? '<span class="cchev" aria-hidden="true">›</span>' : '<span></span>'}` +
+      (sdP ? `<span class="ctd-prof">${sessionProfileSvg(sdP, true).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"')}</span>` : '') + `</${tag}>`;
   } else if (!doneAct) {
-    h += `<div class="ctd-sess">${_sessIcon(null)}<div><div class="ctd-eb">${t('Today')}</div><div class="ctd-name">${escHtml(s ? s.name : t('Rest day'))}</div></div></div>`;
+    h += `<div class="ctd-card">${uiIco('rest', -1, '', t('Rest day'))}<span><span class="ctd-name">${escHtml(s && s.code !== 'REST' ? s.name : t('Rest day'))}</span><span class="ui-meta">${escHtml(t('No training planned'))}</span></span><span></span></div>`;
   }
   if (chips.length) h += `<div class="ctd-chips">${chips.map(_chipHtml).join('')}</div>`;
   // V7: a drawing only on the special days: race day, illness, rest day
@@ -4625,13 +4809,14 @@ function renderCoachToday(M) {
   }
   if (d.weather && !d.isPast && d.weather.line) h += `<div class="ctd-wx${d.weather.alert ? ' alert' : ''}">${_wxHtml(d.weather).replace(/^<div[^>]*>|<\/div>$/g, '')}</div>`;
   const btns = [];
+  if (sdP) btns.push(`<button type="button" class="cbtn primary" onclick="openSessionDetail('c','${d.date}')">${t('Session details')}</button>`);
   if (_canSend(M, d)) {
     const fa = (k, t, p) => `<button type="button" class="cbtn${p ? ' primary' : ''}" onclick="downloadWorkout('${d.date}','${k}')" title="${t}" aria-label="Download ${k} workout file">.${k}</button>`;
-    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', true)}${s.sport === 'run' || s.venue === 'outdoor' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);   // B82: ERG files only for indoor sessions
+    btns.push(`<span class="cbtn-grp" role="group" aria-label="Send to your device"><span>Send</span>${fa('fit', 'FIT workout: Garmin, Wahoo, Hammerhead, ...', !sdP)}${s.sport === 'run' || s.venue === 'outdoor' ? '' : fa('zwo', 'Zwift workout') + fa('mrc', 'ERG / MRC file (% of FTP)')}</span>`);   // B82: ERG files only for indoor sessions
   }
   if (s && s.fuel) btns.push(`<span class="cpop-wrap cfuel"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Fuel')}</button><div class="cpop cpop-up hidden">${_fuelPopHtml(s.fuel)}</div></span>`);
   if (s && s.workouts && s.workouts.length) btns.push(`<span class="cpop-wrap"><button type="button" class="cbtn" aria-haspopup="true" aria-expanded="false" onclick="coachTogglePop(this)">${t('Workouts')} · ${s.workouts.length}</button><div class="cpop cpop-up hidden">${_woPopHtml(s.workouts)}</div></span>`);
-  btns.push(`<button type="button" class="cbtn" onclick="coachSelectDay('${d.date}',true)">${t('Day details')}</button>`);
+  btns.push(`<button type="button" class="ui-link" onclick="coachSelectDay('${d.date}',true)">${t('Day details')}<span class="cchev" aria-hidden="true">›</span></button>`);
   h += `<div class="ctd-act">${btns.join('')}</div>`;
   const N = T && T.next;
   if (N) {
@@ -4734,17 +4919,28 @@ function renderCoachStrip(M) {
     wd.innerHTML = complete ? `${illusSvg('weekDone', '', null, 40)}<span class="illus-t"><b>Week complete</b><br><span class="text-muted">${G.keyDone} of ${G.keyPlanned} key session${G.keyPlanned === 1 ? '' : 's'} done</span></span>` : '';
     wd.classList.toggle('hidden', !complete);
   }
+  // seven bars: height = minutes (done if done, else planned), colour = intensity; solid = done, tinted = planned, dashed = missed
+  const minsOf = d => { const a0 = d.done && d.done[0], s = d.sess;
+    return a0 ? d.done.reduce((m, a) => m + uiDurMin(a.dur), 0) : s && s.minutes > 0 ? s.minutes : d.extra ? (d.extra.minutes || uiDurMin(d.extra.dur)) : 0; };
+  const top = Math.max(90, ...P.days.map(minsOf));
   document.getElementById('coach-strip').innerHTML = P.days.map(d => {
     const dot = _dayDot(d), s = d.sess, a0 = d.done && d.done[0];
     const name = a0 ? a0.type : s && s.minutes > 0 ? s.name : d.extra ? d.extra.name : '';
-    const dur = a0 ? a0.dur : s && s.minutes > 0 ? s.dur : '';
+    const dur = a0 ? a0.dur : s && s.minutes > 0 ? s.dur : d.extra ? d.extra.dur : '';
     const kind = sportShow(M) ? (a0 ? actKind(a0) : sessKind(s && s.minutes > 0 ? s : null)) : null;
-    const aria = `${d.label}${d.isToday ? ', today' : ''}: ${kind ? t(SPORT_WORD[kind]) + ', ' : ''}${name || 'rest'}, ${dot.t}${dur ? ', ' + dur : ''}`;
-    return `<button type="button" class="cd${d.isToday ? ' today' : ''}${_coachSel === d.date ? ' sel' : ''}" data-date="${d.date}" aria-expanded="${_coachSel === d.date}" aria-controls="coach-dayx" aria-label="${escHtml(aria)}" onclick="coachSelectDay('${d.date}')">
-      <span class="cd-w">${d.weekday}</span><span class="cd-n">${d.dayNum}</span>
-      <span class="cdot ${dot.c}"${dot.col ? ` style="border-color:${dot.col}"` : ''}>${dot.sym}</span>${sportShow(M) ? `<span class="cd-sp" aria-hidden="true">${kind ? SPORT_EMOJI[kind] : ''}</span>` : ''}
+    const aria = `${d.label}${d.isToday ? ', ' + t('today') : ''}: ${kind ? t(SPORT_WORD[kind]) + ', ' : ''}${name || t('rest')}, ${t(dot.t)}${dur ? ', ' + dur : ''}`;
+    const m = minsOf(d), zi = s && s.zi >= 0 ? s.zi : a0 ? 1 : d.extra ? 0 : -1;
+    const miss = /miss/.test(dot.c), done = !!(a0 || (d.strength || []).length);
+    const bar = m > 0 ? `<i class="${done ? 'done' : miss ? 'miss' : ''}" style="--z:${uiZone(zi)};height:${Math.max(14, Math.round(m / top * 100))}%"></i>` : '';
+    const mark = dot.c.startsWith('plan') ? (s && s.key ? `<span class="cdot plan">★</span>` : '') : dot.c === 'rest' && m > 0 ? '' : `<span class="cdot ${dot.c}">${dot.sym}</span>`;
+    return `<button type="button" class="ui-day${d.isToday ? ' today' : ''}${d.isPast ? ' past' : ''}${_coachSel === d.date ? ' sel' : ''}" data-date="${d.date}" aria-expanded="${_coachSel === d.date}" aria-controls="coach-dayx" aria-label="${escHtml(aria)}" onclick="coachSelectDay('${d.date}')">
+      ${d.isToday ? `<span class="ui-today" aria-hidden="true">${t('Today')}</span>` : ''}<span class="cd-w">${d.weekday}</span><span class="cd-n">${d.dayNum}</span>
+      <span class="ui-day-bar" aria-hidden="true">${dot.c.startsWith('plan') ? mark + bar : bar + mark}</span>${sportShow(M) ? `<span class="cd-sp" aria-hidden="true">${kind ? SPORT_EMOJI[kind] : ''}</span>` : ''}
       <span class="cd-nm">${escHtml(name)}</span><span class="cd-du">${escHtml(dur || '')}</span></button>`;
   }).join('');
+  const lg = document.getElementById('coach-strip-legend');
+  if (lg) lg.innerHTML = `<span><i class="ui-sw-done" aria-hidden="true"></i>${t('Done')}</span><span><i class="ui-sw-plan" aria-hidden="true"></i>${t('Planned')}</span>` +
+    `<span><span class="ui-star" aria-hidden="true">★</span>${t('Key session')}</span><span>${t('Bar height = time, colour = intensity')}</span>`;
   renderCoachDayX(M);
 }
 function renderCoachDayX(M) {
@@ -6122,18 +6318,59 @@ function planSplitFill(c, S, M) {
   };
   setTimeout(step, 60);
 }
+// phase colour key of a week: the race phase when there is one, else the week type
+function planPh(w) { const k = w.phase || (w.weekType === 'break' ? 'off' : w.weekType) || 'build'; return 'ph-' + k; }
+function planKeyPills(w) {
+  const day = x => x.weekday ? `<b>${escHtml(x.weekday)}</b> ` : '';
+  const p = (w.keySessions || []).map(k => `<span class="ui-pill key${k.done ? ' done' : ''}">${k.done ? uiSvg('check') : '<span class="ui-star" aria-hidden="true">★</span>'}${day(k)}${escHtml(k.name)}</span>`);
+  if (w.longRide && w.longRide.minutes > 0) p.push(`<span class="ui-pill">${uiSvg(sportMode(_planM) === 'running' ? 'run' : 'bike')}${day(w.longRide)}${escHtml(t(sportMode(_planM) === 'running' ? 'Long run' : 'Long ride'))} · ${minTxt(w.longRide.minutes)}</span>`);
+  (w.races || []).forEach(r => p.unshift(`<span class="ui-pill race">${uiSvg('flag')}${r.weekday ? `<b>${escHtml(r.weekday)}</b> ` : ''}${escHtml(r.name)}${r.priority ? ` · ${escHtml(r.priority)}` : ''}</span>`));
+  return p.join('');
+}
 function planRowHtml(w) {
-  const ph = w.phaseLabel && w.phaseLabel.toLowerCase() !== planWord(w).toLowerCase() ? `${w.phaseLabel} · ${planWord(w)}` : planWord(w);
+  const word = planWord(w), phase = w.phaseLabel && w.phaseLabel.toLowerCase() !== word.toLowerCase() ? w.phaseLabel : null;
   const ratio = w.plannedTss != null && w.targetTss > 0 ? Math.max(0, Math.min(1, w.plannedTss / w.targetTss)) : null;
   const tag = w.weekType === 'break' ? 'Off' : (w.userAdjusted && w.userAdjusted.blockedDays > 0 ? 'Blocked' : '');
   const open = _planSel === w.monday;
   return `<button type="button" class="pl-row${w.current ? ' now' : ''}" data-plan="week" data-monday="${w.monday}" aria-expanded="${open}" aria-controls="plan-week-${w.monday}" aria-label="${escHtml(planSpoken(w))}">
-    <span><span class="pl-wk">${escHtml(w.label)}</span>${w.current ? '<span class="pl-now">Now</span>' : ''}</span>
-    <span><span class="pl-title"><span>${escHtml(ph)}</span>${w.races.length ? `<span class="pl-flag" title="Race">${PLAN_FLAG}</span>` : ''}` +
-    w.keySessions.map(k => `<span class="pl-dot${k.done ? ' done' : ''}" aria-hidden="true"></span>`).join('') +
+    <span><span class="pl-wk">${escHtml(w.label)}</span>${w.current ? `<span class="pl-now">${t('Now')}</span>` : ''}</span>
+    <span><span class="pl-title"><span class="pl-ph ${planPh(w)}"><i aria-hidden="true"></i>${escHtml(phase || word)}</span>${phase ? `<span class="pl-wt">${escHtml(word)}</span>` : ''}` +
     (sportShow(_planM) ? `<span class="pl-sp">${planSports(w, _planM).map(sportIco).join('')}</span>` : '') +
-    `${tag ? `<span class="pl-tag">${tag}</span>` : ''}</span><span class="pl-bar" aria-hidden="true"><i style="width:${ratio == null ? 0 : (ratio * 100).toFixed(0)}%"></i></span></span>
-    <span class="pl-hrs">${planHours(w.plannedHours)}${sportShow(_planM) ? `<span class="pl-sph" data-split="${w.monday}">${escHtml(planSplitOf(w))}</span>` : ''}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
+    `${tag ? `<span class="pl-tag">${t(tag)}</span>` : ''}</span><span class="pl-pills" aria-hidden="true">${planKeyPills(w)}</span><span class="pl-bar" aria-hidden="true"><i style="width:${ratio == null ? 0 : (ratio * 100).toFixed(0)}%"></i></span></span>
+    <span class="pl-hrs"><b>${planHours(w.plannedHours)}</b>${w.plannedTss != null ? `<small>${w.plannedTss} TSS</small>` : ''}${sportShow(_planM) ? `<span class="pl-sph" data-split="${w.monday}">${escHtml(planSplitOf(w))}</span>` : ''}</span><span class="pl-chev" aria-hidden="true">›</span></button>`;
+}
+// Season timeline: the last 4 weeks done, then the plan; bars = load per week (solid done, tinted planned), dashed line = your usual week,
+// band below = phase, flags = races, current week washed. A planned week opens its row below.
+function planTimelineHtml(M, S) {
+  const past = (M.weeks || []).filter(w => !w.partial && w.mon < S.weeks[0].monday).slice(0, 4).reverse();
+  const now = (M.weeks || []).find(w => w.partial || w.mon === S.weeks[0].monday);
+  const usual = S.recent && S.recent.weekTss > 0 ? S.recent.weekTss : null;
+  const top = Math.max(1, ...S.weeks.map(w => Math.max(w.plannedTss || 0, w.targetTss || 0)), ...past.map(w => w.tss || 0), usual || 0) * 1.08;
+  const pct = v => Math.max(3, Math.round(v / top * 100));
+  const cols = [];
+  past.forEach(w => cols.push({ past: true, monday: w.mon, label: w.label, phase: 'past', phaseLabel: t('Done'),
+    html: `<div class="pl-tc" role="img" aria-label="${escHtml(`${t('Week of')} ${w.label}: ${t('done')}, ${Math.round(w.tss)} TSS, ${w.hTrain}`)}"><span class="b past" style="height:${pct(w.tss || 0)}%"></span></div>` }));
+  S.weeks.forEach(w => {
+    const big = (w.races || []).find(r => r.priority !== 'C'), any = (w.races || [])[0];
+    const fl = any ? `<span class="fl${big ? '' : ' c'}" title="${escHtml(any.name)}">${uiSvg('flag')}</span>` : '';
+    const done = w.current && now ? Math.min(1, (now.tss || 0) / Math.max(1, w.plannedTss || 1)) : 0;
+    const rec = ['recovery', 'break'].includes(w.weekType) ? ' rec' : '';
+    cols.push({ monday: w.monday, label: w.label, phase: planPh(w), phaseLabel: w.phaseLabel || planWord(w),
+      html: `<button type="button" class="pl-tc${w.current ? ' now' : ''}${_planSel === w.monday ? ' sel' : ''}" data-plan="tl" data-monday="${w.monday}" aria-label="${escHtml(planSpoken(w) + (w.plannedTss != null ? `, ${w.plannedTss} TSS` : '') + (w.current && now ? `, ${t('done')} ${Math.round(now.tss || 0)} TSS` : ''))}">${fl}` +
+        `<span class="b${rec}" style="height:${pct(w.plannedTss || 0)}%">${done > 0 ? `<i style="height:${Math.round(done * 100)}%"></i>` : ''}</span></button>` });
+  });
+  const seg = key => { const out = []; cols.forEach(c => { const k = key(c); if (out.length && out[out.length - 1].k === k) out[out.length - 1].n++; else out.push({ k, n: 1, c }); }); return out; };
+  const ph = seg(c => c.phase + '|' + c.phaseLabel).map(s => `<span class="${s.c.past ? 'past' : s.c.phase}${s.n >= 2 ? ' wide' : ''}" style="grid-column:span ${s.n}" title="${escHtml(s.c.phaseLabel)}">${escHtml(s.c.phaseLabel)}</span>`).join('');
+  const ms = seg(c => c.monday.slice(0, 7)).map(s => `<span style="grid-column:span ${s.n}">${s.n >= 2 || cols.length < 12 ? escHtml(new Date(s.c.monday + 'T12:00:00').toLocaleDateString(LOCALE, { month: 'short' })) : ''}</span>`).join('');
+  const phases = [...new Map(cols.filter(c => !c.past).map(c => [c.phase + '|' + c.phaseLabel, c])).values()];
+  return `<div class="pl-tl" style="--n:${cols.length}">
+    <div class="pl-tl-g pl-tl-bars" role="group" aria-label="${escHtml(t('Season timeline: load per week'))}">${cols.map(c => c.html).join('')}` +
+    (usual ? `<span class="pl-usual" style="bottom:${pct(usual)}%" aria-hidden="true"><span>${t('usual')}</span></span>` : '') + `</div>
+    <div class="pl-tl-g pl-tl-ph" aria-hidden="true">${ph}</div><div class="pl-tl-g pl-tl-ms" aria-hidden="true">${ms}</div>
+    <div class="ui-legend"><span><i class="ui-sw-done" aria-hidden="true"></i>${t('Done')}</span><span><i class="ui-sw-plan" aria-hidden="true"></i>${t('Planned')}</span>` +
+    (usual ? `<span><i class="ui-sw-usual" aria-hidden="true"></i>${t('Usual week')} · ${usual} TSS</span>` : '') +
+    phases.map(c => `<span class="pl-ph ${c.phase}"><i aria-hidden="true"></i>${escHtml(c.phaseLabel)}</span>`).join('') +
+    S.weeks.flatMap(w => w.races || []).map(r => `<span><span class="pl-flag" aria-hidden="true">${PLAN_FLAG}</span>${escHtml(r.name)}${r.priority ? ` (${escHtml(r.priority)})` : ''}${r.weekday ? ` · ${escHtml(r.weekday)}` : ''}</span>`).join('') + `</div></div>`;
 }
 function planGroups(S) {
   const by = Object.fromEntries(S.weeks.map(w => [w.monday, w])), used = new Set(), out = [];
@@ -6184,7 +6421,14 @@ function renderPlan() {
   const subBits = r ? [S.race.weeksTo != null ? (S.race.weeksTo <= 0 ? 'This week' : `${S.race.weeksTo} week${S.race.weeksTo === 1 ? '' : 's'} to go`) : null, S.race.label].filter(Boolean) : [];
   const note = (S.notes || []).find(n => /well again/i.test(n)) || (S.notes || [])[0];
   sub.textContent = '';
-  const head = `<section class="card pl-head" aria-label="Season"><h3>${escHtml(r || `Next ${S.horizonWeeks} weeks`)}</h3>${subBits.length ? `<div class="pl-sub">${escHtml(subBits.join(' · '))}</div>` : ''}
+  const w0 = S.weeks.find(w => w.current) || S.weeks[0], wk0 = (M.weeks || []).find(w => w.mon === w0.monday), G = M.glance && M.glance.week;
+  const stat = (eb, big, unit, meta) => `<div class="pl-stat"><div class="ui-eb">${eb}</div><div><span class="ui-big">${escHtml(big)}</span>${unit ? `<span class="ui-unit">${unit}</span>` : ''}</div>${meta ? `<div class="ui-meta">${meta}</div>` : ''}</div>`;
+  const stats = [stat(t('This week'), planHours(w0.plannedHours), '', `${wk0 ? `${t('done')} ${Math.round(wk0.tss || 0)} · ` : ''}${t('planned')} ${w0.plannedTss != null ? w0.plannedTss : '–'} TSS`)];
+  if (G && G.keyPlanned != null) stats.push(stat(t('Key sessions'), `${G.keyDone || 0}`, `/ ${G.keyPlanned}`, t('done this week')));
+  if (S.recent && S.recent.weekTss > 0) stats.push(stat(t('Usual week'), planHours(S.recent.weekHours), '', `${S.recent.weekTss} TSS · ${LANG === 'de' ? `letzte ${S.recent.weeks} Wochen` : `last ${S.recent.weeks} weeks`}`));
+  if (r && S.race.weeksTo != null) stats.unshift(stat(t('Race'), S.race.weeksTo <= 0 ? t('This week') : String(S.race.weeksTo), S.race.weeksTo > 0 ? t(S.race.weeksTo === 1 ? 'week to go' : 'weeks to go') : '', escHtml(S.race.label || '')));
+  const head = `<section class="card pl-head" aria-label="Season"><div class="ui-eb">${t('Season')}</div><h3>${escHtml(r || `Next ${S.horizonWeeks} weeks`)}</h3>${subBits.length ? `<div class="pl-sub">${escHtml(subBits.join(' · '))}</div>` : ''}
+    <div class="pl-stats">${stats.join('')}</div>${planTimelineHtml(M, S)}
     ${note ? `<div class="pl-note">${escHtml(note)}</div>` : ''}${planInputsHtml(S)}<div class="pl-ro" id="web-status" role="status" aria-live="polite">${escHtml(_webMsg)}</div></section>`;
   const groups = planGroups(S).map(g => `${g.label ? `<h3 class="pl-month">${escHtml(g.label)}</h3>` : ''}<div class="pl-list">` +
     g.weeks.map(w => planRowHtml(w) + (_planSel === w.monday ? `<div class="pl-detail" id="plan-week-${w.monday}" role="region" aria-label="Week of ${escHtml(w.label)}" aria-live="polite">${planWeekHtml(c, w, S)}</div>` : '')).join('') + '</div>').join('');
@@ -6195,32 +6439,37 @@ function renderPlan() {
 function planWeekHtml(c, w0, S) {
   const D = CoachEngine.seasonWeek(c, w0.monday, undefined, { lang: LANG }), w = (D && D.week) || w0, days = (D && D.days) || [], I = S.inputs || {}, mode = webWriteMode();
   const easy = (I.easyWeeks || []).includes(w.monday), hw = (I.hoursWeeks || []).find(x => x.monday === w.monday), canEase = !['taper', 'race', 'break'].includes(w.weekType);
-  const line = [planHours(w.plannedHours)];
-  if (sportShow(_planM)) { const sp = w.hoursBySport ? planSplitOf(w) : sportSplitTxt(sportMinutes(days)); if (sp) line.push(sp); }
-  if (w.plannedTss != null) line.push(`${w.plannedTss} of ${w.targetTss != null ? w.targetTss : '–'} TSS`);
-  if (w.keySessions.length) line.push(`${w.keySessions.length} key`);
+  const split = sportShow(_planM) ? (w.hoursBySport ? planSplitOf(w) : sportSplitTxt(sportMinutes(days))) : '';
   const notes = (w.notes || []).length ? w.notes : (_planSaved ? ['Saved. The plan has no further changes for this week.'] : []);
-  let h = `<h4>${escHtml(w.typeLabel || planWord(w))} ${w.phaseLabel ? `<span class="pl-ds">${escHtml(w.phaseLabel)}</span>` : ''} ${w.current ? '<span class="pl-tag">This week</span>' : ''}</h4>
-    <div class="pl-sum">${escHtml(line.join(' · '))}</div>${w.reason ? `<div class="pl-ds" style="margin-top:4px">${escHtml(w.reason)}</div>` : ''}
-    ${w.races[0] ? `<div class="pl-flag" style="margin-top:4px;font-size:12.5px;font-weight:600">${PLAN_FLAG}&nbsp;${escHtml(w.races[0].name)}${w.races[0].weekday ? ' · ' + escHtml(w.races[0].weekday) : ''}</div>` : ''}
+  const ws = (eb, big, unit) => `<div><span class="ui-eb">${eb}</span><span><span class="ui-big">${escHtml(big)}</span>${unit ? `<span class="ui-unit">${unit}</span>` : ''}</span></div>`;
+  let h = `<h4><span class="pl-ph ${planPh(w)}" style="font-size:inherit;color:inherit"><i aria-hidden="true"></i>${escHtml(w.typeLabel || planWord(w))}</span> ${w.phaseLabel ? `<span class="pl-ds">${escHtml(w.phaseLabel)}</span>` : ''} ${w.current ? `<span class="pl-tag">${t('This week')}</span>` : ''}</h4>
+    <div class="pl-wstats">${ws(t('Time'), planHours(w.plannedHours), split ? escHtml(split) : '')}${w.plannedTss != null ? ws(t('Load'), String(w.plannedTss), `/ ${w.targetTss != null ? w.targetTss : '–'} TSS`) : ''}${ws(t('Key sessions'), String(w.keySessions.length), '')}</div>
+    ${w.reason ? `<div class="pl-ds" style="margin-top:8px">${escHtml(w.reason)}</div>` : ''}
+    ${w.races[0] ? `<div class="pl-pills" style="margin-top:8px"><span class="ui-pill race">${uiSvg('flag')}${escHtml(w.races[0].name)}${w.races[0].weekday ? ' · ' + escHtml(w.races[0].weekday) : ''}</span></div>` : ''}
     ${notes.length ? `<h5>${_planSaved ? 'Plan updated' : 'Notes'}</h5><ul class="pl-notes">${notes.map(n => `<li>${escHtml(n)}</li>`).join('')}</ul>` : ''}<h5>Days</h5>`;
   if (!days.length) h += '<div class="pl-ds">The days of this week are not available with this coach engine.</div>';
   const prompt = mode === 'on' ? days.filter(d => d.status === 'past' && d.done.length && d.date >= planCutoff() && feelDue(d.date, d.done[0].id)).pop() : null;
+  let rows = '';
   days.forEach(d => {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
-    const s = d.sess;
-    if (s && s.minutes > 0 && !past) _sdReg['p' + d.date] = d;
-    let body = s ? `<div>${s && s.minutes > 0 && !past ? `<button type="button" class="pl-btn" style="float:right" onclick="openSessionDetail('p','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}">${t('Session details')}</button>` : ''}${sportShow(_planM) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}${s.brick ? ` <span class="pl-ds">+ ${t('brick run')} ${s.brick.run} min</span>` : ''}${s.key ? ' <span class="pl-flag" title="Key session" role="img" aria-label="Key session">⚡</span>' : ''}</div><div class="pl-ds">${escHtml([s.dur, s.tss != null ? 'TSS ' + Math.round(s.tss) : null].filter(Boolean).join(' · '))}</div>` +
-        ([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).length ? `<div class="pl-ds">${escHtml([sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean).join(' · '))}</div>` : '')
-      : `<div class="pl-ds">${escHtml(d.off || (d.done.length ? 'Done' : 'Rest'))}</div>`;
-    if (s && d.off) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
-    d.done.forEach(x => { body += `<div class="pl-ds" style="color:var(--c-gT)">Done: ${escHtml(x.name)}${x.minutes ? ' · ' + x.minutes + ' min' : ''}</div>`; });
-    if (d.extra && d.extra.name) {
-      body += `<div class="pl-ds">+ ${escHtml(d.extra.name)}${d.extra.minutes ? ' · ' + d.extra.minutes + ' min' : ''}</div>`;
-      if (!past && d.extra.exercises && d.extra.exercises.length)      // the exercises of the core / strength / mobility session, as on the Coach tab
-        body += `<details class="pl-ex"><summary>${t('Session details')}</summary>${d.extra.desc ? `<div class="cday-d">${escHtml(d.extra.desc)}</div>` : ''}${_exChecklist(d.extra)}</details>`;
-    }
+    const s = d.sess, train = s && s.minutes > 0 && s.code !== 'REST', kind = train ? sessKind(s) || 'bike' : null;
+    if (train && !past) _sdReg['p' + d.date] = d;
+    // icon: the sport tinted by intensity; a tick once done; the moon on rest days
+    const ico = d.done.length && (!train || past) ? uiIco('done', null, 's', t('Done')) : train ? uiIco(kind, s.zi, 's', t(SPORT_WORD[kind])) : uiIco('rest', -1, 's', t('Rest day'));
+    let body;
+    if (train) {
+      const tg = [sessKind(s) === 'run' ? (s.pace ? t('Pace') + ' ' + s.pace : null) : s.pw, s.hr].filter(Boolean);
+      body = `<div class="pl-dname"><span>${escHtml(s.name)}</span>${venueIco(s)}${s.key ? uiKey() : ''}</div>` +
+        `<div class="ui-meta">${uiZp(s)}${s.tss != null ? `<span>TSS ${Math.round(s.tss)}</span>` : ''}${tg.length ? `<span>${escHtml(tg.join(' · '))}</span>` : ''}${s.brick ? `<span>+ ${t('brick run')} ${s.brick.run} min</span>` : ''}</div>`;
+    } else body = `<div class="pl-dname" style="color:var(--pv-secondary)">${escHtml(d.off || (s && s.code !== 'REST' && s.name) || t('Rest day'))}</div>`;
+    if (s && d.off && train) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
+    d.done.forEach(x => { body += `<div class="pl-done">${uiSvg('check')}${t('Done')}: ${escHtml(x.name)}${x.minutes ? ' · ' + minTxt(x.minutes) : ''}</div>`; });
     if (d.adj) body += `<div class="pl-ds">${escHtml(d.adj)}</div>`;
+    if (d.extra && d.extra.name) {                                        // core / strength / mobility: its own line with the exercises behind "Session details"
+      const ex = !past && d.extra.exercises && d.extra.exercises.length;
+      body += `<div class="pl-sub2">${uiIco('core', 0, 'xs')}<div><div class="pl-dname" style="font-size:13px">${escHtml(d.extra.name)}<span class="pl-ds" style="margin:0;font-weight:400">${d.extra.minutes ? minTxt(d.extra.minutes) : escHtml(d.extra.dur || '')}</span></div>` +
+        (ex ? `<details class="pl-ex"><summary>${t('Session details')}<span class="cchev" aria-hidden="true">›</span></summary>${d.extra.desc ? `<div class="cday-d">${escHtml(d.extra.desc)}</div>` : ''}${_exChecklist(d.extra)}</details>` : '') + `</div></div>`;
+    }
     if (prompt && prompt.date === d.date) body += feelPromptHtml(d.done[0].name, d.date, d.done[0].id);
     let act = '';
     if (editable && (skipped || s || movedHere)) {
@@ -6232,8 +6481,13 @@ function planWeekHtml(c, w0, S) {
       }
       if (movedHere) act += `<button type="button" class="pl-btn" data-plan="move-undo" data-id="${escHtml(movedHere.id)}" aria-label="Undo the move to ${escHtml(d.label)}">Undo move</button>`;
     }
-    h += `<div class="pl-day${d.date === webToday() ? ' today' : ''}"><div><div class="pl-dn">${escHtml(d.weekday)}</div><div class="pl-dd">${escHtml(d.label.replace(/^\w+\.?,?\s*/, ''))}</div></div><div>${body}</div>${act ? `<div class="pl-actions">${act}</div>` : ''}</div>`;
+    const side = (train ? `<span class="pl-dur">${escHtml(s.dur || minTxt(s.minutes))}</span>` : '') +
+      (train && !past ? `<button type="button" class="ui-link" onclick="openSessionDetail('p','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(s.name)}">${t('Session details')}<span class="cchev" aria-hidden="true">›</span></button>` : '') +
+      (act ? `<div class="pl-actions">${act}</div>` : '');
+    rows += `<div class="pl-day${d.date === webToday() ? ' today' : ''}${past ? ' past' : ''}"><div class="pl-dw"><div class="pl-dn">${escHtml(d.weekday)}</div><div class="pl-dd">${escHtml(d.label.replace(/^\w+\.?,?\s*/, ''))}</div></div>` +
+      `<div class="pl-dico"><span class="ui-zbar" style="--z:${train ? uiZone(s.zi) : 'var(--pv-track)'}" aria-hidden="true"></span>${ico}</div><div class="pl-dbody">${body}</div><div class="pl-dside">${side}</div></div>`;
   });
+  if (rows) h += `<div class="pl-days">${rows}</div>`;
   if (mode === 'on') {
     h += `<h5>Adjust this week</h5>`;
     if (canEase) h += `<div class="pl-field"><label><input type="checkbox" data-plan="easy" data-monday="${w.monday}"${easy ? ' checked' : ''}> Easy week</label></div>`;
@@ -6249,6 +6503,7 @@ const planQ = n => Math.round(Math.min(40, Math.max(0, +n)) * 4) / 4;
 function planHandle(t, ev) {
   const el = t.closest('[data-plan]'); if (!el) return;
   const a = el.dataset.plan, D = el.dataset;
+  if (a === 'tl' && ev.type === 'click') { _planSel = D.monday; _planSaved = false; renderPlan(); const r = document.querySelector(`.pl-row[data-monday="${D.monday}"]`); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.focus({ preventScroll: true }); } return; }
   if (a === 'week' && ev.type === 'click') { _planSel = _planSel === D.monday ? null : D.monday; _planSaved = false; renderPlan(); const r = document.querySelector(`.pl-row[data-monday="${D.monday}"]`); if (r) r.focus(); return; }
   if (webWriteMode() !== 'on') return;
   if (a === 'move' && ev.type === 'change') { if (el.value) planSet({ id: 'move-' + D.from, type: 'move', date: D.from > el.value ? D.from : el.value, from: D.from, to: el.value }); return; }
