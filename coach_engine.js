@@ -761,7 +761,7 @@ function _exdLib() {
            ['the hips pike up toward the ceiling', 'lower them until shoulders, hips and heels line up', 'die Hüfte ragt nach oben', 'sie absenken, bis Schultern, Hüfte und Fersen eine Linie bilden'],
            ['holding the breath', 'breathe out slowly and keep breathing', 'die Luft anhalten', 'langsam ausatmen und weiteratmen']] },
     side_plank: { v: 'f', b: '----', s: [['mat', -82, 22]],
-      k: [[-31, 14, 26, 0, -75, 12.7, -72.4, 3, -32, 22, 15, 2, 190, 190],
+      k: [[-28.2, 14.3, 26, 0, -75, 12.7, -72.4, 3, -29, 22, 15, 2, 190, 190],
           [-28.4, 19.8, 14.8, 0, -75, 12.7, -72.4, 3, -29, 27, 15, 2, 190, 190]],
       alt: ['lifting the hips from the mat into a straight side plank', 'die Hüfte von der Matte in einen geraden Seitstütz heben'],
       st: [['Lie on your side, elbow under the shoulder, forearm on the mat.', 'Auf die Seite legen, Ellbogen unter der Schulter, Unterarm auf der Matte.'],
