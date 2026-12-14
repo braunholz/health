@@ -124,8 +124,8 @@ struct FitnessHero: View {
                              spark: hasSpark ? spark : [], sparkCaption: hasSpark ? L("Weekly VO2max, 13 weeks") : nil,
                              meaning: meaning, spoken: spoken, action: { onSheet(.vo2) },
                              yoy: vo2YoY.map { String(format: L("A year ago %@"), Fmt.number($0.then, decimals: 1)) + " · " + $0.text(percent: false, decimals: 1, suffix: "") },
-                             yoyLevel: vo2YoY?.level(percent: false, decimals: 1, downLevel: "a") ?? "n",
-                             yoySymbol: vo2YoY?.symbol(percent: false, decimals: 1))
+                             yoyLevel: vo2YoY.map { abs($0.diff) < 0.5 ? "n" : $0.level(percent: false, decimals: 1, downLevel: "a") } ?? "n",
+                             yoySymbol: vo2YoY.map { abs($0.diff) < 0.5 ? "equal" : $0.symbol(percent: false, decimals: 1) })
     }
 
     private var runTile: HeroTile.Item? {
