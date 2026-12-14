@@ -16,6 +16,8 @@ struct PlanWeekSheet: View {
     @State private var sessionDay: SeasonDay?
     @State private var extraDay: SeasonDay?
     @ObservedObject private var fb = FeedbackStore.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var badge: CGFloat = 32
 
     private var live: SeasonWeek { detail?.week ?? store.coach?.season?.weeks.first { $0.monday == week.monday } ?? week }
     private var inputs: SeasonInputs { store.coach?.season?.inputs ?? SeasonInputs() }
@@ -104,34 +106,72 @@ struct PlanWeekSheet: View {
 
     // MARK: Summary
 
+    private var phaseColor: Color { PhaseStyle.color(phase: live.phase, weekType: live.weekType) }
+
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(live.typeLabel ?? live.word).font(.headline)
-                if let p = live.phaseLabel { Text(p).font(.subheadline).foregroundStyle(.secondary) }
+                Eyebrow(live.phaseLabel ?? L("Week"))
                 Spacer()
                 if week.current { PlanTag(text: "This week") }
             }
-            Text(summaryLine).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Text(live.typeLabel ?? live.word).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 20) { stats }
+                VStack(alignment: .leading, spacing: 8) { stats }
+            }
+            if let p = live.plannedTss, let t = live.targetTss, t > 0 {
+                let full = max(p, t)
+                LoadBar(planned: p / full, target: t / full, color: phaseColor)
+            }
+            if store.coach?.showsSportIcons == true, let split = sportSplit {
+                Text(split).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+            }
             if let r = live.reason, !r.isEmpty {
                 Text(r).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let r = live.races.first {
-                Label("\(r.name)\(r.weekday.map { " · \($0)" } ?? "")", systemImage: "flag.checkered")
-                    .font(.footnote.weight(.medium)).foregroundStyle(Palette.tint)
+                Label { Text(verbatim: "\(r.name)\(r.weekday.map { " · \($0)" } ?? "")") } icon: { Image(systemName: "flag.checkered") }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Palette.tintText)
             }
         }
-        .accessibilityElement(children: .combine)
+        .padding(.leading, 12)
+        .leadingRule(phaseColor, inset: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([live.typeLabel ?? live.word, live.phaseLabel, week.current ? L("This week") : nil, summaryLine,
+                             live.reason, live.races.first.map { "\(L("Race")): \($0.name)" }]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". "))
+    }
+
+    @ViewBuilder
+    private var stats: some View {
+        stat(L("Hours"), live.hoursText, nil)
+        if let p = live.plannedTss {
+            stat(L("Load"), "\(Int(p.rounded()))", live.targetTss.map { String(format: L("of %@ TSS"), "\(Int($0.rounded()))") }.map { Terms.t($0) } ?? Terms.t("TSS"))
+        }
+        if !live.keySessions.isEmpty {
+            stat(L("Key sessions"), "\(live.keySessions.filter(\.done).count)/\(live.keySessions.count)", L("done"))
+        }
+    }
+
+    private func stat(_ title: String, _ value: String, _ unit: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Eyebrow(title)
+            ValueUnit(value: value, unit: unit, valueFont: .title3.weight(.bold))
+        }
+    }
+
+    private var sportSplit: String? {
+        if let h = live.hoursBySport { return SportHours.text(h) }
+        if let m = detail?.sportMinutes { return SportHours.text(bike: m.bike, run: m.run) }
+        return nil
     }
 
     private var summaryLine: String {
         var p = [live.hoursText]
         if let t = live.plannedTss { p.append(Terms.t("\(Int(t.rounded())) of \(live.targetTss.map { String(Int($0.rounded())) } ?? "–") TSS")) }
         if !live.keySessions.isEmpty { p.append("\(live.keySessions.count) key") }
-        if store.coach?.showsSportIcons == true {
-            if let h = live.hoursBySport { if let t = SportHours.text(h) { p.append(t) } }
-            else if let m = detail?.sportMinutes, let t = SportHours.text(bike: m.bike, run: m.run) { p.append(t) }
-        }
+        if store.coach?.showsSportIcons == true, let t = sportSplit { p.append(t) }
         return p.joined(separator: " · ")
     }
 
@@ -141,28 +181,47 @@ struct PlanWeekSheet: View {
         let skipped = inputs.skips.contains(day.date)
         let movedHere = inputs.moves.first { $0.to == day.date }
         let editable = !day.isPast && day.done.isEmpty
+        let zi = day.sess.flatMap { $0.engine?.value.zi ?? zoneIndex($0.zone) } ?? -1
+        let rule: Color? = day.sess?.kind != nil && zi >= 0 ? Palette.sessionZone(zi) : nil
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.weekday).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(day.isToday ? Palette.tintText : Color.primary)
                 Text(Fmt.localDate(day.date).map { $0.formatted(.dateTime.day().month(.abbreviated)) } ?? day.date)
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                if day.isToday { Text("Today").font(.caption2.weight(.bold)).foregroundStyle(Palette.tintText) }
             }
-            .frame(minWidth: 48, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
+            .frame(minWidth: 44, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                SessionBadge(kind: day.sess?.kind ?? (day.done.isEmpty ? nil : "bike"), zone: zi, done: !day.done.isEmpty, size: badge)
+            }
+            VStack(alignment: .leading, spacing: 4) {
                 if let s = day.sess {
-                    HStack(spacing: 6) {
-                        if store.coach?.showsSportIcons == true { SportGlyph(kind: s.kind).font(.footnote).foregroundStyle(.secondary) }
-                        Text(s.name).font(.subheadline)
-                        if s.key { Image(systemName: "bolt.fill").font(.caption2).foregroundStyle(Palette.tint).accessibilityLabel("Key session") }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if store.coach?.showsSportIcons == true && typeSize.isAccessibilitySize {
+                            SportGlyph(kind: s.kind).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Text(s.name).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                        if s.key { KeySessionTag(compact: true) }
                     }
-                    Text([s.dur, s.tss.map { Terms.t("TSS \($0)") }].compactMap { $0 }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    HStack(spacing: 6) {
+                        if let d = s.dur { Text(Fmt.spokenDuration(d)).font(.footnote.weight(.semibold)).monospacedDigit() }
+                        if let t = s.tss { Text(Terms.t("TSS \(t)")).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                        if let z = s.zone, !z.isEmpty, (s.minutes ?? 0) > 0 { Text(z).font(.footnote).foregroundStyle(.secondary) }
+                    }
                     if s.brickRun != nil { BrickLine(session: s) }
                     if let t = s.targets { Text(t).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
                     if !day.isPast, (s.minutes ?? 0) > 0, s.engine != nil, store.coach != nil {
-                        Button("Session details") { sessionDay = day }
-                            .font(.footnote.weight(.medium)).buttonStyle(.borderless)
-                            .accessibilityHint(Text("Opens the session with its workout profile"))
+                        Button { sessionDay = day } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chart.bar.xaxis")
+                                Text("Session details")
+                                Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                            }
+                        }
+                        .buttonStyle(InlineActionStyle())
+                        .padding(.top, 2)
+                        .accessibilityHint(Text("Opens the session with its workout profile"))
                     }
                 } else if let off = day.off {
                     Text(off).font(.subheadline).foregroundStyle(.secondary)
@@ -171,15 +230,21 @@ struct PlanWeekSheet: View {
                 }
                 if day.sess != nil, let off = day.off { Text(off).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(Array(day.done.enumerated()), id: \.offset) { _, d in
-                    Text("Done: \(d.name)\(d.dur.map { " · \($0)" } ?? "")")
-                        .font(.footnote).foregroundStyle(Palette.levelText("g"))
+                    Label { Text("Done: \(d.name)\(d.dur.map { " · \($0)" } ?? "")") } icon: { Image(systemName: "checkmark.circle.fill") }
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Palette.levelText("g"))
                 }
                 if let e = day.extra, !e.name.isEmpty {
                     Text("+ \(e.name)\(e.minutes.map { " · \($0) min" } ?? "")").font(.footnote).foregroundStyle(.secondary)
                     if !day.isPast, e.full != nil {
-                        Button("Session details") { extraDay = day }
-                            .font(.footnote.weight(.medium)).buttonStyle(.borderless)
-                            .accessibilityHint(Text("Opens the exercises of \(e.name)"))
+                        Button { extraDay = day } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "list.bullet")
+                                Text("Session details")
+                                Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                            }
+                        }
+                        .buttonStyle(InlineActionStyle())
+                        .accessibilityHint(Text("Opens the exercises of \(e.name)"))
                     }
                 }
                 if let a = day.adj, !a.isEmpty { Text(a).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -193,9 +258,10 @@ struct PlanWeekSheet: View {
             Spacer(minLength: 0)
             if editable { dayMenu(day, days: days, skipped: skipped, movedHere: movedHere) }
         }
-        .overlay(alignment: .leading) {
-            if day.isToday { Rectangle().fill(Palette.tint).frame(width: 3).padding(.vertical, -6).offset(x: -16) }
-        }
+        .padding(.vertical, 2)
+        .padding(.leading, 10)
+        .leadingRule(rule)
+        .listRowBackground(day.isToday ? Palette.accentWash : nil)
         .accessibilityElement(children: .contain)
     }
 

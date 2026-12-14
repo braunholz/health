@@ -45,7 +45,7 @@ struct PlanView: View {
                                  illustration: store.coachError == nil && store.error == nil ? .empty : .sync)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Palette.background)
         .navigationTitle("Plan")
         .toolbar {
             if store.coach?.season?.weeks.isEmpty == false {
@@ -66,55 +66,232 @@ struct PlanView: View {
     }
 
     private func overview(_ season: SeasonModel) -> some View {
-        List {
-            Section {
-                PlanHeader(season: season)
-                    .listRowSeparator(.hidden)
-            }
-            ForEach(Array(season.groups.enumerated()), id: \.offset) { _, group in
-                Section {
-                    ForEach(group.weeks) { week in
-                        Button { weekSheet = week } label: {
-                            PlanWeekRow(week: week, sportMode: store.coach?.showsSportIcons == true ? store.coach?.sportMode : nil,
-                                        split: splits[week.monday])
+        let scale = season.weeks.map { max($0.plannedTss ?? 0, $0.targetTss ?? 0) }.max() ?? 0
+        let showSport = store.coach?.showsSportIcons == true
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                SeasonHeroCard(season: season, columns: timelineColumns(season)) { monday in
+                    weekSheet = season.weeks.first { $0.monday == monday }
+                }
+                ForEach(Array(season.groups.enumerated()), id: \.offset) { _, group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !group.label.isEmpty {
+                            Eyebrow(group.label).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
                         }
-                            .buttonStyle(.plain)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel([week.spoken, store.coach?.showsSportIcons == true ? splits[week.monday] : nil]
-                                .compactMap { $0 }.joined(separator: ", "))
-                            .accessibilityHint("Shows the days of this week")
-                            .accessibilityAddTraits(.isButton)
-                    }
-                } header: {
-                    if !group.label.isEmpty {
-                        Text(group.label).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
+                        ListCard {
+                            ForEach(Array(group.weeks.enumerated()), id: \.element.id) { i, week in
+                                if i > 0 { Divider().padding(.leading, 16) }
+                                Button { weekSheet = week } label: {
+                                    PlanWeekRow(week: week, sportMode: showSport ? store.coach?.sportMode : nil,
+                                                split: splits[week.monday], scale: scale)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel([week.spoken, showSport ? splits[week.monday] : nil]
+                                    .compactMap { $0 }.joined(separator: ", "))
+                                .accessibilityHint("Shows the days of this week")
+                                .accessibilityAddTraits(week.current ? [.isButton, .isSelected] : .isButton)
+                            }
+                        }
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
         .refreshable { await store.refresh() }
+    }
+
+    /// Up to four finished weeks (actual load from the Coach model), then the season's weeks (planned load by phase).
+    private func timelineColumns(_ season: SeasonModel) -> [SeasonTimeline.Column] {
+        let first = season.weeks.first?.monday ?? ""
+        let history = (store.coach?.weeks ?? []).filter { !$0.partial && $0.mon < first }.sorted { $0.mon < $1.mon }.suffix(4)
+        var out = history.map { SeasonTimeline.Column(monday: $0.mon, done: $0.tss, past: true) }
+        for w in season.weeks {
+            let done = w.current ? (store.coach?.weeks.first { $0.mon == w.monday }?.tss ?? store.coach?.glance?.week?.done) : nil
+            out.append(SeasonTimeline.Column(monday: w.monday, planned: w.plannedTss, done: done, phase: w.phase,
+                                             weekType: w.weekType, current: w.current, race: !w.races.isEmpty))
+        }
+        return out
     }
 }
 
-// MARK: - Header
+// MARK: - Season card: goal, timeline, phase legend
 
-private struct PlanHeader: View {
+private struct SeasonHeroCard: View {
     let season: SeasonModel
+    let columns: [SeasonTimeline.Column]
+    var onWeek: (String) -> Void
+
+    private struct Phase: Identifiable { let key: String; let label: String; var id: String { key } }
+    private struct Run { let label: String; let from: String; var to: String }
+
+    /// Phases in the order they come up.
+    private var phases: [Phase] {
+        var seen = Set<String>(), out: [Phase] = []
+        for w in season.weeks {
+            guard let p = w.phase, let l = w.phaseLabel, !seen.contains(p) else { continue }
+            seen.insert(p); out.append(Phase(key: p, label: l))
+        }
+        return out
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(season.headline).font(.title3.weight(.semibold))
-            if let sub = season.subheadline {
-                Text(sub).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-            }
-            if let note = season.topNote {
-                Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Eyebrow(season.race?.name.isEmpty == false ? L("Goal race") : L("Season"))
+                    Text(season.headline).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    if let sub = season.subheadline {
+                        Text(sub).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                if columns.count >= 2 {
+                    SeasonTimeline(columns: columns, onWeek: onWeek)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(timelineSpoken)
+                    legend
+                }
+                if let note = season.topNote {
+                    Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    }
+
+    private var legend: some View {
+        FlowLayout(spacing: 12) {
+            if columns.contains(where: { $0.past || $0.done != nil }) { item(Tokens.Colors.secondary, L("Completed")) }
+            ForEach(phases) { p in item(PhaseStyle.color(phase: p.key), p.label) }
+            if columns.contains(where: \.race) {
+                HStack(spacing: 4) {
+                    Image(systemName: "flag.fill").font(.caption2).foregroundStyle(Palette.accent)
+                    Text(verbatim: L("Race")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func item(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle.bar.fill(color).frame(width: 10, height: 10)
+            Text(verbatim: text).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// "Season timeline. Base 15 Dec – 11 Jan. Build 12 Jan – 22 Feb. Race: Rad am Ring, A race"
+    private var timelineSpoken: String {
+        var runs: [Run] = []
+        for w in season.weeks {
+            let l = w.phaseLabel ?? w.word
+            if let last = runs.last, last.label == l { runs[runs.count - 1].to = w.sunday } else { runs.append(Run(label: l, from: w.monday, to: w.sunday)) }
+        }
+        var parts = [L("Season timeline")]
+        parts += runs.map { "\($0.label) \(SeasonFmt.range($0.from, $0.to))" }
+        parts += season.weeks.flatMap(\.races).map { "\(L("Race")): \($0.name)\($0.label.map { ", \($0)" } ?? "")" }
+        return parts.joined(separator: ". ")
+    }
+}
+
+/// Weekly load as columns: finished weeks in the ink colour, planned weeks in their phase colour (this week: planned
+/// lighter, done so far on top), a phase band underneath, month labels, race flags. Tap a planned week to open it.
+struct SeasonTimeline: View {
+    struct Column: Identifiable {
+        let monday: String
+        var planned: Double? = nil
+        var done: Double? = nil
+        var phase: String? = nil
+        var weekType: String? = nil
+        var past = false
+        var current = false
+        var race = false
+        var id: String { monday }
+    }
+    let columns: [Column]
+    var onWeek: (String) -> Void = { _ in }
+
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 64
+
+    private var scale: Double { max(1, columns.map { max($0.planned ?? 0, $0.done ?? 0) }.max() ?? 1) }
+
+    /// Short month name on the first column of each month.
+    private func month(_ i: Int) -> String? {
+        guard let d = Fmt.localDate(columns[i].monday) else { return nil }
+        if i > 0, let p = Fmt.localDate(columns[i - 1].monday),
+           Calendar.current.component(.month, from: p) == Calendar.current.component(.month, from: d) { return nil }
+        return d.formatted(.dateTime.month(.abbreviated))
+    }
+
+    var body: some View {
+        let s = scale
+        let h = min(barHeight, 96)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(columns) { c in
+                    if c.past {
+                        column(c, scale: s, height: h)
+                    } else {
+                        Button { onWeek(c.monday) } label: { column(c, scale: s, height: h) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            HStack(spacing: 2) {
+                ForEach(columns) { c in
+                    RoundedRectangle.bar
+                        .fill(c.past ? Palette.track : PhaseStyle.color(phase: c.phase, weekType: c.weekType))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 5)
+                }
+            }
+            HStack(spacing: 2) {
+                ForEach(Array(columns.enumerated()), id: \.element.id) { i, _ in
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 14)
+                        .overlay(alignment: .leading) {
+                            if let m = month(i) {
+                                Text(verbatim: m).font(.caption2).foregroundStyle(.secondary).fixedSize()
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    private func column(_ c: Column, scale: Double, height: CGFloat) -> some View {
+        let plannedH = CGFloat((c.planned ?? 0) / scale) * height
+        let doneH = CGFloat((c.done ?? 0) / scale) * height
+        let color = PhaseStyle.color(phase: c.phase, weekType: c.weekType)
+        return VStack(spacing: 2) {
+            Image(systemName: "flag.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Palette.accent)
+                .opacity(c.race ? 1 : 0)
+                .frame(height: 12)
+            ZStack(alignment: .bottom) {
+                Color.clear
+                if c.past {
+                    RoundedRectangle.bar.fill(Tokens.Colors.secondary).frame(height: max(2, doneH))
+                } else {
+                    RoundedRectangle.bar.fill(color.opacity(c.done != nil ? 0.45 : 1)).frame(height: max(2, plannedH))
+                    if c.done != nil, doneH > 0 {
+                        RoundedRectangle.bar.fill(Tokens.Colors.secondary).frame(height: min(height, doneH)).padding(.horizontal, 2)
+                    }
+                }
+            }
+            .frame(height: height)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 2)
+        .background(c.current ? Palette.accentWash : Color.clear, in: RoundedRectangle.tag)
+        .contentShape(Rectangle())
     }
 }
 
@@ -124,73 +301,79 @@ private struct PlanWeekRow: View {
     let week: SeasonWeek
     var sportMode: String? = nil      // nil = cycling mode: no sport icons (as before)
     var split: String? = nil
+    var scale: Double = 0             // largest planned or target load of the season: bars compare across weeks
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var stacked: Bool { typeSize.isAccessibilitySize }
 
     private var title: String {
         guard let p = week.phaseLabel, !p.isEmpty, p.caseInsensitiveCompare(week.word) != .orderedSame else { return week.word }
         return "\(p) · \(week.word)"
     }
 
+    private var phaseColor: Color { PhaseStyle.color(phase: week.phase, weekType: week.weekType) }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(week.label).font(.subheadline.weight(.semibold)).monospacedDigit()
-                if week.current { Text("Now").font(.caption2.weight(.semibold)).foregroundStyle(Palette.tint) }
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        HStack(alignment: .center, spacing: 8) {
+            layout {
+                dateColumn
+                details
             }
-            .frame(minWidth: 52, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Text(title).font(.subheadline).lineLimit(2)
-                    if !week.races.isEmpty {
-                        Image(systemName: "flag.checkered").font(.caption).foregroundStyle(Palette.tint)
-                    }
-                    ForEach(Array(week.keySessions.enumerated()), id: \.offset) { _, k in
-                        Circle()
-                            .strokeBorder(Palette.tint, lineWidth: 1.2)
-                            .background(Circle().fill(k.done ? Palette.tint : Color.clear))
-                            .frame(width: 7, height: 7)
-                    }
-                    if week.adjusted.blockedDays > 0 || week.isBreak { PlanTag(text: week.isBreak ? "Off" : "Blocked") }
-                    if let mode = sportMode {
-                        HStack(spacing: 2) { ForEach(week.sports(mode: mode), id: \.self) { SportGlyph(kind: $0) } }
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                PlanLoadBar(ratio: week.loadRatio)
-            }
-
-            Spacer(minLength: 4)
-
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(week.hoursText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                if sportMode != nil, let split, !split.isEmpty {
-                    Text(split).font(.caption2).monospacedDigit().foregroundStyle(.tertiary)
-                        .lineLimit(2).multilineTextAlignment(.trailing)
-                }
-            }
-            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            ChevronMark()
         }
-        .padding(.leading, 6)
-        .overlay(alignment: .leading) {
-            if week.current { Rectangle().fill(Palette.tint).frame(width: 3).padding(.vertical, -6) }
-        }
+        .padding(.vertical, 12)
+        .padding(.leading, 16)
+        .padding(.trailing, 14)
+        .leadingRule(phaseColor, inset: 10)
+        .background(week.current ? Palette.accentWash : Color.clear)
         .contentShape(Rectangle())
     }
-}
 
-/// Planned load against the week's target: a hairline track, the fill is how much of the target is planned.
-private struct PlanLoadBar: View {
-    let ratio: Double?
+    private var dateColumn: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(week.label).font(.subheadline.weight(.semibold)).monospacedDigit()
+            if week.current { Text("Now").font(.caption2.weight(.bold)).foregroundStyle(Palette.tintText) }
+        }
+        .frame(minWidth: 52, alignment: .leading)
+    }
 
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                RoundedRectangle.bar.fill(Palette.track)
-                if let r = ratio { RoundedRectangle.bar.fill(Palette.tint).frame(width: geo.size.width * r) }
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                if week.adjusted.blockedDays > 0 || week.isBreak { PlanTag(text: week.isBreak ? "Off" : "Blocked") }
+                if let mode = sportMode {
+                    HStack(spacing: 2) { ForEach(week.sports(mode: mode), id: \.self) { SportGlyph(kind: $0) } }
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(week.hoursText).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    if sportMode != nil, let split, !split.isEmpty {
+                        Text(split).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                            .lineLimit(2).multilineTextAlignment(.trailing)
+                    }
+                }
+            }
+            if let r = week.races.first {
+                Label { Text(verbatim: r.name) } icon: { Image(systemName: "flag.checkered") }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.tintText)
+            }
+            if !week.keySessions.isEmpty {
+                FlowLayout(spacing: 4) {
+                    ForEach(Array(week.keySessions.enumerated()), id: \.offset) { _, k in
+                        SessionPill(text: [k.weekday, k.name].compactMap { $0 }.joined(separator: " "), key: true, done: k.done)
+                    }
+                }
+            }
+            if scale > 0, let p = week.plannedTss {
+                LoadBar(planned: p / scale, target: week.targetTss.map { $0 / scale }, color: phaseColor, height: 5)
+                    .padding(.top, 2)
             }
         }
-        .frame(height: 4)
-        .accessibilityHidden(true)
     }
 }
 

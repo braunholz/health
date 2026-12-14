@@ -27,14 +27,15 @@ struct CoachMoreList: View {
     var body: some View {
         let list = self.rows
         if !list.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(Array(list.enumerated()), id: \.offset) { index, row in
-                    if index > 0 { Divider().padding(.leading, 14 + badge + 12) }
-                    row
+            VStack(alignment: .leading, spacing: 8) {
+                Eyebrow(L("More")).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+                ListCard {
+                    ForEach(Array(list.enumerated()), id: \.offset) { index, row in
+                        if index > 0 { Divider().padding(.leading, 14 + badge + 12) }
+                        row
+                    }
                 }
             }
-            .background(Palette.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
@@ -89,7 +90,7 @@ struct CoachMoreList: View {
             }
             .foregroundStyle(Palette.source == .goldenHour ? Color.secondary : color)
             .frame(width: badge, height: badge)
-            .background(Palette.source == .goldenHour ? Color.clear : color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(Palette.source == .goldenHour ? Palette.sunken : color.opacity(0.18), in: RoundedRectangle(cornerRadius: Tokens.Radius.inner, style: .continuous))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.body).foregroundStyle(.primary)
@@ -100,7 +101,7 @@ struct CoachMoreList: View {
                 }
             }
             Spacer(minLength: 0)
-            if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+            if chevron { ChevronMark() }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
