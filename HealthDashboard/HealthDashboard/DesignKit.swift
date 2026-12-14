@@ -122,7 +122,7 @@ struct SessionPill: View {
         .frame(maxWidth: 240, alignment: .leading)
         .background(Palette.sunken, in: RoundedRectangle.tag)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([text, done ? L("Done") : key ? L("Key session") : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([text, done ? L("Completed") : key ? L("Key session") : nil].compactMap { $0 }.joined(separator: ", "))
     }
 }
 

@@ -64,17 +64,43 @@ struct ScoreChipRow: View {
                     .foregroundStyle(has ? Palette.levelText(level) : Color.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                meter(kind, s, level: level)
+                    .padding(.top, 4)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.sunken)
+            .background(Palette.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: Palette.buttonRadius, style: .continuous))
-            .opacity(has ? 1 : 0.65)
+            .overlay(RoundedRectangle(cornerRadius: Palette.buttonRadius, style: .continuous)
+                .strokeBorder(Palette.hairline, lineWidth: Tokens.Stroke.hairline).allowsHitTesting(false))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(spoken(kind, s))
         .accessibilityHint("Shows details")
+    }
+
+    /// 0–100 meter in the status colour (same as the text above it); strain also marks its target range.
+    private func meter(_ kind: ScoreKind, _ s: CoachScore?, level: String) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                RoundedRectangle.bar.fill(Palette.track)
+                if kind == .strain, let t = s?.target {
+                    let lo = CGFloat(max(0, min(100, t.low))) / 100
+                    let hi = CGFloat(max(0, min(100, t.high))) / 100
+                    RoundedRectangle.bar.strokeBorder(Tokens.Colors.tertiary, lineWidth: 1)
+                        .frame(width: max(2, g.size.width * (hi - lo)))
+                        .offset(x: g.size.width * lo)
+                }
+                if let v = s?.score {
+                    RoundedRectangle.bar.fill(Palette.level(level))
+                        .frame(width: max(2, g.size.width * CGFloat(max(0, min(100, v))) / 100))
+                }
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder

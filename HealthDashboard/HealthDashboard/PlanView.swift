@@ -166,7 +166,7 @@ private struct SeasonHeroCard: View {
 
     private var legend: some View {
         FlowLayout(spacing: 12) {
-            if columns.contains(where: { $0.past || $0.done != nil }) { item(Tokens.Colors.secondary, L("Done")) }
+            if columns.contains(where: { $0.past || $0.done != nil }) { item(Tokens.Colors.secondary, L("Completed")) }
             ForEach(phases) { p in item(PhaseStyle.color(phase: p.key), p.label) }
             if columns.contains(where: \.race) {
                 HStack(spacing: 4) {

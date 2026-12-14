@@ -29,13 +29,23 @@ struct TodayCard: View {
         return "Today"
     }
 
+    /// "TODAY · MON 14 DEC"
+    private var eyebrow: String {
+        let date = (day.flatMap { Fmt.localDate($0.date) } ?? Date()).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return "\(L("Today")) · \(date)"
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text(headline)
-                    .font(.title2.weight(.bold))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 4) {
+                    Eyebrow(eyebrow)
+                        .accessibilityHidden(true)
+                    Text(headline)
+                        .font(.title2.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if let day {
                     flags(day)
                     content(day)
@@ -101,19 +111,11 @@ struct TodayCard: View {
         let canSend = !day.isPast && (s.minutes ?? 0) > 0
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.sessionZone(s.zi).opacity(0.2))
-                    SportGlyph(kind: s.sportKind).font(.title3).foregroundStyle(Palette.sessionZone(s.zi))
-                }
-                .frame(width: iconSize, height: iconSize)
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                SessionBadge(kind: s.sportKind, zone: s.zi, size: iconSize)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
                         Pill(text: s.zone, color: Palette.sessionZone(s.zi), textColor: Palette.onSessionZone(s.zi))
-                        if s.key {
-                            Image(systemName: "star.fill").font(.caption).foregroundStyle(Palette.accent)
-                                .accessibilityLabel("Key session")
-                        }
+                        if s.key { KeySessionTag() }
                     }
                     HStack(spacing: 6) {
                         Text(s.name).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
@@ -122,9 +124,10 @@ struct TodayCard: View {
                                 .accessibilityLabel(Text(LocalizedStringKey(v == "indoor" ? "Indoor" : "Outdoor")))
                         }
                     }
-                    Text(meta(s)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    metaLine(s)
                 }
                 Spacer(minLength: 0)
+                if (s.minutes ?? 0) > 0 { ChevronMark() }
             }
             .accessibilityElement(children: .combine)
             .contentShape(Rectangle())
@@ -142,15 +145,32 @@ struct TodayCard: View {
             }
             SessionProfileMini(session: s, day: day, model: model) { onSheet(.session(day.date)) }
             if s.brick != nil { BrickPartsView(session: s) }
-            if let reason, !reason.isEmpty { reasonText(reason) }
+            if let reason, !reason.isEmpty {
+                reasonText(reason)
+                    .padding(.leading, 10)
+                    .leadingRule(Tokens.Colors.tertiary)
+            }
             if let w = day.weather, w.alert != nil { weatherWarning(w) }
             buttons(s, day, canSend: canSend)
         }
     }
 
-    private func meta(_ s: CoachSession) -> String {
+    /// Duration in front (the number people plan around), then load and level in the secondary colour.
+    private func metaLine(_ s: CoachSession) -> some View {
+        let rest = meta(s, withDuration: false)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let d = s.dur { Text(Fmt.spokenDuration(d)).font(.subheadline.weight(.semibold)) }
+            if !rest.isEmpty { Text(rest).font(.subheadline).foregroundStyle(.secondary) }
+        }
+        .monospacedDigit()
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(meta(s))
+    }
+
+    private func meta(_ s: CoachSession, withDuration: Bool = true) -> String {
         var parts: [String] = []
-        if let d = s.dur { parts.append(Fmt.spokenDuration(d)) }
+        if withDuration, let d = s.dur { parts.append(Fmt.spokenDuration(d)) }
         parts.append(Terms.t("~\(Int(s.tss.rounded())) TSS"))
         if let l = s.levelLabel { parts.append(l) }              // B76 progression
         return parts.joined(separator: " · ")
@@ -177,7 +197,7 @@ struct TodayCard: View {
         .monospacedDigit()
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle.tag)
+        .background(Palette.sunken, in: RoundedRectangle.tag)
     }
 
     /// Only when the outdoor ride is unfit; the normal forecast is in the day sheet.
@@ -349,6 +369,12 @@ struct WeekDots: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var markSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var loadHeight: CGFloat = 30
+
+    /// Largest planned or done load of a day this week: the day columns share one scale.
+    private var loadScale: Double {
+        max(1, plan.days.map { max(DayLoad(day: $0).planned, DayLoad(day: $0).done) }.max() ?? 1)
+    }
 
     private var wide: Bool { typeSize.isAccessibilitySize }
 
@@ -471,6 +497,7 @@ struct WeekDots: View {
                     .font(.subheadline.weight(day.isToday ? .bold : .regular))
                     .foregroundStyle(day.isToday ? Palette.tintText : Color.primary)
                     .monospacedDigit()
+                DayLoadColumn(load: DayLoad(day: day), scale: loadScale, height: loadHeight)
                 DayMarkView(mark: DayMark(day: day), size: markSize)
                 if showSport {
                     SportGlyph(kind: day.sportKind).font(.caption2).foregroundStyle(.secondary)
@@ -541,6 +568,49 @@ struct WeekDots: View {
     }
 }
 
+// MARK: - Day load column (week strip)
+
+/// Planned and done load of one day (TSS), and the zone of the planned session.
+struct DayLoad {
+    let planned: Double
+    let done: Double
+    let zone: Int
+
+    init(day: CoachPlanDay) {
+        let s = day.sess.flatMap { $0.code == "REST" || ($0.minutes ?? 0) <= 0 ? nil : $0 }
+        planned = s?.tss ?? 0
+        done = day.done.reduce(0) { $0 + $1.tss }
+        zone = s?.zi ?? -1
+    }
+}
+
+/// A small column under the date: planned load as an outline in the session's zone colour, done load filled.
+/// A day without either is a short baseline. Decoration only: the day's words are in its VoiceOver label.
+struct DayLoadColumn: View {
+    let load: DayLoad
+    let scale: Double
+    let height: CGFloat
+
+    private var color: Color { load.zone >= 0 ? Palette.sessionZone(load.zone) : Tokens.Colors.secondary }
+
+    var body: some View {
+        let ph = CGFloat(load.planned / max(1, scale)) * height
+        let dh = CGFloat(load.done / max(1, scale)) * height
+        ZStack(alignment: .bottom) {
+            Color.clear
+            if load.planned <= 0 && load.done <= 0 {
+                RoundedRectangle.bar.fill(Palette.track).frame(height: 2)
+            } else if load.done > 0 {
+                RoundedRectangle.bar.fill(color).frame(height: max(3, min(height, dh)))
+            } else {
+                RoundedRectangle.bar.strokeBorder(color, lineWidth: 1.5).frame(height: max(4, min(height, ph)))
+            }
+        }
+        .frame(width: 12, height: height)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Sport (B85)
 
 /// bike / run / bike and run as SF Symbols; draws nothing for a rest day (kind nil).
@@ -594,7 +664,7 @@ struct BrickPartsView: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Palette.sunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.inner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 

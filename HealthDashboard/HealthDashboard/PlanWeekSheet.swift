@@ -205,7 +205,7 @@ struct PlanWeekSheet: View {
                         if s.key { KeySessionTag(compact: true) }
                     }
                     HStack(spacing: 6) {
-                        if let d = s.dur { Text(d).font(.footnote.weight(.semibold)).monospacedDigit() }
+                        if let d = s.dur { Text(Fmt.spokenDuration(d)).font(.footnote.weight(.semibold)).monospacedDigit() }
                         if let t = s.tss { Text(Terms.t("TSS \(t)")).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
                         if let z = s.zone, !z.isEmpty, (s.minutes ?? 0) > 0 { Text(z).font(.footnote).foregroundStyle(.secondary) }
                     }
