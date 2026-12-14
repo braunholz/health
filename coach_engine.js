@@ -598,7 +598,7 @@ const RPE = { 1: 'felt easy', 2: 'felt moderate', 3: 'felt hard', 4: 'felt very 
 // Hands are in world units, or relative to the shoulders (r: 1; x along the front of the trunk, y along the trunk).
 // Knees and elbows come from two-bone IK, so bones keep their length in every frame; side views face right and the knee
 // bends to the front of the leg, the elbow to the back of the arm (b overrides per limb: kN kF eN eF as + / −). Views: s side,
-// f front, t top (no floor). Turns that a flat chain cannot show (clamshell, 90/90, open book, a knee lifted toward the
+// f front, t without a floor line (side-lying moves drawn from the front and slightly above: clamshell, open book). Turns that a flat chain cannot show (clamshell, 90/90, open book, a knee lifted toward the
 // camera) set that middle joint per keyframe (o) and are exempt from the bone-length check (tests/test_coach_exercises.mjs).
 // Props (p) move with a joint: [kind, anchor, dx, dy, …]; anchor '~x' = offset along the trunk (front, up). Scene (s) is static.
 const EXD_J = ['head', 'neck', 'pelvis', 'sN', 'eN', 'hN', 'sF', 'eF', 'hF', 'pN', 'kN', 'aN', 'tN', 'pF', 'kF', 'aF', 'tF'];
@@ -641,7 +641,7 @@ function _exdPose(X, f, ov) {
   return { pts: [head, neck, P, sN, eN, hN, sF, eF, hF, pN, kN, aN, tN, pF, kF, aF, tF], c: c || 0, u, cc, cw, sc, miss };
 }
 // props of one pose as drawing primitives: ['l', x1, y1, x2, y2, style], ['c', x, y, r, fill, style], ['r', x, y, w, h, fill, style]
-// (y up, x / y of a rect = its lower left corner); style e = equipment, b = band.
+// (y up, x / y of a rect = its lower left corner); style e = equipment, b = band, s = strap (thicker), m = mat.
 function _exdProps(X, Q) {
   const J = Object.fromEntries(EXD_J.map((k, i) => [k, Q.pts[i]]));
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -661,11 +661,11 @@ function _exdProps(X, Q) {
     else if (k === 'bar') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, 1.7, 1, 'e']); }
     else if (k === 'ball') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, p[4], 0, 'e']); }
     else if (k === 'roller') { const [x, y] = at(p[1], p[2], p[3]); out.push(['c', x, y, 4.6, 0, 'e'], ['c', x, y, 1.2, 1, 'e']); }
-    else if (k === 'band' || k === 'cable') { const [x, y] = at(p[3], p[4], p[5]); out.push(['l', p[1], p[2], x, y, k === 'band' ? 'b' : 'e']); }
+    else if (k === 'band' || k === 'cable' || k === 'strap') { const [x, y] = at(p[3], p[4], p[5]); out.push(['l', p[1], p[2], x, y, k === 'band' ? 'b' : k === 'strap' ? 's' : 'e']); }
     else if (k === 'bandj') { const a = at(p[1]), z = at(p[2]); out.push(['l', a[0], a[1], z[0], z[1], 'b']); }
     else if (k === 'seat') { const [x] = at(p[1]); out.push(['r', x - 6, p[2], 12, 3, 1, 'e']); }
     else if (k === 'seg') { const c = at(p[1], p[2], p[3]), d = _exdDir(p[4]), h = p[5] / 2; out.push(['l', c[0] - d[0] * h, c[1] - d[1] * h, c[0] + d[0] * h, c[1] + d[1] * h, 'e']); }
-    else if (k === 'stick') { const a = _exdAdd(_exdAdd(J.pelvis, Q.cc, 5.5), Q.u, -6), z = _exdAdd(_exdAdd(J.pelvis, Q.cc, 5.5), Q.u, 49); out.push(['l', a[0], a[1], z[0], z[1], 'e']); }
+    else if (k === 'stick') { const a = _exdAdd(_exdAdd(J.pelvis, Q.cc, 6.8), Q.u, -6), z = _exdAdd(_exdAdd(J.pelvis, Q.cc, 6.8), Q.u, 47); out.push(['l', a[0], a[1], z[0], z[1], 'e']); }
   }
   return out;
 }
@@ -761,8 +761,8 @@ function _exdLib() {
            ['the hips pike up toward the ceiling', 'lower them until shoulders, hips and heels line up', 'die Hüfte ragt nach oben', 'sie absenken, bis Schultern, Hüfte und Fersen eine Linie bilden'],
            ['holding the breath', 'breathe out slowly and keep breathing', 'die Luft anhalten', 'langsam ausatmen und weiteratmen']] },
     side_plank: { v: 'f', b: '----', s: [['mat', -82, 22]],
-      k: [[-28.2, 14.3, 26, 0, -75, 12.7, -72.4, 3, -29, 22, 15, 2, 190, 190],
-          [-28.4, 19.8, 14.8, 0, -75, 12.7, -72.4, 3, -29, 27, 15, 2, 190, 190]],
+      k: [[-28.2, 14.3, 26, 0, -75, 12.7, -72.4, 3, -7.8, 64.7, 15, 2, 190, 190],
+          [-28.4, 19.8, 14.8, 0, -75, 12.7, -72.4, 3, -4.6, 65.9, 15, 2, 190, 190]],
       alt: ['lifting the hips from the mat into a straight side plank', 'die Hüfte von der Matte in einen geraden Seitstütz heben'],
       st: [['Lie on your side, elbow under the shoulder, forearm on the mat.', 'Auf die Seite legen, Ellbogen unter der Schulter, Unterarm auf der Matte.'],
            ['Stack the feet and hips; head in line with the spine.', 'Füße und Hüften übereinander; Kopf in Verlängerung der Wirbelsäule.'],
@@ -772,8 +772,8 @@ function _exdLib() {
            ['the top hip rolls forward or back', 'keep the hips stacked, one above the other', 'die obere Hüfte kippt nach vorn oder hinten', 'die Hüften übereinander halten'],
            ['the shoulder shrugs up to the ear', 'push the floor away and keep the neck long', 'die Schulter zieht zum Ohr', 'den Boden wegdrücken und den Nacken lang lassen']] },
     dead_bug: { v: 's', s: [['mat', -60, 50]],
-      k: [[0, 7, 180, 0, 23, 31, 21.5, 31, -27, 37.5, -28.5, 37.5],
-          [0, 7, 180, 0, 23, 31, 46, 10, -56, 9, -28.5, 37.5]],
+      k: [[0, 7, 180, 0, 23, 31, 20, 31, -22, 37, -26, 37],
+          [0, 7, 180, 0, 46, 11, 20, 31, -22, 37, -56, 10]],
       alt: ['lowering one arm and the opposite leg while the back stays down', 'einen Arm und das gegenüberliegende Bein absenken, der Rücken bleibt am Boden'],
       st: [['Lie on your back, arms pointing to the ceiling, hips and knees bent to 90 degrees.', 'Auf den Rücken legen, Arme zur Decke, Hüfte und Knie 90 Grad gebeugt.'],
            ['Press the lower back gently into the floor.', 'Den unteren Rücken sanft in den Boden drücken.'],
@@ -793,9 +793,9 @@ function _exdLib() {
       mi: [['the hips turn open as the leg lifts', 'keep both hip bones pointing at the floor', 'die Hüfte dreht sich beim Beinheben auf', 'beide Hüftknochen zum Boden zeigen lassen'],
            ['the leg lifts too high and the back arches', 'stop at hip height and reach long instead of high', 'das Bein geht zu hoch und der Rücken fällt ins Hohlkreuz', 'auf Hüfthöhe stoppen und lang statt hoch strecken'],
            ['the head drops or tips back', 'look at the floor just ahead of the hands', 'der Kopf hängt oder geht in den Nacken', 'auf den Boden knapp vor den Händen schauen']] },
-    copenhagen: { v: 'f', b: '++--', s: [['bench', -88, 29, 28], ['mat', -60, 25]],
-      k: [[-28, 15, 25, 0, -73.8, 32, -70, 3, -28, 23, 15, 2, 180, 190],
-          [-27, 27, 0, 0, -73.8, 32, -73.8, 22, -26, 38, 15, 2, 180, 180]],
+    copenhagen: { v: 'f', b: '----', s: [['bench', -90, 29, 26], ['mat', -60, 25]],
+      k: [[-28, 15, 25, 0, -73.8, 32, -72, 3, -7.3, 65, 15, 2, 180, 190],
+          [-27, 27, 0, 0, -73.8, 32, -73.8, 22, 0, 66, 15, 2, 180, 180]],
       alt: ['lifting the hips with the top leg on a bench, seen from the front', 'die Hüfte heben, das obere Bein liegt auf der Bank, von vorn gesehen'],
       st: [['Lie on your side next to a bench, elbow under the shoulder.', 'Seitlich neben eine Bank legen, Ellbogen unter der Schulter.'],
            ['Put the top leg on the bench: the inside of the foot, or the knee for an easier version.', 'Das obere Bein auf die Bank legen: die Innenseite des Fußes, leichter mit dem Knie.'],
@@ -804,9 +804,9 @@ function _exdLib() {
       mi: [['the hips drop or pike', 'keep shoulders, hips and feet in one line', 'die Hüfte sackt ab oder knickt ein', 'Schultern, Hüfte und Füße in einer Linie halten'],
            ['starting with the foot on the bench when it is too hard', 'start with the knee on the bench and move out to the foot later', 'mit dem Fuß auf der Bank beginnen, obwohl es zu schwer ist', 'mit dem Knie auf der Bank anfangen und später zum Fuß wechseln'],
            ['the top hip rolls forward', 'keep the hips stacked', 'die obere Hüfte kippt nach vorn', 'die Hüften übereinander halten']] },
-    glute_bridge: { v: 's', s: [['mat', -48, 36]],
-      k: [[0, 7, 180, 0, 26, 3, 26, 3, 2.8, 2.5, 2.8, 2.5],
-          [-5.4, 24.2, 215, -35, 26, 3, 26, 3, 2.8, 2.5, 2.8, 2.5]],
+    glute_bridge: { v: 's', s: [['mat', -48, 30]],
+      k: [[0, 7, 180, 0, 20.7, 3, 20.7, 3, 3, 2.5, 3, 2.5],
+          [-1.75, 17.5, 200.7, -20.7, 20.7, 3, 20.7, 3, 3, 2.5, 3, 2.5]],
       alt: ['lifting the hips from the floor into a bridge', 'die Hüfte vom Boden in die Brücke heben'],
       st: [['Lie on your back, knees bent, feet flat and hip-width apart.', 'Auf den Rücken legen, Knie gebeugt, Füße flach und hüftbreit.'],
            ['Press the heels down and lift the hips until knees, hips and shoulders line up.', 'Die Fersen in den Boden drücken und die Hüfte heben, bis Knie, Hüfte und Schultern eine Linie bilden.'],
@@ -815,9 +815,9 @@ function _exdLib() {
       mi: [['arching the lower back to get higher', 'stop when the body is straight and squeeze the glutes', 'mit einem Hohlkreuz höher kommen wollen', 'stoppen, wenn der Körper gerade ist, und das Gesäß anspannen'],
            ['pushing through the toes', 'press through the heels', 'über die Zehen drücken', 'über die Fersen drücken'],
            ['the knees fall in or out', 'keep the knees in line with the feet', 'die Knie fallen nach innen oder außen', 'die Knie in Linie mit den Füßen halten']] },
-    single_leg_bridge: { v: 's', s: [['mat', -48, 36]],
-      k: [[0, 7, 180, 0, 26, 3, 33, 40, 2.8, 2.5, 2.8, 2.5],
-          [-5.4, 24.2, 215, -35, 26, 3, 33.2, 50.7, 2.8, 2.5, 2.8, 2.5]],
+    single_leg_bridge: { v: 's', s: [['mat', -48, 30]],
+      k: [[0, 7, 180, 0, 20.7, 3, 31, 40, 3, 2.5, 3, 2.5],
+          [-1.75, 17.5, 200.7, -20.7, 20.7, 3, 42, 34, 3, 2.5, 3, 2.5]],
       alt: ['lifting the hips on one leg, the other leg straight', 'die Hüfte auf einem Bein heben, das andere Bein gestreckt'],
       st: [['Lie on your back, one foot flat on the floor, the other leg straight and raised.', 'Auf den Rücken legen, ein Fuß flach am Boden, das andere Bein gestreckt in der Luft.'],
            ['Press through the heel of the floor foot and lift the hips.', 'Über die Ferse des Standbeins drücken und die Hüfte heben.'],
@@ -826,10 +826,10 @@ function _exdLib() {
       mi: [['the hip on the free-leg side drops', 'keep both hips at the same height, and lift less high if you need to', 'die Hüfte auf der Seite des freien Beins sinkt ab', 'beide Hüften auf gleicher Höhe halten und notfalls weniger hoch heben'],
            ['the lower back arches at the top', 'keep the ribs down and stop when the body is straight', 'oben entsteht ein Hohlkreuz', 'die Rippen unten halten und stoppen, wenn der Körper gerade ist'],
            ['the free leg bends or swings', 'keep it straight and still', 'das freie Bein beugt sich oder schwingt', 'es gestreckt und ruhig halten']] },
-    clamshell: { v: 'f', b: '++-+', s: [['mat', -62, 30]], p: [['bandj', 'kN', 'kF']],
-      k: [[0, 10, 180, 0, -4, 3, -4, 8, -56, 3, -18, 3, 190, 190],
-          [0, 10, 180, 0, -4, 3, -4, 8, -56, 3, -18, 3, 190, 190]],
-      o: [{ kN: [20, 6], kF: [21, 11], eF: [-21, 13] }, { kN: [20, 6], kF: [16, 27], eF: [-21, 13] }],
+    clamshell: { v: 't', b: '++-+', p: [['bandj', 'kN', 'kF']],
+      k: [[0, 30, 180, 0, 2, 16, 2, 20, -57, 28, -16, 20, 200, 200],
+          [0, 30, 180, 0, 2, 16, 2, 20, -57, 28, -16, 20, 200, 200]],
+      o: [{ kN: [20, 14], kF: [21, 19], eF: [-22, 25] }, { kN: [20, 14], kF: [16, 37], eF: [-22, 25] }],
       alt: ['opening the top knee while the feet stay together, seen from the front', 'das obere Knie öffnen, die Füße bleiben zusammen, von vorn gesehen'],
       st: [['Lie on your side, hips and knees bent, feet together; rest the head on your arm.', 'Auf die Seite legen, Hüfte und Knie gebeugt, Füße zusammen; den Kopf auf den Arm legen.'],
            ['Stack the hips; a mini band above the knees if you have one.', 'Die Hüften übereinander; ein Miniband über den Knien, falls vorhanden.'],
@@ -871,9 +871,10 @@ function _exdLib() {
       mi: [['the front foot is too close to the bench', 'step further out so the knee does not shoot far past the toes', 'der vordere Fuß steht zu nah an der Bank', 'weiter nach vorn stellen, damit das Knie nicht weit über die Zehen schiebt'],
            ['the front knee caves in', 'keep it in line with the foot', 'das vordere Knie fällt nach innen', 'es in Linie mit dem Fuß halten'],
            ['bouncing out of the bottom', 'lower slowly and pause for a moment', 'unten abfedern', 'langsam absenken und kurz halten']] },
-    step_up: { v: 's', r: 1, s: [['box', 8, 26, 22]],
-      k: [[-4, 46, 82, 0, 16, 25, -6, 3, 1.5, -30, 0, -30],
-          [14, 71, 90, 0, 16, 25, 10, 31, 1.5, -30, 0, -30]],
+    step_up: { v: 's', r: 1, s: [['box', 4, 26, 22]],
+      k: [[0, 44, 80, 0, 12, 25, -10, 3, 1.5, -30, 0, -30, null, -18],
+          [6, 58, 84, 0, 12, 25, -8, 26, 1.5, -30, 0, -30, null, -20],
+          [11, 71, 90, 0, 12, 25, 9, 25.2, 1.5, -30, 0, -30, null, -18]],
       alt: ['stepping up onto a box with one leg', 'mit einem Bein auf eine Box steigen'],
       st: [['Put the whole foot on a step or box at about knee height or lower.', 'Den ganzen Fuß auf eine Stufe oder Box setzen, etwa kniehoch oder niedriger.'],
            ['Lean slightly forward over the front foot.', 'Leicht nach vorn über den vorderen Fuß lehnen.'],
@@ -894,8 +895,8 @@ function _exdLib() {
            ['the hip of the free leg opens to the side', 'keep both hips facing the floor', 'die Hüfte des freien Beins dreht nach außen auf', 'beide Hüften zum Boden zeigen lassen'],
            ['bending the standing knee into a squat', 'keep a soft but fixed knee and push the hips back', 'das Standbein in eine Kniebeuge beugen', 'das Knie leicht gebeugt fixieren und die Hüfte nach hinten schieben']] },
     hip_hinge: { v: 's', r: 1, sym: false, p: [['stick']],
-      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, -5.5, 3, -5.5, -24],
-          [-12, 46, 35, 0, 1.5, 3, -1.5, 3, -5.5, 3, -5.5, -24]],
+      k: [[0, 49.7, 90, 0, 1.5, 3, -1.5, 3, -7, 5, -7, -24],
+          [-12, 46, 35, 0, 1.5, 3, -1.5, 3, -7, 5, -7, -24]],
       alt: ['pushing the hips back with a stick along the spine', 'die Hüfte mit einem Stab am Rücken nach hinten schieben'],
       st: [['Hold a stick along your back: one hand behind the neck, one at the lower back.', 'Einen Stab am Rücken halten: eine Hand hinter dem Nacken, eine am unteren Rücken.'],
            ['The stick touches the back of the head, the upper back and the tailbone.', 'Der Stab berührt Hinterkopf, oberen Rücken und Steißbein.'],
@@ -916,7 +917,7 @@ function _exdLib() {
            ['the ankle rolls out onto the little toe', 'press through the big toe', 'der Knöchel kippt auf den kleinen Zeh', 'über den großen Zeh drücken']] },
     push_up: { v: 's', s: [['mat', -76, 10]],
       k: [[-25.5, 23.3, 18.9, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5],
-          [-22.8, 9.3, 1.5, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5]],
+          [-23.3, 15, 8.5, 0, -69.8, 8.1, -69.8, 8.1, 1.5, 1.5, 0.5, 1.5]],
       alt: ['lowering the chest to the floor and pressing back up', 'die Brust zum Boden senken und wieder hochdrücken'],
       st: [['Hands a little wider than the shoulders, body in one line from head to heels.', 'Hände etwas breiter als die Schultern, Körper in einer Linie von Kopf bis Fersen.'],
            ['Brace the trunk and squeeze the glutes.', 'Rumpf und Gesäß anspannen.'],
@@ -925,9 +926,9 @@ function _exdLib() {
       mi: [['the hips sag', 'tense the glutes and belly and keep the line', 'die Hüfte hängt durch', 'Gesäß und Bauch anspannen und die Linie halten'],
            ['the elbows flare out wide', 'keep them at about 45 degrees', 'die Ellbogen gehen weit nach außen', 'sie bei etwa 45 Grad halten'],
            ['going only half-way down', 'lower until the chest is close to the floor, or use a bench', 'nur halb nach unten gehen', 'absenken, bis die Brust nah am Boden ist, oder eine Bank nutzen']] },
-    row: { v: 's', s: [['bench', -46, 23, 62]], p: [['db', 'hN', 0, 0]],
-      k: [[-20, 44, 15, 0, -12, 3, -42, 27, 7, 21.5, 8, 25, null, 182],
-          [-20, 44, 15, 0, -12, 3, -42, 27, -6, 42, 8, 25, null, 182]],
+    row: { v: 's', s: [['bench', -40, 24, 70]], p: [['db', 'hN', 0, 0]],
+      k: [[-10, 48, 5, 0, -4, 3, -32, 27, 17, 21, 18, 25, null, 182],
+          [-10, 48, 5, 0, -4, 3, -32, 27, -2, 47, 18, 25, null, 182]],
       alt: ['pulling the weight from a straight arm up to the hip', 'das Gewicht vom gestreckten Arm zur Hüfte ziehen'],
       st: [['One knee and one hand on a bench, the other foot on the floor; back flat.', 'Ein Knie und eine Hand auf der Bank, der andere Fuß am Boden; Rücken gerade.'],
            ['Let the weight hang from a straight arm under the shoulder.', 'Das Gewicht am gestreckten Arm unter der Schulter hängen lassen.'],
@@ -958,12 +959,12 @@ function _exdLib() {
            ['Lift them through the middle and lower them to the other side.', 'Über die Mitte anheben und zur anderen Seite ablegen.']],
       mi: [['slumping back onto the hands', 'sit tall and use the hands only as long as you need them', 'zurück auf die Hände sacken', 'aufrecht sitzen und die Hände nur so lange nutzen wie nötig'],
            ['forcing the range', 'move only as far as it stays comfortable', 'die Bewegung erzwingen', 'nur so weit gehen, wie es angenehm bleibt']] },
-    thoracic_rotation: { v: 't', s: [['mat', -52, 34, -6, 72]],
-      k: [[0, 30, 180, 0, 23, 54, 23, 54, -27, 60, -27, 60],
-          [0, 30, 180, 0, 23, 54, 23, 54, -34, 31, -27, 60],
-          [0, 30, 180, 0, 23, 54, 23, 54, -27, 0, -27, 60]],
-      o: [{ eN: [-27, 45] }, { eN: [-30.5, 31] }, { eN: [-27, 15] }],
-      alt: ['opening the top arm from the front to the back, seen from above', 'den oberen Arm von vorn nach hinten öffnen, von oben gesehen'],
+    thoracic_rotation: { v: 't',
+      k: [[0, 30, 180, 0, 3, 14, 3, 18, -13, 4, -8, 7, 200, 200],
+          [0, 30, 180, 0, 3, 14, 3, 18, -27, 60.5, -8, 7, 200, 200],
+          [0, 30, 180, 0, 3, 14, 3, 18, -53, 45, -8, 7, 200, 200]],
+      o: [{ kN: [19, 14], kF: [20, 18] }, { kN: [19, 14], kF: [20, 18] }, { kN: [19, 14], kF: [20, 18] }],
+      alt: ['opening the top arm from the front to the back while lying on the side', 'in Seitenlage den oberen Arm von vorn nach hinten öffnen'],
       st: [['Lie on your side, knees bent and stacked, arms straight in front at shoulder height.', 'Auf die Seite legen, Knie gebeugt und übereinander, Arme gestreckt vor dem Körper auf Schulterhöhe.'],
            ['Keep the knees together on the floor.', 'Die Knie zusammen am Boden lassen.'],
            ['Open the top arm in an arc to the other side and follow the hand with your eyes.', 'Den oberen Arm im Bogen zur anderen Seite öffnen und der Hand mit den Augen folgen.'],
@@ -1121,7 +1122,7 @@ function _exdLib() {
       mi: [['leaning back to pull', 'stay upright, and step closer if the band is too strong', 'zum Ziehen nach hinten lehnen', 'aufrecht bleiben und näher herangehen, wenn das Band zu stark ist'],
            ['shrugging the shoulders', 'pull the shoulder blades down and back', 'die Schultern hochziehen', 'die Schulterblätter nach hinten unten ziehen'],
            ['letting the band snap back', 'control the way back', 'das Band zurückschnellen lassen', 'den Rückweg kontrollieren']] },
-    trx_row: { v: 's', p: [['cable', 30, 115, 'hM', 0, 0]],
+    trx_row: { v: 's', s: [['l', 24, 104, 44, 104], ['c', 34, 104, 1.8, 1]], p: [['strap', 34, 104, 'hM', 0, 0]],
       k: [[-10.1, 38.8, 130, 0, 20, 3, 18.5, 3, -5.5, 80.7, -6.5, 80.7],
           [4, 47, 110, 0, 20, 3, 18.5, 3, 1, 76.4, 0, 76.4]],
       alt: ['pulling the chest up to the handles from a lean back', 'aus der Rücklage die Brust zu den Griffen ziehen'],
@@ -1196,7 +1197,7 @@ function _exdLib() {
            ['Pull back with the trunk to the start.', 'Mit dem Rumpf zurück in die Ausgangsposition ziehen.']],
       mi: [['the lower back sags at the far point', 'roll out less far and keep the line', 'der untere Rücken hängt am weitesten Punkt durch', 'weniger weit rollen und die Linie halten'],
            ['pushing the hips back to return', 'pull back with the belly; the body stays straight', 'zum Zurückkommen die Hüfte nach hinten schieben', 'mit dem Bauch zurückziehen; der Körper bleibt gerade']] },
-    trx_fallout: { v: 's', p: [['cable', 22, 128, 'hM', 0, 0]],
+    trx_fallout: { v: 's', s: [['l', 12, 110, 32, 110], ['c', 22, 110, 1.8, 1]], p: [['strap', 22, 110, 'hM', 0, 0]],
       k: [[3.4, 43.5, 60, 0, -20, 4, -20.5, 4, 42.9, 51.9, 41.9, 51.9, -35, -35],
           [13.1, 36.1, 45, 0, -20, 4, -20.5, 4, 53.4, 76.4, 52.4, 76.4, -35, -35]],
       alt: ['leaning into the straps with straight arms reaching forward', 'mit gestreckten Armen in die Schlaufen lehnen und nach vorn greifen'],
@@ -1248,8 +1249,8 @@ function _exdLib() {
            ['standing up straight between steps', 'stay in the half squat', 'zwischen den Schritten aufrichten', 'in der halben Kniebeuge bleiben'],
            ['tilting the trunk to swing the leg', 'keep the trunk upright and still', 'den Oberkörper zur Seite kippen, um das Bein zu schwingen', 'den Oberkörper aufrecht und ruhig halten']] },
     pogo: { v: 's', rep: 1600, r: 1,
-      k: [[0, 52, 90, 0, 0.5, 6, -1.5, 6, 3, -29, 2, -29, -55, -55],
-          [0, 59, 90, 0, 0.5, 13, -1.5, 13, 3, -29, 2, -29, -70, -70]],
+      k: [[0, 51, 90, 0, 0.5, 6, -1.5, 6, 4, -28, 3, -28, -50, -50],
+          [0, 61, 90, 0, 0.5, 16, -1.5, 16, 4, -28, 3, -28, -72, -72]],
       alt: ['small quick hops on the balls of the feet', 'kleine, schnelle Sprünge auf den Fußballen'],
       st: [['Stand tall, feet hip-width, weight on the balls of the feet.', 'Aufrecht stehen, Füße hüftbreit, Gewicht auf den Fußballen.'],
            ['Hop a few centimetres off the floor, mostly from the ankles.', 'Ein paar Zentimeter vom Boden springen, vor allem aus den Fußgelenken.'],
@@ -1258,8 +1259,8 @@ function _exdLib() {
       mi: [['landing on the heels', 'stay on the balls of the feet', 'auf den Fersen landen', 'auf den Fußballen bleiben'],
            ['bending the knees deeply', 'keep the spring in the ankles', 'die Knie tief beugen', 'die Federung in den Fußgelenken lassen']] },
     jump_squat: { v: 's', rep: 2200, r: 1,
-      k: [[-6, 40, 70, 0, 1.5, 3, -1.5, 3, -14, -26, -15, -26],
-          [0, 62, 90, 0, 1, 15, -1, 15, 2, 30, 1, 30, -60, -60]],
+      k: [[-6, 40, 70, 0, 1.5, 3, -1.5, 3, -8, -29, -9, -29],
+          [0, 61, 88, 0, 0.5, 14, -1.5, 14, 16, 25, 15, 25, -65, -65]],
       alt: ['jumping up from a quarter squat and landing softly', 'aus einer Viertelkniebeuge hochspringen und weich landen'],
       st: [['Stand hip-width, swing the arms back and drop into a quarter squat.', 'Hüftbreit stehen, die Arme nach hinten schwingen und in eine Viertelkniebeuge gehen.'],
            ['Jump as high as you can, swinging the arms up.', 'So hoch wie möglich springen und die Arme nach oben schwingen.'],
@@ -1318,7 +1319,7 @@ function _exdLib() {
 const _exdMis = (m, de) => (de ? `Achtung: ${m[2]} → stattdessen ${m[3]}.` : `Watch out: ${m[0]} → instead ${m[1]}.`);
 const _exdName = (id, de) => { const e = EXERCISES[id]; return !de ? e.name : e.de ? e.de[0] : _deStr(e.name); };
 const _exdEquip = (id, de) => { const e = EXERCISES[id], s = e.eq2 || e.equip; return !de ? s : e.de && !e.eq2 ? e.de[2] : _deStr(s); };
-const EXD_VIEW = { f: ['Seen from the front', 'Von vorn gesehen'], t: ['Seen from above', 'Von oben gesehen'] };
+const EXD_VIEW = { f: ['Seen from the front', 'Von vorn gesehen'], t: ['Seen from the front', 'Von vorn gesehen'] };
 /**
  * One exercise for the detail sheet (B99): name, focus, equipment, cue, steps, mistakes, the figure and the swaps, in the
  * language of opts.lang ('de' or English). null for an unknown id. opts = { lang, subs, profile, gym }: subs = the swaps of

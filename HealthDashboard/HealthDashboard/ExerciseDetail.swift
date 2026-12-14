@@ -48,7 +48,7 @@ struct ExerciseFrame: Decodable {
 }
 
 /// A drawing primitive: ["l", x1, y1, x2, y2, style], ["c", x, y, r, fill, style], ["r", x, y, w, h, fill, style];
-/// style e = equipment, b = band, m = mat.
+/// style e = equipment, b = band, s = strap (thicker), m = mat.
 struct ExercisePrim: Decodable {
     let kind: String
     let v: [Double]
@@ -328,7 +328,7 @@ struct ExerciseFigureView: View {
         func prim(_ g: ExercisePrim) {
             let v = g.v
             let color = g.style == "m" ? Tokens.Colors.hairline : acc
-            let st = StrokeStyle(lineWidth: (g.style == "b" ? 1.4 : g.style == "m" ? 0.8 : 1.8) * s, lineCap: .round,
+            let st = StrokeStyle(lineWidth: (g.style == "b" ? 1.4 : g.style == "m" ? 0.8 : g.style == "s" ? 2.6 : 1.8) * s, lineCap: .round,
                                  dash: g.style == "b" ? [3 * s, 2 * s] : [])
             switch g.kind {
             case "l" where v.count >= 4:
