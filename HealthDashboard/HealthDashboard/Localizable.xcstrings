@@ -8801,17 +8801,6 @@
         }
       }
     },
-    "Both years count the same days, 1 January to today's date, and the same sports. Excluded activities are left out." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beide Jahre zählen dieselben Tage, 1. Januar bis zum heutigen Datum, und dieselben Sportarten. Ausgeschlossene Aktivitäten zählen nicht."
-          }
-        }
-      }
-    },
     "Breaths per minute while asleep" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9204,6 +9193,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vorjahr"
+          }
+        }
+      }
+    },
+    "Both years count the same days, 1 January to today's date, and the same sports." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide Jahre zählen dieselben Tage, 1. Januar bis zum heutigen Datum, und dieselben Sportarten."
           }
         }
       }

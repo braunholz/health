@@ -5,7 +5,7 @@ import Charts
 //
 // Computed here from data the app already has, like for like (1 Jan to today vs 1 Jan to the same date last year), and
 // hidden when last year has too little data:
-// - year to date hours, distance, elevation, training load: activities.json (excluded activities left out, the sport mode's sports)
+// - year to date hours, distance, elevation, training load: activities.json (the sport mode's sports)
 // - fitness today vs 365 days ago: summary.pmc (the export warms it up from all history, so the first value is real)
 // - best 5 / 20 / 60 min power this year vs the same span last year: the engine's power view (window year, compare sameago)
 // - VO2max now vs 52 weeks ago: summary.vo2.weeks
@@ -105,9 +105,9 @@ enum YearCompare {
         }
     }
 
-    /// Sports counted: the sport mode's (rides, runs or both), never walks, strength or other activities.
+    /// Sports counted: the sport mode's (rides, runs or both), never walks, strength or other activities. "Not mine" activities
+    /// are not in the list at all; one ignored for power (`excl`) still happened, so it counts.
     static func counts(_ a: Activity, sport: String) -> Bool {
-        if a.excl != nil { return false }
         switch sport {
         case "running": return a.isRun
         case "both": return a.isRide || a.isRun
@@ -332,7 +332,7 @@ struct YearCompareSheet: View {
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Text(L("Both years count the same days, 1 January to today's date, and the same sports. Excluded activities are left out."))
+            Text(L("Both years count the same days, 1 January to today's date, and the same sports."))
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
