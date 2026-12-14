@@ -1365,6 +1365,7 @@
   .ctd-prof svg { display: block; width: 100%; height: 56px; border-radius: 6px; }
   .ctd-card .cchev { font-size: 18px; color: var(--pv-tertiary); }
   .ctd-act .cbtn.primary { padding: 0 16px; }
+  .ctd-act .ui-link { margin: 0 0 0 4px; }
 
   /* Coach: week strip as a seven-day row of bars (bar height = minutes, colour = intensity; solid = done, tinted = planned) */
   .ui-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -1465,7 +1466,6 @@
     .pl-detail { padding: 12px 10px 14px; }
     .pl-detail .pl-day { grid-template-columns: 40px auto minmax(0, 1fr); padding: 10px; gap: 8px 10px; }
     .pl-dside { grid-column: 3; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 14px; }
-    .pl-dside .pl-dur { display: none; }
     .pl-detail .pl-actions { grid-column: 3; }
   }
 </style>
@@ -2576,6 +2576,30 @@
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
+ // Coach and Plan visual refresh (ui-*)
+ "Key session": "Schlüsseleinheit",
+ "Bar height = time, colour = intensity": "Balkenhöhe = Zeit, Farbe = Intensität",
+ "Planned": "Geplant",
+ "rest": "Ruhe",
+ "done": "erledigt",
+ "planned": "geplant",
+ "key session planned": "Schlüsseleinheit geplant",
+ "missed": "verpasst",
+ "done in part": "teilweise erledigt",
+ "core done": "Rumpf erledigt",
+ "off plan": "abweichend vom Plan",
+ "No training planned": "Kein Training geplant",
+ "Now": "Jetzt",
+ "Blocked": "Gesperrt",
+ "Long ride": "Lange Fahrt",
+ "Week of": "Woche vom",
+ "Season timeline: load per week": "Saisonverlauf: Belastung pro Woche",
+ "Usual week": "Übliche Woche",
+ "done this week": "diese Woche erledigt",
+ "week to go": "Woche bis dahin",
+ "weeks to go": "Wochen bis dahin",
+ "Season": "Saison",
+ "Load": "Belastung",
  "Share week": "Woche teilen",
  "Climbing": "Höhenmeter",
  "Key sessions": "Schlüsseleinheiten",
@@ -5135,21 +5159,22 @@ function _dayDetailHtml(M, d) {
     if (d.event && d.eventRole !== 'race') inner += `<div class="cday-m"><span class="cev-p ${d.event.priority}">${d.event.priority}</span> ${escHtml(d.event.name)}</div>`;
     if (d.weather && !d.isPast) inner += _wxHtml(d.weather);
     if (d.cap != null && !d.isPast) inner += `<div class="cday-cap">${d.cap === 0 ? 'No time' : `${d.cap} min available`}</div>`;
-    if (d.rest) inner += `<div class="cday-s"><span class="zpill" style="background:#B8B8B2">Off</span> Rest</div>`;
+    if (d.rest) inner += `<div class="cday-s">${uiIco('rest', -1, 'xs')} ${t('Rest day')}</div>`;
     d.done.forEach(a => {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${sportColor(a.sport)}">✓</span> ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.type)}</div>
+      inner += `<div class="cday-s">${uiIco('done', null, 'xs', t('Done'))} ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.type)}</div>
                 <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a><br>${a.dur} · TSS ${a.tss}${a.if ? ` · IF ${a.if.toFixed(2)}` : ''}</div>${_compHtml(a.compliance)}`;
     });
     if (d.compliance) inner += _compHtml(d.compliance);          // key session planned for this day that nobody rode
     if (d.commutes) inner += `<div class="cday-m">+ ${d.commutes.n} commute${d.commutes.n > 1 ? 's' : ''} · TSS ${d.commutes.tss}</div>`;
     (d.strength || []).forEach(a => {
-      inner += `<div class="cday-s"><span class="zpill" style="background:#85607E">✓</span> Core / strength</div>
+      inner += `<div class="cday-s">${uiIco('done', null, 'xs', t('Done'))} Core / strength</div>
                 <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a> · ${a.dur}</div>`;
     });
     const s = d.sess;
     if (s) {
-      inner += `<div class="cday-s"><span class="zpill" style="background:${_zcol(s.zi)};color:${_onCol(_zcol(s.zi))}">${s.zone}</span> ${sportShow(M) ? sportIco(sessKind(s)) + ' ' : ''}${escHtml(s.name)} ${venueIco(s)}</div>`;
-      if (s.dur) inner += `<div class="cday-m">${s.dur} · ~${s.tss} TSS${_lvlTxt(s)}</div>`;
+      const sk = s.code === 'REST' || !(s.minutes > 0) ? 'rest' : sessKind(s) || 'bike';
+      inner += `<div class="cday-s">${uiIco(sk, s.zi, 'xs', sk === 'rest' ? t('Rest day') : t(SPORT_WORD[sk]))} ${escHtml(s.name)} ${venueIco(s)}${s.key ? uiKey() : ''}</div>`;
+      if (s.dur) inner += `<div class="cday-m ui-meta"><b>${s.dur}</b><span>~${s.tss} TSS</span>${uiZp(s)}${_lvlTxt(s) ? `<span>${_lvlTxt(s).replace(/^\s*·\s*/, '')}</span>` : ''}</div>`;
       inner += `<div class="cday-d">${escHtml(s.desc)}</div>`;
       { const sdP = d.isPast ? null : _sdProfile(M, d); if (sdP) inner += _sdMiniHtml('c', d, sdP); }
       if (s.brick) {                                                // B85: a brick is two linked parts, the ride and the run straight after it
@@ -5179,7 +5204,7 @@ function _dayDetailHtml(M, d) {
     }
     if (d.extra) {
       const x = d.extra;
-      inner += `<div class="cday-s cday-core"><span class="zpill" style="background:#85607E">+</span> ${escHtml(x.name)}</div>
+      inner += `<div class="cday-s cday-core">${uiIco('core', 0, 'xs')} ${escHtml(x.name)}</div>
                 <div class="cday-m">${x.dur}${x.deload ? ' · deload' : ''}</div><div class="cday-d">${escHtml(x.desc)}</div>`;
       if (x.exercises && x.exercises.length) inner += _exChecklist(x);     // B18: the exercises, ticked on screen
     }
@@ -6742,7 +6767,7 @@ async function renderFitHero() {
   // one composition for every tile: label → value + unit → secondary line → status line → sparkline (full width) + caption → meaning
   const tile = o => {
     const spoken = [`${o.title} ${o.value}${o.unit ? ' ' + o.unit : ''}`, o.second && o.second.text, o.status && o.status.text, o.mean, t('Shows details')].filter(Boolean).join('. ');
-    return `<button type="button" class="card fit-tile" onclick="fitGo('${o.go}')" aria-label="${escHtml(spoken)}">
+    return `<button type="button" class="card fit-tile ui-tile" onclick="fitGo('${o.go}')" aria-label="${escHtml(spoken)}">
       <span style="display:flex;justify-content:space-between;align-items:center"><span class="ctd-eb">${escHtml(o.title)}</span><span class="cchev" aria-hidden="true">›</span></span>
       <span><span class="fit-big">${escHtml(o.value)}</span>${o.unit ? `<span class="fit-unit">${escHtml(o.unit)}</span>` : ''}</span>
       ${o.second ? `<span class="fit-2nd" style="${o.second.level ? `color:${_lvlText(o.second.level)}` : ''}">${escHtml(o.second.text)}</span>` : ''}
