@@ -3771,7 +3771,10 @@ Object.assign(_DE_RAW, {
               ['Threshold criss-cross', 'die Schwellen-Wechselintervalle'], ['Tempo to threshold', 'die Tempo-Schwellen-Blöcke'],
               ['Threshold with a VO#max finisher', 'die Schwellenintervalle mit VO#max-Finale'], ['Tempo and sweet spot changes', 'den Tempo-Sweet-Spot-Wechsel'],
               ['Low-cadence sweet spot', 'den Sweet Spot mit niedriger Trittfrequenz'], ['Sweet spot with a threshold finish', 'den Sweet Spot mit Schwellenfinale'],
-              ['Anaerobic intervals', 'die anaeroben Intervalle'], ['VO#max repeats', 'die VO#max-Wiederholungen'], ['Tempo run', 'den Tempolauf'], ['Hill repeats', 'die Bergsprints']];
+              ['Anaerobic intervals', 'die anaeroben Intervalle'], ['VO#max repeats', 'die VO#max-Wiederholungen'], ['Tempo run', 'den Tempolauf'], ['Hill repeats', 'die Bergsprints'],
+              // B90 follow-up: gravel and anaerobic formats
+              ['Sweet spot into surges', 'den Sweet Spot mit Antritten danach'], ['Anaerobic sets', 'die anaeroben Serien'], ['Attack and hold', 'die Attacken mit Halten'],
+              ['Anaerobic descending', 'die anaeroben Stufenintervalle'], ['Anaerobic pyramid', 'die anaerobe Pyramide']];
   for (const [a, av] of NM) {
     o[`No room left for the ${a} without stacking hard days`] = `Kein Platz mehr für ${av}, ohne harte Tage zu stapeln`;
     for (const [b, bv] of NM) if (a !== b) o[`No room left for the ${a} and ${b} without stacking hard days`] = `Kein Platz mehr für ${av} und ${bv}, ohne harte Tage zu stapeln`;
@@ -3916,6 +3919,59 @@ Object.assign(_DE_RAW, {
     o[`# min warm-up, a pyramid of ${P} min hard (RPE #–#), each rep followed by the same time easy, # min cool-down`] = `# min Einfahren, eine Pyramide aus ${P} min hart (RPE #–#), nach jeder Wiederholung genauso lange locker, # min Ausfahren`;
     o[`${P} min pyramid`] = `${P} min Pyramide`;
   }
+  // B90 follow-up: the gravel (GRV) and anaerobic (AN) formats: whole description sentences per target form, names, tails
+  {
+    const W = ['at #–# W', 'bei #–# W'], HB = ['at #–# bpm (RPE #–#)', 'bei #–# bpm (RPE #–#)'], HD = ['hard (RPE #)', 'hart (RPE #)'], VH = ['very hard (RPE #)', 'sehr hart (RPE #)'];
+    const AO = ['all out (RPE #)', 'mit allem, was geht (RPE #)'], LH = ['a little harder (RPE #)', 'etwas härter (RPE #)'];
+    const S = (m, md) => { o[`# min warm-up, ${m}, # min cool-down`] = `# min Einfahren, ${md}, # min Ausfahren`; };
+    for (const [a, ad] of [W, HB]) S(`# × # min ${a} at #–# rpm, seated, with # min easy`, `# × # min ${ad} mit #–# U/min, im Sitzen, dazwischen # min locker`);
+    for (const [a, ad] of [W, HD, VH]) S(`# sets of # × (# s ${a}, # s easy) with # min easy between sets`, `# Serien à # × (# s ${ad}, # s locker), zwischen den Serien # min locker`);
+    for (const [k, kd] of [['surge', 'Antritt'], ['sprint', 'Sprint']]) for (const [a, ad, b, bd] of [[...W, ...W], [...HB, ...LH]])
+      for (const [r, rd, e, ed] of [['# × ', '# × ', '# min easy between', 'dazwischen # min locker'], ['', '', 'then # min easy', 'danach # min locker']])
+        S(`${r}# min ${a} with a # s ${k} ${b} every # min, ${e}`, `${rd}# min ${ad} mit einem #-s-${kd} ${bd} alle # min, ${ed}`);
+    for (const [a, ad, b, bd] of [[...W, ...W], [...HB, ...HD]]) {
+      S(`# × (# min ${a} straight into # × (# s ${b}, # s easy)) with # min easy`, `# × (# min ${ad}, direkt danach # × (# s ${bd}, # s locker)), dazwischen # min locker`);
+      S(`# min ${a} straight into # × (# s ${b}, # s easy), then # min easy`, `# min ${ad}, direkt danach # × (# s ${bd}, # s locker), danach # min locker`);
+    }
+    for (const u of ['s', 'min']) for (const [a, ad] of [W, VH]) S(`# × # ${u} ${a} with # min easy`, `# × # ${u} ${ad}, dazwischen # min locker`);
+    for (const [a, ad] of [W, VH]) S(`# efforts of # min ${a}, each on a steady climb or flat road, with # min easy riding between`,
+      `# Belastungen à # min ${ad}, jeweils an einem gleichmäßigen Anstieg oder auf flacher Straße, dazwischen # min locker rollen`);
+    for (const [a, ad, b, bd] of [[...W, ...W], [...VH, ...HB]]) S(`# × # min: a # s attack ${a}, then hold ${b}, with # min easy`, `# × # min: # s Attacke ${ad}, dann halten ${bd}, dazwischen # min locker`);
+    for (const [a, ad, b, bd] of [[...W, ...W], [...VH, ...AO]]) for (const [r, rd] of [['', ''], ['# × ', '# × ']]) {
+      for (let n = 2; n <= 5; n++) { const P = Array(n).fill('#').join('-');
+        S(`${r}${P} s with rising targets: the first ${a}, the last ${b}, # min easy after each`, `${rd}${P} s mit steigenden Zielen: die erste ${ad}, die letzte ${bd}, nach jeder # min locker`); }
+      for (const n of [3, 5, 7]) { const P = Array(n).fill('#').join('-');
+        S(`${r}a ${P} s pyramid: the shortest ${a}, the longest ${b}, # min easy after each`, `${rd}eine Pyramide aus ${P} s: die kürzeste ${ad}, die längste ${bd}, nach jeder # min locker`);
+        o[`${r}${P} s pyramid`] = `${rd}${P} s Pyramide`; }
+    }
+    for (let n = 2; n <= 5; n++) for (const r of ['', '# × ']) o[`${r}${Array(n).fill('#').join('-')} s`] = `${r}${Array(n).fill('#').join('-')} s`;
+    Object.assign(o, {
+      'Sweet spot into surges': 'Sweet Spot mit Antritten danach', 'Anaerobic sets': 'Anaerobe Serien', 'Attack and hold': 'Attacke und halten',
+      'Anaerobic descending': 'Anaerobe Stufenintervalle', 'Anaerobic pyramid': 'Anaerobe Pyramide',
+      '#/# surges': '#/#-Antritte', 'Tempo surges': 'Tempo-Antritte', 'Surge sets': 'Antritt-Serien', 'Surges on tired legs': 'Antritte auf müden Beinen',
+      'Full recovery': 'Volle Erholung', 'Short sprints': 'Kurze Sprints', 'Short sets': 'Kurze Serien', 'Descending efforts': 'Absteigende Belastungen',
+      '# × # min tempo with surges every # min': '# × # min Tempo mit Antritten alle # min', '# × # min with sprints every # min': '# × # min mit Sprints alle # min',
+      '# × (# min + # × #/# s)': '# × (# min + # × #/# s)', '# × # min: # s attack, then hold': '# × # min: # s Attacke, dann halten',
+      "Go by feel: heart rate can't catch up in efforts this short": 'Fahr nach Gefühl: Die Herzfrequenz kommt bei so kurzen Belastungen nicht hinterher',
+      'Go by feel on the attack; heart rate catches up during the hold': 'Fahr die Attacke nach Gefühl; die Herzfrequenz holt beim Halten auf',
+      '#–# bpm on the hold': '#–# bpm beim Halten',
+      'Short efforts with short rests, like repeated attacks': 'Kurze Belastungen mit kurzen Pausen, wie wiederholte Attacken',
+      'Attack hard, then hold just above threshold, like bridging to a group and staying with it': 'Attackiere hart und halte dann knapp über der Schwelle, wie beim Sprung zu einer Gruppe, an der du dranbleibst',
+      'The sweet spot tires you first, then the surges come on tired legs, like the end of a long gravel race': 'Der Sweet Spot ermüdet dich zuerst, dann kommen die Antritte auf müden Beinen, wie am Ende eines langen Gravel-Rennens',
+      "Your fatigue resistance is low (after # kJ you hold #% of your best #-min power), so surges and the long ride's late efforts come first":
+        'Deine Ermüdungsresistenz ist niedrig (nach # kJ hältst du #% deiner besten #-min-Leistung), deshalb kommen Antritte und die späten Belastungen der langen Fahrt zuerst',
+      "Your fatigue resistance is fair (after # kJ you hold #% of your best #-min power), so surges and the long ride's late efforts come first":
+        'Deine Ermüdungsresistenz ist mittel (nach # kJ hältst du #% deiner besten #-min-Leistung), deshalb kommen Antritte und die späten Belastungen der langen Fahrt zuerst',
+    });
+    for (const [e, d] of [['Low-cadence torque', 'Kraft bei niedriger Trittfrequenz'], ['Tempo with surges', 'Tempo mit Antritten'], ['Sweet spot into surges', 'Sweet Spot mit Antritten danach'],
+                          ['Anaerobic sets', 'Anaerobe Serien'], ['Attack and hold', 'Attacke und halten'], ['Anaerobic descending', 'Anaerobe Stufenintervalle'], ['Anaerobic pyramid', 'Anaerobe Pyramide']])
+      o[`${e} (short)`] = `${d} (kurz)`;
+    // compliance lines name the session in lower case
+    for (const [e, d] of [['low-cadence torque', 'Kraft bei niedriger Trittfrequenz'], ['tempo with surges', 'Tempo mit Antritten'], ['sweet spot with sprints', 'Sweet Spot mit Sprints'],
+                          ['sweet spot into surges', 'Sweet Spot mit Antritten danach'], ['gravel surges #/#', 'Gravel-Antritte #/#'], ['anaerobic intervals', 'anaerobe Intervalle'],
+                          ['anaerobic sets', 'anaerobe Serien'], ['attack and hold', 'Attacke und halten'], ['anaerobic descending', 'anaerobe Stufenintervalle'], ['anaerobic pyramid', 'anaerobe Pyramide']])
+      for (const [x, xd] of [['', ''], [' (short)', ' (kurz)']]) o[`# of # min, but the ride was too easy for ${e}${x} (IF #)`] = `# von # min, aber die Fahrt war zu locker für ${d}${xd} (IF #)`;
+  }
   // the new session names in every sentence that names a session: variants of the sentences with the classic names,
   // kept only where the German has the name at the same place among the numbers (the numbers fill in order)
   const VAR = [['VO#max intervals', 'VO#max-Intervalle', [['VO#max #/#s', 'VO#max-Intervalle #/#'], ['VO#max hard starts', 'VO#max-Intervalle mit hartem Start'],
@@ -3927,7 +3983,10 @@ Object.assign(_DE_RAW, {
                  ['Threshold with surges', 'Schwellenintervalle mit Antritten'], ['Above-threshold intervals', 'Überschwellen-Intervalle']]],
                ['Sweet spot', 'Sweet Spot', [['Sweet spot with bursts', 'Sweet Spot mit Spurts'], ['Progressive sweet spot', 'Sweet Spot mit Steigerung'],
                  ['Tempo and sweet spot changes', 'Tempo-Sweet-Spot-Wechsel'], ['Low-cadence sweet spot', 'Sweet Spot mit niedriger Trittfrequenz'],
-                 ['Sweet spot with a threshold finish', 'Sweet Spot mit Schwellenfinale']]]];
+                 ['Sweet spot with a threshold finish', 'Sweet Spot mit Schwellenfinale']]],
+               ['Anaerobic intervals', 'Anaerobe Intervalle', [['Anaerobic sets', 'Anaerobe Serien'], ['Attack and hold', 'Attacke und halten'],
+                 ['Anaerobic descending', 'Anaerobe Stufenintervalle'], ['Anaerobic pyramid', 'Anaerobe Pyramide']]],
+               ['Tempo with surges', 'Tempo mit Antritten', [['Sweet spot into surges', 'Sweet Spot mit Antritten danach']]]];
   const hashes = t => (t.match(/#/g) || []).length;
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (let pass = 0; pass < 2; pass++) {                       // two passes: sentences with two new names
@@ -5384,17 +5443,10 @@ const _PS = (lv, reps, on, off, p, lo, hi, sub) => ({ lv, reps, onS: Math.round(
 const _PV = (lv, reps, on, off) => _PS(lv, reps, on, off, 1.12, 1.06, 1.18);
 const _PT = (lv, reps, on, off) => _PS(lv, reps, on, off, 0.98, 0.95, 1.02);
 const _PSS = (lv, reps, on, off) => _PS(lv, reps, on, off, 0.91, 0.88, 0.94);
-// B78 gravel family: low-cadence torque (`cad` = rpm range), 30/30 surges, sweet spot with 10 s sprints every 2 min,
-// tempo-to-threshold blocks with 20 s surges every 3 min. `g` names the kind (name, label, the 30/30 preference).
-const _PGT = (lv, reps) => ({ ..._PS(lv, reps, 6, 4, 0.875, 0.85, 0.90), cad: [55, 65], g: 'torque' });
-const _PG3 = (lv, reps, n) => ({ ..._PS(lv, reps, n, 5, 1.20, 1.15, 1.25, { n, aS: 30, aP: 1.20, bS: 30, bP: 0.55, kind: '3030' }), g: '3030' });
-const _PGS = (lv, reps) => ({ ..._PS(lv, reps, 12, 5, 0.91, 0.88, 0.94, { n: 6, aS: 110, aP: 0.91, bS: 10, bP: 1.50, kind: 'sprint' }), g: 'sprint' });
-const _PGU = (lv, reps) => ({ ..._PS(lv, reps, 15, 5, 0.88, 0.85, 0.92, { n: 5, aS: 160, aP: 0.88, bS: 20, bP: 1.20, kind: 'tsurge' }), g: 'tsurge' });
-const GRV_TAIL = { torque: 'Big gear, smooth and seated, like a long rough climb. Ease off if your knees complain.',
-  '3030': 'Like the repeated accelerations of a gravel race. Every surge as strong as the first.',
-  sprint: 'Sprint out of the saddle, then settle straight back into sweet spot: the race pattern of a short kicker.',
-  tsurge: 'Steady tempo with short surges, like closing gaps in a group on gravel.' };
-const GRV_NAME = { torque: 'Low-cadence torque', '3030': 'Gravel surges 30/30', sprint: 'Sweet spot with sprints', tsurge: 'Tempo with surges' };
+// B78 gravel family: 30/30 surges (the classic ladder), low-cadence torque (`cad` = rpm range), sweet spot with short
+// sprints, tempo with surges, other surge sets (20/40, 40/20, 15/15) and sweet spot straight into 30/30s. The family rotates
+// across these formats like VO2, THR and SST (B90; see Session formats: weekly rotation).
+const _PG3 = (lv, reps, n) => _PS(lv, reps, n, 5, 1.20, 1.15, 1.25, { n, aS: 30, aP: 1.20, bS: 30, bP: 0.55, kind: '3030' });
 // Session formats (variety): VO2, THR and SST rotate across formats, each with its own ladder on the same level scale
 // (same levels as the classic ladder; work above the family's floor within ±20 % of the classic step, see
 // tests/test_coach_variety.mjs). Seconds throughout; every rep plus its recovery is whole minutes. A mixed format
@@ -5431,14 +5483,19 @@ const PROG_FMT = {
   SST: {
     steady: [_PSS(1, 3, 10, 4), _PSS(2.5, 3, 12, 4), _PSS(4, 3, 15, 4), _PSS(5, 2, 20, 5), _PSS(6.5, 3, 20, 5), _PSS(8, 2, 30, 6), _PSS(10, 3, 25, 5)],
   },
+  AN: {
+    reps: [_PS(1, 8, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(2, 10, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(3, 8, 40 / 60, 200 / 60, 1.40, 1.30, 1.55),
+           _PS(4, 10, 40 / 60, 200 / 60, 1.40, 1.30, 1.55), _PS(5, 6, 1, 4, 1.30, 1.22, 1.40), _PS(6, 8, 1, 4, 1.30, 1.22, 1.40),
+           _PS(7, 5, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(8.5, 6, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(10, 6, 2, 5, 1.20, 1.13, 1.27)],
+  },
+  GRV: {
+    '3030': [_PG3(1, 2, 6), _PG3(2, 2, 8), _PG3(3, 2, 10), _PG3(4.5, 3, 8), _PG3(6, 3, 10), _PG3(7, 4, 8), _PG3(8.5, 4, 10), _PG3(10, 4, 12)],
+  },
 };
 Object.values(PROG_FMT).forEach(F => Object.entries(F).forEach(([id, L]) => L.forEach(s => { s.fmt = id; })));
 const PROG_LADDER = {
   VO2: PROG_FMT.VO2.long, THR: PROG_FMT.THR.long, SST: PROG_FMT.SST.steady,
-  AN:  [_PS(1, 8, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(2, 10, 0.5, 3.5, 1.50, 1.40, 1.70), _PS(3, 8, 40 / 60, 200 / 60, 1.40, 1.30, 1.55),
-        _PS(4, 10, 40 / 60, 200 / 60, 1.40, 1.30, 1.55), _PS(5, 6, 1, 4, 1.30, 1.22, 1.40), _PS(6, 8, 1, 4, 1.30, 1.22, 1.40),
-        _PS(7, 5, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(8.5, 6, 1.5, 4.5, 1.25, 1.18, 1.32), _PS(10, 6, 2, 5, 1.20, 1.13, 1.27)],
-  GRV: [_PGT(1, 4), _PG3(2, 2, 8), _PGS(3, 2), _PGT(4.5, 5), _PG3(6, 3, 8), _PGS(7, 3), _PGU(8.5, 3), _PG3(10, 3, 10)],
+  AN: PROG_FMT.AN.reps, GRV: PROG_FMT.GRV['3030'],
   LONG: [[1, 120], [2, 150], [3, 180], [4, 180, 2, 10, 'tempo'], [5, 210, 2, 10, 'tempo'], [6, 210, 2, 15, 'sst'], [7, 240, 3, 10, 'sst'],
          [8, 240, 2, 20, 'sst'], [9, 270, 3, 15, 'sst'], [10, 300, 3, 20, 'sst']]
     .map(([lv, dur, reps, on, kind]) => ({ lv, dur, ...(reps ? { late: { reps, on, off: 5, kind, ...(kind === 'tempo' ? { p: 0.80, lo: 0.76, hi: 0.85 } : { p: 0.90, lo: 0.88, hi: 0.93 }) } } : {}) })),
@@ -5461,10 +5518,14 @@ function _progIdx(fam, level, maxDur, ladder) {
 function _progLabel(fam, s) {
   if (fam === 'LONG') return _fmtH(s.dur * 60) + (s.late ? ` + ${s.late.reps} × ${s.late.on} min ${s.late.kind === 'tempo' ? 'tempo' : 'sweet spot'}` : ' Z2');
   const u = s.sub;
-  if (s.g === 'torque') return `${s.reps} × ${_secTxt(s.onS)} at ${s.cad[0]}–${s.cad[1]} rpm`;
   if (s.blocks) {
     const B = s.blocks, mins = B.map(b => b.onS / 60).join('-');
     if (s.bk === 'tprog') return `${B.length / 3} × ${_secTxt(3 * B[0].onS)} progressive`;
+    if (s.bk === 'sfin') return `${B.length / 2} × (${_secTxt(B[0].onS)} + ${B[1].sub.n} × 30/30 s)`;
+    if (s.bk === 'apyr') { const x = _round(B);
+      return `${B.length > x.length ? `${B.length / x.length} × ` : ''}${x.map(b => b.onS).join('-')} s pyramid`; }
+    if (s.bk === 'adesc') { const m = B.findIndex((b, j) => j > 0 && b.onS > B[j - 1].onS), x = B.slice(0, m > 0 ? m : B.length);
+      return `${B.length > x.length ? `${B.length / x.length} × ` : ''}${x.map(b => b.onS).join('-')} s`; }
     if (s.bk === 'tv' || s.bk === 'tv2') return `${B[0].reps > 1 ? B[0].reps + ' × ' : ''}${_secTxt(B[0].onS)} + ${B[1].reps} × ${_secTxt(B[1].onS)}`;
     return s.bk === 'pyr' ? `${mins} min pyramid` : s.bk === 'desc' || s.bk === 'vdesc' ? `${mins} min` : `${B[0].sub.n} × 30/30 s + ${B[1].reps} × ${_secTxt(B[1].onS)}`;
   }
@@ -5472,6 +5533,8 @@ function _progLabel(fam, s) {
   if (u.kind === '3030') return `${s.reps} × ${u.n} × 30/30 s`;
   if (u.kind === '4020') return `${s.reps} × ${u.n} × 40/20 s`;
   if (u.kind === '6060') return `${s.reps} × ${u.n} × 60/60 s`;
+  if (u.kind === 'gss' || u.kind === 'ans') return `${s.reps} × ${u.n} × ${u.aS}/${u.bS} s`;
+  if (u.kind === 'ahold') return `${s.reps} × ${_secTxt(s.onS)}: ${u.aS} s attack, then hold`;
   if (u.kind === 'kick') return `${s.reps} × ${_secTxt(s.onS)} with a kick`;
   if (u.kind === 'cc') return `${s.reps} × ${_secTxt(s.onS)} criss-cross`;
   if (u.kind === 'sstu') return `${s.reps} × ${_secTxt(s.onS)} tempo / sweet spot`;
@@ -5479,8 +5542,8 @@ function _progLabel(fam, s) {
   if (u.kind === 'hs') return `${s.reps} × ${_secTxt(s.onS)} hard starts`;
   if (u.kind === 'surge') return `${s.reps} × ${_secTxt(s.onS)} with surges`;
   if (u.kind === 'prog') return `${s.reps} × ${_secTxt(s.onS)} progressive`;
-  if (u.kind === 'sprint') return `${s.reps} × ${_secTxt(s.onS)} with sprints`;
-  if (u.kind === 'tsurge') return `${s.reps} × ${_secTxt(s.onS)} tempo with surges`;
+  if (u.kind === 'sprint') return `${s.reps} × ${_secTxt(s.onS)} with sprints every ${_secTxt(u.aS + u.bS)}`;
+  if (u.kind === 'tsurge') return `${s.reps} × ${_secTxt(s.onS)} tempo with surges every ${_secTxt(u.aS + u.bS)}`;
   if (u.kind === '3015') return `${s.reps} × ${u.n} × 30/15 s`;
   if (u.kind === 'ou') return `${s.reps} × (${u.n} × ${u.aS / 60}/${u.bS / 60} min) over-unders`;
   return `${s.reps} × ${_secTxt(s.onS)} with bursts`;
@@ -5611,33 +5674,51 @@ const _progOut = (P, grv) => P ? Object.fromEntries(PROG_FAMS.filter(f => f !== 
 // format (stable across reloads, future weeks of the Plan tab included): never last week's format, at least three
 // formats in any four weeks, and a category (VO2: short-short / long reps; THR: over-unders / descending or surges)
 // with 20 % or more of the weight at least once in any four weeks.
-const FMT_FAMS = ['VO2', 'THR', 'SST'];
+// The gravel family (GRV, B78) and the anaerobic family (AN) rotate the same way (B90 follow-up): GRV across 30/30 surges
+// (classic), low-cadence torque, tempo with surges, sweet spot with sprints, other surge sets and sweet spot into surges
+// (categories: surge sets / steady work with kicks); AN across full-recovery reps (classic), sets of short efforts,
+// attack and hold, descending efforts. Weak fatigue resistance (the limiter's durability flag) weights the surge formats
+// up, the race demand weights the formats that fit the race; neither fixes a format.
+const FMT_FAMS = ['VO2', 'THR', 'SST', 'AN', 'GRV'];
 const FMT_ORDER = { VO2: ['long', '3030', 'hs', '3015', 'mix', '4020', 'kick', '6060', 'vdesc', 'tv'], THR: ['long', 'ou', 'desc', 'surge', 'sup', 'tprog', 'cc', 'ttt', 'tv2'],
-  SST: ['steady', 'burst', 'prog', 'sstu', 'cad', 'sstt'] };
-const FMT_CLASSIC = { VO2: 'long', THR: 'long', SST: 'steady' };
-const FMT_CAT = { VO2: [['3015', '3030', '4020', '6060'], ['long', 'hs', 'mix', 'kick', 'vdesc', 'tv']], THR: [['ou', 'cc'], ['desc', 'surge', 'tprog', 'tv2']], SST: [] };
+  SST: ['steady', 'burst', 'prog', 'sstu', 'cad', 'sstt'], AN: ['reps', 'sets', 'hold', 'adesc', 'apyr'], GRV: ['3030', 'torque', 'tsurge', 'sprint', 'ss', 'sfin'] };
+const FMT_CLASSIC = { VO2: 'long', THR: 'long', SST: 'steady', AN: 'reps', GRV: '3030' };
+const FMT_CAT = { VO2: [['3015', '3030', '4020', '6060'], ['long', 'hs', 'mix', 'kick', 'vdesc', 'tv']], THR: [['ou', 'cc'], ['desc', 'surge', 'tprog', 'tv2']], SST: [],
+  AN: [], GRV: [['3030', 'ss', 'sfin'], ['torque', 'tsurge', 'sprint']] };
 const FMT_PHASE = {
-  general: { VO2: { long: 1, hs: 1, '3015': 1, '3030': 1, '4020': 1, mix: 1, kick: 1, '6060': 1, vdesc: 0.9, tv: 0.8 }, THR: { long: 1, ou: 1.2, desc: 1, surge: 0.8, sup: 0.8, tprog: 1, cc: 0.9, ttt: 0.8, tv2: 0.8 }, SST: { steady: 1, burst: 0.8, prog: 0.8, sstu: 0.9, cad: 0.8, sstt: 0.8 } },
-  base: { VO2: { long: 0.8, hs: 1.3, '3015': 1.3, '3030': 1.3, '4020': 0.6, mix: 0.6, kick: 0.7, '6060': 1.2, vdesc: 0.8, tv: 0.6 }, THR: { long: 1.4, ou: 1.3, desc: 0.7, surge: 0.5, sup: 0.6, tprog: 1.1, cc: 1, ttt: 1.2, tv2: 0.5 }, SST: { steady: 1.4, burst: 0.5, prog: 0.8, sstu: 1, cad: 1.2, sstt: 0.6 } },
+  general: { VO2: { long: 1, hs: 1, '3015': 1, '3030': 1, '4020': 1, mix: 1, kick: 1, '6060': 1, vdesc: 0.9, tv: 0.8 }, THR: { long: 1, ou: 1.2, desc: 1, surge: 0.8, sup: 0.8, tprog: 1, cc: 0.9, ttt: 0.8, tv2: 0.8 }, SST: { steady: 1, burst: 0.8, prog: 0.8, sstu: 0.9, cad: 0.8, sstt: 0.8 },
+             AN: { reps: 1, sets: 1, hold: 1, adesc: 0.9, apyr: 0.9 }, GRV: { '3030': 1, torque: 1, tsurge: 1, sprint: 1, ss: 0.9, sfin: 0.9 } },
+  base: { VO2: { long: 0.8, hs: 1.3, '3015': 1.3, '3030': 1.3, '4020': 0.6, mix: 0.6, kick: 0.7, '6060': 1.2, vdesc: 0.8, tv: 0.6 }, THR: { long: 1.4, ou: 1.3, desc: 0.7, surge: 0.5, sup: 0.6, tprog: 1.1, cc: 1, ttt: 1.2, tv2: 0.5 }, SST: { steady: 1.4, burst: 0.5, prog: 0.8, sstu: 1, cad: 1.2, sstt: 0.6 },
+          AN: { reps: 1.2, sets: 0.9, hold: 1, adesc: 0.8, apyr: 0.8 }, GRV: { '3030': 0.8, torque: 1.3, tsurge: 1.2, sprint: 1, ss: 0.7, sfin: 0.7 } },
 };
 const FMT_RACE = {
-  punchy: { VO2: { long: 0.3, hs: 0.5, '3015': 2.2, '3030': 2.8, '4020': 2.8, mix: 1.8, kick: 2.4, '6060': 2.6, vdesc: 0.6, tv: 1.4 }, THR: { long: 0.4, ou: 2, desc: 0.7, surge: 3, sup: 0.7, tprog: 0.5, cc: 0.8, ttt: 0.4, tv2: 2.8 }, SST: { steady: 0.6, burst: 2.2, prog: 1, sstu: 1, cad: 0.6, sstt: 1.4 } },
-  climbs: { VO2: { long: 2.2, hs: 2, '3015': 0.5, '3030': 0.4, '4020': 0.3, mix: 1, kick: 0.8, '6060': 0.4, vdesc: 1.6, tv: 1.2 }, THR: { long: 2.2, ou: 0.9, desc: 2, surge: 0.3, sup: 2, tprog: 2.2, cc: 1.8, ttt: 2.2, tv2: 0.7 }, SST: { steady: 1.6, burst: 0.5, prog: 1.4, sstu: 1.3, cad: 1.8, sstt: 1.3 } },
-  tt: { VO2: { long: 2.2, hs: 1.4, '3015': 0.5, '3030': 0.3, '4020': 0.3, mix: 0.6, kick: 0.4, '6060': 0.4, vdesc: 1.4, tv: 1.4 }, THR: { long: 2.5, ou: 1.2, desc: 0.8, surge: 0.2, sup: 2.2, tprog: 2.5, cc: 2, ttt: 2.5, tv2: 0.4 }, SST: { steady: 1.8, burst: 0.3, prog: 1.4, sstu: 1.4, cad: 1.2, sstt: 1.4 } },
-  flatlong: { VO2: { long: 1.2, hs: 1, '3015': 1, '3030': 1.2, '4020': 0.8, mix: 1, kick: 1, '6060': 1, vdesc: 1, tv: 1.2 }, THR: { long: 2, ou: 0.9, desc: 1, surge: 1.8, sup: 0.6, tprog: 1.4, cc: 1.4, ttt: 1.8, tv2: 1.2 }, SST: { steady: 1.8, burst: 1.3, prog: 1.2, sstu: 1.4, cad: 1, sstt: 1.4 } },
+  punchy: { VO2: { long: 0.3, hs: 0.5, '3015': 2.2, '3030': 2.8, '4020': 2.8, mix: 1.8, kick: 2.4, '6060': 2.6, vdesc: 0.6, tv: 1.4 }, THR: { long: 0.4, ou: 2, desc: 0.7, surge: 3, sup: 0.7, tprog: 0.5, cc: 0.8, ttt: 0.4, tv2: 2.8 }, SST: { steady: 0.6, burst: 2.2, prog: 1, sstu: 1, cad: 0.6, sstt: 1.4 },
+            AN: { reps: 1, sets: 1.6, hold: 1.8, adesc: 1.2, apyr: 1.2 }, GRV: { '3030': 2, torque: 0.6, tsurge: 1, sprint: 2, ss: 2.2, sfin: 1.5 } },
+  climbs: { VO2: { long: 2.2, hs: 2, '3015': 0.5, '3030': 0.4, '4020': 0.3, mix: 1, kick: 0.8, '6060': 0.4, vdesc: 1.6, tv: 1.2 }, THR: { long: 2.2, ou: 0.9, desc: 2, surge: 0.3, sup: 2, tprog: 2.2, cc: 1.8, ttt: 2.2, tv2: 0.7 }, SST: { steady: 1.6, burst: 0.5, prog: 1.4, sstu: 1.3, cad: 1.8, sstt: 1.3 },
+            AN: { reps: 1.2, sets: 0.8, hold: 1.4, adesc: 1, apyr: 1.2 }, GRV: { '3030': 0.8, torque: 2.2, tsurge: 1.4, sprint: 1, ss: 0.6, sfin: 1.2 } },
+  tt: { VO2: { long: 2.2, hs: 1.4, '3015': 0.5, '3030': 0.3, '4020': 0.3, mix: 0.6, kick: 0.4, '6060': 0.4, vdesc: 1.4, tv: 1.4 }, THR: { long: 2.5, ou: 1.2, desc: 0.8, surge: 0.2, sup: 2.2, tprog: 2.5, cc: 2, ttt: 2.5, tv2: 0.4 }, SST: { steady: 1.8, burst: 0.3, prog: 1.4, sstu: 1.4, cad: 1.2, sstt: 1.4 },
+        AN: { reps: 1, sets: 0.8, hold: 1.2, adesc: 1, apyr: 1 }, GRV: { '3030': 0.6, torque: 1.5, tsurge: 1.5, sprint: 0.6, ss: 0.6, sfin: 0.8 } },
+  flatlong: { VO2: { long: 1.2, hs: 1, '3015': 1, '3030': 1.2, '4020': 0.8, mix: 1, kick: 1, '6060': 1, vdesc: 1, tv: 1.2 }, THR: { long: 2, ou: 0.9, desc: 1, surge: 1.8, sup: 0.6, tprog: 1.4, cc: 1.4, ttt: 1.8, tv2: 1.2 }, SST: { steady: 1.8, burst: 1.3, prog: 1.2, sstu: 1.4, cad: 1, sstt: 1.4 },
+              AN: { reps: 1, sets: 1.2, hold: 1.3, adesc: 1, apyr: 1 }, GRV: { '3030': 1, torque: 1.2, tsurge: 2, sprint: 1, ss: 0.8, sfin: 1.8 } },
 };
 const FMT_LIM = {
-  vo2: { VO2: { long: 1.8, hs: 2, '3015': 0.8, '3030': 0.7, '4020': 0.7, mix: 1.1, vdesc: 1.6, tv: 1.3, kick: 1.2, '6060': 0.8 } },
+  vo2: { VO2: { long: 1.8, hs: 2, '3015': 0.8, '3030': 0.7, '4020': 0.7, mix: 1.1, vdesc: 1.6, tv: 1.3, kick: 1.2, '6060': 0.8 }, GRV: { '3030': 1.4, ss: 1.3 } },
   thr: { VO2: { long: 0.6, hs: 0.6, '3015': 1.3, '3030': 1.3, '4020': 1.3, '6060': 1.3, kick: 0.8, vdesc: 0.8 },
-         THR: { long: 1.6, desc: 1.5, sup: 1.6, surge: 0.7, ou: 0.9, tprog: 1.5, cc: 1.4, ttt: 1.5, tv2: 0.8 }, SST: { steady: 1.3, prog: 1.3, sstu: 1.2, sstt: 1.3, cad: 1.2 } },
-  ana: { VO2: { long: 0.7, hs: 0.8, '3015': 1.6, '3030': 1.6, '4020': 1.8, mix: 1.2, '6060': 1.6, kick: 1.5, vdesc: 0.9, tv: 0.8 } },
-  dur: { VO2: { mix: 1.4, tv: 1.3 }, THR: { surge: 1.6, tv2: 1.6 }, SST: { burst: 1.3, sstt: 1.5 } },
+         THR: { long: 1.6, desc: 1.5, sup: 1.6, surge: 0.7, ou: 0.9, tprog: 1.5, cc: 1.4, ttt: 1.5, tv2: 0.8 }, SST: { steady: 1.3, prog: 1.3, sstu: 1.2, sstt: 1.3, cad: 1.2 },
+         AN: { hold: 1.3 }, GRV: { tsurge: 1.3, torque: 1.2, sprint: 1.2 } },
+  ana: { VO2: { long: 0.7, hs: 0.8, '3015': 1.6, '3030': 1.6, '4020': 1.8, mix: 1.2, '6060': 1.6, kick: 1.5, vdesc: 0.9, tv: 0.8 },
+         AN: { reps: 1.4, sets: 1.4, adesc: 1.3, apyr: 1.3 }, GRV: { ss: 1.4, sprint: 1.4, '3030': 1.2 } },
+  // weak fatigue resistance (B78): the surge formats of the gravel session lead, most of all the surges on tired legs
+  dur: { VO2: { mix: 1.4, tv: 1.3 }, THR: { surge: 1.6, tv2: 1.6 }, SST: { burst: 1.3, sstt: 1.5 }, AN: { hold: 1.3 },
+         GRV: { '3030': 2, ss: 1.8, sfin: 2.2 } },
 };
 const FMT_LABEL = { VO2: { long: 'Long intervals', hs: 'Hard starts', '3015': '30/15s', '3030': '30/30s', '4020': '40/20s', mix: 'Mixed set', pyr: 'Pyramid',
                           kick: 'Kicks', '6060': '60/60s', vdesc: 'Descending reps', tv: 'Threshold into VO2max' },
   THR: { long: 'Long blocks', ou: 'Over-unders', desc: 'Descending blocks', surge: 'Surges', sup: 'Short reps above threshold',
          tprog: 'Progressive blocks', cc: 'Criss-cross', ttt: 'Tempo to threshold', tv2: 'VO2max finisher' },
-  SST: { steady: 'Steady', burst: 'Bursts', prog: 'Progressive', sstu: 'Tempo changes', cad: 'Low cadence', sstt: 'Threshold finish' } };
+  SST: { steady: 'Steady', burst: 'Bursts', prog: 'Progressive', sstu: 'Tempo changes', cad: 'Low cadence', sstt: 'Threshold finish' },
+  AN: { reps: 'Full recovery', sets: 'Short sets', hold: 'Attack and hold', adesc: 'Descending efforts', apyr: 'Pyramid' },
+  GRV: { '3030': '30/30 surges', torque: 'Low cadence', tsurge: 'Tempo surges', sprint: 'Short sprints', ss: 'Surge sets', sfin: 'Surges on tired legs' } };
 const FMT_WHY = { punchy: 'your race has short climbs and attacks', climbs: 'your race has long climbs', tt: 'your race asks for long, steady power',
   flatlong: 'your race is long and mostly steady', vo2: 'your 5-min power is the limiter', thr: 'your 5-min power is strong, threshold is the limiter',
   ana: 'your 1-min power is the limiter', dur: 'your power fades late in long rides', base: 'base phase, aerobic work first',
@@ -5650,9 +5731,12 @@ const FMT_NAME = { VO2: { long: 'VO2max intervals', hs: 'VO2max hard starts', '3
                    THR: { long: 'Threshold intervals', ou: 'Threshold over-unders', surge: 'Threshold with surges', sup: 'Above-threshold intervals',
                           tprog: 'Threshold progressive blocks', cc: 'Threshold criss-cross', ttt: 'Tempo to threshold', tv2: 'Threshold with a VO2max finisher' },
                    SST: { steady: 'Sweet spot', burst: 'Sweet spot with bursts', prog: 'Progressive sweet spot', sstu: 'Tempo and sweet spot changes',
-                          cad: 'Low-cadence sweet spot', sstt: 'Sweet spot with a threshold finish' } };
+                          cad: 'Low-cadence sweet spot', sstt: 'Sweet spot with a threshold finish' },
+                   AN: { reps: 'Anaerobic intervals', sets: 'Anaerobic sets', hold: 'Attack and hold', adesc: 'Anaerobic descending', apyr: 'Anaerobic pyramid' },
+                   GRV: { '3030': 'Gravel surges 30/30', torque: 'Low-cadence torque', tsurge: 'Tempo with surges', sprint: 'Sweet spot with sprints', sfin: 'Sweet spot into surges' } };
 const FMT_IF = { VO2: { long: 0.84, hs: 0.85, '3015': 0.83, '3030': 0.80, '4020': 0.82, mix: 0.83, pyr: 0.83, kick: 0.85, '6060': 0.82, vdesc: 0.84, tv: 0.85 },
-                 THR: { long: 0.86, ou: 0.87, desc: 0.86, surge: 0.86, sup: 0.86, tprog: 0.87, cc: 0.86, ttt: 0.86, tv2: 0.87 } };
+                 THR: { long: 0.86, ou: 0.87, desc: 0.86, surge: 0.86, sup: 0.86, tprog: 0.87, cc: 0.86, ttt: 0.86, tv2: 0.87 },
+                 AN: { reps: 0.80, sets: 0.80, hold: 0.82, adesc: 0.80, apyr: 0.80 }, GRV: { '3030': 0.80, ss: 0.80, torque: 0.82, tsurge: 0.82, sprint: 0.82, sfin: 0.83 } };
 const FMT_TAIL = {
   VO2: { long: 'Last rep should match the first.',
          hs: 'The hard start gets you to full effort fast; then hold the rest of the rep steady.',
@@ -5678,6 +5762,17 @@ const FMT_TAIL = {
          sstu: 'Tempo and sweet spot in turns: change pace smoothly and keep pedalling steady.',
          cad: 'Big gear, seated and smooth, like a long climb. Ease off if your knees complain.',
          sstt: 'Sweet spot that finishes at threshold: the last minutes of each block are the hardest.' },
+  AN: { reps: 'Short, hard efforts like an attack or a short climb. Recover fully; every rep as strong as the first.',
+        sets: 'Short efforts with short rests, like repeated attacks. Every set as strong as the first.',
+        hold: 'Attack hard, then hold just above threshold, like bridging to a group and staying with it.',
+        adesc: 'Shorter reps, higher targets: the last ones are the hardest, so start controlled.',
+        apyr: 'Pace the long reps in the middle so the way down is as strong as the way up.' },
+  GRV: { torque: 'Big gear, smooth and seated, like a long rough climb. Ease off if your knees complain.',
+         '3030': 'Like the repeated accelerations of a gravel race. Every surge as strong as the first.',
+         ss: 'Like the repeated accelerations of a gravel race. Every surge as strong as the first.',
+         sprint: 'Sprint out of the saddle, then settle straight back into sweet spot: the race pattern of a short kicker.',
+         tsurge: 'Steady tempo with short surges, like closing gaps in a group on gravel.',
+         sfin: 'The sweet spot tires you first, then the surges come on tired legs, like the end of a long gravel race.' },
 };
 // main set in seconds: reps × (on + off), blocks plus the gaps between them
 const _kMainS = k => k.blocks ? k.blocks.reduce((a, b) => a + b.reps * (b.onS + b.offS), 0) + (k.blocks.length - 1) * (k.gapS || 0) : k.reps * (k.onS + k.offS);
@@ -5694,15 +5789,18 @@ const _kMainS = k => k.blocks ? k.blocks.reduce((a, b) => a + b.reps * (b.onS + 
 // and takes variant (count mod variants), so a format twice within 12 weeks at one level is two variants; neighbouring
 // levels have no near-identical variants. The replay runs from FMT_EPOCH per ladder step, needs no stored history, and the
 // Plan tab's future weeks follow the same rule.
-const FMT_K = { VO2: 8, THR: 8, SST: 8 };
+const FMT_K = { VO2: 8, THR: 8, SST: 8, AN: 8, GRV: 8 };
 const FMT_NEAR_LV = 1;                                   // no near-identical variant of a format within this many ladder steps
-const FMT_FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85 };
+const FMT_FLOOR = { VO2: 1.0, THR: 0.92, SST: 0.85, AN: 1.0, GRV: 0.80 };
+// GRV and AN mix efforts of very different intensity (30 s surges and long tempo, sprints and threshold holds), so their
+// work weights the intensity squared (seconds × fraction of FTP²), close to how training stress counts it
+const FMT_WEXP = { AN: 2, GRV: 2 };
 // the workout's structure without targets (kf nudges, venue and mode change targets only): the signature of a session
 const _kSig = k => JSON.stringify(k.blocks ? [k.blocks.map(b => [b.reps, b.onS, b.offS, b.sub ? [b.sub.n, b.sub.aS, b.sub.bS, b.sub.kind] : 0]), k.gapS || 0]
-  : [k.reps, k.onS, k.offS, k.sub ? [k.sub.n, k.sub.aS, k.sub.bS, k.sub.kind] : 0]);
+  : [k.reps, k.onS, k.offS, k.sub ? [k.sub.n, k.sub.aS, k.sub.bS, k.sub.kind] : 0, ...(k.cad ? [k.cad] : [])]);   // (the cadence band: gravel torque)
 // work above the floor, seconds × fraction of FTP (the target range's middle, as in the workout profile)
 function _kWork(fam, k) {
-  const fl = FMT_FLOOR[fam], pt = (s, p) => (p >= fl - 1e-9 ? s * p : 0);
+  const fl = FMT_FLOOR[fam], e = FMT_WEXP[fam] || 1, pt = (s, p) => (p >= fl - 1e-9 ? s * Math.pow(p, e) : 0);
   const one = b => b.sub ? b.reps * b.sub.n * (pt(b.sub.aS, b.sub.aP) + pt(b.sub.bS, b.sub.bP)) : b.reps * pt(b.onS, b.lo != null && b.hi != null ? (b.lo + b.hi) / 2 : b.p);
   return k.blocks ? k.blocks.reduce((a, b) => a + one(b), 0) : one(k);
 }
@@ -5737,6 +5835,28 @@ const _TTV2 = (r, m, k, f = 60) => _PB(0, 'tv2', [{ reps: r, onS: m * 60, offS: 
 const _SSTU = (reps, n, a, b) => _PX(0, reps, n * (a + b), 300, 0.89, 0.84, 0.97, { n, aS: a, aP: 0.85, bS: b, bP: 0.95, kind: 'sstu' });
 const _SCAD = (reps, on) => ({ ..._PX(0, reps, on * 60, (on <= 10 ? 4 : 5) * 60, 0.90, 0.88, 0.93), cad: [60, 70] });
 const _SSTT = (reps, on, fin) => _PX(0, reps, on * 60, (on <= 15 ? 4 : 5) * 60, 0.92, 0.88, 0.99, { n: 1, aS: (on - fin) * 60, aP: 0.90, bS: fin * 60, bP: 0.98, kind: 'sstt' });
+// AN (B90 follow-up): the target by effort length; sets of short efforts (the effort at most a third of each cycle);
+// attack and hold (a 15-30 s attack, at most a third of the rep, then just above threshold); descending efforts in even
+// steps with rising targets
+const _AT = s => s <= 20 ? [1.60, 1.50, 1.70] : s <= 30 ? [1.50, 1.40, 1.60] : s <= 45 ? [1.40, 1.30, 1.50] : s <= 60 ? [1.30, 1.22, 1.38] : s <= 90 ? [1.25, 1.18, 1.32] : [1.20, 1.13, 1.27];
+const _AREP = (reps, on) => { const [p, lo, hi] = _AT(on); return _PX(0, reps, on, on <= 30 ? 210 : on <= 60 ? 240 : on <= 90 ? 270 : 300, p, lo, hi); };
+const _ASET = (sets, n, a, b) => { const [p, lo, hi] = _AT(a); return _PX(0, sets, n * (a + b), _offFit(sets, n * (a + b), 300), p, lo, hi, { n, aS: a, aP: p, bS: b, bP: 0.50, kind: 'ans' }); };
+const _AHOLD = (reps, on, a) => { const ap = a <= 15 ? 1.50 : 1.40, p = +((a * ap + (on - a) * 1.03) / on).toFixed(3);
+  return _PX(0, reps, on, _offFit(reps, on, on <= 120 ? 240 : 300), p, 1.00, 1.06, { n: 1, aS: a, aP: ap, bS: on - a, bP: 1.03, kind: 'ahold' }); };
+const _ADESC = (secs, rounds) => { const off = secs[0] <= 60 ? 180 : 240;
+  return _PB(0, 'adesc', _flat(Array.from({ length: rounds }, () => secs.map(x => { const [p, lo, hi] = _AT(x); return { reps: 1, onS: x, offS: off, p, lo, hi }; }))), 0); };
+const _APYR = (secs, rounds) => ({ ..._ADESC(secs, rounds), bk: 'apyr' });
+// one round of a set of blocks repeated in rounds (descending efforts, pyramids)
+const _round = B => B.slice(0, Array.from(B, (_, i) => i + 1).find(p => B.length % p === 0 && B.every((b, j) => b.onS === B[j % p].onS)));
+// GRV (B90 follow-up): torque reps in three cadence bands, sweet spot with 10-15 s sprints, tempo with 20-30 s surges,
+// surge sets of other ratios, sweet spot straight into 30/30s
+const _GTQ = (reps, on, cad) => ({ ..._PX(0, reps, on * 60, (on <= 6 ? 3 : on <= 9 ? 4 : 5) * 60, 0.875, 0.85, 0.90), cad });
+const _GSP = (reps, on, cyc, b) => _PX(0, reps, on * 60, (on <= 12 ? 4 : 5) * 60, 0.91, 0.88, 0.94, { n: on * 60 / cyc, aS: cyc - b, aP: 0.91, bS: b, bP: b <= 10 ? 1.50 : 1.40, kind: 'sprint' });
+const _GTS = (reps, on, cyc, b) => _PX(0, reps, on * 60, 300, 0.88, 0.85, 0.92, { n: on * 60 / cyc, aS: cyc - b, aP: 0.88, bS: b, bP: b <= 20 ? 1.20 : 1.15, kind: 'tsurge' });
+const _GSS = (sets, n, a, b) => { const p = a <= 15 ? 1.25 : a <= 20 ? 1.30 : 1.15;
+  return _PX(0, sets, n * (a + b), _offFit(sets, n * (a + b), 300), p, +(p - 0.05).toFixed(2), +(p + 0.05).toFixed(2), { n, aS: a, aP: p, bS: b, bP: a > b ? 0.60 : 0.55, kind: 'gss' }); };
+const _GSF = (r, m, n) => _PB(0, 'sfin', _flat(Array.from({ length: r }, () => [{ reps: 1, onS: m * 60, offS: 0, p: 0.905, lo: 0.88, hi: 0.93 },
+  { reps: 1, onS: n * 60, offS: 300, p: 1.20, lo: 1.15, hi: 1.25, sub: { n, aS: 30, aP: 1.20, bS: 30, bP: 0.55, kind: '3030' } }])), 0);
 // A descending set a coach would write: 2 to 4 blocks, the last at least 6 min and 35 % of the first, every drop at least
 // 2 min and the largest drop at most twice the smallest; two blocks at most 2 : 1
 const _descOk = m => m[m.length - 1] >= 6 && m[m.length - 1] >= 0.35 * m[0] && (m.length > 2 || m[0] <= 2 * m[1]) &&
@@ -5786,13 +5906,34 @@ const FMT_GRID = {
     cad: () => _flat(_rg(5, 25).map(on => _rg(2, 8).map(r => _SCAD(r, on)))),
     sstt: () => _flat(_rg(8, 40).map(on => _flat(_rg(1, 5).map(r => _rg(2, 8).filter(f => f <= on / 3).map(f => _SSTT(r, on, f)))))),
   },
+  AN: {
+    reps: () => _flat([20, 30, 40, 45, 60, 90, 120].map(on => _rg(3, 15).map(r => _AREP(r, on)))),
+    sets: () => _flat(_rg(2, 6).map(sv => _flat([[15, 45], [20, 40], [30, 60], [20, 60], [30, 90], [40, 80], [45, 90]].map(([a, b]) => _rg(3, 12).filter(n => n * (a + b) % 60 === 0).map(n => _ASET(sv, n, a, b)))))),
+    hold: () => _flat(_rg(2, 10).map(r => _flat([60, 90, 120, 150, 180, 240, 300].map(on => [15, 30].filter(a => a <= on / 3).map(a => _AHOLD(r, on, a)))))),
+    adesc: () => _flat([[60, 45, 30], [60, 40, 20], [90, 60, 30], [45, 30, 15], [60, 45, 30, 15], [120, 90, 60, 30], [90, 75, 60, 45], [120, 90, 60], [75, 60, 45, 30],
+                         [90, 70, 50, 30], [80, 60, 40, 20], [100, 80, 60, 40], [60, 50, 40, 30, 20], [120, 100, 80, 60], [45, 35, 25, 15], [90, 60], [120, 60],
+                         [75, 50, 25], [100, 75, 50, 25], [150, 100, 50], [60, 30], [80, 40], [120, 80, 40], [150, 120, 90, 60]].map(m => _rg(1, 4).map(k => _ADESC(m, k)))),
+    apyr: () => _flat([[15, 30, 45, 30, 15], [20, 40, 60, 40, 20], [30, 60, 90, 60, 30], [15, 30, 45, 60, 45, 30, 15], [30, 45, 60, 45, 30], [30, 60, 30],
+                       [45, 90, 45], [60, 120, 60], [40, 80, 120, 80, 40], [30, 60, 90, 120, 90, 60, 30], [60, 90, 120, 90, 60], [20, 40, 60, 80, 60, 40, 20]].map(m => _rg(1, 4).map(k => _APYR(m, k)))),
+  },
+  GRV: {
+    '3030': () => _flat(_rg(2, 6).map(sv => _rg(4, 14).map(n => _PG3(0, sv, n)))),
+    // the cadence band goes with the shape (55-65, 50-60 and 60-70 rpm in turn), so torque variants also differ in cadence
+    torque: () => _flat(_rg(2, 10).map(r => _rg(3, 16).map(on => _GTQ(r, on, [[55, 65], [50, 60], [60, 70]][(r + on) % 3])))),
+    tsurge: () => _flat(_rg(1, 5).map(r => _flat(_rg(6, 30).map(on => _flat([120, 180, 240, 300].filter(cy => on * 60 % cy === 0).map(cy => [20, 30].map(b => _GTS(r, on, cy, b)))))))),
+    sprint: () => _flat(_rg(1, 5).map(r => _flat(_rg(4, 20).map(on => _flat([90, 120, 180].filter(cy => on * 60 % cy === 0).map(cy => [10, 15].map(b => _GSP(r, on, cy, b)))))))),
+    ss: () => _flat(_rg(2, 6).map(sv => _flat([[20, 40], [40, 20], [15, 15]].map(([a, b]) => _rg(4, 28).filter(n => n * (a + b) % 60 === 0 && n * (a + b) <= 840).map(n => _GSS(sv, n, a, b)))))),
+    sfin: () => _flat(_rg(1, 4).map(r => _flat([6, 8, 10, 12, 15, 20].map(m => _rg(3, 8).map(n => _GSF(r, m, n)))))),
+  },
 };
 // Two workouts of one format compared as an athlete would: the units (reps or sets, or the blocks) and the pattern inside
 // a rep (over-under ratio, which blocks are 30/30 sets). A shorter start, a 5-10 s shift of a surge or burst, or a minute
 // more rest do not make a different workout.
 const _kUnits = k => k.blocks ? k.blocks.map(b => [b.reps, b.onS]) : [[k.reps, k.onS != null ? k.onS : k.on * 60]];
 const _kPat = k => k.blocks ? k.blocks.map(b => (b.sub ? 's' : 'b')).join('') : !k.sub ? ''
-  : ['ou', 'cc', 'sstu', 'rou', 'ralt', 'rmp', 'circ', 'rflt', 'rfart'].includes(k.sub.kind) ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
+  : k.sub.kind === 'sprint' ? ({ 90: 'f', 120: 'm', 180: 's' })[k.sub.aS + k.sub.bS] : k.sub.kind === 'tsurge' ? ({ 120: 'f', 180: 'm', 240: 'm', 300: 's' })[k.sub.aS + k.sub.bS]   // gravel: a sprint or surge every 1.5-2, 3-4 or 5 min
+  : k.sub.kind === 'ahold' ? (k.sub.aS >= 25 ? 'al' : 'as')
+  : ['ou', 'cc', 'sstu', 'gss', 'ans', 'rou', 'ralt', 'rmp', 'circ', 'rflt', 'rfart'].includes(k.sub.kind) ? `${k.sub.aS}/${k.sub.bS}` : ['surge', 'burst'].includes(k.sub.kind) ? ({ 180: 'f', 240: 'm', 300: 'm', 360: 's' })[k.sub.aS + k.sub.bS]
   : ['prog', 'rtprog'].includes(k.sub.kind) ? `${Math.round(k.sub.aS / (k.sub.aS + k.sub.bS) * 6)}`
   : ['rprog', 'rtthr'].includes(k.sub.kind) ? `f${Math.round(k.sub.bS / (k.sub.aS + k.sub.bS) * 8)}` : '';   // B91: the finish's share in eighths   // over-under ratio; a surge or burst every 3, 4-5 or 6 min; the progressive split
 const _rel = (a, b) => Math.abs(a - b) / Math.max(a, b);
@@ -5996,16 +6137,17 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   const kf = (c._kf && c._kf[base]) || 1;
   const lvOf = fam => Math.max(1, (c._lvl && c._lvl[fam] != null ? c._lvl[fam] : PROG_DEFAULT[fam]));
   const KW = { VO2: [15, 10], THR: [15, 10], SST: [15, 7], AN: [15, 10], GRV: [15, 10] };
-  // Session formats (variety): VO2, THR and SST take this week's format (c._fmt, set by _coachPlan; classic without it)
+  // Session formats (variety): VO2, THR, SST, AN and GRV take this week's format (c._fmt, set by _coachPlan; classic without it)
   const fmtOf = fam => (FMT_ORDER[fam] && c._fmt && FMT_ORDER[fam].includes(c._fmt[fam]) ? c._fmt[fam] : FMT_CLASSIC[fam]) || null;
   const ks = fam => {
+    // AN and GRV build their variants only when the session is one of theirs (most athletes never get one): the others
+    // read the classic step here, which no text of this session uses
+    if ((fam === 'AN' || fam === 'GRV') && base !== fam) return { ...PROG_LADDER[fam][_progIdx(fam, lvOf(fam))], wu: KW[fam][0], cd: KW[fam][1] };
     // session variants: this week's slot of the format (no repeat within 12 weeks); the short version is the step below in the same slot
     const fm = fmtOf(fam), kk = Math.max(0, (c._fmtK && c._fmtK[fam]) || 0), vs = c._fmtVar && c._fmtVar[fam] != null ? c._fmtVar[fam] : null;
     // the variant: this format's count mod the variants at the level used (tests and previews may name one: c._fmtVar)
     const L = fm ? PROG_VAR[fam][fm].map(v => v[vs != null ? Math.min(vs, v.length - 1) : kk % v.length]) : PROG_LADDER[fam];
-    let i0 = _progIdx(fam, lvOf(fam), null, L);
-    // B78: weak fatigue resistance → the gravel slot takes the hardest 30/30 step at or below your level
-    if (fam === 'GRV' && c._grvPref) PROG_LADDER.GRV.forEach((x, j) => { if (x.g === c._grvPref && x.lv <= lvOf(fam) + 1e-9) i0 = j; });
+    const i0 = _progIdx(fam, lvOf(fam), null, L);
     const i = Math.max(0, i0 - (short ? 1 : 0));
     return { ...L[i], wu: short ? 10 : KW[fam][0], cd: short ? 5 : KW[fam][1] };
   };
@@ -6024,20 +6166,30 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
       if (k.bk === 'tprog') { const r = B.length / 3, a = B[0].onS;
         return `${r} × ${_secTxt(3 * a)} building up in thirds (${_secTxt(a)} ${at(B[0].lo, B[0].hi)}, ${_secTxt(a)} ${at(B[1].lo, B[1].hi)}, ${_secTxt(a)} ${at(B[2].lo, B[2].hi)}) with ${_secTxt(B[2].offS)} easy`; }
       if (k.bk === 'tv') return `${_secTxt(B[0].onS)} ${at(B[0].lo, B[0].hi)}, ${_secTxt(k.gapS)} easy, then ${B[1].reps} × ${_secTxt(B[1].onS)} ${over(B[1].lo, B[1].hi)} with ${_secTxt(B[1].offS)} easy`;
+      if (k.bk === 'sfin') return B.length > 2 ? `${B.length / 2} × (${_secTxt(B[0].onS)} ${at(B[0].lo, B[0].hi)} straight into ${B[1].sub.n} × (30 s ${over(B[1].lo, B[1].hi)}, 30 s easy)) with ${_secTxt(B[1].offS)} easy`
+        : `${_secTxt(B[0].onS)} ${at(B[0].lo, B[0].hi)} straight into ${B[1].sub.n} × (30 s ${over(B[1].lo, B[1].hi)}, 30 s easy), then ${_secTxt(B[1].offS)} easy`;
+      if (k.bk === 'apyr') { const x = _round(B), t = x.reduce((a, b) => (b.onS > a.onS ? b : a), x[0]);
+        return `${B.length > x.length ? `${B.length / x.length} × ` : ''}a ${x.map(b => b.onS).join('-')} s pyramid: the shortest ${at(x[0].lo, x[0].hi)}, the longest ${over(t.lo, t.hi)}, ${_secTxt(x[0].offS)} easy after each`; }
+      if (k.bk === 'adesc') { const n = B.findIndex((b, j) => j > 0 && b.onS > B[j - 1].onS), m = n > 0 ? n : B.length, x = B.slice(0, m);
+        return `${B.length > m ? `${B.length / m} × ` : ''}${x.map(b => b.onS).join('-')} s with rising targets: the first ${at(x[0].lo, x[0].hi)}, the last ${over(x[m - 1].lo, x[m - 1].hi)}, ${_secTxt(x[0].offS)} easy after each`; }
       if (k.bk === 'tv2') return `${B[0].reps} × ${_secTxt(B[0].onS)} ${at(B[0].lo, B[0].hi)} with ${_secTxt(B[0].offS)} easy, then ${B[1].reps} × ${_secTxt(B[1].onS)} ${over(B[1].lo, B[1].hi)} with ${_secTxt(B[1].offS)} easy`;
       return `${B[0].sub.n} × (30 s ${over(B[0].lo, B[0].hi)}, 30 s easy), ${_secTxt(k.gapS)} easy, then ${B[1].reps} × ${_secTxt(B[1].onS)} ${at(B[1].lo, B[1].hi)} with ${_secTxt(B[1].offS)} easy`;
     }
     if (!u) return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with ${rest}`;
     if (u.kind === '3030') return `${k.reps} sets of ${u.n} × (30 s ${at(k.lo, k.hi)}, 30 s easy) with ${rest} between sets`;
     if (u.kind === '4020') return `${k.reps} sets of ${u.n} × (40 s ${at(k.lo, k.hi)}, 20 s easy) with ${rest} between sets`;
+    if (u.kind === 'gss' || u.kind === 'ans') return `${k.reps} sets of ${u.n} × (${u.aS} s ${at(k.lo, k.hi)}, ${u.bS} s easy) with ${rest} between sets`;
+    if (u.kind === 'ahold') return `${k.reps} × ${_secTxt(k.onS)}: a ${u.aS} s attack ${over(u.aP - 0.08, u.aP + 0.10)}, then hold ${at(k.lo, k.hi)}, with ${rest}`;
     if (u.kind === '6060') return `${k.reps} sets of ${u.n} × (1 min ${at(k.lo, k.hi)}, 1 min easy) with ${rest} between sets`;
     if (u.kind === 'kick') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)}, the last ${u.bS} s as a kick ${over(1.25, 1.35)}, with ${rest}`;
     if (u.kind === 'cc') return `${k.reps} × ${_secTxt(k.onS)} criss-cross (${u.n} × ${_secTxt(u.aS)} ${at(0.90, 0.94)}, ${_secTxt(u.bS)} ${over(1.01, 1.06)}) with ${rest}`;
     if (u.kind === 'sstu') return `${k.reps} × ${_secTxt(k.onS)} alternating ${_secTxt(u.aS)} ${at(0.83, 0.87)} and ${_secTxt(u.bS)} ${over(0.93, 0.97)}, with ${rest}`;
     if (u.kind === 'ttt') return `${k.reps} × ${_secTxt(k.onS)}: ${_secTxt(u.aS)} ${at(0.90, 0.94)}, then ${_secTxt(u.bS)} ${over(0.96, 1.02)}, with ${rest}`;
     if (u.kind === 'sstt') return `${k.reps} × ${_secTxt(k.onS)}: ${_secTxt(u.aS)} ${at(0.88, 0.92)}, then ${_secTxt(u.bS)} ${over(0.96, 1.00)}, with ${rest}`;
-    if (u.kind === 'sprint') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 10 s sprint ${over(1.40, 1.60)} every 2 min, ${rest} between`;
-    if (u.kind === 'tsurge') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a 20 s surge ${over(1.15, 1.25)} every 3 min, ${rest} between`;
+    // gravel sprints and surges; a single block reads without "1 ×"
+    const rp = k.reps > 1 ? `${k.reps} × ` : '', rb = k.reps > 1 ? `${rest} between` : `then ${rest}`;
+    if (u.kind === 'sprint') return `${rp}${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a ${u.bS} s sprint ${over(u.bP - 0.10, u.bP + 0.10)} every ${_secTxt(u.aS + u.bS)}, ${rb}`;
+    if (u.kind === 'tsurge') return `${rp}${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a ${u.bS} s surge ${over(u.bP - 0.05, u.bP + 0.05)} every ${_secTxt(u.aS + u.bS)}, ${rb}`;
     if (u.kind === 'surge') return `${k.reps} × ${_secTxt(k.onS)} ${at(k.lo, k.hi)} with a ${u.bS} s surge ${over(1.15, 1.25)} every ${_secTxt(u.aS + u.bS)}, ${rest} between`;
     if (u.kind === '3015') return `${k.reps} sets of ${u.n} × (30 s ${at(k.lo, k.hi)}, 15 s easy) with ${rest} between sets`;
     if (u.kind === 'ou') return `${k.reps} × ${_secTxt(k.onS)} over-unders (${u.n} × ${_secTxt(u.aS)} ${at(0.93, 0.97)}, ${_secTxt(u.bS)} ${over(1.03, 1.07)}) with ${rest}`;
@@ -6047,7 +6199,7 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   };
   const W = (lo, hi) => `at ${pw(lo * kf - wd, hi * kf + wd)}`;
   // B82: outdoors the sets are efforts within a ride; the very short ones (under a minute) are timed by the clock on any rise or flat
-  const shortSet = k => !!(k.sub && ['3030', '3015', '4020', '6060', 'sprint'].includes(k.sub.kind)) || k.onS < 60 || k.bk === 'set';
+  const shortSet = k => !!(k.sub && ['3030', '3015', '4020', '6060', 'sprint', 'gss', 'ans'].includes(k.sub.kind)) || k.onS < 60 || ['set', 'sfin', 'adesc', 'apyr'].includes(k.bk);
   const outTxt = (k, at, over) => {
     if (k.cad || k.sub || k.blocks || k.onS < 60) return mainTxt(k, at, over);
     return `${k.reps} efforts of ${_secTxt(k.onS)} ${at(k.lo, k.hi)}, each on a steady climb or flat road, with ${_secTxt(k.offS)} easy riding between`;
@@ -6077,6 +6229,9 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
   const fk = k => k.bk === 'pyr' ? 'pyr' : k.fmt;
   const fName = (fam, k) => fam === 'THR' && k.fmt === 'desc' ? `Threshold ${k.blocks.map(b => b.onS / 60).join('-')}` : FMT_NAME[fam][fk(k)];
   const ssV = FMT_SHORTSHORT.includes(KS.VO2.fmt);
+  // gravel: the format, its name (surge sets carry their ratio), surge formats are by feel on heart rate
+  const gf = k => k.fmt || '3030', gSurge = k => gf(k) === '3030' || gf(k) === 'ss';
+  const gName = k => gf(k) === 'ss' ? `Gravel surges ${k.sub.aS}/${k.sub.bS}` : FMT_NAME.GRV[gf(k)];
   const lib = {
     REST: { name: 'Rest day', zone: 'Off', zi: -1, dur: 0, ifv: 0,
             desc: 'No training (commuting is fine). Sleep, eat well, a little mobility.' },
@@ -6097,13 +6252,13 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
             struct: kst(KS.THR), desc: kdesc(KS.THR, FMT_TAIL.THR[fk(KS.THR)]) },
     SST:  { name: fName('SST', KS.SST), zone: 'Z3–Z4', zi: 2, dur: kdur(KS.SST), ifv: 0.84, pw: pwv(KS.SST.lo * kf, KS.SST.hi * kf), hr: hr(0.80, 0.87),
             struct: kst(KS.SST), desc: kdesc(KS.SST, FMT_TAIL.SST[fk(KS.SST)]) },
-    AN:   { name: 'Anaerobic intervals', zone: 'Z6', zi: 4, dur: kdur(KS.AN), ifv: 0.80, pw: pwv(KS.AN.lo * kf, KS.AN.hi * kf),
+    AN:   { name: FMT_NAME.AN[KS.AN.fmt] || FMT_NAME.AN.reps, zone: 'Z6', zi: 4, dur: kdur(KS.AN), ifv: FMT_IF.AN[KS.AN.fmt] || 0.80, pw: pwv(KS.AN.lo * kf, KS.AN.hi * kf),
             hr: 'by feel: heart rate lags on efforts this short', struct: kst(KS.AN),
-            desc: kdesc(KS.AN, 'Short, hard efforts like an attack or a short climb. Recover fully; every rep as strong as the first.') },
-    GRV:  { name: GRV_NAME[KS.GRV.g], zone: KS.GRV.g === '3030' ? 'Z5 · Z2' : KS.GRV.g === 'torque' ? 'Z3–Z4' : 'Z3–Z4 · Z6', zi: 3, dur: kdur(KS.GRV),
-            ifv: KS.GRV.g === '3030' ? 0.80 : 0.82, pw: pwv(KS.GRV.lo * kf, KS.GRV.hi * kf), hr: hr(0.80, 0.88), struct: kst(KS.GRV),
+            desc: kdesc(KS.AN, FMT_TAIL.AN[KS.AN.fmt] || FMT_TAIL.AN.reps) },
+    GRV:  { name: gName(KS.GRV), zone: gSurge(KS.GRV) ? 'Z5 · Z2' : gf(KS.GRV) === 'torque' ? 'Z3–Z4' : gf(KS.GRV) === 'sfin' ? 'Z3–Z4 · Z5' : 'Z3–Z4 · Z6', zi: 3, dur: kdur(KS.GRV),
+            ifv: FMT_IF.GRV[gf(KS.GRV)], pw: pwv(KS.GRV.lo * kf, KS.GRV.hi * kf), hr: hr(0.80, 0.88), struct: kst(KS.GRV),
             ...(KS.GRV.cad ? { cadence: `${KS.GRV.cad[0]}–${KS.GRV.cad[1]} rpm` } : {}),
-            desc: kdesc(KS.GRV, GRV_TAIL[KS.GRV.g]) },
+            desc: kdesc(KS.GRV, FMT_TAIL.GRV[gf(KS.GRV)]) },
   };
   if (c._hr) {
     // HR mode: targets in bpm from threshold HR, effort by feel. `struct` keeps its %FTP values:
@@ -6167,13 +6322,17 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
               desc: kd(KS.THR, `at ${hb(0.95, 1.00)} (RPE 7, comfortably hard)`, 'Build into the range over the first 2–3 min of each rep instead of starting hard. Smooth, seated, 85–95 rpm.') },
       SST:  H_SST || { hr: hb(0.90, 0.95), struct: kh(KS.SST, 0.90, 0.95),
               desc: kd(KS.SST, `at ${hb(0.90, 0.95)} (RPE 6)`, 'Let heart rate settle into the range over the first few minutes.') },
-      AN:   { hr: 'by feel (RPE 9)', struct: kh(KS.AN, null, null),
-              desc: kd(KS.AN, 'very hard (RPE 9)', "Go by feel: heart rate can't catch up in efforts this short. Recover fully; every rep as strong as the first.") },
-      GRV:  KS.GRV.g === '3030'
+      AN:   KS.AN.fmt === 'hold'
+        ? { hr: `${hb(0.97, 1.02)} on the hold`, struct: kh(KS.AN, 0.97, 1.02),
+            desc: kd(KS.AN, null, `Go by feel on the attack; heart rate catches up during the hold. ${FMT_TAIL.AN.hold}`, () => `at ${hb(0.97, 1.02)} (RPE 7–8)`, () => 'very hard (RPE 9)') }
+        : { hr: 'by feel (RPE 9)', struct: kh(KS.AN, null, null),
+            desc: kd(KS.AN, 'very hard (RPE 9)', `Go by feel: heart rate can't catch up in efforts this short. ${KS.AN.fmt === 'reps' || !KS.AN.fmt ? 'Recover fully; every rep as strong as the first.' : FMT_TAIL.AN[KS.AN.fmt]}`,
+                     null, () => 'all out (RPE 10)') },
+      GRV:  gSurge(KS.GRV)
         ? { hr: 'by feel (RPE 8 on the surges)', struct: kh(KS.GRV, null, null),
-            desc: kd(KS.GRV, 'hard (RPE 8)', `Go by feel: heart rate can't follow 30 s efforts. ${GRV_TAIL['3030']}`) }
+            desc: kd(KS.GRV, 'hard (RPE 8)', `Go by feel: heart rate can't follow ${KS.GRV.sub.aS} s efforts. ${FMT_TAIL.GRV[gf(KS.GRV)]}`) }
         : { hr: hb(0.89, 0.95), struct: kh(KS.GRV, 0.89, 0.95),
-            desc: kd(KS.GRV, `at ${hb(0.89, 0.95)} (RPE 6–7)`, GRV_TAIL[KS.GRV.g]) },
+            desc: kd(KS.GRV, `at ${hb(0.89, 0.95)} (RPE 6–7)`, FMT_TAIL.GRV[gf(KS.GRV)], null, gf(KS.GRV) === 'sfin' ? () => 'hard (RPE 8)' : null) },
     };
     for (const k in H) lib[k] = { ...lib[k], pw: null, ...H[k] };
   } else {
@@ -6182,7 +6341,7 @@ function _sess(c, code, fEnd = 1, fLong = 1, short = false, venue = null) {
     const L = _lthr(c), b = x => Math.round(L * x), hb = (lo, hi) => `${b(lo)}–${b(hi)} bpm`;
     const PH = { REC: `< ${b(0.81)} bpm`, END: hb(0.81, 0.89), LONG: hb(0.81, 0.89), OPEN: hb(0.81, 0.89), PRE: hb(0.81, 0.89),
                  VO2: ssV ? 'by feel: it lags on short efforts' : `> ${L} bpm late in each rep`, THR: KS.THR.fmt === 'sup' ? hb(0.97, 1.02) : hb(0.95, 1.00), SST: hb(0.90, 0.95), AN: 'by feel: it lags on short efforts',
-                 GRV: KS.GRV.g === '3030' ? 'by feel: it lags on 30 s efforts' : hb(0.89, 0.95) };
+                 GRV: gSurge(KS.GRV) ? `by feel: it lags on ${KS.GRV.sub.aS} s efforts` : hb(0.89, 0.95) };
     for (const k in PH) lib[k] = { ...lib[k], hr: PH[k] };
   }
   if (base === 'THR' && c._ftpTest) {
@@ -7353,19 +7512,18 @@ function _coachPlan(c, S, acts, weeks, d6) {
   }
   // Gravel and durability (B78): an A race on gravel, or any event of 4 h or more, puts one gravel session in the second
   // key slot of build and peak weeks, and the long ride gets late efforts scaled to the race length. With weak fatigue
-  // resistance (durability a / r) the gravel slot comes first and takes the 30/30 surges.
+  // resistance (durability a / r) the gravel slot comes first and the rotation weights its surge formats up.
   const grvEv = wp && ['build', 'peak'].includes(wp.key) && !['run', 'tt', 'trail', 'triathlon', 'duathlon'].includes(wp.ev.sport) && (wp.ev.sport === 'gravel' || wp.ev.hours >= 4) ? wp.ev : null;
   const DU = c._durab && c._durab.ready ? c._durab : null;
   c._grvOn = !!(grvEv && evKeys && !reentryOn && keys.length);
-  c._grvPref = null; c._lateRace = null;
+  c._lateRace = null;
   if (c._grvOn) {
     const weak = !!(DU && DU.level !== 'g');
     keys = weak ? ['GRV', keys[0]] : [keys[0], 'GRV'];
-    if (weak) c._grvPref = '3030';
     c._lateRace = _lateFor(grvEv.hours);
     const L = c._lateRace, ht = Number.isInteger(grvEv.hours) ? `${grvEv.hours} h` : _fmtH(Math.round(grvEv.hours * 60) * 60);
     why.push(`For your ${ht} ${EV_LABEL[grvEv.sport]}: surges and late efforts build fatigue resistance. One gravel session a week, and ${L.reps} × ${L.on} min sweet spot in the last hour of the long ride.` +
-             (weak ? ` Your fatigue resistance is ${DU.level === 'r' ? 'low' : 'fair'} (after 2000 kJ you hold ${DU.pct20After2000 != null ? DU.pct20After2000 : DU.pct5After2000}% of your best ${DU.pct20After2000 != null ? '20' : '5'}-min power), so the 30/30s and the long ride's late efforts come first.` : ''));
+             (weak ? ` Your fatigue resistance is ${DU.level === 'r' ? 'low' : 'fair'} (after 2000 kJ you hold ${DU.pct20After2000 != null ? DU.pct20After2000 : DU.pct5After2000}% of your best ${DU.pct20After2000 != null ? '20' : '5'}-min power), so surges and the long ride's late efforts come first.` : ''));
   }
   if (d6.low != null) {
     const tg = STYLE_TARGET[STY].map(x => Math.round(x * 100));
@@ -7463,6 +7621,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   c._fmt = {}; c._fmt2 = {}; c._fmtWhy = {}; c._fmtK = {}; c._fmtK2 = {};
   if (!c._fmtSig) _fmtSetup(c, today);
   for (const f of FMT_FAMS) {
+    if ((f === 'AN' || f === 'GRV') && !keys.includes(f)) continue;   // only in weeks with such a session (their pools build on first use)
     const P = c._fmtPin !== undefined ? c._fmtPin : c._progPin ? true : null;   // tests only: fixed formats (pinned levels = the classic formats)
     const pin = P ? (P === true ? FMT_CLASSIC : { ...FMT_CLASSIC, ...P })[f] : null;
     // taper week: the rotation already gave the classic format with a free slot (same race calendar); if not, slot 0
@@ -10757,7 +10916,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 41;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change
+const ENGINE_VERSION = 42;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up)
 const API_COMPAT = 1;
 
 return {

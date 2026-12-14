@@ -353,7 +353,7 @@ t('gravel and anaerobic: shapes a coach would write; every format has its own na
     assert.ok(d.every((x) => x > 0 && x === d[0]), m.join('-'));
     assert.ok(s.blocks.every((b, j) => b.p >= s.blocks[j - (j % m.length)].p), 'targets rise through a round');
   }
-  for (const s of all('AN', 'apyr')) { const L = s.blocks.map((b) => b.onS); assert.deepEqual(L, [...L].reverse(), L.join('-')); }
+  for (const s of all('AN', 'apyr')) { const L = J(s.blocks.map((b) => b.onS)); assert.deepEqual(L, [...L].reverse(), L.join('-')); }
   const names = (fam) => new Set(ORDER[fam].flatMap((f) => LV[fam].flatMap((lv, i) => VAR[fam][f][i].map((_, v) => sess(fam, f, lv, { variant: v }).name.replace(/ \d+\/\d+$/, '')))));
   assert.deepEqual([...names('GRV')].sort(), ['Gravel surges', 'Low-cadence torque', 'Sweet spot into surges', 'Sweet spot with sprints', 'Tempo with surges']);
   assert.deepEqual([...names('AN')].sort(), ['Anaerobic descending', 'Anaerobic intervals', 'Anaerobic pyramid', 'Anaerobic sets', 'Attack and hold']);

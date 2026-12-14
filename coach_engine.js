@@ -3949,7 +3949,7 @@ Object.assign(_DE_RAW, {
       'Sweet spot into surges': 'Sweet Spot mit Antritten danach', 'Anaerobic sets': 'Anaerobe Serien', 'Attack and hold': 'Attacke und halten',
       'Anaerobic descending': 'Anaerobe Stufenintervalle', 'Anaerobic pyramid': 'Anaerobe Pyramide',
       '#/# surges': '#/#-Antritte', 'Tempo surges': 'Tempo-Antritte', 'Surge sets': 'Antritt-Serien', 'Surges on tired legs': 'Antritte auf müden Beinen',
-      'Full recovery': 'Volle Erholung', 'Short sets': 'Kurze Serien', 'Descending efforts': 'Absteigende Belastungen',
+      'Full recovery': 'Volle Erholung', 'Short sprints': 'Kurze Sprints', 'Short sets': 'Kurze Serien', 'Descending efforts': 'Absteigende Belastungen',
       '# × # min tempo with surges every # min': '# × # min Tempo mit Antritten alle # min', '# × # min with sprints every # min': '# × # min mit Sprints alle # min',
       '# × (# min + # × #/# s)': '# × (# min + # × #/# s)', '# × # min: # s attack, then hold': '# × # min: # s Attacke, dann halten',
       "Go by feel: heart rate can't catch up in efforts this short": 'Fahr nach Gefühl: Die Herzfrequenz kommt bei so kurzen Belastungen nicht hinterher',
@@ -3966,6 +3966,11 @@ Object.assign(_DE_RAW, {
     for (const [e, d] of [['Low-cadence torque', 'Kraft bei niedriger Trittfrequenz'], ['Tempo with surges', 'Tempo mit Antritten'], ['Sweet spot into surges', 'Sweet Spot mit Antritten danach'],
                           ['Anaerobic sets', 'Anaerobe Serien'], ['Attack and hold', 'Attacke und halten'], ['Anaerobic descending', 'Anaerobe Stufenintervalle'], ['Anaerobic pyramid', 'Anaerobe Pyramide']])
       o[`${e} (short)`] = `${d} (kurz)`;
+    // compliance lines name the session in lower case
+    for (const [e, d] of [['low-cadence torque', 'Kraft bei niedriger Trittfrequenz'], ['tempo with surges', 'Tempo mit Antritten'], ['sweet spot with sprints', 'Sweet Spot mit Sprints'],
+                          ['sweet spot into surges', 'Sweet Spot mit Antritten danach'], ['gravel surges #/#', 'Gravel-Antritte #/#'], ['anaerobic intervals', 'anaerobe Intervalle'],
+                          ['anaerobic sets', 'anaerobe Serien'], ['attack and hold', 'Attacke und halten'], ['anaerobic descending', 'anaerobe Stufenintervalle'], ['anaerobic pyramid', 'anaerobe Pyramide']])
+      for (const [x, xd] of [['', ''], [' (short)', ' (kurz)']]) o[`# of # min, but the ride was too easy for ${e}${x} (IF #)`] = `# von # min, aber die Fahrt war zu locker für ${d}${xd} (IF #)`;
   }
   // the new session names in every sentence that names a session: variants of the sentences with the classic names,
   // kept only where the German has the name at the same place among the numbers (the numbers fill in order)
@@ -5705,7 +5710,7 @@ const FMT_LIM = {
          AN: { reps: 1.4, sets: 1.4, adesc: 1.3, apyr: 1.3 }, GRV: { ss: 1.4, sprint: 1.4, '3030': 1.2 } },
   // weak fatigue resistance (B78): the surge formats of the gravel session lead, most of all the surges on tired legs
   dur: { VO2: { mix: 1.4, tv: 1.3 }, THR: { surge: 1.6, tv2: 1.6 }, SST: { burst: 1.3, sstt: 1.5 }, AN: { hold: 1.3 },
-         GRV: { '3030': 1.6, ss: 1.4, sfin: 1.8, tsurge: 1.3 } },
+         GRV: { '3030': 2, ss: 1.8, sfin: 2.2 } },
 };
 const FMT_LABEL = { VO2: { long: 'Long intervals', hs: 'Hard starts', '3015': '30/15s', '3030': '30/30s', '4020': '40/20s', mix: 'Mixed set', pyr: 'Pyramid',
                           kick: 'Kicks', '6060': '60/60s', vdesc: 'Descending reps', tv: 'Threshold into VO2max' },
@@ -5713,7 +5718,7 @@ const FMT_LABEL = { VO2: { long: 'Long intervals', hs: 'Hard starts', '3015': '3
          tprog: 'Progressive blocks', cc: 'Criss-cross', ttt: 'Tempo to threshold', tv2: 'VO2max finisher' },
   SST: { steady: 'Steady', burst: 'Bursts', prog: 'Progressive', sstu: 'Tempo changes', cad: 'Low cadence', sstt: 'Threshold finish' },
   AN: { reps: 'Full recovery', sets: 'Short sets', hold: 'Attack and hold', adesc: 'Descending efforts', apyr: 'Pyramid' },
-  GRV: { '3030': '30/30 surges', torque: 'Low cadence', tsurge: 'Tempo surges', sprint: 'Sprints', ss: 'Surge sets', sfin: 'Surges on tired legs' } };
+  GRV: { '3030': '30/30 surges', torque: 'Low cadence', tsurge: 'Tempo surges', sprint: 'Short sprints', ss: 'Surge sets', sfin: 'Surges on tired legs' } };
 const FMT_WHY = { punchy: 'your race has short climbs and attacks', climbs: 'your race has long climbs', tt: 'your race asks for long, steady power',
   flatlong: 'your race is long and mostly steady', vo2: 'your 5-min power is the limiter', thr: 'your 5-min power is strong, threshold is the limiter',
   ana: 'your 1-min power is the limiter', dur: 'your power fades late in long rides', base: 'base phase, aerobic work first',
@@ -10911,7 +10916,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 41;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change
+const ENGINE_VERSION = 42;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up)
 const API_COMPAT = 1;
 
 return {
