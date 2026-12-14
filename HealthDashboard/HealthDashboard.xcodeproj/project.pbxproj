@@ -64,6 +64,7 @@
 		F17E55000000000000000B01 /* FitnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17E55000000000000000A01 /* FitnessView.swift */; };
 		F17E55000000000000000B02 /* FitnessHero.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17E55000000000000000A02 /* FitnessHero.swift */; };
 		F17E55000000000000000B03 /* DesignKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17E55000000000000000A03 /* DesignKit.swift */; };
+		B99E0D000000000000000B01 /* ExerciseDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99E0D000000000000000A01 /* ExerciseDetail.swift */; };
 		5E2A92000000000000000B01 /* StrengthSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2A92000000000000000A01 /* StrengthSettings.swift */; };
 		AA0C2602000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2601000000000000000A /* Localizable.xcstrings */; };
 		AA0C2604000000000000000A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2603000000000000000A /* InfoPlist.xcstrings */; };
@@ -163,6 +164,7 @@
 		F17E55000000000000000A01 /* FitnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessView.swift; sourceTree = "<group>"; };
 		F17E55000000000000000A02 /* FitnessHero.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessHero.swift; sourceTree = "<group>"; };
 		F17E55000000000000000A03 /* DesignKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignKit.swift; sourceTree = "<group>"; };
+		B99E0D000000000000000A01 /* ExerciseDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDetail.swift; sourceTree = "<group>"; };
 		5E2A92000000000000000A01 /* StrengthSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrengthSettings.swift; sourceTree = "<group>"; };
 		AA0C2601000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		AA0C2603000000000000000A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -228,6 +230,7 @@
 				F17E55000000000000000A01 /* FitnessView.swift */,
 				F17E55000000000000000A02 /* FitnessHero.swift */,
 				F17E55000000000000000A03 /* DesignKit.swift */,
+				B99E0D000000000000000A01 /* ExerciseDetail.swift */,
 				5E2A92000000000000000A01 /* StrengthSettings.swift */,
 				AB770001000000000000000A /* PowerModels.swift */,
 				AB78000700000000000000A1 /* IllustrationView.swift */,
@@ -408,6 +411,7 @@
 				F17E55000000000000000B01 /* FitnessView.swift in Sources */,
 				F17E55000000000000000B02 /* FitnessHero.swift in Sources */,
 				F17E55000000000000000B03 /* DesignKit.swift in Sources */,
+				B99E0D000000000000000B01 /* ExerciseDetail.swift in Sources */,
 				5E2A92000000000000000B01 /* StrengthSettings.swift in Sources */,
 				AB770001000000000000000B /* PowerModels.swift in Sources */,
 				AB78000700000000000000A2 /* IllustrationView.swift in Sources */,
