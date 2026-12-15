@@ -17,6 +17,9 @@ struct SettingsView: View {
     private func connect(to address: String) async {
         connection = .loading
         store.baseURL = address
+        #if DEBUG
+        if !AccountSession.shared.isSignedIn { AccountSession.shared.setLegacyMode(!address.isEmpty) }
+        #endif
         guard !address.isEmpty else {
             connection = .failed(DataStore.noURLMessage)
             await store.refresh()
@@ -163,7 +166,7 @@ struct SettingsView: View {
                             if server.isWaiting { ProgressView() }
                         }
                     }
-                    .disabled(server.isWaiting || store.baseURL.isEmpty)
+                    .disabled(server.isWaiting || DataStore.effectiveBaseURL == nil)
                     if let status = server.statusText {
                         Text(status).font(.footnote).foregroundColor(.secondary)
                     }
@@ -210,7 +213,9 @@ struct SettingsView: View {
 
     private var advancedPage: some View {
         Form {
-            Section("Data address") {
+            #if DEBUG
+            // Owner / dev mode only: the legacy data address with a read key. Release builds have no data address (B36).
+            Section("Data address (developer)") {
                         TextField(DataStore.defaultURL.isEmpty ? "https://\u{2026}/app/" : DataStore.defaultURL, text: $urlText)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -246,6 +251,7 @@ struct SettingsView: View {
                         }
                         .disabled(busy)
             }
+            #endif
                 Section {
                     NavigationLink {
                         HowItWorksView()
@@ -269,6 +275,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    row("Account", "person.crop.circle", AccountSession.shared.email ?? String(localized: "Developer mode")) { AccountSettingsPage() }
+                }
                 Section {
                     row("Coach", "figure.run", coachSummary) { coachPage }
                     row("Training", "heart.text.square", trainingSummary) { trainingPage }

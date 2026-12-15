@@ -362,6 +362,10 @@ final class AccountSession: ObservableObject {
     #endif
 
     func signedIn(_ s: StoredSession) {
+        LocalData.wipe()                             // never show a previous account's (or the Debug legacy) cache
+        #if DEBUG
+        legacyMode = false
+        #endif
         SessionVault.save(s)
         session = s
         Task { await loadInfo() }
@@ -405,6 +409,9 @@ final class AccountSession: ObservableObject {
         session = nil
         info = nil
         LocalData.wipe()
+        #if DEBUG
+        legacyMode = false
+        #endif
     }
 }
 
