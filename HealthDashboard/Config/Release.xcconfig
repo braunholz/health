@@ -9,9 +9,10 @@ HC_ENVIRONMENT = prod
 PRODUCT_BUNDLE_IDENTIFIER = com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)
 
 // Accounts (B36): Worker host for /auth/* and /me/…, and the WebAuthn relying-party id (see Debug.xcconfig). Passkeys are bound to the
-// rpId for good: decide the final production domain before sign-up opens, then change it here and in the Worker's AUTH_RP_ID together.
+// rpId for good. Decided 15 Dec 2026: braunholz.com, permanently (also if the app later gets its own website). The Worker's production
+// AUTH_RP_ID must be the same and AUTH_ORIGINS must contain https://braunholz.com; braunholz.com serves the apple-app-site-association file.
 API_HOST = health-coach-api.post-071.workers.dev
-AUTH_RP_ID = $(API_HOST)
+AUTH_RP_ID = braunholz.com
 
 #include? "Local.xcconfig"
 

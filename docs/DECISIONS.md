@@ -2,6 +2,7 @@
 
 One line per decision, newest first: date · decision · why · where it is documented. Change a decision by adding a new line, not by editing the old one.
 
+- 2026-12-15 · Passkeys (WebAuthn relying party) are bound to braunholz.com for good, also if Pacivo later gets its own domain (owner). Release AUTH_RP_ID = braunholz.com; production Worker AUTH_RP_ID + AUTH_ORIGINS match; staging uses its own Worker host.
 - 2026-12-15 · B104 App Store readiness: privacy manifests (app + widget), `ITSAppUsesNonExemptEncryption` false, no local-network prompt, Settings > About (version, privacy, terms, imprint, support, how it works), doctor reminder under Health data (iOS, web, methodology) · App Review guidelines 1.4.1, 5.1.1, privacy manifest rule · `HealthDashboard/PrivacyInfo.xcprivacy`, `AboutSettings.swift` (`AppConfig.supportEmail` is a placeholder).
 - 2026-12-15 · Passkeys are bound to `braunholz.com` for good (staging: its workers.dev host); the owner keeps his data by claiming athlete `default` once with session + read key (`POST /auth/claim-legacy`) · backlog B36 · `cloud/README.md` §Accounts
 - 2026-12-15 · Accounts go-live prerequisites: sign-in e-mails via Resend (processor, address and code only, EN/DE by Accept-Language); account athletes keep R2 originals under `files/<athlete>/` so deletion is complete (owner data not migrated); the cron visits account athletes in bounded rotating slices; AASA for passkeys is served by the Worker on the rpId host · backlog B36 · `cloud/README.md` §Accounts
