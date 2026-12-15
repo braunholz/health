@@ -232,6 +232,10 @@ export class AthleteDO extends DurableObject {
         await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
         return json({ ok: true, wiped: true });
       }
+      if (p === '/account/empty') {                  // Worker-internal (owner claim): no data of any kind yet?
+        const n = (t) => this.db.one(`SELECT COUNT(*) AS n FROM ${t}`).n;
+        return json({ ok: true, empty: ['activities', 'health_metrics', 'coach_feedback', 'files', 'gear'].every((t) => n(t) === 0) });
+      }
       if (p === '/account/wipe') {                   // Worker-internal (account deletion, src/auth/index.js); only accounts' own athletes "u-<id>", never "default"
         const name = url.searchParams.get('athlete') || '';
         if (!/^u-[\w-]{8,64}$/.test(name)) return json({ ok: false, error: 'refusing to wipe this athlete' }, 403);

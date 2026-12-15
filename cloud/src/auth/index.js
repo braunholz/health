@@ -97,6 +97,27 @@ async function limited(env, key, limit, windowMs) {
   return r.ok ? null : fail(429, 'too many requests', { 'Retry-After': String(r.retry_after) });
 }
 
+// ── owner migration: attach the legacy athlete to the owner's account ──
+// Needs a session AND the legacy read key (X-Read-Key, constant-time compare). Once only: the legacy athlete must not belong to an account
+// yet, and the caller's own account athlete must be empty. Afterwards the session resolves to the legacy athlete (no data is copied).
+async function claimLegacy(request, env) {
+  const s = await sessionFromRequest(request, env);
+  if (!s) return fail(401, 'not signed in');
+  const lim = await limited(env, `ip:claim:${clientIp(request)}`, 5, HOUR);
+  if (lim) return lim;
+  const legacy = env.DEFAULT_ATHLETE || 'default', key = request.headers.get('X-Read-Key') || '';
+  if (!env.READ_KEY || !key || !safeEqual(key, env.READ_KEY)) return fail(403, 'not allowed');
+  const own = s.account.athlete;
+  if (own === legacy) return fail(409, 'already claimed');
+  const e = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request('https://athlete/account/empty', { method: 'POST', headers: { 'X-Athlete': own } }));
+  if (!e.ok || !(await e.json()).empty) return fail(409, 'this account already has data');
+  if ((await dir(env, 'claimLegacy', s.account.id, legacy)) !== 'ok') return fail(409, 'already claimed');
+  console.log(`owner claim: account ${s.account.id.slice(0, 6)}… now owns the legacy athlete`);   // no key, no e-mail
+  // the unused empty athlete of the new account goes away (best effort; it holds nothing)
+  await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request(`https://athlete/account/wipe?athlete=${encodeURIComponent(own)}`, { method: 'POST' })).catch(() => {});
+  return reply({ ok: true, athlete: legacy });
+}
+
 // ── handlers ──
 async function emailStart(request, env) {
   const b = await body(request); const email = normaliseEmail(b?.email);
@@ -242,6 +263,7 @@ export async function handleAuth(request, env, url) {
       await dir(env, 'deleteAccount', s.account.id);
       return reply({ ok: true, deleted: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
     }
+    case 'POST /auth/claim-legacy': return claimLegacy(request, env);
     // EXTENSION POINT: Sign in with Apple. Verify the identity token (Apple JWKS, aud = bundle id, nonce), then
     // dir.accountByIdentity('apple', sub) or create + linkIdentity, then issueSession(). Not implemented.
     case 'POST /auth/apple': return fail(501, 'not implemented');

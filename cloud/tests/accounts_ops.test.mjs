@@ -157,3 +157,10 @@ test('AASA: JSON on the rpId host only, 404 without team id or on other hosts, n
   assert.equal((await get(env, 'other.test')).status, 404);
   assert.equal((await get(env, 'pacivo.test', 'POST')).status, 404);
 });
+
+test('DO /account/empty: true for a fresh athlete, false once it holds data', async () => {
+  const d = makeDO({}), ask = async () => (await (await d.fetch(new Request('https://athlete/account/empty', { method: 'POST' }))).json()).empty;
+  assert.equal(await ask(), true);
+  d.db.run("INSERT INTO health_metrics (date, hrv_ms) VALUES ('2026-11-01', 50)");
+  assert.equal(await ask(), false);
+});
