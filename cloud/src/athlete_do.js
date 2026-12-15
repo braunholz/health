@@ -20,6 +20,7 @@ import { parseHealthDays, upsertHealthDays } from './model/health_ingest.js';
 import { applyGearOp, GearError, gearServicesObject } from './model/gear_service.js';
 import { apply as applyExclusions, MARK_REASONS, setMark } from './model/exclusions.js';
 import { coachChatRoute, coachUsage } from './coach_chat.js';
+import { consentRoute } from './consent.js';
 import { weeklyReview } from './coach_review.js';
 import { exportResponse, exportStep, markFailed, pruneExports, startExport } from './data_export.js';
 import { receiveEvent, webhookStatus, webhookStep } from './strava_webhook.js';
@@ -208,6 +209,7 @@ export class AthleteDO extends DurableObject {
       if (p === '/ingest/health') return this.ingestHealth(await request.json().catch(() => null));
       if (p === '/ingest/feedback') return this.ingestFeedback(await request.json().catch(() => null));
       if (p === '/ingest/coach_chat' || p === '/ingest/coach_chat_apply') return coachChatRoute(this, request, url, { cleanFeedback });
+      if (p === '/ingest/consent') return consentRoute(this, request);
       if (p === '/ingest/sync_request') return this.syncRequest();
       if (p === '/ingest/polar_connect') { const r = await polarConnect(this, await request.json().catch(() => ({}))); return json({ ok: r.ok, error: r.error, connected: r.connected }, r.ok ? 200 : r.status); }   // B40, validated by the Worker (signed state)
       if (p === '/ingest/polar_disconnect') return json(await polarDisconnect(this));

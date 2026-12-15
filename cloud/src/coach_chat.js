@@ -9,6 +9,7 @@
 // feedback.php) before they are stored in a proposal and again when applied.
 import CoachEngine from '../assets/coach_engine.mjs';
 import { addDays, localDate, weekday } from './util.js';
+import { aiConsentOk } from './consent.js';
 
 export const CHAT_TYPES = ['feel', 'rpe', 'sick', 'well', 'avail', 'event', 'block', 'week_easy', 'long_day', 'hours_week', 'move', 'skip', 'note'];
 // Value shapes shown to the model, one line per type. tests/coach_chat.test.mjs runs a sample of each through cleanFeedback.
@@ -308,6 +309,8 @@ async function message(d, body, deps, now) {
   const text = typeof body.message === 'string' ? body.message.trim() : '';
   if (!text || text.length > 1000) return json({ ok: false, error: 'message must be 1-1000 characters' }, 400);
   if ((d.env.COACH_CHAT || 'off') !== 'on' || !d.env.ANTHROPIC_API_KEY) return json({ ok: false, error: 'chat_off' });
+  // B106: no call to Anthropic without the athlete's current consent (the owner's pre-existing use is logged once as "legacy")
+  if (!aiConsentOk(d, now)) return json({ ok: false, error: 'consent_required', message: 'Please agree to sharing your training summary with Claude (Anthropic) first.' }, 428);
   const tz = d.env.TIMEZONE || 'Europe/Berlin', today = localDate(now, tz);
   const cap = Number(d.env.COACH_MONTHLY_TOKENS) || LIMITS.monthlyTokens;
   const sentToday = d.db.one("SELECT COUNT(*) AS n FROM coach_chat WHERE role='athlete' AND day=?", today).n;

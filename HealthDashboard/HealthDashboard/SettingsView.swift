@@ -5,6 +5,8 @@ struct SettingsView: View {
     @EnvironmentObject var health: HealthSync
     @Environment(\.dismiss) private var dismiss
     @State private var urlText = ""
+    @State private var showHealthConsent = false
+    @State private var confirmHealthStop = false
     @ObservedObject private var server = ServerSync.shared
     @ObservedObject private var fb = FeedbackStore.shared
     @AppStorage("appearance") private var appearance: AppearanceMode = .system
@@ -105,6 +107,24 @@ struct SettingsView: View {
     }
 
     private var sourcesPage: some View {
+        sourcesForm
+            .healthConsentSheet(isPresented: $showHealthConsent) { connectHealth() }
+            .confirmationDialog("Stop sharing Apple Health data?", isPresented: $confirmHealthStop, titleVisibility: .visible) {
+                Button("Stop syncing", role: .destructive) { Task { await health.withdrawConsent() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Syncing stops. What is already stored on the server stays until you delete your account.")
+            }
+    }
+
+    private func connectHealth() {
+        Task {
+            await health.connect(serverHealthUntil: store.summary?.health_until)
+            await store.rebuildCoach()
+        }
+    }
+
+    private var sourcesForm: some View {
         Form {
                 Section {
                     if health.connected {
@@ -124,13 +144,16 @@ struct SettingsView: View {
                         .disabled(health.isSyncing)
                     } else {
                         Button {
-                            Task {
-                                await health.connect(serverHealthUntil: store.summary?.health_until)
-                                await store.rebuildCoach()
-                            }
+                            if Consent.isCurrent(.healthData) { connectHealth() } else { showHealthConsent = true }   // B106
                         } label: {
                             Label("Connect Apple Health", systemImage: "heart.text.square")
                         }
+                    }
+                    if health.connected {
+                        Button(role: .destructive) { confirmHealthStop = true } label: {
+                            Label("Stop sharing Apple Health data", systemImage: "hand.raised.slash")
+                        }
+                        NavigationLink { AccountSettingsPage() } label: { Label("Delete account and data", systemImage: "trash") }
                     }
                     if let err = health.lastError {
                         Text(err).font(.footnote).foregroundColor(Palette.level("r"))

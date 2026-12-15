@@ -95,6 +95,7 @@ export function buildDocuments(db, { athlete, now = new Date() } = {}) {
   const services = db.hasTable('gear_service') ? db.all('SELECT * FROM gear_service ORDER BY gear_id, done_at') : [];
   const tbl = (t, order) => (db.hasTable(t) ? db.all(`SELECT * FROM ${t} ORDER BY ${order}`) : []);
   const exclusions = { marks: tbl('activity_marks', 'activity_id'), excluded: tbl('activity_excluded', 'activity_id'), overrides: tbl('activity_exclusion_overrides', 'activity_id') };   // B83
+  const consents = db.hasTable('consents') ? db.all('SELECT kind, granted, version, at, client FROM consents ORDER BY id').map((r) => ({ ...r, granted: !!r.granted })) : [];   // B106
   const J = (o) => JSON.stringify(o, null, 1) + '\n';
   const docs = {
     'activities.csv': csv(acts, actCols),
@@ -106,6 +107,7 @@ export function buildDocuments(db, { athlete, now = new Date() } = {}) {
     'plan_inputs.json': J(fb.filter((e) => PLAN_TYPES.includes(e.type))),
     'gear.json': J({ gear, service_log: services }),
     'exclusions.json': J(exclusions),
+    'consents.json': J(consents),
   };
   return { docs, counts: { activities: acts.length, health_days: health.length, feedback: fb.length, chat_messages: chat.length, gear: gear.length } };
 }
@@ -126,6 +128,7 @@ settings.json                      Current settings (heart-rate threshold, mode,
                                    strength profile: where you train, equipment, preferences) and stored profile values.
 plan_inputs.json                   Season plan inputs: blocks, easy weeks, long-ride day, weekly hours, moves, skips.
 exclusions.json                    Activities you marked "not mine" or "ignore for power" (reason, time) and the rule-based exclusions.
+consents.json                      Your consents (Apple Health data, AI coach by Anthropic): granted or withdrawn, text version, time, app or web.
 gear.json                          ${counts.gear} bikes and shoes with their service log (service intervals in km).
 files/                             The original files you uploaded (FIT, GPX, TCX, ZIP), unchanged. files_index.json lists them.
                                    GPS tracks exist only inside these original files; nothing else in this export contains locations

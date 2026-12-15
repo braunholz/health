@@ -446,7 +446,7 @@ enum LocalData {
     static let defaultsKeys = [
         "healthLocalDays", "healthLastSync", "healthLastDay", "healthConnected", "healthVO2Backfilled",
         "healthSleepDetailBackfilled", "healthDayActivityBackfilled", "feedbackEntries", "feedbackPending",
-        "focusAsked", "weightPromptDismissedAt", "dataURL", "legacyDataMode", "coachReviewReadId", "coachChatClaude",
+        "focusAsked", "weightPromptDismissedAt", "dataURL", "legacyDataMode", "coachReviewReadId", "coachChatClaude", "consentHealthVersion", "consentAIVersion", "consentHealthAskedDay",
         "gearDueNotified", "gearAlertsAsked", "briefSentDay",
     ]
 

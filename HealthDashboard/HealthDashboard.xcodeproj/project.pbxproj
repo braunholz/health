@@ -52,6 +52,7 @@
 		AB590001000000000000000B /* SeasonModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590001000000000000000A /* SeasonModels.swift */; };
 		AB590002000000000000000B /* PlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590002000000000000000A /* PlanView.swift */; };
 		AB590003000000000000000B /* PlanWeekSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB590003000000000000000A /* PlanWeekSheet.swift */; };
+		AB106001000000000000000B /* ConsentCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB106001000000000000000A /* ConsentCenter.swift */; };
 		AB750001000000000000000B /* CoachChatClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB750001000000000000000A /* CoachChatClient.swift */; };
 		AB500001000000000000000B /* DataExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB500001000000000000000A /* DataExportView.swift */; };
 		AB750002000000000000000B /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB750002000000000000000A /* CoachChatView.swift */; };
@@ -158,6 +159,7 @@
 		AB590001000000000000000A /* SeasonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonModels.swift; sourceTree = "<group>"; };
 		AB590002000000000000000A /* PlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanView.swift; sourceTree = "<group>"; };
 		AB590003000000000000000A /* PlanWeekSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWeekSheet.swift; sourceTree = "<group>"; };
+		AB106001000000000000000A /* ConsentCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentCenter.swift; sourceTree = "<group>"; };
 		AB750001000000000000000A /* CoachChatClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatClient.swift; sourceTree = "<group>"; };
 		AB500001000000000000000A /* DataExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExportView.swift; sourceTree = "<group>"; };
 		AB750002000000000000000A /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
@@ -274,6 +276,7 @@
 				AB580001000000000000000A /* CoachScoresView.swift */,
 				AB860001000000000000000A /* CoachScoreDrill.swift */,
 				AB750001000000000000000A /* CoachChatClient.swift */,
+				AB106001000000000000000A /* ConsentCenter.swift */,
 				AB500001000000000000000A /* DataExportView.swift */,
 				AB590002000000000000000A /* PlanView.swift */,
 				AB590001000000000000000A /* SeasonModels.swift */,
@@ -476,6 +479,7 @@
 				AB580001000000000000000B /* CoachScoresView.swift in Sources */,
 				AB860001000000000000000B /* CoachScoreDrill.swift in Sources */,
 				AB750001000000000000000B /* CoachChatClient.swift in Sources */,
+				AB106001000000000000000B /* ConsentCenter.swift in Sources */,
 				AB500001000000000000000B /* DataExportView.swift in Sources */,
 				AB590002000000000000000B /* PlanView.swift in Sources */,
 				AB590001000000000000000B /* SeasonModels.swift in Sources */,

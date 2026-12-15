@@ -97,6 +97,15 @@ export async function athleteWrite(env, strip, request, url, getWho) {
     if (body && body.length > 20_000) return json({ ok: false, error: 'too large' }, 413);
     return withSec(await athleteStub(env, who).fetch(new Request(`https://athlete/ingest/coach_chat${cc[1] ? '_apply' : ''}${cc[1] ? '' : url.search}`, { method: request.method, body })));
   }
+  // consent log (B106): GET state, POST {kind, granted, version?, client?}; session (/me/app/consent), upload token and cb path
+  if (strip === '/app/consent') {
+    if (!['GET', 'POST'].includes(request.method)) return json({ ok: false, error: 'method not allowed' }, 405);
+    const who = await getWho();
+    if (!who) return json({ ok: false, error: 'forbidden' }, 403);
+    const body = request.method === 'POST' ? await request.text() : null;
+    if (body && body.length > 2_000) return json({ ok: false, error: 'too large' }, 413);
+    return withSec(await athleteStub(env, who).fetch(new Request('https://athlete/ingest/consent', { method: request.method, body })));
+  }
   // data export (B50): POST starts a job, GET /export/<id> = status (?status=1) or the ZIP once done. Session, upload token or cb Basic-Auth path.
   const ex = strip.match(/^(?:\/app)?\/export(?:\/([\w-]{1,40}))?$/);
   if (ex) {

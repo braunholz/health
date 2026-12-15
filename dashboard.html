@@ -2623,6 +2623,21 @@
 <script>
 // ── Language (B26): English source text is the key; German in I18N_DE. Engine and server texts are not translated here. ──
 const I18N_DE = {
+ // Consent before sharing with Claude (B106)
+ "Privacy policy": "Datenschutzerklärung",
+ "Coach chat with Claude": "Coach-Chat mit Claude",
+ "To answer you, Pacivo sends your message and a short training summary to Claude, an AI model from Anthropic (USA). This is what happens:": "Um dir zu antworten, sendet Pacivo deine Nachricht und eine kurze Trainingszusammenfassung an Claude, ein KI-Modell von Anthropic (USA). So läuft das ab:",
+ "What is sent": "Was gesendet wird",
+ "Your message, plus a short summary: your plan, training load, readiness and sleep figures, and your recent sessions. No GPS tracks, no names, no e-mail address.": "Deine Nachricht und eine kurze Zusammenfassung: dein Plan, die Trainingsbelastung, Bereitschafts- und Schlafwerte und deine letzten Einheiten. Keine GPS-Tracks, keine Namen, keine E-Mail-Adresse.",
+ "What for": "Wofür",
+ "Only to write your coach’s reply.": "Nur, um die Antwort deines Coaches zu schreiben.",
+ "Training and storage": "Training und Speicherung",
+ "Anthropic does not use it to train its models. Anthropic keeps it for a limited time under its own policy.": "Anthropic nutzt sie nicht, um seine Modelle zu trainieren. Anthropic speichert sie nach eigener Richtlinie nur für begrenzte Zeit.",
+ "Your choice": "Deine Entscheidung",
+ "Sharing is optional. Without it Pacivo still works; the message bar saves your text as a note.": "Das Teilen ist freiwillig. Ohne funktioniert Pacivo weiter; die Nachrichtenleiste speichert deinen Text als Notiz.",
+ "Agree and continue": "Zustimmen und weiter",
+ "Could not save your choice. Check your connection and try again.": "Deine Entscheidung konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut.",
+ "Please agree to sharing with Claude first.": "Bitte stimme zuerst dem Teilen mit Claude zu.",
  // Coach and Plan visual refresh (ui-*)
  "Key session": "Schlüsseleinheit",
  "Bar height = time, colour = intensity": "Balkenhöhe = Zeit, Farbe = Intensität",
@@ -6739,7 +6754,7 @@ async function loadPlan() {
 
 // ── Coach chat on the web (B75): bar in Coach and Plan, conversation panel, proposals ──
 let _cc = { msgs: [], followup: null, sending: false, loaded: false, ctx: { tab: 'coach' }, offerNote: false };
-const CC_ERR = { get chat_off() { return t('Coach chat is switched off right now.'); }, get limit() { return t('That is all the coach can answer for today.'); }, get unavailable() { return t("The coach can't answer right now."); }, get offline() { return t('You seem to be offline.'); } };
+const CC_ERR = { get chat_off() { return t('Coach chat is switched off right now.'); }, get limit() { return t('That is all the coach can answer for today.'); }, get unavailable() { return t("The coach can't answer right now."); }, get offline() { return t('You seem to be offline.'); }, get consent_required() { return t('Please agree to sharing with Claude first.'); } };
 async function coachChatApi(method, path, body, query) {
   let r, j;
   try {
@@ -6798,6 +6813,7 @@ function coachChatRender() {
 }
 async function coachChatSend(raw) {
   const text = (raw || '').trim().slice(0, 1000); if (!text || _cc.sending || webWriteMode() !== 'on') return;
+  if (!(await webAiConsent())) { document.getElementById('cc-input').value = text; return; }   // B106: ask before the first message to Claude
   document.getElementById('cc-input').value = '';
   _cc.followup = null; _cc.msgs.push({ id: 'local-' + webRand(), role: 'me', text }); _cc.sending = true; coachChatRender();
   try {
@@ -6805,10 +6821,49 @@ async function coachChatSend(raw) {
     _cc.msgs.push({ id: j.msg_id, role: 'coach', text: j.reply, proposals: j.proposals || [], applied: [], dismissed: [] });
     _cc.followup = (j.followup || '').trim() || null;
   } catch (e) {
+    if (e.code === 'consent_required') _cc.consentOk = false;
     await webFbRecord({ id: 'note-' + webRand(), type: 'note', date: _cc.ctx.date || webToday(), text: text.slice(0, 280) });
     _cc.msgs.push({ id: 'note-' + webRand(), role: 'note', text: `${CC_ERR[e.code] || CC_ERR.unavailable} ${t('Your message is saved as a note for your coach.')}` });
   }
   _cc.sending = false; coachChatRender();
+}
+// ── Consent before the first message to Claude (B106): same wording as iOS ConsentCenter.swift; version = CONSENT_VERSION in cloud/src/consent.js ──
+const CONSENT_VERSION = '2026-12-15';
+const CC_CONSENT_PARTS = [
+  ['What is sent', 'Your message, plus a short summary: your plan, training load, readiness and sleep figures, and your recent sessions. No GPS tracks, no names, no e-mail address.'],
+  ['What for', 'Only to write your coach’s reply.'],
+  ['Training and storage', 'Anthropic does not use it to train its models. Anthropic keeps it for a limited time under its own policy.'],
+  ['Your choice', 'Sharing is optional. Without it Pacivo still works; the message bar saves your text as a note.'],
+];
+async function webConsentApi(method, body) {
+  const r = await fetch(webUrl('app/consent'), { method, headers: { 'Content-Type': 'application/json', ...webHdr() }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json(); if (!j || j.ok !== true) throw new Error('consent');
+  return j;
+}
+/** Resolves true when the athlete has agreed to the present wording (asks with a dialog if not). Offline or refused: false. */
+async function webAiConsent() {
+  if (_cc.consentOk) return true;
+  try { const j = await webConsentApi('GET'); if (j.consents.ai_coach_anthropic && j.consents.ai_coach_anthropic.current) { _cc.consentOk = true; return true; } } catch (e) { return false; }
+  return new Promise(resolve => {
+    let dlg = document.getElementById('cc-consent');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'cc-consent'; dlg.className = 'sd-dlg'; dlg.setAttribute('aria-labelledby', 'cc-consent-t'); document.body.appendChild(dlg); }
+    dlg.innerHTML = `<h3 id="cc-consent-t">${t('Coach chat with Claude')}</h3>
+      <p>${t('To answer you, Pacivo sends your message and a short training summary to Claude, an AI model from Anthropic (USA). This is what happens:')}</p>
+      ${CC_CONSENT_PARTS.map(([h, b]) => `<h4>${t(h)}</h4><p>${t(b)}</p>`).join('')}
+      <p><a href="https://braunholz.com/privacy" target="_blank" rel="noopener">${t('Privacy policy')}</a></p>
+      <p id="cc-consent-err" class="cc-note" role="alert" hidden>${t('Could not save your choice. Check your connection and try again.')}</p>
+      <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pl-btn primary" data-ccc="yes">${t('Agree and continue')}</button><button type="button" class="pl-btn" data-ccc="no">${t('Not now')}</button></div>`;
+    let done = false;
+    const finish = v => { if (done) return; done = true; if (dlg.open) dlg.close(); resolve(v); };
+    dlg.oncancel = () => finish(false);
+    dlg.querySelector('[data-ccc=no]').onclick = () => finish(false);
+    dlg.querySelector('[data-ccc=yes]').onclick = async ev => {
+      ev.target.disabled = true;
+      try { await webConsentApi('POST', { kind: 'ai_coach_anthropic', granted: true, version: CONSENT_VERSION, client: 'web' }); _cc.consentOk = true; finish(true); }
+      catch (e) { ev.target.disabled = false; dlg.querySelector('#cc-consent-err').hidden = false; }
+    };
+    dlg.showModal();
+  });
 }
 async function coachChatApply(msgId, pid) {
   const m = _cc.msgs.find(x => x.id === msgId); if (!m) return;

@@ -139,6 +139,11 @@ export const MIGRATIONS = [
     `CREATE VIEW IF NOT EXISTS power_ignored_activities AS
       SELECT activity_id FROM hidden_activities
       UNION SELECT activity_id FROM activity_marks WHERE reason = 'exclude_metrics'`] },
+  // B106 consent log: append-only, latest row per kind decides (src/consent.js); exported (data_export.js consents.json)
+  { version: 15, name: 'consents',
+    up: [`CREATE TABLE IF NOT EXISTS consents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, granted INTEGER NOT NULL, version TEXT NOT NULL, at TEXT NOT NULL, client TEXT NOT NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_consents_kind ON consents(kind, id)`] },
 ];
 
 export const SCHEMA_VERSION = Math.max(BASELINE_VERSION, ...MIGRATIONS.map((m) => m.version));

@@ -1,6 +1,7 @@
 // Weekly review (B21): on Monday morning (first hourly cron run after 06:00 local) the coach writes a short review of last week
 // and the coming one, stored as a coach_chat row with kind 'review' (text = its JSON) so it shows in the chat history. Its proposals
 // work with the normal apply route. Contract: cloud/README.md §Coach chat, "Weekly review". Runs inside the athlete DO.
+import { aiConsentOk } from './consent.js';
 import { addDays, localDate, weekday } from './util.js';
 import CoachEngine from '../assets/coach_engine.mjs';
 import { CHAT_TYPES, SHAPES, LIMITS, RESPOND_TOOL, callModel, loadModel, contextFrom, validateResponse, insertTurn, prune, clip, mondayOf } from './coach_chat.js';
@@ -87,6 +88,7 @@ const localHour = (now, tz) => Number(new Intl.DateTimeFormat('en-GB', { timeZon
 export async function weeklyReview(d, deps, now = new Date(), { force = false } = {}) {
   try {
     if ((d.env.COACH_CHAT || 'off') !== 'on' || !d.env.ANTHROPIC_API_KEY) return { status: 'skipped:chat_off' };
+    if (!aiConsentOk(d, now)) return { status: 'skipped:no_consent' };     // B106: the same consent as the chat
     const tz = d.env.TIMEZONE || 'Europe/Berlin', today = localDate(now, tz), monday = mondayOf(today);
     if (!force) {
       if (weekday(today) !== 0 || localHour(now, tz) < REVIEW_HOUR) return { status: 'skipped:not_monday_morning' };

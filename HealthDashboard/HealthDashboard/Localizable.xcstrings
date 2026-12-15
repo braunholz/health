@@ -9955,6 +9955,325 @@
           }
         }
       }
+    },
+    "Coach chat with Claude" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coach-Chat mit Claude"
+          }
+        }
+      }
+    },
+    "To answer you, Pacivo sends your message and a short training summary to Claude, an AI model from Anthropic (USA). This is what happens:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um dir zu antworten, sendet Pacivo deine Nachricht und eine kurze Trainingszusammenfassung an Claude, ein KI-Modell von Anthropic (USA). So läuft das ab:"
+          }
+        }
+      }
+    },
+    "What is sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was gesendet wird"
+          }
+        }
+      }
+    },
+    "Your message, plus a short summary: your plan, training load, readiness and sleep figures, and your recent sessions. No GPS tracks, no names, no e-mail address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht und eine kurze Zusammenfassung: dein Plan, die Trainingsbelastung, Bereitschafts- und Schlafwerte und deine letzten Einheiten. Keine GPS-Tracks, keine Namen, keine E-Mail-Adresse."
+          }
+        }
+      }
+    },
+    "What for" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wofür"
+          }
+        }
+      }
+    },
+    "Only to write your coach’s reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur, um die Antwort deines Coaches zu schreiben."
+          }
+        }
+      }
+    },
+    "Training and storage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training und Speicherung"
+          }
+        }
+      }
+    },
+    "Anthropic does not use it to train its models. Anthropic keeps it for a limited time under its own policy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic nutzt sie nicht, um seine Modelle zu trainieren. Anthropic speichert sie nach eigener Richtlinie nur für begrenzte Zeit."
+          }
+        }
+      }
+    },
+    "Your choice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung"
+          }
+        }
+      }
+    },
+    "Sharing is optional. You can switch it off any time in Settings › Coach chat. Without it Pacivo still works; the message bar saves your text as a note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Teilen ist freiwillig. Du kannst es jederzeit in Einstellungen › Coach-Chat ausschalten. Ohne funktioniert Pacivo weiter; die Nachrichtenleiste speichert deinen Text als Notiz."
+          }
+        }
+      }
+    },
+    "Agree and continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmen und weiter"
+          }
+        }
+      }
+    },
+    "Could not save your choice. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Entscheidung konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut."
+          }
+        }
+      }
+    },
+    "Your health data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Gesundheitsdaten"
+          }
+        }
+      }
+    },
+    "Health data is sensitive. Pacivo uses it only with your explicit consent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesundheitsdaten sind sensibel. Pacivo nutzt sie nur mit deiner ausdrücklichen Einwilligung."
+          }
+        }
+      }
+    },
+    "What Pacivo reads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was Pacivo liest"
+          }
+        }
+      }
+    },
+    "From Apple Health: heart rate variability, resting and daytime heart rate, sleep, steps, VO2 max, body weight, active energy and overnight values such as breathing rate and wrist temperature." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Apple Health: Herzfrequenzvariabilität, Ruhe- und Tagespuls, Schlaf, Schritte, VO2max, Körpergewicht, aktive Energie und nächtliche Werte wie Atemfrequenz und Handgelenktemperatur."
+          }
+        }
+      }
+    },
+    "Where it goes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wohin sie gehen"
+          }
+        }
+      }
+    },
+    "It is sent to Pacivo’s server (Cloudflare, EU) and stored with your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie werden an den Pacivo-Server (Cloudflare, EU) gesendet und mit deinem Konto gespeichert."
+          }
+        }
+      }
+    },
+    "Why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum"
+          }
+        }
+      }
+    },
+    "To measure your recovery and plan your training. Nothing else. It is never sold and never used for advertising." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um deine Erholung zu messen und dein Training zu planen. Sonst nichts. Sie werden nie verkauft und nie für Werbung genutzt."
+          }
+        }
+      }
+    },
+    "Withdraw any time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jederzeit widerrufen"
+          }
+        }
+      }
+    },
+    "In Settings › Apple Health: syncing stops, and you can delete your account and everything stored on the server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Einstellungen › Apple Health: Die Synchronisierung stoppt, und du kannst dein Konto samt allem, was auf dem Server liegt, löschen."
+          }
+        }
+      }
+    },
+    "Please agree to sharing with Claude first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte stimme zuerst dem Teilen mit Claude zu."
+          }
+        }
+      }
+    },
+    "What is shared with Claude" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was mit Claude geteilt wird"
+          }
+        }
+      }
+    },
+    "Stop sharing Apple Health data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Health-Daten nicht mehr teilen"
+          }
+        }
+      }
+    },
+    "Delete account and data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto und Daten löschen"
+          }
+        }
+      }
+    },
+    "Stop sharing Apple Health data?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Health-Daten nicht mehr teilen?"
+          }
+        }
+      }
+    },
+    "Stop syncing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierung stoppen"
+          }
+        }
+      }
+    },
+    "Syncing stops. What is already stored on the server stays until you delete your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung stoppt. Was schon auf dem Server liegt, bleibt, bis du dein Konto löschst."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

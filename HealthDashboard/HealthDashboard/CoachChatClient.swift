@@ -20,7 +20,7 @@ enum CoachReviewRead {
 }
 
 enum CoachChatError: Error, Equatable {
-    case off, limit, unavailable, offline
+    case off, limit, unavailable, offline, consentRequired
 
     /// A friendly line for the athlete.
     var friendly: String {
@@ -29,6 +29,7 @@ enum CoachChatError: Error, Equatable {
         case .limit: return "That is all the coach can answer for today."
         case .unavailable: return "The coach can't answer right now."
         case .offline: return "You seem to be offline."
+        case .consentRequired: return "Please agree to sharing with Claude first."
         }
     }
 }
@@ -109,6 +110,7 @@ enum CoachChatClient {
         do { (data, response) = try await URLSession.shared.data(for: request) }
         catch { throw CoachChatError.offline }
         let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if (response as? HTTPURLResponse)?.statusCode == 428 { throw CoachChatError.consentRequired }   // B106: no recorded consent on the server
         if let obj, (obj["ok"] as? Bool) == true { return obj }
         switch obj?["error"] as? String {
         case "chat_off": throw CoachChatError.off

@@ -74,6 +74,7 @@ final class HealthSync: ObservableObject {
     /// Asks for read access (iOS shows its Health permission sheet once), then syncs.
     func connect(serverHealthUntil: String?) async {
         guard isAvailable else { lastError = "Apple Health isn't available on this device."; return }
+        guard Consent.isCurrent(.healthData) else { return }      // B106: callers show the consent sheet first
         do {
             try await healthStore.requestAuthorization(toShare: [], read: readTypes)
             connected = true
@@ -86,12 +87,19 @@ final class HealthSync: ObservableObject {
         }
     }
 
+    /// Withdrawal of the health data consent (B106): records it, stops reading and sending. Data already on the server stays until the account is deleted.
+    func withdrawConsent() async {
+        connected = false
+        defaults.set(false, forKey: "healthConnected")
+        await ConsentClient.record(.healthData, granted: false)
+    }
+
     /// Reads and uploads the recent days. The first run fills the gap since the
     /// dashboard's last health day; later runs resend the last 7 days so late
     /// Watch data (sleep, HRV) is picked up. Returns the number of days sent.
     @discardableResult
     func sync(force: Bool = false, serverHealthUntil: String? = nil) async -> Int {
-        guard connected, isAvailable, !isSyncing else { return 0 }
+        guard connected, isAvailable, !isSyncing, Consent.isCurrent(.healthData) else { return 0 }   // no consent (B106): nothing is read or sent
         if !force, let last = lastSync, Date().timeIntervalSince(last) < 2 * 60 { return 0 }
         isSyncing = true
         lastError = nil
@@ -153,7 +161,7 @@ final class HealthSync: ObservableObject {
     /// Call from the app's foreground path (app open), never from background refresh:
     /// iOS can only show its permission sheet while the app is on screen.
     func upgradeAuthorizationIfNeeded() async {
-        guard connected, isAvailable, defaults.integer(forKey: "healthAuthVersion") < Self.authVersion else { return }
+        guard connected, isAvailable, Consent.isCurrent(.healthData), defaults.integer(forKey: "healthAuthVersion") < Self.authVersion else { return }
         do {
             try await healthStore.requestAuthorization(toShare: [], read: readTypes)
             // Only installs that never had VO2 Max / Weight access redo that backfill (the flag stays set otherwise).

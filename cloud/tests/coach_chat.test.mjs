@@ -201,3 +201,46 @@ test('apply of a delete proposal removes an open block via value null', async ()
   await post(d, 'coach_chat_apply', { msg_id: r.msg_id, proposal_ids: ['p1'] });
   assert.equal(JSON.parse(d.db.one("SELECT json FROM coach_feedback WHERE id='block-x'").json).value, null);
 });
+
+// ── consent (B106) ──
+const consent = (d, body) => d.fetch(new Request('https://athlete/ingest/consent', { method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : null })).then((r) => r.json());
+const accountDO = () => { const d = makeDO(); d.kvPut('athlete_key', 'u-abcdef123456'); return d; };
+
+test('consent: an account without consent gets 428 and no call to Anthropic; granting opens it, withdrawing closes it', async () => {
+  const d = accountDO(); await seed(d); calls.length = 0;
+  mockModel(toolInput());
+  const res = await coachChatRoute(d, new Request('https://athlete/ingest/coach_chat', { method: 'POST', body: JSON.stringify({ message: 'hi' }) }), new URL('https://athlete/ingest/coach_chat'), { cleanFeedback }, NOW);
+  assert.equal(res.status, 428);
+  assert.equal((await res.json()).error, 'consent_required');
+  assert.equal(calls.length, 0);
+  let c = await consent(d, { kind: 'ai_coach_anthropic', granted: true, version: '2026-12-15', client: 'web' });
+  assert.equal(c.consents.ai_coach_anthropic.current, true);
+  assert.equal(c.consents.ai_coach_anthropic.client, 'web');
+  assert.equal((await msg(d)).ok, true);
+  assert.equal(calls.length, 1);
+  c = await consent(d, { kind: 'ai_coach_anthropic', granted: false });
+  assert.equal(c.consents.ai_coach_anthropic.granted, false);
+  assert.equal((await coachChatRoute(d, new Request('https://x', { method: 'POST', body: JSON.stringify({ message: 'hi' }) }), new URL('https://athlete/ingest/coach_chat'), { cleanFeedback }, NOW)).status, 428);
+  assert.equal(calls.length, 1);
+  assert.equal(d.db.all('SELECT * FROM consents').length, 2);       // append-only log
+});
+
+test('consent: an older text version is not current; bad input is refused', async () => {
+  const d = accountDO();
+  const c = await consent(d, { kind: 'ai_coach_anthropic', granted: true, version: '2026-01-01' });
+  assert.equal(c.consents.ai_coach_anthropic.granted, true);
+  assert.equal(c.consents.ai_coach_anthropic.current, false);
+  assert.equal(c.consents.health_data, null);
+  for (const bad of [{ kind: 'x', granted: true }, { kind: 'health_data', granted: 'yes' }, { kind: 'health_data', granted: true, version: 'v1' }])
+    assert.equal((await d.fetch(new Request('https://athlete/ingest/consent', { method: 'POST', body: JSON.stringify(bad) }))).status, 400);
+  assert.equal((await consent(d, { kind: 'health_data', granted: true })).consents.health_data.current, true);
+});
+
+test('consent: the owner athlete keeps working; its earlier use is logged once as legacy', async () => {
+  const d = makeDO(); await seed(d); mockModel(toolInput());
+  assert.equal((await msg(d)).ok, true);
+  assert.equal((await msg(d)).ok, true);
+  const rows = d.db.all('SELECT kind, version, client FROM consents');
+  assert.deepEqual(rows.map((r) => [r.kind, r.version, r.client]), [['ai_coach_anthropic', 'legacy', 'server']]);
+  assert.equal((await consent(d)).consents.ai_coach_anthropic.current, true);
+});
