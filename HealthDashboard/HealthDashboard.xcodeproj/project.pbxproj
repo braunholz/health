@@ -632,7 +632,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HealthDashboard/Info.plist;
-				CODE_SIGN_ENTITLEMENTS = HealthDashboard/HealthDashboard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "HealthDashboard/$(APP_ENTITLEMENTS)";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -656,7 +656,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HealthDashboard/Info.plist;
-				CODE_SIGN_ENTITLEMENTS = HealthDashboard/HealthDashboard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "HealthDashboard/$(APP_ENTITLEMENTS)";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
