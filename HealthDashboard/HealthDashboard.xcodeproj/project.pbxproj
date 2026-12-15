@@ -31,7 +31,6 @@
 		AA000056000000000000000A /* coach_engine.js in Resources */ = {isa = PBXBuildFile; fileRef = AA000038000000000000000A /* coach_engine.js */; };
 		AA000073000000000000000A /* HealthSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000070000000000000000A /* HealthSync.swift */; };
 		AA000074000000000000000A /* HealthIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000071000000000000000A /* HealthIntents.swift */; };
-		AA000075000000000000000A /* Secrets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000072000000000000000A /* Secrets.swift */; };
 		AA000079000000000000000A /* ChartKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000077000000000000000A /* ChartKit.swift */; };
 		AA000080000000000000000A /* Workouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000078000000000000000A /* Workouts.swift */; };
 		AA0009A1000000000000000A /* Terms.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0009A2000000000000000A /* Terms.swift */; };
@@ -66,6 +65,9 @@
 		F17E55000000000000000B03 /* DesignKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17E55000000000000000A03 /* DesignKit.swift */; };
 		B99E0D000000000000000B01 /* ExerciseDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99E0D000000000000000A01 /* ExerciseDetail.swift */; };
 		5C7A11E00000000000000B01 /* YearCompare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7A11E00000000000000A01 /* YearCompare.swift */; };
+		ACC0A11E0000000000000B01 /* AccountSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC0A11E0000000000000A01 /* AccountSession.swift */; };
+		ACC0A11E0000000000000B02 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC0A11E0000000000000A02 /* SignInView.swift */; };
+		ACC0A11E0000000000000B03 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC0A11E0000000000000A03 /* AccountView.swift */; };
 		5E2A92000000000000000B01 /* StrengthSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2A92000000000000000A01 /* StrengthSettings.swift */; };
 		AA0C2602000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2601000000000000000A /* Localizable.xcstrings */; };
 		AA0C2604000000000000000A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2603000000000000000A /* InfoPlist.xcstrings */; };
@@ -129,7 +131,6 @@
 		AA000038000000000000000A /* coach_engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = coach_engine.js; path = ../../coach_engine.js; sourceTree = "<group>"; };
 		AA000070000000000000000A /* HealthSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
 		AA000071000000000000000A /* HealthIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthIntents.swift; sourceTree = "<group>"; };
-		AA000072000000000000000A /* Secrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Secrets.swift; sourceTree = "<group>"; };
 		AA000076000000000000000A /* HealthDashboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboard.entitlements; sourceTree = "<group>"; };
 		AA000077000000000000000A /* ChartKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartKit.swift; sourceTree = "<group>"; };
 		AA000078000000000000000A /* Workouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workouts.swift; sourceTree = "<group>"; };
@@ -170,6 +171,9 @@
 		F17E55000000000000000A03 /* DesignKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignKit.swift; sourceTree = "<group>"; };
 		B99E0D000000000000000A01 /* ExerciseDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDetail.swift; sourceTree = "<group>"; };
 		5C7A11E00000000000000A01 /* YearCompare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearCompare.swift; sourceTree = "<group>"; };
+		ACC0A11E0000000000000A01 /* AccountSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSession.swift; sourceTree = "<group>"; };
+		ACC0A11E0000000000000A02 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		ACC0A11E0000000000000A03 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		5E2A92000000000000000A01 /* StrengthSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrengthSettings.swift; sourceTree = "<group>"; };
 		AA0C2601000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		AA0C2603000000000000000A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -240,6 +244,9 @@
 				F17E55000000000000000A03 /* DesignKit.swift */,
 				B99E0D000000000000000A01 /* ExerciseDetail.swift */,
 				5C7A11E00000000000000A01 /* YearCompare.swift */,
+				ACC0A11E0000000000000A01 /* AccountSession.swift */,
+				ACC0A11E0000000000000A02 /* SignInView.swift */,
+				ACC0A11E0000000000000A03 /* AccountView.swift */,
 				5E2A92000000000000000A01 /* StrengthSettings.swift */,
 				AB770001000000000000000A /* PowerModels.swift */,
 				AB78000700000000000000A1 /* IllustrationView.swift */,
@@ -276,7 +283,6 @@
 				AA000038000000000000000A /* coach_engine.js */,
 				AA000070000000000000000A /* HealthSync.swift */,
 				AA000071000000000000000A /* HealthIntents.swift */,
-				AA000072000000000000000A /* Secrets.swift */,
 				AA000076000000000000000A /* HealthDashboard.entitlements */,
 				AA000077000000000000000A /* ChartKit.swift */,
 				AA000078000000000000000A /* Workouts.swift */,
@@ -427,6 +433,9 @@
 				F17E55000000000000000B03 /* DesignKit.swift in Sources */,
 				B99E0D000000000000000B01 /* ExerciseDetail.swift in Sources */,
 				5C7A11E00000000000000B01 /* YearCompare.swift in Sources */,
+				ACC0A11E0000000000000B01 /* AccountSession.swift in Sources */,
+				ACC0A11E0000000000000B02 /* SignInView.swift in Sources */,
+				ACC0A11E0000000000000B03 /* AccountView.swift in Sources */,
 				5E2A92000000000000000B01 /* StrengthSettings.swift in Sources */,
 				AB770001000000000000000B /* PowerModels.swift in Sources */,
 				AB78000700000000000000A2 /* IllustrationView.swift in Sources */,
@@ -451,7 +460,6 @@
 				AA0C2615000000000000000A /* AboutSettings.swift in Sources */,
 				AA000073000000000000000A /* HealthSync.swift in Sources */,
 				AA000074000000000000000A /* HealthIntents.swift in Sources */,
-				AA000075000000000000000A /* Secrets.swift in Sources */,
 				AA000051000000000000000A /* Theme.swift in Sources */,
 				AA0007E1000000000000000A /* Tokens.swift in Sources */,
 				AA000052000000000000000A /* CoachModels.swift in Sources */,

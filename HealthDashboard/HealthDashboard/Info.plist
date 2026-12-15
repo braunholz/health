@@ -30,10 +30,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>HCAPIHost</key>
+	<string>$(API_HOST)</string>
 	<key>HCAppGroup</key>
 	<string>group.com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX)</string>
 	<key>HCDataBaseURL</key>
 	<string>$(DATA_BASE_URL)</string>
+	<key>HCAuthRPID</key>
+	<string>$(AUTH_RP_ID)</string>
 	<key>HCEnvironment</key>
 	<string>$(HC_ENVIRONMENT)</string>
 	<key>HCUploadTokenOverride</key>
