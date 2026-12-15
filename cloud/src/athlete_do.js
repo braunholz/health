@@ -191,9 +191,18 @@ export class AthleteDO extends DurableObject {
     };
   }
 
+  /** Account athletes ("u-…") keep originals under files/<athlete>/ in R2; the owner's athletes keep files/<sha1>. The name comes from
+   *  the Worker (X-Athlete, always overwritten there) and is remembered for alarms and cron. */
+  fileScope() { const n = this.kvGet('athlete_key'); return /^u-[\w-]{8,64}$/.test(n || '') ? n : null; }
+  noteAthlete(request) {
+    const n = request.headers.get('X-Athlete');
+    if (n && /^[\w-]{1,80}$/.test(n) && this.kvGet('athlete_key') !== n) this.kvPut('athlete_key', n);
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const p = url.pathname;
+    this.noteAthlete(request);
     try {
       if (p.startsWith('/out/')) return this.serve(decodeURIComponent(p.slice(5)), request);
       if (p === '/ingest/health') return this.ingestHealth(await request.json().catch(() => null));
@@ -228,7 +237,10 @@ export class AthleteDO extends DurableObject {
         if (!/^u-[\w-]{8,64}$/.test(name)) return json({ ok: false, error: 'refusing to wipe this athlete' }, 403);
         const bucket = this.env.BACKUPS || this.env.FILES;
         if (bucket) { let cursor; do { const l = await bucket.list({ prefix: `backups/${name}/`, cursor }); if (l.objects.length) await bucket.delete(l.objects.map((o) => o.key)); cursor = l.truncated ? l.cursor : undefined; } while (cursor); }
-        if (bucket) { let cursor; do { const l = await bucket.list({ prefix: `exports/${name}/`, cursor }); if (l.objects.length) await bucket.delete(l.objects.map((o) => o.key)); cursor = l.truncated ? l.cursor : undefined; } while (cursor); }
+        for (const prefix of [`exports/${name}/`, `files/${name}/`]) {   // exports and the account's original uploads (both live in FILES)
+          const bucket = this.env.FILES || this.env.BACKUPS;
+          if (bucket) { let cursor; do { const l = await bucket.list({ prefix, cursor }); if (l.objects.length) await bucket.delete(l.objects.map((o) => o.key)); cursor = l.truncated ? l.cursor : undefined; } while (cursor); }
+        }
         this.db.run('DELETE FROM coach_chat');          // same as /admin/wipe: chat history goes with the account
         await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll();
         return json({ ok: true, wiped: true });

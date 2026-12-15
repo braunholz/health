@@ -88,8 +88,10 @@ Worker secrets, set per environment with `wrangler secret put NAME --env <env>` 
 | `ANTHROPIC_API_KEY` | coach chat (B75): Anthropic Messages API key; without it the chat answers `chat_off` | when chat goes live | optional (own key) |
 | `AUTH_RP_ID` | accounts: WebAuthn relying-party id (a domain, e.g. the site the passkeys belong to). `/auth/*` answers 503 until set | when sign-up opens | yes (test domain) |
 | `AUTH_ORIGINS` | accounts: comma-separated allowed origins (`https://<rpId>` for the iOS app, the web origin); also the CSRF allow-list | when sign-up opens | yes |
-| `MAILER` | e-mail code delivery: `log` (Worker log, staging only; refused in production), `resend` (adapter stub, not usable yet) | provider later | `log` (set in `wrangler.toml`) |
-| `RESEND_API_KEY`, `MAIL_FROM` | for the future provider adapter | later | no |
+| `MAILER` | e-mail code delivery: `log` (Worker log, staging only; refused in production), `resend` (Resend API; production var in `wrangler.toml`) | set | `log` (set in `wrangler.toml`) |
+| `RESEND_API_KEY` (secret), `MAIL_FROM` (var or secret, e.g. `Pacivo <login@braunholz.com>`, address on the verified Resend domain) | `resend` adapter; until both exist `/auth/email/start` answers 503 in production | when sign-up opens | no |
+| `APPLE_TEAM_ID`, `APPLE_BUNDLE_IDS` | not secrets, vars in `wrangler.toml`: served as `/.well-known/apple-app-site-association` on the `AUTH_RP_ID` host (passkeys on iOS); 404 while unset. Bundle ids: release `com.braunholz.HealthDashboard`, Debug `.dev` | set (team id from the Xcode project) | set |
+| `CRON_ACCOUNTS_PER_TICK` | optional var: account athletes visited per cron tick (default 100, max 400) | optional | optional |
 | `AUTH_PEPPER` | optional: salt for the e-mail lookup hash (changing it orphans accounts, set once) | optional | optional |
 
 Coach chat vars in `wrangler.toml` (not secrets): `COACH_CHAT` (`on`/`off`, committed as `off` in both environments; flip it only after the key is set), `COACH_MODEL` (optional, default `claude-sonnet-5-5`; production sets it explicitly), `COACH_MONTHLY_TOKENS` (optional, default 2000000). See `cloud/README.md` §Coach chat.

@@ -29,6 +29,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS beta_signups (email_hash TEXT PRIMARY KEY, email TEXT NOT NULL, token_hash TEXT NOT NULL, lang TEXT NOT NULL,
      consent_at INTEGER NOT NULL, mail_sent INTEGER NOT NULL, confirmed_at INTEGER)`,
   `CREATE INDEX IF NOT EXISTS beta_token ON beta_signups(token_hash)`,
+  `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS identities (provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL, PRIMARY KEY (provider, subject))`,
 ];
 
@@ -123,13 +124,22 @@ export class Directory {
     this.db.run('UPDATE beta_signups SET confirmed_at=? WHERE email_hash=?', t, r.email_hash);
     return { lang: r.lang };
   }
+  /** Cron: the next `limit` account athlete names after the stored cursor (ordered by account id). A short page wraps the cursor to the
+   *  start, so small user bases are fully visited on every tick and large ones in a rotation. One cursor per kind ('cron', 'backup'). */
+  cronBatch(kind, limit) {
+    const key = `cursor:${kind === 'backup' ? 'backup' : 'cron'}`, n = Math.max(1, Math.min(Number(limit) || 100, 400));
+    const cur = this.db.one('SELECT value FROM meta WHERE key=?', key)?.value || '';
+    const rows = this.db.all('SELECT id, athlete FROM accounts WHERE id > ? ORDER BY id LIMIT ?', cur, n);
+    this.db.run('INSERT OR REPLACE INTO meta VALUES (?,?)', key, rows.length < n ? '' : rows[rows.length - 1].id);
+    return rows.map((r) => r.athlete);
+  }
   linkIdentity(provider, subject, accountId) { this.db.run('INSERT OR REPLACE INTO identities VALUES (?,?,?)', provider, subject, accountId); return true; }
   accountByIdentity(provider, subject) { const r = this.db.one('SELECT account_id FROM identities WHERE provider=? AND subject=?', provider, subject); return r ? this.accountById(r.account_id) : null; }
 }
 
 const OPS = new Set(['hit', 'putCode', 'checkCode', 'putChallenge', 'takeChallenge', 'putSession', 'getSession', 'deleteSession', 'accountById', 'accountByEmailHash',
   'registerCredential', 'credential', 'credentialsOf', 'bumpCounter', 'deleteAccount', 'linkIdentity', 'accountByIdentity',
-  'betaAdd', 'betaMailSent', 'betaConfirm']);
+  'betaAdd', 'betaMailSent', 'betaConfirm', 'cronBatch']);
 /** POST {op, args} → {r}. Shared by the Durable Object and by tests. checkCode's comparator is fixed here (constant time). */
 export async function directoryRpc(dir, request, safeEqual) {
   const { op, args } = await request.json();

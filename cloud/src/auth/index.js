@@ -4,7 +4,7 @@
 // httpOnly cookie for web + Bearer for the app, 30-day sliding expiry. Rate limits live in the directory DO.
 import { safeEqual, sha256hex } from '../crypto.js';
 import { b64uEncode, challengeOf, verifyAssertion, verifyRegistration } from './webauthn.js';
-import { codeMessage, getMailer } from './mailer.js';
+import { codeMessage, getMailer, langOf } from './mailer.js';
 import { TTL } from './directory.js';
 
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' };
@@ -20,6 +20,12 @@ async function dir(env, op, ...args) {
   const r = await stub.fetch(new Request('https://directory/op', { method: 'POST', body: JSON.stringify({ op, args }) }));
   if (!r.ok) throw new Error(`directory ${op} ${r.status}`);
   return (await r.json()).r;
+}
+
+/** Next slice of account athlete names for the cron (rotating cursor kept in the directory; `kind` = 'cron' | 'backup'). */
+export async function cronAthletes(env, kind, limit) {
+  if (!env.DIRECTORY) return [];
+  return (await dir(env, 'cronBatch', kind, limit)) || [];
 }
 
 // ── config ──
@@ -104,7 +110,8 @@ async function emailStart(request, env) {
   if ((await dir(env, 'hit', `em:start:${eh}`, 5, HOUR)).ok) {
     const code = newCode();
     await dir(env, 'putCode', eh, await codeHash(eh, code));
-    await mailer.send({ to: email, ...codeMessage(code) });
+    try { await mailer.send({ to: email, ...codeMessage(code, langOf(request.headers.get('Accept-Language'))) }); }
+    catch (e) { console.error('mailer failed:', String(e && e.message || e).slice(0, 120)); return fail(503, 'mail delivery failed'); }   // no address in the log
   }
   return reply({ ok: true });         // identical for known and unknown addresses
 }

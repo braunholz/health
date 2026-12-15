@@ -31,7 +31,8 @@ import { safeEqual, sha256hex } from './crypto.js';
 import { handlePrivateDashboard, isCbHost } from './private_dashboard.js';
 import { pwaResponse } from './pwa.js';
 import { DirectoryDO } from './auth/directory.js';
-import { handleAuth, sessionFromRequest } from './auth/index.js';
+import { handleAasa } from './auth/aasa.js';
+import { cronAthletes, handleAuth, sessionFromRequest } from './auth/index.js';
 import { handleSite } from './site.js';
 import { WEBHOOK_PATH, handleStravaWebhook, isWebhookHost } from './strava_webhook.js';
 import { CALLBACK_PATH as POLAR_CALLBACK, WEBHOOK_PATH as POLAR_WEBHOOK, handlePolarCallback, handlePolarOwner, handlePolarWebhook } from './polar.js';
@@ -46,7 +47,13 @@ const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referr
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', ...SEC } });
 
 // ── who is this? Phase 1: one athlete. Phase 2 swaps these resolvers for sessions / device tokens. ──
-const athleteStub = (env, name) => env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${name || env.DEFAULT_ATHLETE || 'default'}`));
+// The stub tells the DO its own name (X-Athlete, always overwritten here, so a client header never gets through): account athletes
+// "u-…" keep their R2 originals under files/<athlete>/ (src/files.js).
+const athleteStub = (env, name) => {
+  const n = name || env.DEFAULT_ATHLETE || 'default';
+  const stub = env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${n}`));
+  return { fetch: (req) => { const r = new Request(req); r.headers.set('X-Athlete', n); return stub.fetch(r); } };
+};
 
 /** Upload token (X-Upload-Token) → athlete name, or null. Today: the iOS app's shared token (hash in UPLOAD_TOKEN_SHA256). */
 async function athleteForUpload(request, env) {
@@ -148,6 +155,9 @@ export default {
     // Marketing website (B55): the few public pages on SITE_HOSTS + POST /site/beta; everything else falls through unchanged.
     const site = await handleSite(request, env, url);
     if (site) return site;
+    // Passkeys on iOS: /.well-known/apple-app-site-association on the rpId host (404 until APPLE_TEAM_ID is set)
+    const aasa = handleAasa(request, env, url);
+    if (aasa) return aasa;
     // braunholz.com (route braunholz.com/health/cb*): Basic-Auth protected dashboard; this host NEVER reaches the resolvers below.
     // Writes from that page (feedback, coach chat, sync request) go through `write` = athleteWrite as the default athlete; the upload token is never involved.
     if (isCbHost(url)) return handlePrivateDashboard(request, env, url, (rest, req) => readOutput(env, env.DEFAULT_ATHLETE || 'default', rest, req),
@@ -222,8 +232,14 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const names = (env.ATHLETES || env.DEFAULT_ATHLETE || 'default').split(',').map((s) => s.trim()).filter(Boolean);
+    const owner = (env.ATHLETES || env.DEFAULT_ATHLETE || 'default').split(',').map((s) => s.trim()).filter(Boolean);
     const backup = event.cron === BACKUP_CRON;            // nightly: dump every athlete to R2 (no-op without a bucket)
+    // Account athletes (B36): a bounded, rotating slice of the directory per tick (CRON_ACCOUNTS_PER_TICK, default 100), so a growing
+    // user base never blows the subrequest limit; the owner's athletes always run. A directory failure must not stop the owner's run.
+    let accounts = [];
+    try { accounts = await cronAthletes(env, backup ? 'backup' : 'cron', Math.min(Math.max(Number(env.CRON_ACCOUNTS_PER_TICK) || 100, 1), 400)); }
+    catch (e) { console.error('cron: directory enumeration failed', String(e && e.message || e)); }
+    const names = [...new Set([...owner, ...accounts])];
     for (const n of names) {
       ctx.waitUntil((async () => {
         const r = await athleteStub(env, n).fetch(new Request(backup ? `https://athlete/cron_backup?athlete=${encodeURIComponent(n)}` : 'https://athlete/cron', { method: 'POST' }));

@@ -8,14 +8,17 @@ export async function sha1hex(u8) {
 }
 
 export class FileStore {
-  constructor(db, ctx, env) { this.db = db; this.ctx = ctx; this.r2 = env.FILES || null; }
+  /** `scope`: account athlete name ("u-…") whose originals live under files/<scope>/<sha1> (so account deletion can remove them);
+   *  null = the owner's legacy athletes, keyed globally as files/<sha1> (unchanged, never migrated). */
+  constructor(db, ctx, env, scope = null) { this.db = db; this.ctx = ctx; this.r2 = env.FILES || null; this.scope = scope; }
+  rk(key) { return this.scope ? `files/${this.scope}/${key}` : `files/${key}`; }
 
   /** Store bytes under key (idempotent). */
   async put(key, name, u8, contentType = 'application/octet-stream', status = 'stored') {
     const have = this.db.one('SELECT size FROM files WHERE sha1=?', key);
     if (have && have.size === u8.length) return false;
     const n = Math.ceil(u8.length / CHUNK);
-    if (this.r2) await this.r2.put(`files/${key}`, u8);
+    if (this.r2) await this.r2.put(this.rk(key), u8);
     this.ctx.storage.transactionSync(() => {
       this.db.run('DELETE FROM file_chunks WHERE sha1=?', key);
       if (!this.r2) for (let i = 0; i < n; i++) this.db.run('INSERT INTO file_chunks VALUES (?,?,?)', key, i, u8.subarray(i * CHUNK, (i + 1) * CHUNK));
@@ -43,7 +46,7 @@ export class FileStore {
   async get(key) {
     const f = this.meta(key);
     if (!f) return null;
-    if (f.storage === 'r2' && this.r2) return new Uint8Array(await (await this.r2.get(`files/${key}`)).arrayBuffer());
+    if (f.storage === 'r2' && this.r2) return new Uint8Array(await (await this.r2.get(this.rk(key))).arrayBuffer());
     const out = new Uint8Array(f.size);
     let off = 0;
     for (const r of this.db.iter('SELECT data FROM file_chunks WHERE sha1=? ORDER BY idx', key)) {
@@ -57,7 +60,7 @@ export class FileStore {
   async range(key, start, len) {
     const f = this.meta(key);
     if (f.storage === 'r2' && this.r2) {
-      return new Uint8Array(await (await this.r2.get(`files/${key}`, { range: { offset: start, length: len } })).arrayBuffer());
+      return new Uint8Array(await (await this.r2.get(this.rk(key), { range: { offset: start, length: len } })).arrayBuffer());
     }
     if (!this._index || this._index.key !== key) {
       const sizes = this.db.all('SELECT idx, length(data) AS n FROM file_chunks WHERE sha1=? ORDER BY idx', key);
@@ -75,13 +78,13 @@ export class FileStore {
     return out.subarray(0, w);
   }
 
-  /** Copy one DO-stored file to R2 (`files/<key>`), streaming through 8 MiB parts. Does NOT change the database. */
+  /** Copy one DO-stored file to R2 (`files/<key>`, or `files/<athlete>/<key>` for account athletes), streaming through 8 MiB parts. Does NOT change the database. */
   async copyToR2(key) {
     const f = this.meta(key);
     if (!this.r2) throw new Error('no R2 bucket bound');
     if (!f || f.storage !== 'do') throw new Error('not a DO-stored file');
-    if (f.size <= R2_PART) { await this.r2.put(`files/${key}`, await this.get(key)); return f.size; }
-    const up = await this.r2.createMultipartUpload(`files/${key}`);
+    if (f.size <= R2_PART) { await this.r2.put(this.rk(key), await this.get(key)); return f.size; }
+    const up = await this.r2.createMultipartUpload(this.rk(key));
     const parts = [];
     try {
       let buf = [], n = 0;
@@ -104,10 +107,10 @@ export class FileStore {
    *  in memory the SHA-1 is recomputed from R2 as well. */
   async verifyR2(key) {
     const f = this.meta(key);
-    const head = await this.r2.head(`files/${key}`);
+    const head = await this.r2.head(this.rk(key));
     if (!head || head.size !== f.size) return false;
     if (/^[0-9a-f]{40}$/.test(key) && f.size <= 64 * 1024 * 1024) {
-      const o = await this.r2.get(`files/${key}`);
+      const o = await this.r2.get(this.rk(key));
       return (await sha1hex(new Uint8Array(await o.arrayBuffer()))) === key;
     }
     return true;
@@ -118,7 +121,7 @@ export class FileStore {
   freeChunks(key) { this.db.run('DELETE FROM file_chunks WHERE sha1=?', key); }
 
   delete(key) { this.db.run('DELETE FROM file_chunks WHERE sha1=?', key); this.db.run('DELETE FROM files WHERE sha1=?', key);
-    if (this.r2) this.r2.delete(`files/${key}`).catch(() => {}); }
+    if (this.r2) this.r2.delete(this.rk(key)).catch(() => {}); }
 }
 
 /** Decompress with the runtime's DecompressionStream ('gzip' | 'deflate-raw'). */
