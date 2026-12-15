@@ -117,19 +117,26 @@ struct DeleteAccountView: View {
     }
 }
 
-#if DEBUG
-/// Settings › Advanced (Debug only): "Link my existing data" = POST /auth/claim-legacy with the build's read key. One time: the signed-in
-/// account takes over the legacy athlete `default`. Shown only when signed in and a read key is configured.
+/// Settings › Advanced (all builds): "Link my existing data" = POST /auth/claim-legacy. The user pastes the old data address or the bare
+/// read key; it is only parsed and sent once, never stored (field cleared after the call). One time: the signed-in account takes over
+/// the legacy athlete `default`. Debug builds prefill the field from the build's data address.
 struct LegacyClaimSection: View {
     @EnvironmentObject private var store: DataStore
     @ObservedObject private var account = AccountSession.shared
+    @State private var input = ""
     @State private var confirm = false
     @State private var busy = false
     @State private var result: (ok: Bool, text: String)?
 
+    private var key: String? { APIAccess.readKey(from: input) }
+
     var body: some View {
-        if account.isSignedIn, let key = APIAccess.legacyReadKey {
+        if account.isSignedIn {
             Section {
+                SecureField("Old data address or key", text: $input)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.footnote.monospaced())
                 Button {
                     confirm = true
                 } label: {
@@ -139,19 +146,26 @@ struct LegacyClaimSection: View {
                         if busy { ProgressView() }
                     }
                 }
-                .disabled(busy || result?.ok == true)
+                .disabled(busy || key == nil || result?.ok == true)
                 if let result {
                     Text(result.text).font(.footnote)
                         .foregroundStyle(result.ok ? Palette.levelText("g") : Palette.levelText("r"))
                 }
+            } header: {
+                Text("Existing data")
             } footer: {
-                Text("Developer: moves the data behind this build's read key into your account. One time only.")
+                Text("Moves the data behind your old data address into this account. One time only. The address is not saved.")
             }
             .confirmationDialog("Link your existing data to this account?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Link my existing data") { Task { await claim(key) } }
+                Button("Link my existing data") { if let key { Task { await claim(key) } } }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This can be done once. The data then belongs to this account; the read key no longer gives access to it from the app.")
+            }
+            .onAppear {
+                #if DEBUG
+                if input.isEmpty, let k = APIAccess.legacyReadKey { input = k }
+                #endif
             }
         }
     }
@@ -159,7 +173,7 @@ struct LegacyClaimSection: View {
     private func claim(_ key: String) async {
         guard let token = SessionVault.token else { return }
         busy = true
-        defer { busy = false }
+        defer { busy = false; input = "" }
         do {
             let code = try await AuthClient.claimLegacy(token, readKey: key)
             switch code {
@@ -168,7 +182,7 @@ struct LegacyClaimSection: View {
                 store.clearCache()
                 await store.refresh()
             case 401: result = (false, String(localized: "Not signed in. Sign in again and retry."))
-            case 403: result = (false, String(localized: "The read key of this build is not accepted."))
+            case 403: result = (false, String(localized: "The read key is not accepted."))
             case 409: result = (false, String(localized: "Already linked, or this account already has data."))
             case 429: result = (false, String(localized: "Too many attempts. Please wait a while and try again."))
             default: result = (false, String(localized: "Something went wrong on our side. Please try again."))
@@ -178,4 +192,3 @@ struct LegacyClaimSection: View {
         }
     }
 }
-#endif
