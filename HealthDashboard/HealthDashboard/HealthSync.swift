@@ -37,6 +37,15 @@ final class HealthSync: ObservableObject {
         }
     }
 
+    /// Sign-out / account deletion (B105): forget this account's Health days and sync state (the keys are already removed).
+    func resetLocal() {
+        connected = false
+        lastSync = nil
+        lastResult = nil
+        lastError = nil
+        localDays = []
+    }
+
     private var readTypes: Set<HKObjectType> {
         [HKQuantityType(.heartRateVariabilitySDNN), HKQuantityType(.restingHeartRate),
          HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis),
@@ -493,7 +502,7 @@ final class HealthSync: ObservableObject {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        APIAccess.authorize(&request)
         request.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
@@ -511,7 +520,7 @@ final class HealthSync: ObservableObject {
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        APIAccess.authorize(&request)
         request.httpBody = try JSONEncoder().encode(Payload(source: "iphone", days: days))
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
@@ -638,6 +647,7 @@ final class ServerSync: ObservableObject {
         guard let base = DataStore.effectiveBaseURL, let url = URL(string: base + "summary.json") else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpMethod = "GET"
+        APIAccess.authorize(&request)
         guard let (data, _) = try? await URLSession.shared.data(for: request),
               let stamp = try? JSONDecoder().decode(Stamp.self, from: data) else { return nil }
         return Fmt.timestamp(stamp.exported_at)

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Coach chat (B75): networking
 //
 // Talks to the Worker endpoints `app/coach_chat` (POST, GET, DELETE) and `app/coach_chat/apply`, using the same base address
-// and X-Upload-Token as feedback.php (see HealthSync.post). Contract: docs of the Worker side, `coach_chat_contract.md`.
+// and credentials (APIAccess: Bearer session, Debug legacy upload token) as feedback.php (see HealthSync.post). Contract: docs of the Worker side, `coach_chat_contract.md`.
 // Nothing here changes the plan: proposals are applied only when the athlete taps "Apply".
 
 enum CoachChatSettings {
@@ -95,7 +95,7 @@ enum CoachChatClient {
         guard let url = URL(string: base + path + (query.isEmpty ? "" : "?" + query)) else { throw CoachChatError.unavailable }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
-        request.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        APIAccess.authorize(&request)
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
