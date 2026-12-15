@@ -36,6 +36,14 @@ export const authConfig = (env) => {
 };
 const clientIp = (req) => req.headers.get('CF-Connecting-IP') || 'unknown';
 
+// ── App Review account (B107) ──
+// Apple's reviewer cannot read mail sent to our demo address. With REVIEW_EMAIL (var) AND REVIEW_CODE (6 digits, Worker secret, never in the repo)
+// set, /auth/email/start for exactly that address sends nothing and /auth/email/verify accepts the fixed code. Everything after that is the normal
+// flow (registration token → passkey). The account's athlete is the fixed synthetic athlete "review" (never "u-…"), and deleting it removes only the account, passkeys and sessions (the synthetic athlete stays), so the same address and code sign up again.
+export const REVIEW_ATHLETE = 'review';
+const reviewEmail = (env) => (/^\d{6}$/.test(String(env.REVIEW_CODE ?? '')) ? normaliseEmail(env.REVIEW_EMAIL) : null);
+const isReviewEmail = (env, email) => { const r = reviewEmail(env); return !!r && !!email && safeEqual(r, email); };
+
 // ── e-mail ──
 export function normaliseEmail(raw) {
   if (typeof raw !== 'string') return null;
@@ -108,6 +116,7 @@ async function claimLegacy(request, env) {
   const legacy = env.DEFAULT_ATHLETE || 'default', key = request.headers.get('X-Read-Key') || '';
   if (!env.READ_KEY || !key || !safeEqual(key, env.READ_KEY)) return fail(403, 'not allowed');
   const own = s.account.athlete;
+  if (own === REVIEW_ATHLETE) return fail(403, 'not allowed');
   if (own === legacy) return fail(409, 'already claimed');
   const e = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request('https://athlete/account/empty', { method: 'POST', headers: { 'X-Athlete': own } }));
   if (!e.ok || !(await e.json()).empty) return fail(409, 'this account already has data');
@@ -122,6 +131,13 @@ async function claimLegacy(request, env) {
 async function emailStart(request, env) {
   const b = await body(request); const email = normaliseEmail(b?.email);
   if (!email) return fail(400, 'invalid e-mail');
+  if (isReviewEmail(env, email)) {                    // nothing is sent, no code is stored; the same limits as everybody
+    const lim = await limited(env, `ip:start:${clientIp(request)}`, 10, HOUR);
+    if (lim) return lim;
+    await dir(env, 'hit', `em:start:${await emailHash(env, email)}`, 5, HOUR);
+    console.log('review sign-in: code request answered without mail');          // marker only: no address, no code
+    return reply({ ok: true });
+  }
   const mailer = getMailer(env);
   if (!mailer) return fail(503, 'mail delivery not configured');
   const ip = clientIp(request), eh = await emailHash(env, email);
@@ -143,7 +159,13 @@ async function emailVerify(request, env) {
   const lim = await limited(env, `ip:verify:${clientIp(request)}`, 30, HOUR);
   if (lim) return lim;
   const eh = await emailHash(env, email);
-  const res = await dir(env, 'checkCode', eh, await codeHash(eh, code));
+  let res;
+  if (isReviewEmail(env, email)) {
+    // fixed code: 10 tries per hour per address (every attempt counts, also a right one), then the same answer as any wrong code
+    const h = await dir(env, 'hit', `em:verify:${eh}`, 10, HOUR);
+    res = h.ok && safeEqual(code, String(env.REVIEW_CODE)) ? 'ok' : 'bad';
+    if (res === 'ok') console.log('review sign-in: fixed code accepted');
+  } else res = await dir(env, 'checkCode', eh, await codeHash(eh, code));
   if (res !== 'ok') return fail(400, 'invalid or expired code');       // wrong, expired, locked, never requested: one answer
   const token = newToken('hcr_');
   const { expires_at } = await dir(env, 'putSession', await sha256hex(token), { kind: 'reg', email, emailHash: eh });
@@ -184,7 +206,7 @@ async function registerVerify(request, env, cfg) {
   let c;
   try { c = await verifyRegistration(cred, { challenge: ch, origins: cfg.origins, rpId: cfg.rpId }); } catch { return fail(400, 'registration failed'); }
   const userId = taken.ref.userId;
-  const acc = await dir(env, 'registerCredential', { userId, athlete: `u-${userId}`, email: s.email, emailHash: s.email_hash, credential: c });
+  const acc = await dir(env, 'registerCredential', { userId, athlete: isReviewEmail(env, s.email) ? REVIEW_ATHLETE : `u-${userId}`, email: s.email, emailHash: s.email_hash, credential: c });
   if (!acc) return fail(400, 'registration failed');                             // credential id already registered
   await dir(env, 'deleteSession', s.hash);                                        // registration session is single use
   const sess = await issueSession(env, acc);
@@ -257,6 +279,10 @@ export async function handleAuth(request, env, url) {
     case 'DELETE /auth/account': {
       const s = await sessionFromRequest(request, env);
       if (!s) return fail(401, 'not signed in');
+      if (s.account.athlete === REVIEW_ATHLETE) {     // demo account: looks like a normal deletion, but the shared synthetic athlete stays (no DO wipe, no R2 deletes)
+        await dir(env, 'deleteAccount', s.account.id);
+        return reply({ ok: true, deleted: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+      }
       // 1) the athlete's data first (a failure keeps the account so the user can retry), 2) the directory rows
       const w = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${s.account.athlete}`)).fetch(new Request(`https://athlete/account/wipe?athlete=${encodeURIComponent(s.account.athlete)}`, { method: 'POST' }));
       if (!w.ok) return fail(502, 'deletion failed, try again');
