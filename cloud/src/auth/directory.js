@@ -133,13 +133,20 @@ export class Directory {
     this.db.run('INSERT OR REPLACE INTO meta VALUES (?,?)', key, rows.length < n ? '' : rows[rows.length - 1].id);
     return rows.map((r) => r.athlete);
   }
+  /** One-time owner migration: 'ok' when `legacy` had no account and the account now points at it, else 'claimed' / 'unknown'. */
+  claimLegacy(accountId, legacy) {
+    if (!this.accountById(accountId)) return 'unknown';
+    if (this.db.one('SELECT 1 AS x FROM accounts WHERE athlete=?', legacy)) return 'claimed';
+    this.db.run('UPDATE accounts SET athlete=? WHERE id=?', legacy, accountId);
+    return 'ok';
+  }
   linkIdentity(provider, subject, accountId) { this.db.run('INSERT OR REPLACE INTO identities VALUES (?,?,?)', provider, subject, accountId); return true; }
   accountByIdentity(provider, subject) { const r = this.db.one('SELECT account_id FROM identities WHERE provider=? AND subject=?', provider, subject); return r ? this.accountById(r.account_id) : null; }
 }
 
 const OPS = new Set(['hit', 'putCode', 'checkCode', 'putChallenge', 'takeChallenge', 'putSession', 'getSession', 'deleteSession', 'accountById', 'accountByEmailHash',
   'registerCredential', 'credential', 'credentialsOf', 'bumpCounter', 'deleteAccount', 'linkIdentity', 'accountByIdentity',
-  'betaAdd', 'betaMailSent', 'betaConfirm', 'cronBatch']);
+  'betaAdd', 'betaMailSent', 'betaConfirm', 'cronBatch', 'claimLegacy']);
 /** POST {op, args} → {r}. Shared by the Durable Object and by tests. checkCode's comparator is fixed here (constant time). */
 export async function directoryRpc(dir, request, safeEqual) {
   const { op, args } = await request.json();

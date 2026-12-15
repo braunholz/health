@@ -86,11 +86,11 @@ Worker secrets, set per environment with `wrangler secret put NAME --env <env>` 
 | `POLAR_WEBHOOK_SECRET` | Polar webhook `signature_secret_key` (`/polar/webhook`: 503 until set); optional var `POLAR_REDIRECT_URI` overrides the OAuth callback URL | with Polar | no |
 | `HEALTH_KEY` | optional: deep health check path key | optional | yes |
 | `ANTHROPIC_API_KEY` | coach chat (B75): Anthropic Messages API key; without it the chat answers `chat_off` | when chat goes live | optional (own key) |
-| `AUTH_RP_ID` | accounts: WebAuthn relying-party id (a domain, e.g. the site the passkeys belong to). `/auth/*` answers 503 until set | when sign-up opens | yes (test domain) |
-| `AUTH_ORIGINS` | accounts: comma-separated allowed origins (`https://<rpId>` for the iOS app, the web origin); also the CSRF allow-list | when sign-up opens | yes |
+| `AUTH_RP_ID` | accounts: WebAuthn relying-party id. Vars in `wrangler.toml`: production `braunholz.com` (bound for good: changing it orphans every passkey), staging `health-coach-api-staging.post-071.workers.dev` (iOS Debug). `/auth/*` answers 503 while unset | set | set |
+| `AUTH_ORIGINS` | accounts: allowed origins (`https://<rpId>`); also the CSRF allow-list | set | set |
 | `MAILER` | e-mail code delivery: `log` (Worker log, staging only; refused in production), `resend` (Resend API; production var in `wrangler.toml`) | set | `log` (set in `wrangler.toml`) |
 | `RESEND_API_KEY` (secret), `MAIL_FROM` (var or secret, e.g. `Pacivo <login@braunholz.com>`, address on the verified Resend domain) | `resend` adapter; until both exist `/auth/email/start` answers 503 in production | when sign-up opens | no |
-| `APPLE_TEAM_ID`, `APPLE_BUNDLE_IDS` | not secrets, vars in `wrangler.toml`: served as `/.well-known/apple-app-site-association` on the `AUTH_RP_ID` host (passkeys on iOS); 404 while unset. Bundle ids: release `com.braunholz.HealthDashboard`, Debug `.dev` | set (team id from the Xcode project) | set |
+| `APPLE_TEAM_ID`, `APPLE_BUNDLE_IDS` | not secrets, vars in `wrangler.toml`: served as `/.well-known/apple-app-site-association` on the `AUTH_RP_ID` host of each environment (production apex: release id; staging workers.dev host: release + `.dev`; passkeys on iOS); 404 while unset. Bundle ids: release `com.braunholz.HealthDashboard`, Debug `.dev` | set (team id from the Xcode project) | set |
 | `CRON_ACCOUNTS_PER_TICK` | optional var: account athletes visited per cron tick (default 100, max 400) | optional | optional |
 | `AUTH_PEPPER` | optional: salt for the e-mail lookup hash (changing it orphans accounts, set once) | optional | optional |
 
@@ -215,6 +215,7 @@ Before the b47 production deploy a full export was saved on the founder VM (`~/w
 | Upload token | `DEV_UPLOAD_TOKEN` from `Local.xcconfig` (staging token) | `Secrets.swift` |
 
 Mechanism: xcconfig -> `Info.plist` keys `HCDataBaseURL`, `HCEnvironment`, `HCUploadTokenOverride`, `CFBundleDisplayName` -> `AppConfig` / `DataStore.defaultURL`.
+**Owner migration (keep the existing data after the switch to sessions):** sign in on a Debug build, then Settings > Advanced > Link my existing data. It calls `POST /auth/claim-legacy` with the session and the Debug read key; one time, only while the account is empty and `default` has no account (`cloud/README.md` §Accounts). Afterwards the session serves the old athlete `default`. Note: such an account cannot be deleted through `DELETE /auth/account` (the wipe refuses `default`).
 Settings -> Advanced still overrides the data address in both builds. A saved address pointing to `braunholz.com` (old site) is replaced by the default on launch; any other saved address is kept.
 The read keys are secrets: `PROD_READ_KEY` is empty in `Release.xcconfig` and comes from the git-ignored `Local.xcconfig`. A build without it (CI) works, but has no default address:
 the app then shows "No data address set – enter it under Settings → Advanced".

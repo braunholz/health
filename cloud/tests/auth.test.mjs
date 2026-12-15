@@ -69,7 +69,7 @@ class Authenticator {
 function harness(extra = {}) {
   let t = Date.parse('2026-12-01T10:00:00Z');
   const dir = new Directory(new NodeSql(new DatabaseSync(':memory:')), () => t);
-  const mails = [], wiped = [], athleteCalls = [];
+  const mails = [], wiped = [], athleteCalls = [], state = { hasData: false };
   const env = {
     ENVIRONMENT: 'staging', DEFAULT_ATHLETE: 'default', READ_KEY, UPLOAD_TOKEN_SHA256: sha(UPLOAD).toString('hex'),
     AUTH_RP_ID: RP, AUTH_ORIGINS: ORIGIN, MAILER: { send: async (m) => { mails.push(m); } },
@@ -77,13 +77,14 @@ function harness(extra = {}) {
     ATHLETE: { idFromName: (n) => n, get: (name) => ({ fetch: async (req) => {
       const u = new URL(req.url); athleteCalls.push([name, u.pathname]);
       if (u.pathname === '/account/wipe') { wiped.push(u.searchParams.get('athlete')); return new Response('{"ok":true}'); }
+      if (u.pathname === '/account/empty') return new Response(JSON.stringify({ ok: true, empty: !state.hasData }));
       return new Response(JSON.stringify({ who: name.replace(/^athlete:/, ''), path: u.pathname }), { headers: { 'Content-Type': 'application/json' } });
     } }) },
     ...extra,
   };
   const call = (path, { method = 'POST', json, headers = {}, ip = '1.1.1.1' } = {}) => worker.fetch(new Request(`https://api.test${path}`, {
     method, headers: { 'CF-Connecting-IP': ip, Origin: ORIGIN, ...(json ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: json ? JSON.stringify(json) : undefined }), env, { waitUntil() {} });
-  return { env, call, dir, mails, wiped, athleteCalls, advance: (ms) => { t += ms; } };
+  return { env, call, dir, mails, wiped, athleteCalls, state, advance: (ms) => { t += ms; } };
 }
 const codeOf = (h) => h.mails.at(-1).text.match(/\d{6}/)[0];
 async function emailToReg(h, email = 'Test@Example.com', ip) {
@@ -314,4 +315,35 @@ test('webauthn unit: DER signature parsing and malformed input', () => {
   assert.deepEqual([...W.derToRaw(rawToDer(raw))], [...raw]);
   assert.throws(() => W.cborDecode(Uint8Array.of(0xa1)), /truncated/);
   assert.throws(() => W.parseAuthData(new Uint8Array(10)), /short/);
+});
+
+test('owner claim: session + legacy read key attaches the legacy athlete once; wrong key, no session, account with data, second claim refused', async () => {
+  const h = harness(), auth = await new Authenticator().init();
+  const { r } = await registerPasskey(h, auth, await emailToReg(h));
+  const tok = (await r.json()).token, B = { Authorization: `Bearer ${tok}` };
+  const claim = (headers = {}, ip) => h.call('/auth/claim-legacy', { headers: { ...B, ...headers }, ip });
+  const me = await (await h.call('/me', { method: 'GET', headers: B })).json();
+  assert.equal((await h.call('/auth/claim-legacy', { headers: { 'X-Read-Key': READ_KEY } })).status, 401);   // no session
+  assert.equal((await claim()).status, 403);                                                                 // no key
+  assert.equal((await claim({ 'X-Read-Key': 'wrong' })).status, 403);
+  assert.equal(h.dir.accountById(me.id).athlete, `u-${me.id}`);
+  h.state.hasData = true;                                                                                    // account already has data
+  assert.equal((await claim({ 'X-Read-Key': READ_KEY })).status, 409);
+  h.state.hasData = false;
+  const ok = await claim({ 'X-Read-Key': READ_KEY });
+  assert.equal(ok.status, 200); assert.equal((await ok.json()).athlete, 'default');
+  assert.deepEqual(h.wiped, [`u-${me.id}`]);                                                                 // the empty new athlete is removed
+  const d = await (await h.call('/me/app/summary.json', { method: 'GET', headers: B })).json();
+  assert.equal(d.who, 'default');                                                                            // session now serves the legacy data
+  assert.equal((await claim({ 'X-Read-Key': READ_KEY })).status, 409);                                       // one time
+  // another account cannot take it either
+  const h2 = harness(); h2.dir.db.run('INSERT INTO accounts VALUES (?,?,?,?,?)', 'x1', 'o@example.test', 'hx', 'default', 1);
+  const a2 = await new Authenticator().init();
+  const t2 = (await (await registerPasskey(h2, a2, await emailToReg(h2, 'new@example.com'))).r.json()).token;
+  assert.equal((await h2.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${t2}`, 'X-Read-Key': READ_KEY } })).status, 409);
+  // rate limit: 5 attempts per hour per IP
+  const h3 = harness(), a3 = await new Authenticator().init();
+  const t3 = (await (await registerPasskey(h3, a3, await emailToReg(h3))).r.json()).token;
+  for (let i = 0; i < 5; i++) assert.equal((await h3.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${t3}`, 'X-Read-Key': 'bad' }, ip: '9.9.9.9' })).status, 403);
+  assert.equal((await h3.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${t3}`, 'X-Read-Key': READ_KEY }, ip: '9.9.9.9' })).status, 429);
 });
