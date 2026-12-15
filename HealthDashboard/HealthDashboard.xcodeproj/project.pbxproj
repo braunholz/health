@@ -70,6 +70,9 @@
 		AA0C2602000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2601000000000000000A /* Localizable.xcstrings */; };
 		AA0C2604000000000000000A /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2603000000000000000A /* InfoPlist.xcstrings */; };
 		AA0C2606000000000000000A /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2605000000000000000A /* Localizable.xcstrings */; };
+		AA0C2611000000000000000A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2610000000000000000A /* PrivacyInfo.xcprivacy */; };
+		AA0C2613000000000000000A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2612000000000000000A /* PrivacyInfo.xcprivacy */; };
+		AA0C2615000000000000000A /* AboutSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0C2614000000000000000A /* AboutSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -171,6 +174,9 @@
 		AA0C2601000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		AA0C2603000000000000000A /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		AA0C2605000000000000000A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		AA0C2610000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AA0C2612000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AA0C2614000000000000000A /* AboutSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -286,6 +292,8 @@
 				AA0C2601000000000000000A /* Localizable.xcstrings */,
 				AA0C2603000000000000000A /* InfoPlist.xcstrings */,
 				AA000021000000000000000A /* Info.plist */,
+				AA0C2610000000000000000A /* PrivacyInfo.xcprivacy */,
+				AA0C2614000000000000000A /* AboutSettings.swift */,
 			);
 			path = HealthDashboard;
 			sourceTree = "<group>";
@@ -297,6 +305,7 @@
 				AA000112000000000000000A /* HealthDashboardWidget.entitlements */,
 				AA000111000000000000000A /* Info.plist */,
 				AA0C2605000000000000000A /* Localizable.xcstrings */,
+				AA0C2612000000000000000A /* PrivacyInfo.xcprivacy */,
 			);
 			path = HealthDashboardWidget;
 			sourceTree = "<group>";
@@ -387,6 +396,7 @@
 				AA000056000000000000000A /* coach_engine.js in Resources */,
 				AA0C2602000000000000000A /* Localizable.xcstrings in Resources */,
 				AA0C2604000000000000000A /* InfoPlist.xcstrings in Resources */,
+				AA0C2611000000000000000A /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -395,6 +405,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0C2606000000000000000A /* Localizable.xcstrings in Resources */,
+				AA0C2613000000000000000A /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -437,6 +448,7 @@
 				AA000103000000000000000A /* SharedBrief.swift in Sources */,
 				AA000104000000000000000A /* BriefScheduler.swift in Sources */,
 				BB0B21EF0000000000000002 /* BriefTrigger.swift in Sources */,
+				AA0C2615000000000000000A /* AboutSettings.swift in Sources */,
 				AA000073000000000000000A /* HealthSync.swift in Sources */,
 				AA000074000000000000000A /* HealthIntents.swift in Sources */,
 				AA000075000000000000000A /* Secrets.swift in Sources */,

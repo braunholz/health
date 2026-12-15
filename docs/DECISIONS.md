@@ -2,6 +2,7 @@
 
 One line per decision, newest first: date · decision · why · where it is documented. Change a decision by adding a new line, not by editing the old one.
 
+- 2026-12-15 · B104 App Store readiness: privacy manifests (app + widget), `ITSAppUsesNonExemptEncryption` false, no local-network prompt, Settings > About (version, privacy, terms, imprint, support, how it works), doctor reminder under Health data (iOS, web, methodology) · App Review guidelines 1.4.1, 5.1.1, privacy manifest rule · `HealthDashboard/PrivacyInfo.xcprivacy`, `AboutSettings.swift` (`AppConfig.supportEmail` is a placeholder).
 - 2026-12-14 · One page structure for Coach, Fitness and Health (no engine change); tabs are Coach, Fitness, Health, Plan, More on iOS and web (Plan 4th; web keeps Activities, Power, Map, Gear, How it works after Plan). Every one of the three tabs reads top to bottom:
   1. Page eyebrow + title: the tab name as the large title, one eyebrow line over the content (Coach: today's date; Fitness: "Training and progress"; Health: "Recovery from Apple Health").
   2. Hero card: the tab's one main gauge with a status word and one plain sentence; tapping it opens its explanation. Coach: readiness / week / form rings (unchanged); Fitness: form gauge + fitness with its 6-week change; Health: readiness ring + summary + the action line for today.

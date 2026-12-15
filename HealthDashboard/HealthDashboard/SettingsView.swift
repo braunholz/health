@@ -276,6 +276,7 @@ struct SettingsView: View {
                     row("Your data", "square.and.arrow.up", "Export") { yourDataPage }
                     row("Appearance", "circle.lefthalf.filled", appearance.label) { appearancePage }
                     row("Advanced", "gearshape.2", version) { advancedPage }
+                    row("About", "info.circle", "") { AboutSettingsPage() }
                 }
             }
             .navigationTitle("Settings")

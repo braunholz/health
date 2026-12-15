@@ -2,7 +2,7 @@
 
 This page explains how each number in the app and on the web dashboard is calculated: the method in plain words, the constants used, the data it needs, its limits, and how it was checked. It is the source of truth. The web "How it works" page and the iOS Settings screen are generated from this file (`scripts/sync_methodology.py`), so change it here and run the script.
 
-These are training estimates, not medical measurements or advice. Constants marked **(chosen, may be tuned)** are judgement calls, not published standards; they can change when more data is available. Describes engine v8 (`ENGINE_VERSION` in `coach_engine.js`).
+These are training estimates, not medical measurements or advice. Not medical advice. Check with a doctor before making medical decisions. Constants marked **(chosen, may be tuned)** are judgement calls, not published standards; they can change when more data is available. Describes engine v8 (`ENGINE_VERSION` in `coach_engine.js`).
 
 ## Training load: TSS, fitness (CTL), fatigue (ATL), form (TSB)
 

@@ -13,7 +13,7 @@ enum HowItWorksText {
     static let blocks: [HowItWorksBlock] = [
             .title(#"How the numbers are made"#),
             .paragraph(#"This page explains how each number in the app and on the web dashboard is calculated: the method in plain words, the constants used, the data it needs, its limits, and how it was checked. It is the source of truth. The web "How it works" page and the iOS Settings screen are generated from this file (`scripts/sync_methodology.py`), so change it here and run the script."#),
-            .paragraph(#"These are training estimates, not medical measurements or advice. Constants marked **(chosen, may be tuned)** are judgement calls, not published standards; they can change when more data is available. Describes engine v8 (`ENGINE_VERSION` in `coach_engine.js`)."#),
+            .paragraph(#"These are training estimates, not medical measurements or advice. Not medical advice. Check with a doctor before making medical decisions. Constants marked **(chosen, may be tuned)** are judgement calls, not published standards; they can change when more data is available. Describes engine v8 (`ENGINE_VERSION` in `coach_engine.js`)."#),
             .heading(#"Training load: TSS, fitness (CTL), fatigue (ATL), form (TSB)"#),
             .paragraph(#"**What it means.** TSS (training stress score) is one number per ride for how hard it was. Fitness (CTL) is a slow average of daily load, fatigue (ATL) a fast one, and form (TSB) is fitness minus fatigue: negative when you are carrying fatigue, positive when fresh."#),
             .paragraph(#"**Method.**"#),

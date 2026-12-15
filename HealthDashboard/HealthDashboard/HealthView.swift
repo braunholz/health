@@ -134,6 +134,8 @@ struct HealthView: View {
                     })
                     AppleHealthCard()
                 }
+                Text("Not medical advice. Check with a doctor before making medical decisions.")
+                    .font(.caption2).foregroundColor(.secondary)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -464,7 +466,7 @@ struct HealthMetricSheet: View {
                 }
             }
             if let t { TrendCard(metric: t, linked: false) }
-            Text("Not medical advice.").font(.caption2).foregroundStyle(.secondary)
+            Text("Not medical advice. Check with a doctor before making medical decisions.").font(.caption2).foregroundStyle(.secondary)
         }
     }
 }
