@@ -6,6 +6,7 @@
 #   --env NAME        expected "env" in /healthz and /version (staging | production); default: not checked
 #   --commit SHA      expected commit in /version (the Worker is deployed with --var COMMIT:<sha>); default: not checked
 #   --cb-url URL      also check that this private-dashboard URL answers 401 without credentials (production: https://braunholz.com/health/cb/)
+#   --aasa-url URL    optional, manual: https://<rpId>/.well-known/apple-app-site-association must be 200 JSON with webcredentials (not in the workflow: needs the rpId host live and APPLE_TEAM_ID set)
 #   --attempts N      default 6;  --delay S  first pause in seconds, grows by that much each attempt (default 4);  --max-ms N  slowest allowed answer (default 4000)
 #   --dry-run         print what would be checked and exit 0 (no network);  -h | --help
 # Without expected-engine-version the number is read from coach_engine.js in the repo.
@@ -13,11 +14,11 @@
 # Exit 0 = all checks passed on one attempt; 1 = still failing after the last attempt (each failed check is printed with what was expected).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ENVN=""; COMMIT=""; CB=""; ATT=6; DELAY=4; MAXMS=4000; DRY=0; BASE=""; ENG=""
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+ENVN=""; COMMIT=""; CB=""; AASA=""; ATT=6; DELAY=4; MAXMS=4000; DRY=0; BASE=""; ENG=""
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --env) ENVN="$2"; shift 2;; --commit) COMMIT="$2"; shift 2;; --cb-url) CB="$2"; shift 2;;
+    --env) ENVN="$2"; shift 2;; --commit) COMMIT="$2"; shift 2;; --cb-url) CB="$2"; shift 2;; --aasa-url) AASA="$2"; shift 2;;
     --attempts) ATT="$2"; shift 2;; --delay) DELAY="$2"; shift 2;; --max-ms) MAXMS="$2"; shift 2;;
     --dry-run) DRY=1; shift;; -h|--help) usage; exit 0;;
     -*) echo "unknown option $1" >&2; usage >&2; exit 2;;
@@ -37,6 +38,7 @@ if [ "$DRY" = 1 ]; then
   echo "  /version     200, engine=$ENG, api_compat is a number${ENVN:+, env=$ENVN}${COMMIT:+, commit=$COMMIT}"
   echo "  /__smoke_unknown 404;  /admin/status 403 (no token);  /app/summary.json 404 (no key)"
   [ -n "$CB" ] && echo "  $CB  401 without credentials"
+  [ -n "$AASA" ] && echo "  $AASA  200, application/json, webcredentials.apps"
   [ -n "${SMOKE_READ_KEY:-}" ] && echo "  /k/<SMOKE_READ_KEY>/app/coach.json 200, / is the dashboard"
   exit 0
 fi
@@ -77,6 +79,10 @@ run_checks() {
   want /admin/status 403 "admin guard (no token must be refused)"
   want /app/summary.json 404 "data guard (no read key must not reveal data)"
   if [ -n "$CB" ]; then want "$CB" 401 "private dashboard guard (no credentials must give 401)"; fi
+  if [ -n "$AASA" ]; then
+    get "$AASA"
+    if [ "$CODE" = 200 ]; then printf '%s' "$BODY" | grep -q '"webcredentials"' || fail "aasa: $AASA has no webcredentials: $BODY"; else fail "aasa: $AASA answered ${CODE:-none} (expected 200; APPLE_TEAM_ID / AUTH_RP_ID / route set?)"; fi
+  fi
   if [ -n "${SMOKE_READ_KEY:-}" ]; then
     get "/k/${SMOKE_READ_KEY}/app/coach.json"
     if [ "$CODE" = 200 ]; then printf '%s' "$BODY" | head -c 1 | grep -q '{' || fail "data: coach.json is not JSON"; else fail "data: coach.json answered ${CODE:-none} (expected 200)"; fi

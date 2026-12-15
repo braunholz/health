@@ -175,7 +175,9 @@ test('wrangler.toml: production-only route for braunholz.com/health/cb*, staging
   const patterns = routes.map((r) => r.match(/pattern = "([^"]+)"/)[1]);
   assert.ok(patterns.includes('braunholz.com/health/cb*'));
   const SITE = ['braunholz.com/', 'braunholz.com/de', 'braunholz.com/de/', 'braunholz.com/img/*', 'braunholz.com/imprint', 'braunholz.com/privacy', 'braunholz.com/site.css', 'braunholz.com/site/beta*', 'braunholz.com/terms'];
-  assert.ok(patterns.filter((p) => p !== 'braunholz.com/health/cb*').every((p) => SITE.includes(p)), 'only the cb route and (when switched on) the exact website routes');
+  const AASA = 'braunholz.com/.well-known/apple-app-site-association';   // passkeys (B36): exact path, 404 from the Worker until APPLE_TEAM_ID is set
+  assert.ok(patterns.includes(AASA));
+  assert.ok(patterns.filter((p) => p !== 'braunholz.com/health/cb*' && p !== AASA).every((p) => SITE.includes(p)), 'only the cb route, the AASA path and (when switched on) the exact website routes');
   assert.ok(!/^routes\s*=|^\[\[routes\]\]/m.test(toml), 'no top-level route (would apply to staging)');
 });
 

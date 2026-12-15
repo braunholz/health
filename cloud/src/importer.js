@@ -92,7 +92,7 @@ export function applyCsv(act, csv, gearId = null) {
 }
 
 export class Importer {
-  constructor(athlete) { this.a = athlete; this.db = athlete.db; this.ctx = athlete.ctx; this.files = new FileStore(athlete.db, athlete.ctx, athlete.env); }
+  constructor(athlete) { this.a = athlete; this.db = athlete.db; this.ctx = athlete.ctx; this.files = new FileStore(athlete.db, athlete.ctx, athlete.env, athlete.fileScope ? athlete.fileScope() : null); }
 
   newJob(items) {
     const id = crypto.randomUUID(), now = new Date().toISOString();
