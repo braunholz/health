@@ -155,7 +155,7 @@ struct AccountInfo: Decodable {
 
 enum AuthClient {
     private static func request(_ method: String, _ path: String, json: Any? = nil, bearer: String? = nil) throws -> URLRequest {
-        guard let base = AppConfig.apiBase, let url = URL(string: path, relativeTo: base) else { throw AuthError.notConfigured }
+        guard let base = AppConfig.apiBase, let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw AuthError.notConfigured }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         r.httpMethod = method
         if let bearer { r.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }

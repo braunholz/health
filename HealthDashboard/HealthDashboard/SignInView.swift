@@ -44,7 +44,7 @@ final class SignInModel: ObservableObject {
         return e.count <= 254 && e.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"#, options: .regularExpression) != nil
     }
 
-    private func run(_ work: @escaping () async throws -> Void) {
+    private func run(_ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
         busy = true
         error = nil
