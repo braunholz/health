@@ -370,11 +370,21 @@ test('review account: fixed code only for REVIEW_EMAIL, nothing sent, passkey as
   const s = await (await login(h, auth, opt.publicKey.user.id)).json();
   const d = await (await h.call('/me/app/summary.json', { method: 'GET', headers: { Authorization: `Bearer ${s.token}` } })).json();
   assert.equal(d.who, 'review');
-  // the demo account cannot be deleted and cannot claim the owner's athlete
-  const del = await h.call('/auth/account', { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` } });
-  assert.equal(del.status, 403); assert.deepEqual(h.wiped, []);
-  assert.equal(h.dir.db.one('SELECT COUNT(*) AS n FROM accounts').n, 1);
+  // claiming the owner's athlete stays forbidden
   assert.equal((await h.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${s.token}`, 'X-Read-Key': READ_KEY } })).status, 403);
+  // deletion succeeds for the reviewer but never touches the shared athlete
+  const del = await h.call('/auth/account', { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` } });
+  assert.equal(del.status, 200); assert.equal((await del.json()).deleted, true);
+  assert.deepEqual(h.wiped, []); assert.ok(!h.athleteCalls.some(([, p]) => p === '/account/wipe'));
+  for (const tb of ['accounts', 'credentials', 'sessions']) assert.equal(h.dir.db.one(`SELECT COUNT(*) AS n FROM ${tb}`).n, 0, tb);
+  assert.equal((await h.call('/me', { method: 'GET', headers: { Authorization: `Bearer ${s.token}` } })).status, 401);
+  assert.equal((await login(h, auth, undefined)).status, 401);                // old passkey is gone
+  // same address + code again: a fresh account bound to athlete "review"
+  const a3 = await new Authenticator().init();
+  const v2 = await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' } });
+  assert.equal(v2.status, 200);
+  assert.equal((await registerPasskey(h, a3, (await v2.json()).registration_token)).r.status, 200);
+  assert.equal(h.dir.db.one('SELECT athlete FROM accounts').athlete, 'review');
   // a normal address in the same Worker still gets a real mail and a "u-…" athlete
   const a2 = await new Authenticator().init();
   const reg2 = await emailToReg(h, 'real@example.com');

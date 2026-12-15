@@ -39,7 +39,7 @@ const clientIp = (req) => req.headers.get('CF-Connecting-IP') || 'unknown';
 // ── App Review account (B107) ──
 // Apple's reviewer cannot read mail sent to our demo address. With REVIEW_EMAIL (var) AND REVIEW_CODE (6 digits, Worker secret, never in the repo)
 // set, /auth/email/start for exactly that address sends nothing and /auth/email/verify accepts the fixed code. Everything after that is the normal
-// flow (registration token → passkey). The account's athlete is the fixed synthetic athlete "review" (never "u-…"), and it cannot be deleted.
+// flow (registration token → passkey). The account's athlete is the fixed synthetic athlete "review" (never "u-…"), and deleting it removes only the account, passkeys and sessions (the synthetic athlete stays), so the same address and code sign up again.
 export const REVIEW_ATHLETE = 'review';
 const reviewEmail = (env) => (/^\d{6}$/.test(String(env.REVIEW_CODE ?? '')) ? normaliseEmail(env.REVIEW_EMAIL) : null);
 const isReviewEmail = (env, email) => { const r = reviewEmail(env); return !!r && !!email && safeEqual(r, email); };
@@ -279,7 +279,10 @@ export async function handleAuth(request, env, url) {
     case 'DELETE /auth/account': {
       const s = await sessionFromRequest(request, env);
       if (!s) return fail(401, 'not signed in');
-      if (s.account.athlete === REVIEW_ATHLETE) return fail(403, 'the App Review demo account cannot be deleted');
+      if (s.account.athlete === REVIEW_ATHLETE) {     // demo account: looks like a normal deletion, but the shared synthetic athlete stays (no DO wipe, no R2 deletes)
+        await dir(env, 'deleteAccount', s.account.id);
+        return reply({ ok: true, deleted: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+      }
       // 1) the athlete's data first (a failure keeps the account so the user can retry), 2) the directory rows
       const w = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${s.account.athlete}`)).fetch(new Request(`https://athlete/account/wipe?athlete=${encodeURIComponent(s.account.athlete)}`, { method: 'POST' }));
       if (!w.ok) return fail(502, 'deletion failed, try again');

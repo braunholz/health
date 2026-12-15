@@ -12,7 +12,7 @@ Sign-in is an e-mail code, then a passkey. A reviewer cannot read mail sent to o
 | Code | `REVIEW_CODE`, 6 digits, stored in Cloudflare as a Worker setting (`wrangler secret put REVIEW_CODE --env production`). Never in the repo, a PR, chat or logs. Paste it into the review notes in App Store Connect only |
 | Behaviour | `/auth/email/start` for that address sends nothing; `/auth/email/verify` accepts the fixed code (constant-time compare). Both settings must exist, else the feature is off. Normal rate limits apply (start 10 / h per IP, verify 30 / h per IP, 10 tries / h on the address) |
 | Athlete | fixed synthetic athlete `review` (never `u-…`), kept apart from real users |
-| Deletion | `DELETE /auth/account` answers 403 for this account (keeps the demo alive for the next review). The deletion screen exists and works for every other account; the review notes say so |
+| Deletion | `DELETE /auth/account` works like a normal deletion for the reviewer (account, passkeys and sessions go) but does not wipe the shared synthetic athlete `review`; signing in again with the same address and code creates a fresh account on the same demo data. `/auth/claim-legacy` answers 403 |
 
 Set up per environment: `wrangler secret put REVIEW_CODE [--env production]` and `wrangler secret put REVIEW_EMAIL [--env production]` (or a var). Rotate the code after each approved review by putting a new value.
 
@@ -47,7 +47,7 @@ STRAVA / POLAR
 Connecting Strava or Polar is optional and uses their official OAuth. The demo works without them.
 
 ACCOUNT AND DATA
-Settings > Account: sign out, "Export my data" (ZIP) and "Delete account" (typed DELETE). Deletion is blocked on this shared demo account only (the server answers that it cannot be deleted); it works for every other account.
+Settings > Account: sign out, "Export my data" (ZIP) and "Delete account" (typed DELETE). Deletion can be tested on the demo account: it removes the account and its passkey; to continue, sign in again with the same e-mail and code (steps above) and create a new passkey. The demo data stays.
 
 NO PURCHASES
 There are no in-app purchases or subscriptions and no ads. Pacivo gives training guidance, not medical advice; the Health screens say so and suggest talking to a doctor.
