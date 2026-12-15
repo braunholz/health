@@ -102,6 +102,13 @@ enum APIAccess {
         if v.isEmpty { return nil }
         return v.hasSuffix("/") ? v : v + "/"
     }
+
+    /// Debug only: the read key inside the legacy data address (".../k/<key>/app/"), for "Link my existing data" (claim-legacy).
+    static var legacyReadKey: String? {
+        guard let base = legacyBase, let r = base.range(of: #"/k/([^/]+)/"#, options: .regularExpression) else { return nil }
+        let key = String(base[r].dropFirst(3).dropLast())
+        return key.isEmpty ? nil : key
+    }
     #endif
 
     /// Adds the credentials: Bearer session when signed in; in Debug builds without a session the dev upload token.
@@ -222,6 +229,19 @@ enum AuthClient {
     static func deleteAccount(_ token: String) async throws {
         _ = try await call(try request("DELETE", "/auth/account", bearer: token), failure: .server(401))
     }
+
+    #if DEBUG
+    /// POST /auth/claim-legacy (Debug only): the signed-in account takes over the legacy athlete `default`, proven by its read key.
+    /// Returns the HTTP status (200 linked, 401 no session, 403 wrong key, 409 already claimed or account has data, 429 rate limit).
+    static func claimLegacy(_ token: String, readKey: String) async throws -> Int {
+        var r = try request("POST", "/auth/claim-legacy", bearer: token)
+        r.setValue(readKey, forHTTPHeaderField: "X-Read-Key")
+        do {
+            let (_, resp) = try await URLSession.shared.data(for: r)
+            return (resp as? HTTPURLResponse)?.statusCode ?? 0
+        } catch { throw AuthError.offline }
+    }
+    #endif
 
     static func me(_ token: String) async throws -> AccountInfo {
         let r = try request("GET", "/me", bearer: token)

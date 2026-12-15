@@ -9845,6 +9845,94 @@
           }
         }
       }
+    },
+    "Link my existing data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine bisherigen Daten verknüpfen"
+          }
+        }
+      }
+    },
+    "Developer: moves the data behind this build's read key into your account. One time only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwickler: Übernimmt die Daten hinter dem Leseschlüssel dieses Builds in dein Konto. Nur einmal möglich."
+          }
+        }
+      }
+    },
+    "Link your existing data to this account?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine bisherigen Daten mit diesem Konto verknüpfen?"
+          }
+        }
+      }
+    },
+    "This can be done once. The data then belongs to this account; the read key no longer gives access to it from the app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das geht nur einmal. Die Daten gehören dann zu diesem Konto; über den Leseschlüssel greift die App nicht mehr darauf zu."
+          }
+        }
+      }
+    },
+    "Linked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verknüpft"
+          }
+        }
+      }
+    },
+    "Not signed in. Sign in again and retry." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angemeldet. Melde dich wieder an und versuch es erneut."
+          }
+        }
+      }
+    },
+    "The read key of this build is not accepted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Leseschlüssel dieses Builds wird nicht akzeptiert."
+          }
+        }
+      }
+    },
+    "Already linked, or this account already has data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon verknüpft, oder dieses Konto hat bereits Daten."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

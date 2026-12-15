@@ -252,6 +252,9 @@ struct SettingsView: View {
                         .disabled(busy)
             }
             #endif
+            #if DEBUG
+            LegacyClaimSection()
+            #endif
                 Section {
                     NavigationLink {
                         HowItWorksView()
