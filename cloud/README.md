@@ -144,7 +144,7 @@ Marketing site for Pacivo, English `/` and German `/de/`, plus `/privacy` (DE + 
 
 New users start on their own: **e-mail code once, then a passkey (WebAuthn) as the default login**. Code: `src/auth/` (`index.js` routes and
 sessions, `webauthn.js` verification with WebCrypto only, `directory.js` storage, `mailer.js`). Tests: `tests/auth.test.mjs` (a software
-authenticator generates real ES256 / RS256 registrations and assertions). The iOS sign-in UI and onboarding come later.
+authenticator generates real ES256 / RS256 registrations and assertions). iOS client: see "iOS client" below.
 
 **Storage: one global Durable Object `DirectoryDO` (SQLite), not D1.** No database id to create by hand (the class migration `v2` is enough),
 strongly consistent and serialised (one-time codes, attempt counters, single-use challenges and rate limits need atomic read-modify-write),
@@ -175,6 +175,26 @@ read key / upload token, either on the normal paths or under `/me/…` (`/me/app
 **Originals in R2:** account athletes (`u-…`) store originals as `files/<athlete>/<sha1>` (`FileStore` scope, set from the `X-Athlete` header the Worker always overwrites in `athleteStub`); the owner's athletes keep `files/<sha1>` (never migrated). `/account/wipe` removes `backups/`, `exports/` and `files/<athlete>/`. The data export reads both key schemes.
 **Cron:** `scheduled` visits `ATHLETES` plus a bounded slice of account athletes from the directory (`cronBatch`, rotating cursor per kind `cron` / `backup`, `CRON_ACCOUNTS_PER_TICK`, default 100, max 400). A directory error is logged and never blocks the owner's athletes. With more accounts than one slice, each athlete is reached every `ceil(n / slice)` ticks; raise the var or shard if that gets too slow.
 **Apple App Site Association (`src/auth/aasa.js`):** `GET /.well-known/apple-app-site-association` on the `AUTH_RP_ID` host returns `{"webcredentials":{"apps":["<APPLE_TEAM_ID>.<bundle id>", …]}}` (`APPLE_BUNDLE_IDS`, default `com.braunholz.HealthDashboard`), `application/json`, no redirect; 404 on other hosts or while `APPLE_TEAM_ID` is unset. Production routes this exact apex path to the Worker (`wrangler.toml`; the apex DNS record must be proxied). Manual check after deploy: `scripts/smoke_deploy.sh --aasa-url https://<rpId>/.well-known/apple-app-site-association <worker url>` (not in the workflow, it needs the rpId host live). The app also needs the `webcredentials:<rpId>` associated domain.
+**iOS client (B36, B105):** `HealthDashboard/HealthDashboard/AccountSession.swift` (Keychain `SessionVault`, `APIAccess`, `AuthClient`,
+`PasskeyCeremony`, `AccountSession`), `SignInView.swift` (`RootView` launch gate + flow), `AccountView.swift` (Settings › Account, delete).
+1. Launch: no session → Welcome. "Continue with e-mail" → `email/start` → 6-digit code (`oneTimeCode` autofill, auto-submits at 6 digits) →
+   `email/verify` → registration token (memory only) → `passkey/register/options` → `ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: AUTH_RP_ID)`
+   registration (user verification required, attestation none; challenge and `user.id` are base64url-decoded, the answer is sent as
+   PublicKeyCredential JSON with base64url fields) → `passkey/register/verify` → session. "Sign in with passkey" → `login/options` →
+   discoverable assertion (no allow list; `userHandle` = the account id bytes) → `login/verify` → session.
+2. The session (`token`, issue time, e-mail) lives in the Keychain (`AfterFirstUnlockThisDeviceOnly`, so background Health sync and the morning
+   brief work while locked), never in UserDefaults. Rotated through `session/refresh` when older than a day (launch and foreground); a 401 there or
+   on `GET /me` signs out locally.
+3. Every athlete call uses `https://<API_HOST>/me/app/<file>` + `Authorization: Bearer` (summary/coach/activities/power/tracks/engine, `health_upload.php`,
+   `feedback.php`, `sync_request.php`, `gear_service.php`, `activity_exclude`, `coach_chat[/apply]`, `export[/<id>]`). A new account gets 404
+   "not built yet" for the outputs: the app treats that as "no data yet" and the Coach tab shows "Connect Apple Health to start".
+4. Sign out: `auth/logout`, then local wipe. Delete account (Settings › Account › Delete account): explains what goes, offers "Export my data"
+   (the B50 section) on the same screen, needs DELETE typed, calls `DELETE /auth/account`; on success the same local wipe. Local wipe = Keychain item,
+   `Caches/health-data`, per-account UserDefaults keys (`LocalData.defaultsKeys`), the App Group container files the widget reads; then Welcome.
+5. Release builds contain no read key or upload token (`#if DEBUG` around the legacy path, checked by `scripts/check_ios_release_keys.py`).
+   The web dashboard has no sign-in UI yet: `/me/` serves it for a cookie session, but nothing sets that cookie in a browser, so the app hides
+   "Open web dashboard" when signed in and the web has no "Delete account" button yet (add both with the web sign-in).
+
 **Known follow-ups:** adding a passkey while signed in; device upload tokens (Phase 2 plan).
 
 ## Data export (B50, GDPR Art. 20 / EU Data Act)
