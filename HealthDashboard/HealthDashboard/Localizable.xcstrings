@@ -9295,6 +9295,556 @@
           }
         }
       }
+    },
+    "Back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        }
+      }
+    },
+    "Your training coach. A plan built from your rides, runs and recovery." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingscoach. Ein Plan aus deinen Fahrten, Läufen und deiner Erholung."
+          }
+        }
+      }
+    },
+    "Continue with e-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter mit E-Mail"
+          }
+        }
+      }
+    },
+    "Sign in with passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Passkey anmelden"
+          }
+        }
+      }
+    },
+    "New here? Continue with e-mail. You confirm it once with a code, then sign in with a passkey: no password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu hier? Weiter mit E-Mail. Du bestätigst sie einmal mit einem Code und meldest dich dann mit einem Passkey an: ohne Passwort."
+          }
+        }
+      }
+    },
+    "Developer: use the data address of this build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwickler: Datenadresse dieses Builds verwenden"
+          }
+        }
+      }
+    },
+    "Your e-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine E-Mail"
+          }
+        }
+      }
+    },
+    "We send you a 6-digit code. Your e-mail is only used to sign in and to recover your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir schicken dir einen 6-stelligen Code. Deine E-Mail wird nur für die Anmeldung und die Wiederherstellung deines Kontos verwendet."
+          }
+        }
+      }
+    },
+    "name@example.com" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "name@beispiel.de"
+          }
+        }
+      }
+    },
+    "E-mail address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail-Adresse"
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code senden"
+          }
+        }
+      }
+    },
+    "Enter the code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code eingeben"
+          }
+        }
+      }
+    },
+    "We sent a 6-digit code to %@. It is valid for 10 minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir haben einen 6-stelligen Code an %@ geschickt. Er ist 10 Minuten gültig."
+          }
+        }
+      }
+    },
+    "6-digit code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6-stelliger Code"
+          }
+        }
+      }
+    },
+    "Send a new code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code senden"
+          }
+        }
+      }
+    },
+    "Create a passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey erstellen"
+          }
+        }
+      }
+    },
+    "A passkey signs you in with Face ID or Touch ID. It is saved in your iCloud Keychain, so it works on your other devices too. No password to remember." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Passkey meldest du dich per Face ID oder Touch ID an. Er liegt in deinem iCloud-Schlüsselbund und funktioniert so auch auf deinen anderen Geräten. Kein Passwort zum Merken."
+          }
+        }
+      }
+    },
+    "Create passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey erstellen"
+          }
+        }
+      }
+    },
+    "Sign-in is not available right now. Please try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung ist gerade nicht verfügbar. Bitte versuch es später noch einmal."
+          }
+        }
+      }
+    },
+    "You seem to be offline. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du scheinst offline zu sein. Prüf deine Verbindung und versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "That code is wrong or has expired. Check it or ask for a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code ist falsch oder abgelaufen. Prüf ihn oder fordere einen neuen an."
+          }
+        }
+      }
+    },
+    "Too many attempts. Please wait a while and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Versuche. Bitte warte etwas und versuch es dann noch einmal."
+          }
+        }
+      }
+    },
+    "Sign-in failed. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "Something went wrong on our side. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei uns ist etwas schiefgegangen. Bitte versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "Not signed in. Sign in again to load your data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angemeldet. Melde dich wieder an, um deine Daten zu laden."
+          }
+        }
+      }
+    },
+    "Account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        }
+      }
+    },
+    "E-mail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail"
+          }
+        }
+      }
+    },
+    "Sign-in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung"
+          }
+        }
+      }
+    },
+    "Passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey"
+          }
+        }
+      }
+    },
+    "You sign in with the passkey saved in your iCloud Keychain. Lost it? Sign in again with your e-mail and a code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du meldest dich mit dem Passkey aus deinem iCloud-Schlüsselbund an. Verloren? Melde dich wieder mit deiner E-Mail und einem Code an."
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelden"
+          }
+        }
+      }
+    },
+    "Your data stays in your account. Data cached on this phone is removed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten bleiben in deinem Konto. Was auf diesem iPhone zwischengespeichert ist, wird entfernt."
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto löschen"
+          }
+        }
+      }
+    },
+    "Developer mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwicklermodus"
+          }
+        }
+      }
+    },
+    "Developer mode: this build uses the data address from Settings → Advanced, without an account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwicklermodus: Dieser Build nutzt die Datenadresse aus Einstellungen → Erweitert, ohne Konto."
+          }
+        }
+      }
+    },
+    "Sign in with an account instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen mit einem Konto anmelden"
+          }
+        }
+      }
+    },
+    "Sign out of Pacivo?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Pacivo abmelden?"
+          }
+        }
+      }
+    },
+    "This deletes everything for good:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit wird alles endgültig gelöscht:"
+          }
+        }
+      }
+    },
+    "• your activities, Apple Health days and original files\n• your plan, settings, coach notes and coach chat\n• backups and exports on the server\n• your account, e-mail and passkeys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• deine Aktivitäten, Apple-Health-Tage und Originaldateien\n• dein Plan, deine Einstellungen, Coach-Notizen und der Coach-Chat\n• Backups und Exporte auf dem Server\n• dein Konto, deine E-Mail und deine Passkeys"
+          }
+        }
+      }
+    },
+    "It cannot be undone. Apple Health on this phone and your Strava account are not touched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das lässt sich nicht rückgängig machen. Apple Health auf diesem iPhone und dein Strava-Konto bleiben unberührt."
+          }
+        }
+      }
+    },
+    "Type DELETE to confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Bestätigen DELETE eingeben"
+          }
+        }
+      }
+    },
+    "Delete my account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein Konto löschen"
+          }
+        }
+      }
+    },
+    "Export your data first if you want to keep a copy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportiere zuerst deine Daten, wenn du eine Kopie behalten willst."
+          }
+        }
+      }
+    },
+    "The account could not be deleted. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Konto konnte nicht gelöscht werden. Bitte versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "Data address (developer)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenadresse (Entwickler)"
+          }
+        }
+      }
+    },
+    "Your first plan is on its way" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erster Plan ist unterwegs"
+          }
+        }
+      }
+    },
+    "Your Apple Health data is being sent. Tap Refresh in a minute." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Apple-Health-Daten werden gesendet. Tipp in einer Minute auf Aktualisieren."
+          }
+        }
+      }
+    },
+    "Connect Apple Health to start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde Apple Health, um zu starten"
+          }
+        }
+      }
+    },
+    "Pacivo builds your plan from your workouts, sleep and heart rate in Apple Health." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacivo erstellt deinen Plan aus deinen Trainings, deinem Schlaf und deiner Herzfrequenz in Apple Health."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
