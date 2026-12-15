@@ -3,3 +3,6 @@
 // Release builds ignore both (Release.xcconfig clears them after the include) and have no key of any kind: they use accounts (B36).
 STAGING_READ_KEY = <staging READ_KEY>
 DEV_UPLOAD_TOKEN = <staging upload token (the plain token, not its sha256)>
+
+// After Apple Developer Program enrollment and Associated Domains enabled for the App IDs: passkey sign-in on device.
+// APP_ENTITLEMENTS = HealthDashboardPasskeys.entitlements
