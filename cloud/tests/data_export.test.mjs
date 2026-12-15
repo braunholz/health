@@ -88,7 +88,7 @@ test('export: all files present, content right, originals from DO + both R2 key 
   assert.equal(st.status, 'done'); assert.equal(st.progress.files_total, 4);
   const { out, u8 } = await zipOf({ FILES }, 'default', r.id);
   assert.equal(st.size, u8.length);
-  for (const n of ['README.txt', 'activities.csv', 'activities.json', 'health_daily.csv', 'feedback.json', 'coach_chat.json', 'settings.json', 'plan_inputs.json', 'gear.json', 'files_index.json'])
+  for (const n of ['README.txt', 'activities.csv', 'activities.json', 'health_daily.csv', 'feedback.json', 'coach_chat.json', 'settings.json', 'plan_inputs.json', 'gear.json', 'consents.json', 'files_index.json'])
     assert.ok(n in out, `${n} missing`);
   assert.match(text(out['README.txt']), /GDPR/);
   assert.match(text(out['activities.csv']), /"Synthetic, ""quoted"" ride"/);
@@ -124,7 +124,7 @@ test('python zipfile accepts the archive (real-world reader)', async () => {
   writeFileSync(f, FILES.objs.get(`exports/default/${r.id}.zip`));
   const p = spawnSync('python3', ['-I', '-c', 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()))', f]);
   if (p.error) return;                                                // no python on this machine
-  assert.equal(p.status, 0, String(p.stderr)); assert.equal(Number(p.stdout), 15);
+  assert.equal(p.status, 0, String(p.stderr)); assert.equal(Number(p.stdout), 16);
 });
 
 test('rate limit: 2 per rolling day, a running job is returned instead of a new one; failure marks the job', async () => {

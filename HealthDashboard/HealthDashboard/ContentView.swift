@@ -34,6 +34,7 @@ struct ContentView: View {
     @ObservedObject private var router = NotificationRouter.shared
     @State private var showSettings = false
     @State private var showWeight = false
+    @State private var showHealthConsent = false
     @AppStorage("weightPromptDismissedAt") private var weightPromptDismissedAt: Double = 0
 
     var body: some View {
@@ -69,6 +70,7 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView().environmentObject(store).environmentObject(health)
         }
+        .healthConsentSheet(isPresented: $showHealthConsent) { Task { await health.sync(force: true, serverHealthUntil: store.summary?.health_until) } }
         .sheet(isPresented: $showWeight, onDismiss: { weightPromptDismissedAt = Date().timeIntervalSince1970 }) {
             WeightPromptView().environmentObject(health).presentationDetents([.medium])
         }
@@ -89,6 +91,8 @@ struct ContentView: View {
     /// whether the VO2max estimate is missing a weight.
     private func openSync(full: Bool) async {
         if full { await store.refresh() } else { await store.refreshIfNeeded() }
+        await ConsentClient.refresh()                     // B106: the server's log is the truth (new phone, withdrawal on the web)
+        askHealthConsentIfNeeded()
         await health.upgradeAuthorizationIfNeeded()       // VO2 Max + Weight permission, once
         await health.sync(serverHealthUntil: store.summary?.health_until)
         await FeedbackStore.shared.flush()                // coach feedback that didn't upload yet
@@ -97,6 +101,16 @@ struct ContentView: View {
         // Not awaited: the poll for the new export must not delay the weight prompt.
         Task { await ServerSync.shared.requestIfNeeded(store: store) }
         if needsWeight { showWeight = true }
+    }
+
+    /// Existing users who connected Apple Health before consents existed see the sheet once (again after a wording change, at most once a day
+    /// when they say "Not now"); syncing stays paused until they agree. Not while the Settings sheet is open (it asks for itself).
+    private func askHealthConsentIfNeeded() {
+        guard health.connected, !Consent.isCurrent(.healthData), !showSettings, AccountSession.shared.isSignedIn else { return }
+        let today = Fmt.isoDay(Date())
+        guard UserDefaults.standard.string(forKey: "consentHealthAskedDay") != today else { return }
+        UserDefaults.standard.set(today, forKey: "consentHealthAskedDay")
+        showHealthConsent = true
     }
 
     /// No body weight on the server (Apple Health, app entry or Strava) nor on this phone.

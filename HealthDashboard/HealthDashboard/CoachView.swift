@@ -20,6 +20,7 @@ struct CoachView: View {
     // No @EnvironmentObject HealthSync here: its sync progress (isSyncing, lastResult…) redrew the whole tab.
     // The sheets still get it below (same instance as the app's environment object).
     @State private var showGlossary = false
+    @State private var showHealthConsent = false
     @State private var sheet: CoachSheet?
     @State private var chat: CoachChatRequest?
     @State private var yearSheet: YearCompareKind?     // the "Year to date" line under the week strip
@@ -27,6 +28,14 @@ struct CoachView: View {
     @AppStorage("focusAsked") private var focusAsked = false
 
     /// New account: no data on the server yet. Apple Health is the one source the app can connect by itself.
+    private func connectHealth() {
+        Task {
+            await HealthSync.shared.connect(serverHealthUntil: nil)
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            await store.refresh()
+        }
+    }
+
     @ViewBuilder private var firstRunState: some View {
         if HealthSync.shared.connected {
             MessageStateView(
@@ -44,11 +53,7 @@ struct CoachView: View {
                 message: "Pacivo builds your plan from your workouts, sleep and heart rate in Apple Health.",
                 actionTitle: "Connect Apple Health",
                 action: {
-                    Task {
-                        await HealthSync.shared.connect(serverHealthUntil: nil)
-                        try? await Task.sleep(nanoseconds: 5_000_000_000)
-                        await store.refresh()
-                    }
+                    if Consent.isCurrent(.healthData) { connectHealth() } else { showHealthConsent = true }   // B106
                 },
                 illustration: .empty
             )
@@ -75,6 +80,7 @@ struct CoachView: View {
             }
         }
         .background(Palette.background)
+        .healthConsentSheet(isPresented: $showHealthConsent) { connectHealth() }
         .navigationTitle("Coach")
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {

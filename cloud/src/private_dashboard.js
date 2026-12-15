@@ -22,7 +22,7 @@ export const MAX_FAILS = 10;
 export const WINDOW_S = 900;
 /** the only writes allowed on the cb host: path (below the prefix) -> methods */
 export const CB_WRITES = { '/app/feedback.php': ['POST'], '/app/coach_chat': ['POST', 'GET'], '/app/coach_chat/apply': ['POST'], '/app/sync_request.php': ['POST'],
-  '/app/export': ['POST'],
+  '/app/export': ['POST'], '/app/consent': ['POST', 'GET'],
   '/app/activity_exclude': ['POST'] };   // B83 not mine / ignore for power   // data export (B50); GET /app/export/<id> is allowed by the pattern below
 export const CB_WRITE_MAX = 64_000;   // bytes (Content-Length); the athlete routes apply their own, tighter caps on top
 

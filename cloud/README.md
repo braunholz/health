@@ -113,6 +113,8 @@ Entry types: `feel rpe sick well avail event block week_easy long_day hours_week
 
 How it works: the context (today, readiness and form, this week's sessions, next 2 weeks, last 3 activities, open blocks/sickness, last 6 turns) is built from the engine view model (`CoachEngine.model` on the stored `coach.json`, the generated module `assets/coach_engine.mjs`), cached per build, and has no GPS and no names. The system prompt carries the voice, the rules, the entry shapes and the weekday dates of this and next week. One forced tool call (`respond`), `max_tokens` 600, 20 s timeout, one retry on 529.
 
+**Consent (B106):** without a current `ai_coach_anthropic` consent `POST /app/coach_chat` answers **HTTP 428** `{ok:false, error:"consent_required", message}` and nothing goes to Anthropic; the Monday review is skipped (`skipped:no_consent`). The owner's own athlete (not a `u-…` account) that used the chat before consents existed is logged once as version `legacy` and keeps working. See §Consent.
+
 Limits and switches: 60 messages per day, `COACH_MONTHLY_TOKENS` per calendar month (default 2 M, input + output as reported by the API), history kept 90 days (pruned on write), removed by `DELETE` and by the athlete wipe. `COACH_CHAT` must be `on` and secret `ANTHROPIC_API_KEY` set, else `chat_off`; both environments ship `off`. `COACH_MODEL` defaults to `claude-sonnet-5-5` (Haiku 5.5 answered simple questions too weakly). The chat table is SQL migration 7 (`coach_chat`); migration 8 adds the answering `model` per coach row, migration 9 the `kind` (see Weekly review).
 
 Cost per athlete: `GET /admin/coach_usage?athlete=<name>[&months=3]` (admin token) → per month and model: replies, tokens in/out, estimated USD at list prices (`PRICES` in `src/coach_chat.js`; Sonnet 5.5 $2 / $10 per million tokens, about $0.007 per reply at ~2.5 k in / 200 out).
@@ -199,6 +201,14 @@ read key / upload token, either on the normal paths or under `/me/…` (`/me/app
 
 **Known follow-ups:** adding a passkey while signed in; device upload tokens (Phase 2 plan).
 
+## Consent (B106)
+
+Append-only log in the athlete DO (migration 15, table `consents`: kind, granted, version, at, client); the newest row per kind decides. Code `src/consent.js`, tests in `tests/coach_chat.test.mjs`.
+- `GET /me/app/consent` → `{ok, version, consents:{health_data, ai_coach_anthropic}}`; each kind is `null` (never asked) or `{granted, version, at, client, current}`; `current` = granted on the present text version (`version` in the answer, `CONSENT_VERSION`) or `legacy`.
+- `POST /me/app/consent` `{kind: "health_data"|"ai_coach_anthropic", granted: bool, version?: "YYYY-MM-DD", client?: "ios"|"web"}` → same answer. The server stamps `at`. Withdrawal = a new row with `granted:false`.
+- The wording lives in the clients (iOS `ConsentText.swift`, web `CONSENT_VERSION` in `dashboard.html`). Changing it: bump the date in all three places; everybody is asked again. Clients ask when the kind is not `current`.
+- `consents.json` is part of the data export; also the cb path (`/app/consent`) for the web dashboard.
+
 ## Data export (B50, GDPR Art. 20 / EU Data Act)
 
 Self-service, whole-account export as one ZIP. Code: `src/data_export.js` (ZIP writer, job runner), glue in `athlete_do.js`, routes in `athleteWrite` (`index.js`), tests `tests/data_export.test.mjs`.
@@ -206,7 +216,7 @@ Self-service, whole-account export as one ZIP. Code: `src/data_export.js` (ZIP w
 - `GET …/export/<id>?status=1` is always JSON: `running | done | failed | expired` plus `progress {files_done, files_total}`. Without `status=1` and when `done` it returns the ZIP (`Content-Type: application/zip`, `Content-Disposition: attachment; filename="pacivo-export-<date>.zip"`). Auth is required for both; unknown id 404, expired 410.
 - **Work in chunks:** one DO alarm per step (about 48 MB of originals), the R2 multipart upload is resumed between steps (`export_jobs.state` holds parts and ZIP entries, `export_jobs.buf` the not-yet-uploaded tail, under 8 MB). The cron tick also resumes a stuck job. A failure aborts the upload and marks the job `failed`.
 - **Storage:** R2 `exports/<athlete>/<id>.zip`. They expire after **7 days**; the hourly cron deletes the object and the row. Account deletion removes `exports/<athlete>/` too.
-- **ZIP (STORE only, ZIP 3.1 data descriptors, < 4 GB):** `README.txt` (schema, units), `activities.csv` + `activities.json` (with `strava_raw`), `health_daily.csv`, `feedback.json`, `coach_chat.json`, `settings.json` (incl. sessions per week and the strength profile, B93), `plan_inputs.json`, `gear.json` (+ service log), `files_index.json`, and `files/<sha8>_<name>` with the original uploads. An original is read from the athlete's SQLite chunks, else from R2 under the per-athlete key `files/<athlete>/<sha1>`, else the legacy global key `files/<sha1>` (the owner's uploads); a missing one stays as an empty entry with `included:false` in `files_index.json`.
+- **ZIP (STORE only, ZIP 3.1 data descriptors, < 4 GB):** `README.txt` (schema, units), `activities.csv` + `activities.json` (with `strava_raw`), `health_daily.csv`, `feedback.json`, `coach_chat.json`, `settings.json` (incl. sessions per week and the strength profile, B93), `consents.json` (B106), `plan_inputs.json`, `gear.json` (+ service log), `files_index.json`, and `files/<sha8>_<name>` with the original uploads. An original is read from the athlete's SQLite chunks, else from R2 under the per-athlete key `files/<athlete>/<sha1>`, else the legacy global key `files/<sha1>` (the owner's uploads); a missing one stays as an empty entry with `included:false` in `files_index.json`.
 - **Never in the export:** tokens, client secrets, keys (`strava_oauth`, `strava_app`, config or JSON keys that look like token / secret / password / api key / client id are dropped at any depth). GPS: only inside the original files; the Strava `map`, `start_latlng`, `end_latlng` fields are removed.
 - Clients: iOS Settings "Your data" (`DataExportView.swift`, polls then share sheet) and the web footer link (`webExport()` in `dashboard.html`).
 

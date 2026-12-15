@@ -351,6 +351,7 @@ struct CoachChatView: View {
     @State private var offerQuick = false
     @State private var applying: Set<String> = []
     @State private var showQuick = false
+    @State private var showConsent = false
     @StateObject private var dictation = SpeechDictation()
     @FocusState private var focused: Bool
 
@@ -383,9 +384,16 @@ struct CoachChatView: View {
                     CheckInSheet(model: model).environmentObject(store).environmentObject(HealthSync.shared)
                 }
             }
+            .sheet(isPresented: $showConsent) {
+                AIConsentSheet { agreed in
+                    showConsent = false
+                    if agreed { useClaude = true; send(input) } else { useClaude = false }
+                }
+            }
             .task {
                 input = request.prefill
                 focused = true
+                if useClaude { await ConsentClient.refresh() }
                 if request.voice { toggleMic() }
                 if useClaude {
                     if let h = try? await CoachChatClient.history() {
@@ -605,6 +613,7 @@ struct CoachChatView: View {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !sending else { return }
         dictation.stop()
+        if useClaude && !Consent.isCurrent(.aiCoach) { input = text; showConsent = true; return }   // B106: ask before the first message to Claude
         let voice = usedVoice
         input = ""; usedVoice = false; followup = nil; offerQuick = false
         messages.append(ChatMessage(id: "local-\(UUID().uuidString)", role: .athlete, text: text))
@@ -624,6 +633,7 @@ struct CoachChatView: View {
                 followup = r.followup
             } catch {
                 let err = (error as? CoachChatError) ?? .unavailable
+                if err == .consentRequired { showConsent = true }
                 await FeedbackStore.shared.saveNote(text, date: request.context.date, store: store)
                 messages.append(ChatMessage(id: "note-\(UUID().uuidString)", role: .note,
                                             text: "\(err.friendly) Your message is saved as a note for your coach."))
@@ -662,15 +672,35 @@ struct CoachChatView: View {
 
 struct CoachChatSettingsSection: View {
     @AppStorage(CoachChatSettings.key) private var useClaude = false
+    @State private var showConsent = false
+
+    /// Switching on asks for consent first (B106); switching off records the withdrawal.
+    private var toggle: Binding<Bool> {
+        Binding(get: { useClaude }, set: { on in
+            if on {
+                if Consent.isCurrent(.aiCoach) { useClaude = true } else { showConsent = true }
+            } else {
+                useClaude = false
+                Task { await ConsentClient.record(.aiCoach, granted: false) }
+            }
+        })
+    }
 
     var body: some View {
         Section {
-            Toggle("Coach chat uses Claude (Anthropic)", isOn: $useClaude)
+            Toggle("Coach chat uses Claude (Anthropic)", isOn: toggle)
+            Button { showConsent = true } label: { Label("What is shared with Claude", systemImage: "info.circle") }
         } header: {
             Text("Coach chat")
         } footer: {
             Text("Your message and a short training summary are sent to Anthropic to write the reply. No GPS, no names." +
                  (useClaude ? "" : " Off: the message bar still works and saves your text as a note."))
+        }
+        .sheet(isPresented: $showConsent) {
+            AIConsentSheet(info: Consent.isCurrent(.aiCoach) && useClaude) { agreed in
+                showConsent = false
+                if agreed { useClaude = true }
+            }
         }
     }
 }
