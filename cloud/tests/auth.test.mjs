@@ -347,3 +347,76 @@ test('owner claim: session + legacy read key attaches the legacy athlete once; w
   for (let i = 0; i < 5; i++) assert.equal((await h3.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${t3}`, 'X-Read-Key': 'bad' }, ip: '9.9.9.9' })).status, 403);
   assert.equal((await h3.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${t3}`, 'X-Read-Key': READ_KEY }, ip: '9.9.9.9' })).status, 429);
 });
+
+// ── App Review account (B107): fixed code for one address, nothing sent, athlete "review", not deletable ──
+const REVIEW = { REVIEW_EMAIL: 'AppReview@Example.com', REVIEW_CODE: '424242' };
+test('review account: fixed code only for REVIEW_EMAIL, nothing sent, passkey as usual, athlete "review"', async () => {
+  const h = harness(REVIEW), auth = await new Authenticator().init();
+  const st = await h.call('/auth/email/start', { json: { email: 'appreview@example.com' } });
+  assert.equal(st.status, 200); assert.deepEqual(await st.json(), { ok: true });
+  assert.equal(h.mails.length, 0);                                           // no mail, no stored code
+  assert.equal(h.dir.db.one('SELECT COUNT(*) AS n FROM email_codes').n, 0);
+  // right code for another address, wrong code for the review address
+  assert.equal((await h.call('/auth/email/verify', { json: { email: 'other@example.com', code: '424242' } })).status, 400);
+  assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '000000' } })).status, 400);
+  const v = await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' } });
+  assert.equal(v.status, 200);
+  const reg = (await v.json()).registration_token;
+  const { r, opt } = await registerPasskey(h, auth, reg);
+  assert.equal(r.status, 200);
+  const acc = h.dir.db.one('SELECT athlete, email FROM accounts');
+  assert.equal(acc.athlete, 'review'); assert.equal(acc.email, 'appreview@example.com');
+  // data routes resolve to the fixed athlete; later logins are plain passkey logins
+  const s = await (await login(h, auth, opt.publicKey.user.id)).json();
+  const d = await (await h.call('/me/app/summary.json', { method: 'GET', headers: { Authorization: `Bearer ${s.token}` } })).json();
+  assert.equal(d.who, 'review');
+  // the demo account cannot be deleted and cannot claim the owner's athlete
+  const del = await h.call('/auth/account', { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` } });
+  assert.equal(del.status, 403); assert.deepEqual(h.wiped, []);
+  assert.equal(h.dir.db.one('SELECT COUNT(*) AS n FROM accounts').n, 1);
+  assert.equal((await h.call('/auth/claim-legacy', { headers: { Authorization: `Bearer ${s.token}`, 'X-Read-Key': READ_KEY } })).status, 403);
+  // a normal address in the same Worker still gets a real mail and a "u-…" athlete
+  const a2 = await new Authenticator().init();
+  const reg2 = await emailToReg(h, 'real@example.com');
+  assert.equal(h.mails.length, 1);
+  assert.equal((await registerPasskey(h, a2, reg2)).r.status, 200);
+  assert.match(h.dir.db.one("SELECT athlete FROM accounts WHERE email='real@example.com'").athlete, /^u-/);
+});
+
+test('review account: off unless both REVIEW_EMAIL and a 6-digit REVIEW_CODE are set', async () => {
+  for (const extra of [{}, { REVIEW_EMAIL: 'appreview@example.com' }, { REVIEW_CODE: '424242' }, { REVIEW_EMAIL: 'appreview@example.com', REVIEW_CODE: '12345' }]) {
+    const h = harness(extra);
+    await h.call('/auth/email/start', { json: { email: 'appreview@example.com' } });
+    assert.equal(h.mails.length, 1);                                         // a normal mail was sent
+    assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' } })).status, 400);
+    assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '12345' } })).status, 400);
+  }
+});
+
+test('review account: rate limits still apply (start per IP, verify tries per address and per IP)', async () => {
+  const h = harness(REVIEW);
+  for (let i = 0; i < 10; i++) assert.equal((await h.call('/auth/email/start', { json: { email: 'appreview@example.com' }, ip: '6.6.6.6' })).status, 200);
+  const lim = await h.call('/auth/email/start', { json: { email: 'appreview@example.com' }, ip: '6.6.6.6' });
+  assert.equal(lim.status, 429); assert.ok(Number(lim.headers.get('Retry-After')) > 0);
+  assert.equal(h.mails.length, 0);
+  // 10 attempts per hour on the address (from different IPs), then even the right code is refused until the window passes
+  for (let i = 0; i < 10; i++) assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '111111' }, ip: `7.7.7.${i}` })).status, 400);
+  assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' }, ip: '7.7.8.1' })).status, 400);
+  h.advance(61 * 60_000);
+  assert.equal((await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' }, ip: '7.7.8.1' })).status, 200);
+  // per-IP verify limit (30 / h) holds as well
+  const h2 = harness(REVIEW);
+  for (let i = 0; i < 30; i++) await h2.call('/auth/email/verify', { json: { email: `x${i}@example.com`, code: '424242' }, ip: '8.8.8.8' });
+  assert.equal((await h2.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' }, ip: '8.8.8.8' })).status, 429);
+});
+
+test('review account: logs a marker without the code or the address', async () => {
+  const h = harness(REVIEW), lines = [], orig = console.log;
+  console.log = (...a) => { lines.push(a.join(' ')); };
+  try {
+    await h.call('/auth/email/start', { json: { email: 'appreview@example.com' } });
+    await h.call('/auth/email/verify', { json: { email: 'appreview@example.com', code: '424242' } });
+  } finally { console.log = orig; }
+  assert.ok(lines.some((l) => /review sign-in/.test(l)));
+  assert.ok(!lines.some((l) => l.includes('424242') || /appreview/i.test(l)));
+});
