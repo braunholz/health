@@ -15,7 +15,7 @@ struct HealthDashboardApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()                            // sign-in flow until there is a session (B36), then the tabs
                 .environmentObject(store)
                 .environmentObject(health)
                 .preferredColorScheme(appearance.colorScheme)

@@ -148,6 +148,8 @@ jobs:
               print(f"::error file={f},line={n}::possible secret ({t}) not in .secrets.baseline")
           raise SystemExit(1 if new else 0)
           PY
+      - name: Release iOS build carries no read key or upload token (B36)
+        run: python3 scripts/check_ios_release_keys.py
 
   changes:
     name: Detect HealthDashboard changes
@@ -207,8 +209,6 @@ jobs:
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphonesimulator
-      - name: Stub Secrets.swift (git-ignored, needed by the project)
-        run: python3 scripts/make_ios_secrets.py --placeholder
       - name: xcodebuild
         run: |
           xcodebuild -project HealthDashboard/HealthDashboard.xcodeproj -scheme HealthDashboard \

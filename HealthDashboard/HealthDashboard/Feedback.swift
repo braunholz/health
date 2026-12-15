@@ -115,6 +115,14 @@ final class FeedbackStore: ObservableObject {
         defaults.set(effectiveTerms == "plain", forKey: Terms.key)
     }
 
+    /// Sign-out / account deletion (B105): drop this account's feedback (the keys are already removed).
+    func resetLocal() {
+        entries = []
+        server = []
+        uploadError = nil
+        pending = []
+    }
+
     private var all: [FeedbackEntry] {
         var byId = Dictionary(server.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
         for e in entries { byId[e.id] = e }

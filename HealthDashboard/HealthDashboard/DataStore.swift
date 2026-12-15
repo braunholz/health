@@ -3,25 +3,26 @@ import SwiftUI
 import CoreLocation
 
 /// Build-time environment (Config/Debug.xcconfig, Config/Release.xcconfig -> Info.plist keys).
-/// Debug = "dev" (staging Worker, synthetic data), Release = "prod". The user can still override the
-/// data address in Settings; this only decides the default.
+/// Debug = "dev" (staging Worker, synthetic data), Release = "prod". Athlete data comes from the signed-in account
+/// (APIAccess in AccountSession.swift). The legacy data address with a read key and the upload token exist in Debug builds only.
 enum AppConfig {
     static let environment: String = (Bundle.main.object(forInfoDictionaryKey: "HCEnvironment") as? String).flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 } ?? "prod"
     static var isDev: Bool { environment == "dev" }
 
-    /// Default data address from the build configuration (nil = not configured: the user has to enter one in Settings).
-    /// A Release build without PROD_READ_KEY (CI) yields ".../k//app/" (empty key segment): treated as not configured.
+    #if DEBUG
+    /// Debug only: default legacy data address from Local.xcconfig (nil = not configured; ".../k//app/" = empty key, also nil).
     static var dataBaseURL: String? {
         guard let v = Bundle.main.object(forInfoDictionaryKey: "HCDataBaseURL") as? String,
               !v.isEmpty, !v.contains("$("), !v.contains("/k//") else { return nil }
         return v
     }
 
-    /// Upload token: dev builds use the staging token from Local.xcconfig, production uses Secrets.swift.
-    static var uploadToken: String {
+    /// Debug only: the staging upload token from Local.xcconfig (DEV_UPLOAD_TOKEN). Release builds have no token at all.
+    static var uploadToken: String? {
         if let t = Bundle.main.object(forInfoDictionaryKey: "HCUploadTokenOverride") as? String, !t.isEmpty, !t.hasPrefix("$(") { return t }
-        return Secrets.healthUploadToken
+        return nil
     }
+    #endif
 }
 
 /// Loads the data the export publishes next to the web dashboard
@@ -30,17 +31,16 @@ enum AppConfig {
 /// and refreshes on launch, on pull-to-refresh and when the app returns to the foreground.
 @MainActor
 final class DataStore: ObservableObject {
-    /// Default data address from the build configuration; empty when the build has none (e.g. no PROD_READ_KEY).
+    /// Debug only: default legacy data address from the build configuration; empty when the build has none. Always empty in Release.
+    #if DEBUG
     static let defaultURL = AppConfig.dataBaseURL ?? ""
-    nonisolated static let noURLMessage = "No data address set \u{2013} enter it under Settings \u{2192} Advanced"
+    #else
+    static let defaultURL = ""
+    #endif
+    nonisolated static let noURLMessage = String(localized: "Not signed in. Sign in again to load your data.")
 
-    /// The data address in use (saved one, else the default); nil when neither exists. Shared by downloads and uploads.
-    static var effectiveBaseURL: String? {
-        let saved = UserDefaults.standard.string(forKey: "dataURL")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let v = saved.isEmpty ? defaultURL : saved
-        if v.isEmpty { return nil }
-        return v.hasSuffix("/") ? v : v + "/"
-    }
+    /// Base address ("…/app/") of every athlete call: the account's /me/app/ when signed in, else (Debug only) the legacy address.
+    static var effectiveBaseURL: String? { APIAccess.appBase }
 
     /// The old braunholz.com site (http or https, /health/...) is gone: such a saved address is replaced by the default.
     /// Any other saved address is kept.
@@ -54,7 +54,9 @@ final class DataStore: ObservableObject {
     }
 
     /// Web dashboard for the current data address: the same URL without the trailing "app/".
+    /// nil when signed in: the web needs its own sign-in (cookie), the app's Bearer token is never put into a URL.
     var dashboardURL: URL? {
+        if APIAccess.signedIn { return nil }
         var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if !base.hasSuffix("/") { base += "/" }
         if base.hasSuffix("/app/") { base = String(base.dropLast(4)) }
@@ -118,6 +120,9 @@ final class DataStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var error: String?
     @Published private(set) var lastLoaded: Date?
+    /// Signed in, but the server has not built anything for this account yet (new account, no data): not an error, the
+    /// Coach tab shows "Connect Apple Health to start" (B36).
+    @Published private(set) var awaitingFirstData = false
 
     /// Map tracks live in their own observable object: loading them (Map tab) no longer redraws the Coach tab.
     let trackState = TrackState()
@@ -140,6 +145,9 @@ final class DataStore: ObservableObject {
     }
 
     init() {
+        #if !DEBUG
+        UserDefaults.standard.removeObject(forKey: "dataURL")      // Release: no legacy data address (it carried the read key)
+        #endif
         let saved = UserDefaults.standard.string(forKey: "dataURL")
         baseURL = Self.migratedURL(saved: saved, default: Self.defaultURL)
         loadFromCache()
@@ -181,6 +189,9 @@ final class DataStore: ObservableObject {
         coachJSON = nil
         engineSource = nil
         lastLoaded = nil
+        error = nil
+        coachError = nil
+        awaitingFirstData = false
     }
 
     /// The coach input is read synchronously (intents and the background refresh call `rebuildCoach()` right after
@@ -214,15 +225,15 @@ final class DataStore: ObservableObject {
     // MARK: - Network
 
     private func fileURL(_ name: String) -> URL? {
-        var base = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !base.hasSuffix("/") { base += "/" }
+        guard let base = Self.effectiveBaseURL else { return nil }
         return URL(string: base + name)
     }
 
     private func download(_ name: String) async throws -> Data {
-        guard !baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw DataError.noURL }
+        guard Self.effectiveBaseURL != nil else { throw DataError.noURL }
         guard let url = fileURL(name) else { throw URLError(.badURL) }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        APIAccess.authorize(&request)
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw DataError.http(http.statusCode)
@@ -241,7 +252,7 @@ final class DataStore: ObservableObject {
 
     private func performRefresh() async {
         guard !isLoading else { return }
-        guard !baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard Self.effectiveBaseURL != nil else {
             error = Self.noURLMessage
             return
         }
@@ -270,12 +281,16 @@ final class DataStore: ObservableObject {
             engineSource = String(data: ed, encoding: .utf8)
             if let pd, let text = String(data: pd, encoding: .utf8) { setPower(text) }
             lastLoaded = Date()
+            awaitingFirstData = false
             coachDay = nil
             await rebuildCoach()
             if tracksRequested { await loadTracks(force: true) }
         } catch let e as URLError where e.code == .cancelled {
             _ = e        // never shown as an error: the next refresh simply retries
         } catch is CancellationError {
+        } catch DataError.http(let code) where code == 404 && APIAccess.signedIn && !hasData {
+            awaitingFirstData = true                 // new account: nothing built yet (the Worker answers 404 "not built yet")
+            lastLoaded = Date()
         } catch {
             let text = Self.describe(error)
             self.error = hasData ? "Couldn't refresh (\(text)). Showing saved data." : text
@@ -292,10 +307,11 @@ final class DataStore: ObservableObject {
     /// B83: mark an activity "not mine" (reason "not_mine"), "ignore for power" ("exclude_metrics") or include it again (nil).
     /// The Worker rebuilds within a minute; the list drops a "not mine" ride right away and reloads shortly after.
     func markActivity(_ id: Int, reason: String?) async -> Bool {
-        guard let base = Self.effectiveBaseURL, let url = URL(string: base + "app/activity_exclude") else { return false }
+        // base already ends in ".../app/" (the old "app/activity_exclude" gave ".../app/app/…", which the Worker does not route)
+        guard let base = Self.effectiveBaseURL, let url = URL(string: base + "activity_exclude") else { return false }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
-        request.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        APIAccess.authorize(&request)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = ["id": id, "reason": reason ?? NSNull()]
         guard let data = try? JSONSerialization.data(withJSONObject: body) else { return false }

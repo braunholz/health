@@ -13,4 +13,10 @@ STAGING_READ_KEY =
 DEV_UPLOAD_TOKEN =
 DATA_BASE_URL = https:/$()/health-coach-api-staging.post-071.workers.dev/k/$(STAGING_READ_KEY)/app/
 
+// Accounts (B36): Worker host for /auth/* and /me/…, and the WebAuthn relying-party id. AUTH_RP_ID must equal the staging Worker's
+// AUTH_RP_ID, AUTH_ORIGINS must contain https://$(AUTH_RP_ID), and that host must serve /.well-known/apple-app-site-association with
+// webcredentials for <TEAMID>.com.braunholz.HealthDashboard.dev. The entitlement webcredentials:$(AUTH_RP_ID) is built from it.
+API_HOST = health-coach-api-staging.post-071.workers.dev
+AUTH_RP_ID = $(API_HOST)
+
 #include? "Local.xcconfig"

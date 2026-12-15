@@ -26,10 +26,41 @@ struct CoachView: View {
     @ObservedObject private var fb = FeedbackStore.shared
     @AppStorage("focusAsked") private var focusAsked = false
 
+    /// New account: no data on the server yet. Apple Health is the one source the app can connect by itself.
+    @ViewBuilder private var firstRunState: some View {
+        if HealthSync.shared.connected {
+            MessageStateView(
+                symbol: "figure.run.circle",
+                title: "Your first plan is on its way",
+                message: "Your Apple Health data is being sent. Tap Refresh in a minute.",
+                actionTitle: "Refresh",
+                action: { Task { await store.refresh() } },
+                illustration: .empty
+            )
+        } else {
+            MessageStateView(
+                symbol: "heart.text.square",
+                title: "Connect Apple Health to start",
+                message: "Pacivo builds your plan from your workouts, sleep and heart rate in Apple Health.",
+                actionTitle: "Connect Apple Health",
+                action: {
+                    Task {
+                        await HealthSync.shared.connect(serverHealthUntil: nil)
+                        try? await Task.sleep(nanoseconds: 5_000_000_000)
+                        await store.refresh()
+                    }
+                },
+                illustration: .empty
+            )
+        }
+    }
+
     var body: some View {
         Group {
             if let model = store.coach {
                 content(model)
+            } else if store.awaitingFirstData && !store.isLoading {
+                firstRunState                                // new account, nothing built yet (B36)
             } else if store.isLoading || (store.coachError == nil && store.error == nil && !store.hasData) {
                 LoadingStateView(text: "Building your plan…")
             } else {

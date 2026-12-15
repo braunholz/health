@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Data export (B50): Settings → "Export my data"
 //
 // POST `export` starts a job on the server, GET `export/<id>?status=1` is polled until it is done, then GET `export/<id>` downloads
-// the ZIP (README, CSV / JSON files and the original uploads). Same base address and X-Upload-Token as the other app calls.
+// the ZIP (README, CSV / JSON files and the original uploads). Same base address and credentials (APIAccess) as the other app calls.
 // The server allows 2 exports a day and keeps each ZIP for 7 days.
 
 @MainActor
@@ -16,7 +16,7 @@ final class DataExportModel: ObservableObject {
               let url = URL(string: base + path + (query.isEmpty ? "" : "?" + query)) else { throw URLError(.badURL) }
         var r = URLRequest(url: url, timeoutInterval: 60)
         r.httpMethod = method
-        r.setValue(AppConfig.uploadToken, forHTTPHeaderField: "X-Upload-Token")
+        APIAccess.authorize(&r)
         return r
     }
 
@@ -84,7 +84,7 @@ struct DataExportSettingsSection: View {
                     if model.isWorking { ProgressView() }
                 }
             }
-            .disabled(model.isWorking || store.baseURL.isEmpty)
+            .disabled(model.isWorking || DataStore.effectiveBaseURL == nil)
             switch model.phase {
             case .working(let t): Text(t).font(.footnote).foregroundColor(.secondary)
             case .ready(let url):

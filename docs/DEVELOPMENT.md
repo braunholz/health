@@ -99,7 +99,7 @@ Coach chat vars in `wrangler.toml` (not secrets): `COACH_CHAT` (`on`/`off`, comm
 GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `HEALTH_KEY_PRODUCTION`, `HEALTH_KEY_STAGING`.
 
 Local files (git-ignored): `.env` (Mac job, `HEALTH_UPLOAD_TOKEN`, FTP, Strava), `.env.cloudflare`, `cloud/.secrets/`, `cloud/.dev.vars` (local `wrangler dev`),
-`HealthDashboard/Config/Local.xcconfig` (staging key and token for the Debug app), `HealthDashboard/HealthDashboard/Secrets.swift`.
+`HealthDashboard/Config/Local.xcconfig` (staging key and token for the Debug app only). The iOS app has no `Secrets.swift` any more (B36): Release builds carry no key.
 The staging secrets were generated on the founder's VM and live in `~/work/agents/b47/secrets-staging/` (files `read_key`, `upload_token`, `admin_token`, ...), mode 600.
 
 ## 5. Local setup
@@ -107,7 +107,6 @@ The staging secrets were generated on the founder's VM and live in `~/work/agent
 ```bash
 git clone https://github.com/braunholz/health && cd health
 pip install -r requirements.txt
-python3 scripts/make_ios_secrets.py          # writes the git-ignored Secrets.swift from .env (HEALTH_UPLOAD_TOKEN); run again when the token changes
 (cd cloud && npm ci)
 
 # tests (same as CI)
@@ -206,34 +205,46 @@ Before the b47 production deploy a full export was saved on the founder VM (`~/w
 
 `HealthDashboard/Config/Debug.xcconfig` and `Release.xcconfig` are attached to the app target (the project-level settings are untouched).
 
-| | Debug (Run from Xcode) | Release (Archive / TestFlight) |
+| | Debug (Run from Xcode) | Release (Archive / TestFlight / App Store) |
 |---|---|---|
 | Bundle id | `com.braunholz.HealthDashboard.dev` | `com.braunholz.HealthDashboard` (unchanged) |
-| Name | Health Coach Dev | Health Coach |
-| Default data URL | staging Worker `.../k/$(STAGING_READ_KEY)/app/` | production Worker `https://health-coach-api.post-071.workers.dev/k/$(PROD_READ_KEY)/app/` |
-| Apple Health upload | **never** (the dev app runs on the same phone and reads the same Health data) | as before |
-| Upload token | `DEV_UPLOAD_TOKEN` from `Local.xcconfig` (staging token) | `Secrets.swift` |
+| Name | Pacivo Dev | Pacivo |
+| Accounts (`API_HOST`, `AUTH_RP_ID`) | staging Worker `health-coach-api-staging.post-071.workers.dev` | production Worker `health-coach-api.post-071.workers.dev` |
+| Athlete data | signed-in account (`/me/app/…`, Bearer), or the legacy data address (owner / dev mode) | signed-in account only |
+| Legacy data address / upload token | `.../k/$(STAGING_READ_KEY)/app/` and `DEV_UPLOAD_TOKEN` from `Local.xcconfig`; Settings → Advanced → "Data address (developer)" | **none** (no read key, no upload token in the binary) |
+| Apple Health upload | **never** (the dev app runs on the same phone and reads the same Health data) | yes, to the account |
 
-Mechanism: xcconfig -> `Info.plist` keys `HCDataBaseURL`, `HCEnvironment`, `HCUploadTokenOverride`, `CFBundleDisplayName` -> `AppConfig` / `DataStore.defaultURL`.
-**Owner migration (keep the existing data after the switch to sessions):** sign in on a Debug build, then Settings > Advanced > Link my existing data. It calls `POST /auth/claim-legacy` with the session and the Debug read key; one time, only while the account is empty and `default` has no account (`cloud/README.md` §Accounts). Afterwards the session serves the old athlete `default`. Note: such an account cannot be deleted through `DELETE /auth/account` (the wipe refuses `default`).
-Settings -> Advanced still overrides the data address in both builds. A saved address pointing to `braunholz.com` (old site) is replaced by the default on launch; any other saved address is kept.
-The read keys are secrets: `PROD_READ_KEY` is empty in `Release.xcconfig` and comes from the git-ignored `Local.xcconfig`. A build without it (CI) works, but has no default address:
-the app then shows "No data address set – enter it under Settings → Advanced".
+**Data access (B36).** Every athlete call goes through `APIAccess` (`AccountSession.swift`): signed in → `https://<API_HOST>/me/app/<file>` with
+`Authorization: Bearer hcs_…` (token in the Keychain, rotated after a day via `/auth/session/refresh`). Without a session a Release build has
+no data address at all and shows the sign-in flow. The legacy code path (read key in the URL, `X-Upload-Token`) is compiled only under
+`#if DEBUG`; a Debug build enters it from the Welcome screen ("Developer: use the data address of this build") or by saving an address
+under Settings → Advanced, and Settings → Account → "Sign in with an account instead" leaves it.
+`scripts/check_ios_release_keys.py` (CI job "secrets") fails when `Release.xcconfig` could pass a key into the bundle, when `Secrets.swift`
+is back in the project, or when Swift code uses the legacy credentials outside `#if DEBUG`.
+
+Mechanism: xcconfig -> `Info.plist` keys `HCAPIHost`, `HCAuthRPID`, `HCEnvironment`, `HCDataBaseURL` / `HCUploadTokenOverride` (Debug only,
+emptied in Release after the `Local.xcconfig` include), `CFBundleDisplayName` -> `AppConfig`. The entitlement
+`com.apple.developer.associated-domains` = `webcredentials:$(AUTH_RP_ID)`, so Debug and Release use different passkey domains.
+
+**Passkeys need, per environment:** the Worker's `AUTH_RP_ID` equal to the app's `AUTH_RP_ID`, `AUTH_ORIGINS` containing `https://<AUTH_RP_ID>`,
+and `https://<AUTH_RP_ID>/.well-known/apple-app-site-association` listing `<TEAMID>.com.braunholz.HealthDashboard` (prod) or `….dev` (staging)
+under `webcredentials.apps`. Passkeys are bound to the rpId for good: production uses braunholz.com (decided 15 Dec 2026).
+
+**Owner migration (keep the existing data after the switch to sessions):** sign in on the app (Release or Debug), then Settings > Advanced > Link my existing data and paste the old data address once (the key is not stored). It calls `POST /auth/claim-legacy` with the session and the Debug read key; one time, only while the account is empty and `default` has no account (`cloud/README.md` §Accounts). Afterwards the session serves the old athlete `default`. Note: such an account cannot be deleted through `DELETE /auth/account` (the wipe refuses `default`).
 
 **Christopher: what to do and check in Xcode**
-1. `cp HealthDashboard/Config/Local.xcconfig.example HealthDashboard/Config/Local.xcconfig` and enter the staging `STAGING_READ_KEY` and `DEV_UPLOAD_TOKEN`, plus `PROD_READ_KEY` (production read key, `cloud/.secrets/read_key`) for Release builds
-   (from `~/work/agents/b47/secrets-staging/read_key` and `upload_token`). It is git-ignored.
-2. Run `python3 scripts/make_ios_secrets.py` if `Secrets.swift` is missing (a build then fails with "Build input file cannot be found").
-   It cannot be created from an Xcode Run Script phase: Xcode checks the source files before any script runs, and the user-script sandbox is on.
-3. Project -> target HealthDashboard -> **Info** tab: *Configurations* shows Debug and Release based on `Debug` / `Release` xcconfig.
+1. `cp HealthDashboard/Config/Local.xcconfig.example HealthDashboard/Config/Local.xcconfig` and enter the staging `STAGING_READ_KEY` and `DEV_UPLOAD_TOKEN`
+   (from `~/work/agents/b47/secrets-staging/read_key` and `upload_token`). It is git-ignored. `PROD_READ_KEY` is gone: delete it from an old `Local.xcconfig`.
+2. Project -> target HealthDashboard -> **Info** tab: *Configurations* shows Debug and Release based on `Debug` / `Release` xcconfig.
    **Build Settings** -> search "bundle identifier": Debug `...HealthDashboard.dev`, Release `...HealthDashboard`. If Xcode shows a bold (overridden) value, delete the override.
-4. **Signing & Capabilities**: Automatic signing with your team for both configurations. The `.dev` bundle id needs its own App ID with the **HealthKit** capability:
-   Xcode creates it on the first Debug run (or add the capability once).
-5. Run Debug on the phone: the app is "Health Coach Dev" next to the real one, Settings -> About says "Build: Dev", the coach and dashboard show the synthetic athlete.
-6. Run a Release build (Product -> Scheme -> Edit Scheme -> Run -> Release, or Archive): name as before, data from the production Worker (needs `PROD_READ_KEY` in `Local.xcconfig`).
-7. Optional: Settings -> Advanced -> Reset to default should show the staging URL in Debug and the production URL in Release; both show "Saved – loading…" and then "✓ Connected (data until …)".
+3. **Signing & Capabilities**: Automatic signing with your team for both configurations. Both App IDs need **HealthKit** and **Associated Domains**
+   (Xcode adds them on the first run with the entitlements file).
+4. Run Debug on the phone: "Pacivo Dev" next to the real one, the Welcome screen; sign up with an e-mail (staging writes the code to the Worker log:
+   `wrangler tail --env staging`), create the passkey, and the Coach tab shows "Connect Apple Health to start". Or use the developer entry to see the synthetic athlete.
+5. Release: the owner's data lives in the athlete `default`, which no account owns yet: link it to your account on the server before you
+   switch your phone to a Release build that has no key (see cloud/README.md §Accounts, "Known follow-ups").
 
-CI builds both configurations on a macOS runner with a placeholder `Secrets.swift` (green on the first PR run; blocking).
+CI builds Debug on a macOS runner (no placeholder files needed any more; blocking).
 
 ## 9. Durable Object SQLite schema migrations
 
