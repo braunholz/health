@@ -110,6 +110,7 @@ AUTH_ORIGINS = "https://braunholz.com"
 APPLE_TEAM_ID = "832PHY5465"     # public (DEVELOPMENT_TEAM in the Xcode project); AASA for passkeys, see src/auth/aasa.js
 APPLE_BUNDLE_IDS = "com.braunholz.HealthDashboard"
 MAILER = "resend"                # accounts (B36): stays 503 on /auth/email/start until the secret RESEND_API_KEY and the var MAIL_FROM exist
+MAIL_FROM = "Pacivo <login@braunholz.com>"   # Resend domain braunholz.com verified 15 Dec 2026; API key is a dashboard-set Worker secret
 COACH_MODEL = "claude-sonnet-5-5"  # Haiku answers were too weak; cost per athlete: GET /admin/coach_usage?athlete=<name>
 
 # One R2 bucket per environment (R2 enabled on the account; free tier 10 GB, no paid add-ons). Binding FILES holds
@@ -158,7 +159,8 @@ AUTH_RP_ID = "health-coach-api-staging.post-071.workers.dev"   # iOS Debug uses 
 AUTH_ORIGINS = "https://health-coach-api-staging.post-071.workers.dev"
 APPLE_TEAM_ID = "832PHY5465"
 APPLE_BUNDLE_IDS = "com.braunholz.HealthDashboard,com.braunholz.HealthDashboard.dev"   # Debug builds use the .dev suffix
-MAILER = "log"                   # accounts (B36): e-mail codes are written to the Worker log, nothing is sent. AUTH_RP_ID / AUTH_ORIGINS: see docs/DEVELOPMENT.md
+MAILER = "resend"                # accounts (B36): real code mails since 15 Dec 2026 (Debug app signs in here); needs the RESEND_API_KEY secret on this Worker too, else 503
+MAIL_FROM = "Pacivo Staging <login@braunholz.com>"
 
 [[env.staging.r2_buckets]]
 binding = "FILES"
