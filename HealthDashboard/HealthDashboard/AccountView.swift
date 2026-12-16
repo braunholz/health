@@ -175,14 +175,14 @@ struct LegacyClaimSection: View {
         busy = true
         defer { busy = false; input = "" }
         do {
-            let code = try await AuthClient.claimLegacy(token, readKey: key)
+            let (code, why) = try await AuthClient.claimLegacy(token, readKey: key)
             switch code {
             case 200:
                 result = (true, String(localized: "Linked"))
                 store.clearCache()
                 await store.refresh()
             case 401: result = (false, String(localized: "Not signed in. Sign in again and retry."))
-            case 403: result = (false, String(localized: "The read key is not accepted."))
+            case 403: result = (false, String(localized: "The read key is not accepted.") + (why.map { " (\($0), \(key.count))" } ?? ""))
             case 409: result = (false, String(localized: "Already linked, or this account already has data."))
             case 429: result = (false, String(localized: "Too many attempts. Please wait a while and try again."))
             default: result = (false, String(localized: "Something went wrong on our side. Please try again."))

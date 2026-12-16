@@ -114,9 +114,13 @@ async function claimLegacy(request, env) {
   const lim = await limited(env, `ip:claim:${clientIp(request)}`, 5, HOUR);
   if (lim) return lim;
   const legacy = env.DEFAULT_ATHLETE || 'default', key = request.headers.get('X-Read-Key') || '';
-  if (!env.READ_KEY || !key || !safeEqual(key, env.READ_KEY)) return fail(403, 'not allowed');
+  if (!env.READ_KEY || !key || !safeEqual(key, env.READ_KEY)) {
+    // lengths only, never the key: tells "no key configured" / "nothing sent" / "different key" apart in the Worker log
+    console.log(JSON.stringify({ auth: 'claim_refused', why: !env.READ_KEY ? 'no READ_KEY' : !key ? 'no key sent' : 'key differs', sent: key.length, want: String(env.READ_KEY || '').length }));
+    return fail(403, !env.READ_KEY ? 'read key not configured on this server' : !key ? 'no read key sent' : `read key not accepted (sent ${key.length} characters)`);
+  }
   const own = s.account.athlete;
-  if (own === REVIEW_ATHLETE) return fail(403, 'not allowed');
+  if (own === REVIEW_ATHLETE) return fail(403, 'not allowed for the review account');
   if (own === legacy) return fail(409, 'already claimed');
   const e = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request('https://athlete/account/empty', { method: 'POST', headers: { 'X-Athlete': own } }));
   if (!e.ok || !(await e.json()).empty) return fail(409, 'this account already has data');
