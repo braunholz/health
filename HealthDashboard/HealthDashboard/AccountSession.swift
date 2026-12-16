@@ -148,6 +148,8 @@ enum B64URL {
 
 enum AuthError: LocalizedError, Equatable {
     case notConfigured, offline, badCode, tooMany, signInFailed, cancelled, server(Int)
+    /// Sign-in failed with a reason worth showing (iOS passkey error code or the server's short reason), so failures can be diagnosed.
+    case failedBecause(String)
     var errorDescription: String? {
         switch self {
         case .notConfigured: return String(localized: "Sign-in is not available right now. Please try again later.")
@@ -155,6 +157,7 @@ enum AuthError: LocalizedError, Equatable {
         case .badCode: return String(localized: "That code is wrong or has expired. Check it or ask for a new one.")
         case .tooMany: return String(localized: "Too many attempts. Please wait a while and try again.")
         case .signInFailed: return String(localized: "Sign-in failed. Please try again.")
+        case .failedBecause(let why): return String(localized: "Sign-in failed. Please try again.") + " (" + why + ")"
         case .cancelled: return nil
         case .server: return String(localized: "Something went wrong on our side. Please try again.")
         }
@@ -190,7 +193,9 @@ enum AuthClient {
         case 200..<300: return obj
         case 429: throw AuthError.tooMany
         case 503: throw AuthError.notConfigured
-        case 400, 401, 403: throw failure
+        case 400, 401, 403:
+            if failure == .signInFailed, let why = obj["error"] as? String, !why.isEmpty { throw AuthError.failedBecause("\(code): \(why)") }
+            throw failure
         default: throw AuthError.server(code)
         }
     }
@@ -332,7 +337,11 @@ final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate, ASAuth
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         Task { @MainActor in
             let cancelled = (error as? ASAuthorizationError)?.code == .canceled
-            continuation?.resume(throwing: cancelled ? AuthError.cancelled : AuthError.signInFailed)
+            let ns = error as NSError
+            // e.g. "ASAuthorizationError 1004": 1004 = this build cannot use passkeys for the domain (Associated Domains entitlement or
+            // apple-app-site-association), 1001 = cancelled / no passkey, 1000 = unknown. Shown so the cause is visible.
+            let why = "\(ns.domain.replacingOccurrences(of: "com.apple.AuthenticationServices.", with: "")) \(ns.code)"
+            continuation?.resume(throwing: cancelled ? AuthError.cancelled : AuthError.failedBecause(why))
             continuation = nil
             self.controller = nil
         }
