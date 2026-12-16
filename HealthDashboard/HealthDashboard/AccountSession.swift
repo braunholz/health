@@ -104,7 +104,8 @@ enum APIAccess {
     }
 
     /// Debug only: the build's legacy data address, to prefill "Link my existing data".
-    static var legacyReadKey: String? { legacyBase.flatMap(readKey(from:)) }
+    /// Falls back to the build default when the saved address carries no key (e.g. an older address format).
+    static var legacyReadKey: String? { legacyBase.flatMap(readKey(from:)) ?? AppConfig.dataBaseURL.flatMap(readKey(from:)) }
     #endif
 
     /// The read key in an old data address (".../k/<key>/...") or a bare key the user pasted; nil when neither. Holds no key itself.
