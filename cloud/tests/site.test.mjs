@@ -42,6 +42,15 @@ test('pages: only the listed paths on braunholz.com, with CSP and no cookies', a
   assert.equal((await h.call(SITE + '/', { method: 'HEAD' })).status, 200);
   const html = await (await h.call(SITE + '/')).text();
   assert.ok(!/<script|https?:\/\/(?!braunholz\.com)/.test(html.replace(/xmlns="[^"]*"/g, '')), 'no scripts, no external URLs');
+  // B109 hero artwork: served from the bundle as SVG (no scripts, no external refs), AI note on both pages
+  const art = await h.call(SITE + '/img/hero-ride-run.svg');
+  assert.equal(art.status, 200);
+  assert.match(art.headers.get('Content-Type'), /image\/svg\+xml/);
+  const svg = await art.text();
+  assert.ok(svg.length < 60_000 && !/<script|href=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/.test(svg), 'small, self-contained SVG');
+  assert.ok(html.includes('src="/img/hero-ride-run.svg"') && html.includes('Illustration created with AI'));
+  const de = await (await h.call(SITE + '/de/')).text();
+  assert.ok(de.includes('src="/img/hero-ride-run.svg"') && de.includes('Mit KI erstellte Illustration'));
   // not listed → falls through to the normal routing (READ_KEY set: 404; the Worker never invents a page)
   for (const p of ['/img/nothing.png', '/index.html', '/privacy.html', '/app/summary.json', '/de/privacy', '/admin/x']) assert.notEqual((await h.call(SITE + p)).status, 200, p);
   // other hosts do not get the site
