@@ -202,9 +202,9 @@ async function registerVerify(request, env, cfg) {
   const cred = await body(request);
   const ch = challengeOf(cred?.response?.clientDataJSON);
   const taken = ch && await dir(env, 'takeChallenge', ch, 'reg');                // single use, consumed even if verification fails
-  if (!taken || !safeEqual(taken.ref.reg, s.hash)) return fail(400, 'registration failed');
+  if (!taken || !safeEqual(taken.ref.reg, s.hash)) return fail(400, 'registration failed: challenge');
   let c;
-  try { c = await verifyRegistration(cred, { challenge: ch, origins: cfg.origins, rpId: cfg.rpId }); } catch { return fail(400, 'registration failed'); }
+  try { c = await verifyRegistration(cred, { challenge: ch, origins: cfg.origins, rpId: cfg.rpId }); } catch (e) { console.log(JSON.stringify({ auth: 'register_verify_failed', why: String(e?.message || e).slice(0, 60) })); return fail(400, `registration failed: ${String(e?.message || 'invalid').slice(0, 60)}`); }
   const userId = taken.ref.userId;
   const acc = await dir(env, 'registerCredential', { userId, athlete: isReviewEmail(env, s.email) ? REVIEW_ATHLETE : `u-${userId}`, email: s.email, emailHash: s.email_hash, credential: c });
   if (!acc) return fail(400, 'registration failed');                             // credential id already registered
