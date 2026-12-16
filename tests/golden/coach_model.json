@@ -5028,6 +5028,26 @@
   "fresh": true,
   "lastHealth": "2026-11-20"
  },
+ "nowCtx": {
+  "date": "2026-11-20",
+  "lang": "en",
+  "state": "session",
+  "name": "Recovery spin",
+  "minutes": 40,
+  "key": false,
+  "start": "11:45",
+  "doneAt": null,
+  "holdBack": null,
+  "bed": null,
+  "wake": null,
+  "tomorrow": {
+   "state": "session",
+   "name": "Threshold intervals",
+   "minutes": 65,
+   "key": true,
+   "start": "11:45"
+  }
+ },
  "glance": {
   "week": {
    "pct": 27,
