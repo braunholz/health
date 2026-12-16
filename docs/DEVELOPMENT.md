@@ -225,7 +225,7 @@ is back in the project, or when Swift code uses the legacy credentials outside `
 Mechanism: xcconfig -> `Info.plist` keys `HCAPIHost`, `HCAuthRPID`, `HCEnvironment`, `HCDataBaseURL` / `HCUploadTokenOverride` (Debug only,
 emptied in Release after the `Local.xcconfig` include), `CFBundleDisplayName` -> `AppConfig`. The entitlement
 `com.apple.developer.associated-domains` = `webcredentials:$(AUTH_RP_ID)`, so Debug and Release use different passkey domains.
-The entitlement lives only in `HealthDashboardPasskeys.entitlements`, chosen by the build setting `APP_ENTITLEMENTS` (default `HealthDashboard.entitlements` without it, because a free personal team cannot sign Associated Domains). After Apple Developer Program enrollment: enable Associated Domains for both App IDs and set `APP_ENTITLEMENTS = HealthDashboardPasskeys.entitlements` in `Local.xcconfig`; App Store and TestFlight builds must use it.
+The entitlement lives only in `HealthDashboardPasskeys.entitlements`, chosen by the build setting `APP_ENTITLEMENTS` (default since 16 Dec 2026: `HealthDashboardPasskeys.entitlements`, the owner is enrolled; on a free personal team set `APP_ENTITLEMENTS = HealthDashboard.entitlements` in `Local.xcconfig`, which drops passkey sign-in).
 
 **Passkeys need, per environment:** the Worker's `AUTH_RP_ID` equal to the app's `AUTH_RP_ID`, `AUTH_ORIGINS` containing `https://<AUTH_RP_ID>`,
 and `https://<AUTH_RP_ID>/.well-known/apple-app-site-association` listing `<TEAMID>.com.braunholz.HealthDashboard` (prod) or `….dev` (staging)

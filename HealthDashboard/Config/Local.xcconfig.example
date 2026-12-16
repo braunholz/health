@@ -4,5 +4,5 @@
 STAGING_READ_KEY = <staging READ_KEY>
 DEV_UPLOAD_TOKEN = <staging upload token (the plain token, not its sha256)>
 
-// After Apple Developer Program enrollment and Associated Domains enabled for the App IDs: passkey sign-in on device.
-// APP_ENTITLEMENTS = HealthDashboardPasskeys.entitlements
+// Free personal team only (no Associated Domains → no passkey sign-in):
+// APP_ENTITLEMENTS = HealthDashboard.entitlements
