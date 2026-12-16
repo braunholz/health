@@ -430,3 +430,20 @@ test('review account: logs a marker without the code or the address', async () =
   assert.ok(lines.some((l) => /review sign-in/.test(l)));
   assert.ok(!lines.some((l) => l.includes('424242') || /appreview/i.test(l)));
 });
+
+test('e-mail-only sign-in: proven e-mail → session without a passkey; same account later; token single use', async () => {
+  const h = harness(), auth = await new Authenticator().init();
+  const reg = await emailToReg(h);
+  const r = await h.call('/auth/email/session', { headers: { Authorization: `Bearer ${reg}` } });
+  assert.equal(r.status, 200);
+  const s = await r.json();
+  assert.match(s.token, /^hcs_/);
+  const me = await (await h.call('/me', { method: 'GET', headers: { Authorization: `Bearer ${s.token}` } })).json();
+  assert.equal(me.email, 'test@example.com'); assert.equal(me.passkeys.length, 0);
+  assert.equal((await h.call('/auth/email/session', { headers: { Authorization: `Bearer ${reg}` } })).status, 401);   // single use
+  assert.equal((await h.call('/auth/email/session')).status, 401);
+  // next sign-in by e-mail lands in the same account; a passkey added then belongs to it too
+  const reg2 = await emailToReg(h);
+  const { r: pr } = await registerPasskey(h, auth, reg2);
+  assert.equal((await pr.json()).account.id, s.account.id);
+});

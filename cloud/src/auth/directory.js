@@ -95,6 +95,13 @@ export class Directory {
     this.db.run('INSERT INTO credentials VALUES (?,?,?,?,?,?,?)', credential.credentialId, acc.id, credential.publicKey, credential.alg, credential.signCount, JSON.stringify(credential.transports || []), this.now());
     return acc;
   }
+  /** E-mail-only sign-in: the account for this e-mail, created (id and athlete chosen by the caller) when there is none yet. */
+  ensureAccount({ userId, athlete, email, emailHash }) {
+    const acc = this.accountByEmailHash(emailHash);
+    if (acc) return acc;
+    this.db.run('INSERT INTO accounts VALUES (?,?,?,?,?)', userId, email, emailHash, athlete, this.now());
+    return this.accountById(userId);
+  }
   credential(id) { const c = this.db.one('SELECT * FROM credentials WHERE id=?', id); return c ? { ...c, transports: JSON.parse(c.transports) } : null; }
   credentialsOf(accountId) { return this.db.all('SELECT id, transports, created_at FROM credentials WHERE account_id=? ORDER BY created_at', accountId).map((c) => ({ ...c, transports: JSON.parse(c.transports) })); }
   /** Compare-and-set so two parallel logins cannot both accept the same counter. */
@@ -145,7 +152,7 @@ export class Directory {
 }
 
 const OPS = new Set(['hit', 'putCode', 'checkCode', 'putChallenge', 'takeChallenge', 'putSession', 'getSession', 'deleteSession', 'accountById', 'accountByEmailHash',
-  'registerCredential', 'credential', 'credentialsOf', 'bumpCounter', 'deleteAccount', 'linkIdentity', 'accountByIdentity',
+  'registerCredential', 'ensureAccount', 'credential', 'credentialsOf', 'bumpCounter', 'deleteAccount', 'linkIdentity', 'accountByIdentity',
   'betaAdd', 'betaMailSent', 'betaConfirm', 'cronBatch', 'claimLegacy']);
 /** POST {op, args} → {r}. Shared by the Durable Object and by tests. checkCode's comparator is fixed here (constant time). */
 export async function directoryRpc(dir, request, safeEqual) {

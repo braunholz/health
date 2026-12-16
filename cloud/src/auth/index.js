@@ -213,6 +213,21 @@ async function registerVerify(request, env, cfg) {
   return reply(sessionBody(sess, acc), 200, { 'Set-Cookie': sess.cookie });
 }
 
+// E-mail-only sign-in: the proven e-mail (registration session) becomes a login session without a passkey. For builds and devices
+// that cannot create one (no Associated Domains, no iCloud Keychain); a passkey can be added on any later sign-in.
+async function emailSession(request, env) {
+  const s = await regSession(request, env);
+  if (!s) return fail(401, 'registration session required');
+  const lim = await limited(env, `ip:reg:${clientIp(request)}`, 30, HOUR);
+  if (lim) return lim;
+  const userId = b64uEncode(rand(16));
+  const acc = await dir(env, 'ensureAccount', { userId, athlete: isReviewEmail(env, s.email) ? REVIEW_ATHLETE : `u-${userId}`, email: s.email, emailHash: s.email_hash });
+  if (!acc) return fail(400, 'sign-in failed');
+  await dir(env, 'deleteSession', s.hash);                                        // registration session is single use
+  const sess = await issueSession(env, acc);
+  return reply(sessionBody(sess, acc), 200, { 'Set-Cookie': sess.cookie });
+}
+
 async function loginOptions(request, env, cfg) {
   const lim = await limited(env, `ip:login:${clientIp(request)}`, 60, 10 * 60_000);
   if (lim) return lim;
@@ -260,6 +275,7 @@ export async function handleAuth(request, env, url) {
   switch (route) {
     case 'POST /auth/email/start': return emailStart(request, env);
     case 'POST /auth/email/verify': return emailVerify(request, env);
+    case 'POST /auth/email/session': return emailSession(request, env);
     case 'POST /auth/passkey/register/options': return registerOptions(request, env, cfg);
     case 'POST /auth/passkey/register/verify': return registerVerify(request, env, cfg);
     case 'POST /auth/passkey/login/options': return loginOptions(request, env, cfg);

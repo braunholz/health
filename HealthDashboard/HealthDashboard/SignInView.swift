@@ -83,6 +83,16 @@ final class SignInModel: ObservableObject {
         }
     }
 
+    /// No passkey (build without Associated Domains, no iCloud Keychain, or the user declines): sign in with the proven e-mail alone.
+    func continueWithoutPasskey() {
+        guard let reg = registrationToken else { step = .email; return }
+        run {
+            let session = try await AuthClient.emailSession(reg)
+            self.registrationToken = nil
+            AccountSession.shared.signedIn(session)
+        }
+    }
+
     func signInWithPasskey() {
         run {
             let options = try await AuthClient.loginOptions()
@@ -270,6 +280,12 @@ struct SignInView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(model.busy)
+            Button("Continue without passkey") { model.continueWithoutPasskey() }
+                .frame(maxWidth: .infinity)
+                .disabled(model.busy)
+            Text("You can add a passkey the next time you sign in with your e-mail.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 }
