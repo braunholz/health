@@ -15,11 +15,10 @@ API_HOST = health-coach-api.post-071.workers.dev
 AUTH_RP_ID = braunholz.com
 
 // Entitlements (B36): Associated Domains (webcredentials, needed for passkeys) only exists for paid Apple Developer Program teams; a free
-// personal team cannot sign it. Default = HealthDashboard.entitlements (no Associated Domains: builds on any team, account sign-in with
-// passkeys is not available, the Debug data address still works). Once enrolled, enable Associated Domains for the App ID and set
-//   APP_ENTITLEMENTS = HealthDashboardPasskeys.entitlements
-// in Local.xcconfig (or flip the default here). App Store / TestFlight builds must use HealthDashboardPasskeys.entitlements.
-APP_ENTITLEMENTS = HealthDashboard.entitlements
+// personal team cannot sign it. Default since 16 Dec 2026 (owner enrolled): HealthDashboardPasskeys.entitlements. On a free team, set
+//   APP_ENTITLEMENTS = HealthDashboard.entitlements
+// in Local.xcconfig (no passkey sign-in then; the Debug data address still works). App Store / TestFlight builds need the passkeys file.
+APP_ENTITLEMENTS = HealthDashboardPasskeys.entitlements
 
 #include? "Local.xcconfig"
 
