@@ -10274,6 +10274,28 @@
           }
         }
       }
+    },
+    "Continue without passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Passkey fortfahren"
+          }
+        }
+      }
+    },
+    "You can add a passkey the next time you sign in with your e-mail." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Passkey kannst du bei der nächsten Anmeldung per E-Mail hinzufügen."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

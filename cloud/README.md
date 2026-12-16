@@ -144,7 +144,7 @@ Marketing site for Pacivo, English `/` and German `/de/`, plus `/privacy` (DE + 
 
 ## Accounts and sign-in (B36, backend)
 
-New users start on their own: **e-mail code once, then a passkey (WebAuthn) as the default login**. Code: `src/auth/` (`index.js` routes and
+New users start on their own: **e-mail code once, then a passkey (WebAuthn) as the default login**. Without a passkey (`POST /auth/email/session` with the registration token) the proven e-mail signs in directly; the next e-mail sign-in can add one. Code: `src/auth/` (`index.js` routes and
 sessions, `webauthn.js` verification with WebCrypto only, `directory.js` storage, `mailer.js`). Tests: `tests/auth.test.mjs` (a software
 authenticator generates real ES256 / RS256 registrations and assertions). iOS client: see "iOS client" below.
 

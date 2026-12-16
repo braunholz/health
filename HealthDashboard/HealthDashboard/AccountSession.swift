@@ -210,6 +210,11 @@ enum AuthClient {
         return t
     }
 
+    /// E-mail-only sign-in (no passkey): the registration token becomes a session.
+    static func emailSession(_ regToken: String) async throws -> StoredSession {
+        try session(from: try await call(try request("POST", "/auth/email/session", bearer: regToken)))
+    }
+
     static func registerOptions(_ regToken: String) async throws -> [String: Any] {
         let o = try await call(try request("POST", "/auth/passkey/register/options", bearer: regToken))
         guard let pk = o["publicKey"] as? [String: Any] else { throw AuthError.signInFailed }
