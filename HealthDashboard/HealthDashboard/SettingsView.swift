@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var urlText = ""
     @State private var showHealthConsent = false
+    @State private var showAIConsent = false
     @State private var confirmHealthStop = false
     @ObservedObject private var server = ServerSync.shared
     @ObservedObject private var fb = FeedbackStore.shared
@@ -84,9 +85,10 @@ struct SettingsView: View {
         Form {
             FocusSettingsSection()
             TrainingTermsSettingsSection()
-            CoachChatSettingsSection()
+            CoachChatSettingsSection(showConsent: $showAIConsent)
             MorningBriefSettingsSection()
         }
+        .coachChatConsentSheet(isPresented: $showAIConsent)
         .navigationTitle("Coach")
         .navigationBarTitleDisplayMode(.inline)
     }
