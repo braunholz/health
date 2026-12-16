@@ -251,12 +251,14 @@ enum AuthClient {
 
     /// POST /auth/claim-legacy: the signed-in account takes over the legacy athlete `default`, proven by its read key.
     /// Returns the HTTP status (200 linked, 401 no session, 403 wrong key, 409 already claimed or account has data, 429 rate limit).
-    static func claimLegacy(_ token: String, readKey: String) async throws -> Int {
+    /// Status code and the server's `error` text (shown for refusals, so a failed claim says why).
+    static func claimLegacy(_ token: String, readKey: String) async throws -> (code: Int, why: String?) {
         var r = try request("POST", "/auth/claim-legacy", bearer: token)
         r.setValue(readKey, forHTTPHeaderField: "X-Read-Key")
         do {
-            let (_, resp) = try await URLSession.shared.data(for: r)
-            return (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let (data, resp) = try await URLSession.shared.data(for: r)
+            let why = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            return ((resp as? HTTPURLResponse)?.statusCode ?? 0, why)
         } catch { throw AuthError.offline }
     }
 
