@@ -67,6 +67,8 @@ struct CoachModel: Decodable {
     var strength: CoachStrength? = nil
     // Fitness tab hero (engine v40): fitness now vs 6 weeks ago with a 43-day sparkline; absent from older engines
     var fitnessTrend: CoachFitnessTrend? = nil
+    // Now message (B110, engine v43): the facts behind the status line; CoachEngine.nowJSON words them for the current time
+    var nowCtx: CoachNowContext? = nil
 
     var todayPlan: CoachPlanDay? { plan.days.first { $0.isToday } }
 
@@ -84,6 +86,39 @@ struct CoachFitnessTrend: Decodable {
     var ctl42: Double? = nil
     var delta42: Double? = nil
     var spark: [Double?]? = nil
+}
+
+/// model.nowCtx (B110, engine v43): today's state and session, usual start, when training ended, hold back (sick | mild | easy),
+/// usual bedtime and wake time ("HH:mm"), tomorrow. Encoded back to JSON for CoachEngine.nowJSON, so it is Codable.
+struct CoachNowContext: Codable, Hashable {
+    var date: String? = nil
+    var lang: String? = nil
+    var state: String? = nil              // session | done | rest | race
+    var name: String? = nil
+    var minutes: Int? = nil
+    var key: Bool? = nil
+    var start: String? = nil
+    var doneAt: String? = nil
+    var holdBack: String? = nil
+    var bed: String? = nil
+    var wake: String? = nil
+    var tomorrow: CoachNowDay? = nil
+}
+
+struct CoachNowDay: Codable, Hashable {
+    var state: String? = nil
+    var name: String? = nil
+    var minutes: Int? = nil
+    var key: Bool? = nil
+    var start: String? = nil
+}
+
+/// CoachEngine.now(…): the line, its kind (plan | prepare | late | skip | refuel | recover | rest | race | winddown | sleep)
+/// and the local time ("HH:mm") when it may change.
+struct CoachNowMessage: Decodable, Hashable {
+    let text: String
+    var kind: String? = nil
+    var until: String? = nil
 }
 
 /// model.brief (B14 v2): title, at most 4 short lines, whether today's plan was changed and why, and whether last night's

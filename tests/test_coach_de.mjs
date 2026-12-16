@@ -54,7 +54,7 @@ const shape = (v) => Array.isArray(v) ? v.map(shape) : v && typeof v === 'object
 const ENGLISH = /\b(the|your|you|and|today|tomorrow|yesterday|with|for|is|are|were|from|this|that|week|weeks|easy|hard|day|days|session|sessions|before|after)\b/i;
 // identifiers and user data that stay as they are
 const OK_NAME = /^(Synthetic|Test )|^(Ride|Run|VirtualRide|WeightTraining|Workout|Zwift|MyWhoosh)\b/;
-const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform|paceMethod|lthrMethod|paceConfidence|raceDistance|dist|family|venue|source|setting|options)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
+const SKIP_PATH = /\.(id|code|key|kind|base|type|status|state|url|route|date|monday|from|to|sport|phase|level|effect|mode|terms|style|rhythm|weekType|confidence|method|chart|basis|eventRole|grade|platform|paceMethod|lthrMethod|paceConfidence|raceDistance|dist|family|venue|source|setting|options|holdBack|lang)(\[\d+\])?$|\.phases\[\d+\]$|\.sheet$/;
 let checked = 0, bad = 0;
 const noEnglish = (o, label) => {
   for (const [p, s] of strings(J(o), label, [])) {

@@ -532,6 +532,79 @@ struct HeroGaugeRow: View {
     }
 }
 
+// MARK: - Now line (B110)
+
+/// One status line for the time of day ("Threshold in about 2 h: eat a proper meal now…", "Time to wind down: bed around 22:45.").
+/// Worded by the engine (CoachEngine.nowJSON) from model.nowCtx and the phone's local time; evaluated again when the app becomes
+/// active and at the line's `until` boundary. Nothing is shown with an older engine.
+struct CoachNowLine: View {
+    let context: CoachNowContext
+    let sources: [String]
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var line: CoachNowMessage?
+    @State private var tick = 0
+
+    private struct Key: Equatable { let context: CoachNowContext; let tick: Int }
+
+    var body: some View {
+        Group {
+            if let line {
+                Text(line.text)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel(line.text)
+            }
+        }
+        .task(id: Key(context: context, tick: tick)) { await refresh() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { tick += 1 } }
+    }
+
+    private func refresh() async {
+        let now = Date()
+        let message = await CoachNowLoader.load(context: context, now: now, sources: sources)
+        line = message
+        guard let until = message?.until, let wait = CoachNowLoader.seconds(until: until, from: now) else { return }
+        try? await Task.sleep(nanoseconds: UInt64(min(wait + 1, 6 * 3600) * 1_000_000_000))
+        if !Task.isCancelled { tick += 1 }
+    }
+}
+
+/// Calls CoachEngine.nowJSON(ctx, "yyyy-MM-ddTHH:mm" local, options) on the engine queue: downloaded engine first, then the bundled one.
+enum CoachNowLoader {
+    static func stamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f.string(from: date)
+    }
+
+    static func load(context: CoachNowContext, now: Date, sources: [String]) async -> CoachNowMessage? {
+        guard let data = try? JSONEncoder().encode(context), let json = String(data: data, encoding: .utf8) else { return nil }
+        let at = stamp(now), options = CoachEngineHost.optionsJSON
+        return await CoachEngineHost.shared.performValue {
+            for source in sources {
+                guard let text = CoachEngineHost.shared.callText(source: source, function: "nowJSON", arguments: [json, at, options]),
+                      let message = try? JSONDecoder().decode(CoachNowMessage.self, from: Data(text.utf8)) else { continue }
+                return message
+            }
+            return nil
+        }
+    }
+
+    /// Seconds from `now` to the next "HH:mm" (today or tomorrow); nil for an unreadable time.
+    static func seconds(until: String, from now: Date) -> TimeInterval? {
+        let p = until.split(separator: ":").compactMap { Int($0) }
+        guard p.count == 2 else { return nil }
+        guard let next = Calendar.current.nextDate(after: now, matching: DateComponents(hour: p[0], minute: p[1], second: 0),
+                                                   matchingPolicy: .nextTime) else { return nil }
+        return max(30, next.timeIntervalSince(now))
+    }
+}
+
 // MARK: - Previews
 
 #if DEBUG

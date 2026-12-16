@@ -132,6 +132,9 @@ struct CoachView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageEyebrow(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                if let ctx = model.nowCtx {
+                    CoachNowLine(context: ctx, sources: store.workoutEngineSources)   // B110: status line for the time of day
+                }
                 SyncStatusBanner()
                 SourceHealthBanner()
                 if store.syncIsStale {
