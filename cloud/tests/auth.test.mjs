@@ -447,3 +447,19 @@ test('e-mail-only sign-in: proven e-mail → session without a passkey; same acc
   const { r: pr } = await registerPasskey(h, auth, reg2);
   assert.equal((await pr.json()).account.id, s.account.id);
 });
+
+test('owner claim with X-Replace-Own-Data: an account that already has data can still link after confirming; its own athlete is wiped', async () => {
+  const h = harness(), auth = await new Authenticator().init();
+  const { r } = await registerPasskey(h, auth, await emailToReg(h));
+  const B = { Authorization: `Bearer ${(await r.json()).token}` };
+  const me = await (await h.call('/me', { method: 'GET', headers: B })).json();
+  h.state.hasData = true;                                                    // e.g. the first Apple Health upload after sign-in
+  const refused = await h.call('/auth/claim-legacy', { headers: { ...B, 'X-Read-Key': READ_KEY } });
+  assert.equal(refused.status, 409); assert.equal((await refused.json()).error, 'this account already has data');
+  const ok = await h.call('/auth/claim-legacy', { headers: { ...B, 'X-Read-Key': READ_KEY, 'X-Replace-Own-Data': '1' } });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(h.wiped, [`u-${me.id}`]);
+  assert.equal(h.dir.accountById(me.id).athlete, 'default');
+  const again = await h.call('/auth/claim-legacy', { headers: { ...B, 'X-Read-Key': READ_KEY, 'X-Replace-Own-Data': '1' } });
+  assert.equal(again.status, 409); assert.equal((await again.json()).error, 'already claimed');   // never wipes "default"
+});

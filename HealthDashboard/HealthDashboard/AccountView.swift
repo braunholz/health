@@ -127,6 +127,10 @@ struct LegacyClaimSection: View {
     @State private var confirm = false
     @State private var busy = false
     @State private var result: (ok: Bool, text: String)?
+    /// Set when the server refused because this new account already holds data (usually the first Apple Health upload): the key is
+    /// kept in memory only for the "replace" retry.
+    @State private var replaceKey: String?
+    @State private var confirmReplace = false
 
     private var key: String? { APIAccess.readKey(from: input) }
 
@@ -151,6 +155,12 @@ struct LegacyClaimSection: View {
                     Text(result.text).font(.footnote)
                         .foregroundStyle(result.ok ? Palette.levelText("g") : Palette.levelText("r"))
                 }
+                if replaceKey != nil {
+                    Button(role: .destructive) { confirmReplace = true } label: {
+                        Label("Use my existing data instead", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(busy)
+                }
             } header: {
                 Text("Existing data")
             } footer: {
@@ -162,6 +172,12 @@ struct LegacyClaimSection: View {
             } message: {
                 Text("This can be done once. The data then belongs to this account; the read key no longer gives access to it from the app.")
             }
+            .confirmationDialog("Replace this account's data?", isPresented: $confirmReplace, titleVisibility: .visible) {
+                Button("Use my existing data", role: .destructive) { if let k = replaceKey { Task { await claim(k, replace: true) } } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("What this new account collected since you signed in is deleted. Your existing data is linked instead. Apple Health data is sent again automatically.")
+            }
             .onAppear {
                 #if DEBUG
                 if input.isEmpty, let k = APIAccess.legacyReadKey { input = k }
@@ -170,12 +186,13 @@ struct LegacyClaimSection: View {
         }
     }
 
-    private func claim(_ key: String) async {
+    private func claim(_ key: String, replace: Bool = false) async {
         guard let token = SessionVault.token else { return }
         busy = true
+        replaceKey = nil
         defer { busy = false; input = "" }
         do {
-            let (code, why) = try await AuthClient.claimLegacy(token, readKey: key)
+            let (code, why) = try await AuthClient.claimLegacy(token, readKey: key, replaceOwnData: replace)
             switch code {
             case 200:
                 result = (true, String(localized: "Linked"))
@@ -183,7 +200,10 @@ struct LegacyClaimSection: View {
                 await store.refresh()
             case 401: result = (false, String(localized: "Not signed in. Sign in again and retry."))
             case 403: result = (false, String(localized: "The read key is not accepted.") + (why.map { " (\($0), \(key.count))" } ?? ""))
-            case 409: result = (false, String(localized: "Already linked, or this account already has data."))
+            case 409 where why == "this account already has data":
+                result = (false, String(localized: "This account already has its own data (for example from Apple Health)."))
+                replaceKey = key
+            case 409: result = (false, String(localized: "Already linked: this account uses your existing data."))
             case 429: result = (false, String(localized: "Too many attempts. Please wait a while and try again."))
             default: result = (false, String(localized: "Something went wrong on our side. Please try again."))
             }
