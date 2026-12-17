@@ -29,7 +29,7 @@ const tokenOf = (h) => h.mails.at(-1).text.match(/t=(hb_[\w-]+)/)[1];
 
 test('pages: only the listed paths on braunholz.com, with CSP and no cookies', async () => {
   const h = harness();
-  for (const [p, needle, type] of [['/', 'Pacivo', 'text/html'], ['/de/', 'lang="de"', 'text/html'], ['/privacy', 'Entwurf – vor Veröffentlichung prüfen lassen', 'text/html'],
+  for (const [p, needle, type] of [['/', 'Pacivo', 'text/html'], ['/de/', 'lang="de"', 'text/html'], ['/privacy', 'Datenschutzerklärung', 'text/html'],
     ['/imprint', 'Angaben gemäß § 5 DDG', 'text/html'], ['/terms', 'Nutzungsbedingungen', 'text/html'], ['/site.css', '--pv-accent', 'text/css']]) {
     const r = await h.call(SITE + p);
     assert.equal(r.status, 200, p);
