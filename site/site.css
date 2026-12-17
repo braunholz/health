@@ -26,11 +26,11 @@ header.top nav a:hover{color:var(--pv-ink)}
 .hero-text{max-width:40em}
 .hero-text .lead{margin-bottom:var(--pv-space-xl)}
 .hero-text p:last-child{margin:0}
-/* B109 hero artwork (site/img/hero-ride-run.svg): full content width, 4:3 crop on phones (both figures stay in frame) */
+/* B109 hero photo (site/img/hero-ride-run.webp, AI-generated, label burnt in): full content width, 4:3 crop on phones (both people stay in frame) */
 .hero-art{position:relative;margin:0;border-radius:var(--pv-radius-sheet);overflow:hidden;background:#F6B27A;box-shadow:0 18px 40px -24px rgba(105,36,0,.55)}
-.hero-art img{display:block;width:100%;height:auto;aspect-ratio:1200/540}
-@media (max-width:600px){.hero-art img{aspect-ratio:4/3;object-fit:cover;object-position:41% 50%}}
-.hero-art figcaption{position:absolute;right:10px;bottom:10px;margin:0;padding:2px 8px;border-radius:999px;background:rgba(28,25,23,.72);color:#FFFFFF;font-size:11px;line-height:1.5;letter-spacing:.01em}
+.hero-art img{display:block;width:100%;height:auto;aspect-ratio:1672/941;object-fit:cover}
+/* no phone crop: the AI label is burnt into the bottom-right corner and must stay visible */
+.hero-art figcaption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-color-scheme:dark){.hero-art{box-shadow:none;outline:1px solid var(--pv-hairline)}.hero-art img{filter:brightness(.92) saturate(.95)}}
 .cards{display:grid;gap:var(--pv-space-l);grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .card{background:var(--pv-card);border:1px solid var(--pv-hairline);border-radius:var(--pv-radius-card);padding:var(--pv-space-xl)}
