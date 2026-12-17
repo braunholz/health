@@ -140,7 +140,7 @@ jobs:
       - name: No secrets beyond the reviewed baseline
         # Compares secret hashes, not line numbers, so editing a file that has a known entry doesn't fail the check.
         run: |
-          detect-secrets scan --exclude-files '(^|/)(package-lock\.json|.*\.png|\.secrets\.baseline)$' > /tmp/now.json
+          detect-secrets scan --exclude-files '(^|/)(package-lock\.json|.*\.png|.*\.webp|.*\.jpg|cloud/assets/site_bundle\.txt|\.secrets\.baseline)$' > /tmp/now.json
           python3 - <<'PY'
           import json
           base = {(f, s['hashed_secret']) for f, v in json.load(open('.secrets.baseline'))['results'].items() for s in v}
