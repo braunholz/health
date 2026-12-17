@@ -10296,6 +10296,72 @@
           }
         }
       }
+    },
+    "Use my existing data instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen meine bisherigen Daten verwenden"
+          }
+        }
+      }
+    },
+    "Replace this account's data?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten dieses Kontos ersetzen?"
+          }
+        }
+      }
+    },
+    "Use my existing data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisherige Daten verwenden"
+          }
+        }
+      }
+    },
+    "What this new account collected since you signed in is deleted. Your existing data is linked instead. Apple Health data is sent again automatically." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was dieses neue Konto seit der Anmeldung gesammelt hat, wird gelöscht. Stattdessen werden deine bisherigen Daten verknüpft. Apple-Health-Daten werden automatisch erneut gesendet."
+          }
+        }
+      }
+    },
+    "This account already has its own data (for example from Apple Health)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Konto hat bereits eigene Daten (zum Beispiel aus Apple Health)."
+          }
+        }
+      }
+    },
+    "Already linked: this account uses your existing data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits verknüpft: Dieses Konto nutzt deine bisherigen Daten."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
