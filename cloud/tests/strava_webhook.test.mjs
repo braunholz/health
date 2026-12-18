@@ -10,6 +10,7 @@ register('./helpers/worker_loader.mjs', import.meta.url);
 const worker = (await import('../src/index.js')).default;
 const { AthleteDO } = await import('../src/athlete_do.js');
 const W = await import('../src/strava_webhook.js');
+const { UPSERT_ACTIVITY, activityRow } = await import('../src/strava.js');
 
 const HOST = 'https://health-coach-api.post-071.workers.dev';
 const URL_WH = `${HOST}/strava/webhook`;
@@ -63,6 +64,7 @@ function installFetch() {
       return a ? reply(200, a, hdr) : reply(404, { message: 'Record Not Found' }, hdr);
     }
     if (u.endsWith('/athlete')) return reply(strava.athlete.status, strava.athlete.body, hdr);
+    if (u.includes('/athlete/activities')) return reply(200, new URL(u).searchParams.get('page') === '1' ? (strava.list || []) : [], hdr);
     throw new Error(`unmocked Strava URL ${u}`);
   };
 }
@@ -498,4 +500,24 @@ test('the internal /ingest/strava_event route is not reachable through the publi
     assert.ok([403, 404, 405].includes(r.status), `${p} -> ${r.status}`);
   }
   assert.equal(called, 0);
+});
+
+test('sync safety net: a stored activity Strava no longer lists is removed after a 404; one still reachable stays; once per 20 h', async () => {
+  const day = (n) => new Date(Date.now() - n * 86400e3).toISOString().slice(0, 19) + 'Z';
+  const now = new Date();
+  for (const [id, n] of [[501, 2], [502, 3], [503, 4], [504, 90]]) {
+    const a = activity(id, { start_date: day(n), start_date_local: day(n) });
+    d.db.run(UPSERT_ACTIVITY, ...activityRow(a, now));
+  }
+  strava.list = [activity(501, { start_date: day(2) })];        // 502 deleted on Strava, 503 hidden from the list but still there, 504 outside the window
+  strava.activities = { 503: activity(503) };
+  d.kvPut('athlete_checked', Date.now());                        // keep the test to the activity calls
+  const out = await d.sync('cron');
+  assert.equal(out.error, null);
+  assert.equal(out.deleted, 1);
+  assert.deepEqual(rows('SELECT id FROM activities WHERE id > 0 ORDER BY id').map(r => r.id), [501, 503, 504]);
+  assert.ok(strava.calls.includes('/activities/502') && !strava.calls.includes('/activities/504'));   // only the missing one is checked
+  strava.calls = [];
+  await d.sync('cron');                                          // within 20 h: no second listing of the window
+  assert.ok(!strava.calls.some(c => /^\/activities\/\d+$/.test(c)));          // no 404 checks again
 });
