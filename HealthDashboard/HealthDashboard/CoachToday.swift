@@ -271,9 +271,54 @@ struct TodayCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Shows the full assessment")
+                if let vs = s.vs { PlannedVsRows(vs: vs) }
             }
+            if let line = day.plannedLine, let p = day.planned { plannedRow(line, p, day) }
             if let r = card?.reason, day.sess == nil { reasonText(r) }
         }
+    }
+
+    /// B112: what was planned this morning, one line; a tap opens the planned session in full.
+    @ViewBuilder
+    private func plannedRow(_ line: String, _ p: CoachSession, _ day: CoachPlanDay) -> some View {
+        let open = (p.minutes ?? 0) > 0
+        HStack(spacing: 8) {
+            Image(systemName: "calendar").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if open { ChevronMark() }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if open { onSheet(.session(day.date)) } }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(open ? .isButton : [])
+        .accessibilityHint(open ? Text("Opens the planned session") : Text(""))
+    }
+}
+
+/// B112: a done training against its planned session, one row per measure: label, done / planned (engine text).
+struct PlannedVsRows: View {
+    let vs: CoachPlannedVs
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if let h = vs.head {
+                Text(h).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            }
+            ForEach(vs.rows) { r in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(r.label).font(.footnote).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(r.done).font(.footnote.weight(.semibold))
+                    Text(verbatim: "/ \(r.planned)").font(.footnote).foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "\(r.label): \(r.done) / \(r.planned)"))
+            }
+        }
+        .padding(.leading, 10)
+        .leadingRule(Tokens.Colors.tertiary)
     }
 }
 

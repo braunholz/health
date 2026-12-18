@@ -122,6 +122,29 @@
     "isPast": true,
     "rest": true,
     "done": [],
+    "planned": {
+     "code": "REST",
+     "name": "Rest day",
+     "zone": "Off",
+     "zi": -1,
+     "key": false,
+     "dur": null,
+     "minutes": 0,
+     "tss": 0,
+     "desc": "No training (commuting is fine). Sleep, eat well, a little mobility.",
+     "pw": null,
+     "hr": null,
+     "alt": null,
+     "adj": null,
+     "why": "Rest day: let the training sink in.",
+     "struct": null,
+     "short": false,
+     "reduced": false,
+     "sport": null,
+     "workouts": null,
+     "fuel": null
+    },
+    "plannedLine": "Planned: Rest day",
     "commutes": null,
     "strength": [],
     "extra": null,
@@ -165,9 +188,106 @@
        "plannedDate": "2026-11-17",
        "dayLabel": "Tue 17 Nov",
        "sport": "bike"
+      },
+      "vs": {
+       "name": "Threshold intervals",
+       "plannedDate": "2026-11-17",
+       "head": "Done / planned",
+       "rows": [
+        {
+         "label": "Duration",
+         "done": "45 min",
+         "planned": "1 h 05"
+        },
+        {
+         "label": "Training load",
+         "done": "49",
+         "planned": "80"
+        }
+       ]
       }
      }
     ],
+    "planned": {
+     "code": "THR",
+     "name": "Threshold intervals",
+     "zone": "Z4",
+     "zi": 3,
+     "key": true,
+     "dur": "1 h 05",
+     "minutes": 65,
+     "tss": 80,
+     "desc": "15 min warm-up, 2 × 15 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm. Indoors: ERG mode holds the targets exactly; recoveries can be a little shorter if you feel good. Threshold level 3.0.",
+     "pw": "200–215 W",
+     "hr": "160–168 bpm",
+     "alt": null,
+     "adj": "Same targets as last time (partly done on Tue 10 Nov). Finish every interval before the targets go up.",
+     "why": "Efforts at threshold raise the power you can hold.",
+     "struct": {
+      "wu": 15,
+      "reps": 2,
+      "on": 15,
+      "off": 5,
+      "cd": 10,
+      "p": 0.98,
+      "lo": 0.95,
+      "hi": 1.02,
+      "fmt": "long"
+     },
+     "short": false,
+     "reduced": false,
+     "level": 3,
+     "levelText": "Threshold level 3.0",
+     "format": {
+      "id": "long",
+      "label": "Long blocks",
+      "why": "Long blocks: this week's turn in the rotation.",
+      "variant": 0
+     },
+     "venue": "indoor",
+     "sport": "bike",
+     "workouts": [
+      {
+       "name": "2×15 FTP Intervals",
+       "platform": "Zwift",
+       "mins": null,
+       "src": "library",
+       "meta": "Zwift · 2 × 15 min at FTP, 10 min Z2 between · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals"
+      },
+      {
+       "name": "Threshold 20",
+       "platform": "MyWhoosh",
+       "mins": 61,
+       "src": "library",
+       "meta": "MyWhoosh · 61 min · 2 × 20 min at 95% FTP · from the library",
+       "activity": null,
+       "url": null
+      },
+      {
+       "name": "2×20 FTP Intervals",
+       "platform": "Zwift",
+       "mins": 80,
+       "src": "library",
+       "meta": "Zwift · 80 min · 2 × 20 min at FTP · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals"
+      }
+     ],
+     "fuel": {
+      "carbs": "about 30 g carbs per hour",
+      "fluid": "500–750 ml per hour",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour, plus water to about 750 ml.",
+      "timing": null,
+      "pre": "A small carb snack 30–60 min before.",
+      "notes": [
+       "Hot or humid day: add about 250 ml an hour."
+      ],
+      "totalG": 35
+     }
+    },
+    "plannedLine": "Planned: Threshold intervals · 1 h 05",
     "commutes": null,
     "strength": [],
     "extra": null,
@@ -187,6 +307,40 @@
     "isPast": true,
     "rest": true,
     "done": [],
+    "planned": {
+     "code": "END",
+     "name": "Endurance",
+     "zone": "Z2",
+     "zi": 1,
+     "key": false,
+     "dur": "1 h 45",
+     "minutes": 105,
+     "tss": 81,
+     "desc": "Steady Z2 at 85–95 rpm. No surges; ease off on climbs instead of pushing into tempo.",
+     "pw": "131–158 W",
+     "hr": "136–150 bpm",
+     "alt": null,
+     "adj": "Your last easy ride (Sun 15 Nov) was too hard: the intensity factor was 1.06 while easy rides stay below 0.80. Keep this one below the cap, also on climbs.",
+     "why": "Keep it steady so tomorrow's threshold session lands.",
+     "struct": null,
+     "short": false,
+     "reduced": false,
+     "venue": "outdoor",
+     "sport": "bike",
+     "workouts": null,
+     "fuel": {
+      "carbs": "30–45 g carbs per hour",
+      "fluid": "500–750 ml per hour",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour.",
+      "timing": "Start within the first 20–30 min, then small amounts every 15–20 min.",
+      "pre": "A carb-rich snack 1–2 h before (toast, porridge, a banana or similar).",
+      "notes": [
+       "Hot or humid day: add about 250 ml an hour."
+      ],
+      "totalG": 55
+     }
+    },
+    "plannedLine": "Planned: Endurance · 1 h 45",
     "commutes": null,
     "strength": [],
     "extra": null,
@@ -230,9 +384,106 @@
        "plannedDate": "2026-11-19",
        "dayLabel": "Thu 19 Nov",
        "sport": "bike"
+      },
+      "vs": {
+       "name": "Threshold intervals",
+       "plannedDate": "2026-11-19",
+       "head": "Done / planned",
+       "rows": [
+        {
+         "label": "Duration",
+         "done": "1 h 08",
+         "planned": "1 h 05"
+        },
+        {
+         "label": "Training load",
+         "done": "104",
+         "planned": "80"
+        }
+       ]
       }
      }
     ],
+    "planned": {
+     "code": "THR",
+     "name": "Threshold intervals",
+     "zone": "Z4",
+     "zi": 3,
+     "key": true,
+     "dur": "1 h 05",
+     "minutes": 65,
+     "tss": 80,
+     "desc": "15 min warm-up, 2 × 15 min at 200–215 W with 5 min easy, 10 min cool-down. Smooth, seated, 85–95 rpm. Indoors: ERG mode holds the targets exactly; recoveries can be a little shorter if you feel good. Threshold level 3.0.",
+     "pw": "200–215 W",
+     "hr": "160–168 bpm",
+     "alt": null,
+     "adj": "Same targets as last time (too easy on Tue 17 Nov). Finish every interval before the targets go up.",
+     "why": "Efforts at threshold raise the power you can hold.",
+     "struct": {
+      "wu": 15,
+      "reps": 2,
+      "on": 15,
+      "off": 5,
+      "cd": 10,
+      "p": 0.98,
+      "lo": 0.95,
+      "hi": 1.02,
+      "fmt": "long"
+     },
+     "short": false,
+     "reduced": false,
+     "level": 3,
+     "levelText": "Threshold level 3.0",
+     "format": {
+      "id": "long",
+      "label": "Long blocks",
+      "why": "Long blocks: this week's turn in the rotation.",
+      "variant": 0
+     },
+     "venue": "indoor",
+     "sport": "bike",
+     "workouts": [
+      {
+       "name": "2×15 FTP Intervals",
+       "platform": "Zwift",
+       "mins": null,
+       "src": "library",
+       "meta": "Zwift · 2 × 15 min at FTP, 10 min Z2 between · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/30-60-minutes-to-burn/2x15-ftp-intervals"
+      },
+      {
+       "name": "Threshold 20",
+       "platform": "MyWhoosh",
+       "mins": 61,
+       "src": "library",
+       "meta": "MyWhoosh · 61 min · 2 × 20 min at 95% FTP · from the library",
+       "activity": null,
+       "url": null
+      },
+      {
+       "name": "2×20 FTP Intervals",
+       "platform": "Zwift",
+       "mins": 80,
+       "src": "library",
+       "meta": "Zwift · 80 min · 2 × 20 min at FTP · from the library",
+       "activity": null,
+       "url": "https://whatsonzwift.com/workouts/60-90-minutes-to-burn/2x20-ftp-intervals"
+      }
+     ],
+     "fuel": {
+      "carbs": "about 30 g carbs per hour",
+      "fluid": "500–750 ml per hour",
+      "plan": "1 bottle of sports drink (500 ml, about 30 g) per hour, plus water to about 750 ml.",
+      "timing": null,
+      "pre": "A small carb snack 30–60 min before.",
+      "notes": [
+       "Hot or humid day: add about 250 ml an hour."
+      ],
+      "totalG": 35
+     }
+    },
+    "plannedLine": "Planned: Threshold intervals · 1 h 05",
     "commutes": null,
     "strength": [],
     "extra": null,
