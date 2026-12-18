@@ -81,7 +81,7 @@ struct PlanWeekSheet: View {
             .task { await reload() }
             .coachComposer(context: CoachChatContext(tab: "plan", week: week.monday), request: $chat)
             .sheet(item: $sessionDay) { d in
-                if let cs = d.sess?.engine?.value, let m = store.coach {
+                if let cs = (d.sess ?? d.planned)?.engine?.value, let m = store.coach {     // B112: a done or past day opens its planned session
                     SessionDetailSheet(session: cs, date: d.date, label: d.label, model: m).environmentObject(store)
                 }
             }
@@ -177,6 +177,23 @@ struct PlanWeekSheet: View {
 
     // MARK: A day
 
+    /// B112: on a done or past day, the session that was planned that morning; a tap opens it in full.
+    @ViewBuilder
+    private func plannedLink(_ day: SeasonDay, _ line: String) -> some View {
+        if let p = day.planned, (p.minutes ?? 0) > 0, p.engine != nil, store.coach != nil {
+            Button { sessionDay = day } label: {
+                HStack(spacing: 6) {
+                    Text(line).fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                }
+            }
+            .buttonStyle(InlineActionStyle())
+            .accessibilityHint(Text("Opens the planned session"))
+        } else {
+            Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func dayRow(_ day: SeasonDay, days: [SeasonDay]) -> some View {
         let skipped = inputs.skips.contains(day.date)
         let movedHere = inputs.moves.first { $0.to == day.date }
@@ -227,6 +244,7 @@ struct PlanWeekSheet: View {
                     Text(off).font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text(day.done.isEmpty ? "Rest" : "Done").font(.subheadline).foregroundStyle(.secondary)
+                    if let line = day.plannedLine { plannedLink(day, line) }
                 }
                 if day.sess != nil, let off = day.off { Text(off).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(Array(day.done.enumerated()), id: \.offset) { _, d in

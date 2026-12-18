@@ -379,17 +379,20 @@ struct SeasonDay: Decodable, Identifiable, Hashable {
     var extra: SeasonExtra? = nil
     var adj: String? = nil
     var off: String? = nil
+    var planned: SeasonSession? = nil     // B112: done and past days of this week: the session planned that morning
+    var plannedLine: String? = nil        // B112: "Planned: Threshold intervals · 1 h 05"
 
     var id: String { date }
     var isToday: Bool { status == "today" }
     var isPast: Bool { status == "past" }
 
-    enum CodingKeys: String, CodingKey { case date, label, weekday, status, sess, done, extra, adj, off }
+    enum CodingKeys: String, CodingKey { case date, label, weekday, status, sess, done, extra, adj, off, planned, plannedLine }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
         date = c.opt(.date) ?? ""; label = c.opt(.label) ?? date; weekday = c.opt(.weekday) ?? ""
         status = c.opt(.status) ?? ""; sess = c.opt(.sess); done = c.opt(.done) ?? []; extra = c.opt(.extra)
         adj = lenientText(c, .adj); off = lenientText(c, .off)
+        planned = c.opt(.planned); plannedLine = c.opt(.plannedLine)
     }
 }
 
