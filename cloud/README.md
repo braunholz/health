@@ -334,8 +334,9 @@ braunholz.com and any other host, and not available under `/k/<key>/`). Other me
    limiter (`room()`, 429). **Rate limit, error or a missing stream: the activity stays pending** and is retried at the next tick (at the latest the
    hourly cron; 5 failed tries are dropped, the sync still finds it). Repeating an event is harmless (same `event_time` = one log line; the upsert is idempotent).
 3. `delete`: the local activity and what derives from it (streams, power efforts, NP, duplicate / exclusion / merge rows) is removed **only if Strava
-   answers 404 for that id**, so a forged delete event cannot delete data. Never touches imported (negative id) activities. Note: the hourly sync
-   itself never removes activities; this is the first path that does (Strava API terms ask to honour deletions). The nightly backup keeps older copies.
+   answers 404 for that id**, so a forged delete event cannot delete data. Never touches imported (negative id) activities. Safety net for missed
+   events: at most every 20 h the sync lists the last 60 days on Strava and removes a stored Strava activity that is no longer listed, again only
+   after `GET /activities/{id}` answers 404 (max 20 per run; `sync_log` field `deleted`). Strava API terms ask to honour deletions. The nightly backup keeps older copies.
 4. `athlete` update with `updates.authorized = "false"` (deauthorization): the Worker checks with `GET /athlete`. Only when Strava rejects the token
    (401) is it recorded as `webhook.deauthorized` in `/admin/status`, syncing stops (cron and events; `/healthz/<key>` reports a problem) and the
    stored tokens are left as they are. A deauthorization that Strava does not confirm is ignored. Posting new tokens to `/admin/strava_tokens`
