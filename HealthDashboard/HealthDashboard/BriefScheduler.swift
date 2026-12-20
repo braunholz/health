@@ -262,17 +262,54 @@ final class NotificationRouter: NSObject, ObservableObject, UNUserNotificationCe
     static let shared = NotificationRouter()
     /// Incremented when the user taps the morning notification; ContentView switches to the Coach tab.
     @Published var openCoachTick = 0
+    /// The tapped brief exactly as it was delivered; the Coach tab shows it in a sheet (a tap used to land on Coach without the text).
+    @Published var openedBrief: BriefText.Shown?
 
     func install() { UNUserNotificationCenter.current().delegate = self }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard response.notification.request.identifier.hasPrefix(BriefConfig.idPrefix) else { return }
-        await MainActor.run { self.openCoachTick += 1 }
+        let c = response.notification.request.content
+        let shown = BriefText.Shown(title: c.title, lines: c.body.split(separator: "\n").map(String.init))
+        await MainActor.run { self.openCoachTick += 1; self.openedBrief = shown }
     }
 
     /// No banner while the app is open (same as before this delegate existed).
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         []
+    }
+}
+
+// MARK: - Brief sheet (notification tap, or "Morning brief" on the Coach tab)
+
+extension BriefText {
+    struct Shown: Identifiable, Hashable {
+        let id = UUID()
+        let title: String
+        let lines: [String]
+    }
+}
+
+struct MorningBriefSheet: View {
+    let brief: BriefText.Shown
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(brief.title).font(.title3.weight(.semibold))
+                    ForEach(Array(brief.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.body).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle("Morning notification")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
