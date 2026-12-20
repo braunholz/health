@@ -20,6 +20,8 @@ struct CoachView: View {
     // No @EnvironmentObject HealthSync here: its sync progress (isSyncing, lastResult…) redrew the whole tab.
     // The sheets still get it below (same instance as the app's environment object).
     @State private var showGlossary = false
+    @State private var briefShown: BriefText.Shown?
+    @ObservedObject private var router = NotificationRouter.shared
     @State private var showHealthConsent = false
     @State private var sheet: CoachSheet?
     @State private var chat: CoachChatRequest?
@@ -91,6 +93,13 @@ struct CoachView: View {
         .sheet(isPresented: $showGlossary) {
             GlossarySheet(zones: store.coach?.zones)
         }
+        .sheet(item: $briefShown) { MorningBriefSheet(brief: $0) }
+        .onChange(of: router.openedBrief) { _, b in      // tap on the morning notification: show what it said
+            if let b { briefShown = b; router.openedBrief = nil }
+        }
+        .onAppear {
+            if let b = router.openedBrief { briefShown = b; router.openedBrief = nil }
+        }
         .sheet(item: $sheet) { s in
             sheetContent(s)
                 .environmentObject(store)
@@ -134,6 +143,14 @@ struct CoachView: View {
                 PageEyebrow(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 if let ctx = model.nowCtx {
                     CoachNowLine(context: ctx, sources: store.workoutEngineSources)   // B110: status line for the time of day
+                }
+                if let brief = model.brief, model.today == Fmt.isoDay(Date()) {      // today's morning brief, readable after the notification
+                    Button { briefShown = BriefText.Shown(title: brief.title, lines: brief.lines) } label: {
+                        Label("Morning notification", systemImage: "sun.horizon")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityHint("Shows today's morning notification")
                 }
                 SyncStatusBanner()
                 SourceHealthBanner()

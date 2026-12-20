@@ -10362,6 +10362,17 @@
           }
         }
       }
+    },
+    "Shows today's morning notification" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die heutige morgendliche Mitteilung"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
