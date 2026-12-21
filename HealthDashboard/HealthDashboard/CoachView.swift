@@ -508,38 +508,11 @@ struct SyncStatusBanner: View {
     @ObservedObject private var server = ServerSync.shared
 
     var body: some View {
+        // Sync runs in the background: waiting / up to date / no new rides stay silent (owner, 21 Dec 2026);
+        // only a failure is shown. Last sync, "Sync Strava now" and its status stay in Settings › Data sources; the 36 h stale banner stays.
         switch server.state {
-        case .idle:
+        case .idle, .waiting, .updated, .noNewRides:
             EmptyView()
-        case .waiting:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Sync requested. Strava is being fetched \u{2013} this usually takes a minute.")
-                    .font(.footnote)
-                Spacer(minLength: 0)
-            }
-            .padding(10)
-            .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        case .updated:
-            Label("Up to date", systemImage: "checkmark.circle.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.level("g"))
-                .padding(.vertical, 4)
-        case .noNewRides:
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "checkmark.circle")
-                    .foregroundStyle(.secondary)
-                Text("No new rides.")
-                    .font(.footnote)
-                Spacer(minLength: 0)
-                Button { server.dismiss() } label: { Image(systemName: "xmark").font(.footnote) }
-                    .buttonStyle(.plain)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel("Dismiss")
-            }
-            .padding(10)
-            .background(Palette.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         case .failed(let message):
             HStack(alignment: .center, spacing: 10) {
                 IllustrationView(kind: .sync, caption: "", size: 36)   // V7
