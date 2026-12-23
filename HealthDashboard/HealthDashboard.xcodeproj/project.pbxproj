@@ -76,6 +76,27 @@
 		AA0C2611000000000000000A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2610000000000000000A /* PrivacyInfo.xcprivacy */; };
 		AA0C2613000000000000000A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0C2612000000000000000A /* PrivacyInfo.xcprivacy */; };
 		AA0C2615000000000000000A /* AboutSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0C2614000000000000000A /* AboutSettings.swift */; };
+		B113A7C40000000000000005 /* WatchSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000001 /* WatchSnapshot.swift */; };
+		B113A7C40000000000000006 /* WatchSnapshotBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000002 /* WatchSnapshotBuilder.swift */; };
+		B113A7C40000000000000007 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000003 /* WatchBridge.swift */; };
+		B113A7C40000000000000008 /* AppleWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000004 /* AppleWorkout.swift */; };
+		B113A7C4000000000000001B /* PacivoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000009 /* PacivoWatchApp.swift */; };
+		B113A7C4000000000000001C /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000A /* PhoneLink.swift */; };
+		B113A7C4000000000000001D /* WatchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000B /* WatchViews.swift */; };
+		B113A7C4000000000000001E /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000C /* WatchTheme.swift */; };
+		B113A7C4000000000000001F /* WatchSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000001 /* WatchSnapshot.swift */; };
+		B113A7C40000000000000020 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0007E2000000000000000A /* Tokens.swift */; };
+		B113A7C40000000000000022 /* PacivoComplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000012 /* PacivoComplication.swift */; };
+		B113A7C40000000000000023 /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000C /* WatchTheme.swift */; };
+		B113A7C40000000000000024 /* WatchSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000001 /* WatchSnapshot.swift */; };
+		B113A7C40000000000000025 /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0007E2000000000000000A /* Tokens.swift */; };
+		B113A7C40000000000000027 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000D /* Assets.xcassets */; };
+		B113A7C40000000000000028 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B113A7C4000000000000000E /* Localizable.xcstrings */; };
+		B113A7C40000000000000029 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000011 /* PrivacyInfo.xcprivacy */; };
+		B113A7C4000000000000002B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000013 /* Localizable.xcstrings */; };
+		B113A7C4000000000000002C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000016 /* PrivacyInfo.xcprivacy */; };
+		B113A7C40000000000000030 /* HealthDashboardWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000017 /* HealthDashboardWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B113A7C40000000000000032 /* HealthDashboardWatchWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B113A7C40000000000000018 /* HealthDashboardWatchWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,6 +106,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = AA000122000000000000000A;
 			remoteInfo = HealthDashboardWidget;
+		};
+		B113A7C40000000000000036 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA000001000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B113A7C40000000000000034;
+			remoteInfo = HealthDashboardWatch;
+		};
+		B113A7C40000000000000038 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA000001000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B113A7C40000000000000035;
+			remoteInfo = HealthDashboardWatchWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -96,6 +131,28 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AA000117000000000000000A /* HealthDashboardWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B113A7C40000000000000031 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B113A7C40000000000000030 /* HealthDashboardWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B113A7C40000000000000033 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B113A7C40000000000000032 /* HealthDashboardWatchWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -183,6 +240,26 @@
 		AA0C2610000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA0C2612000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA0C2614000000000000000A /* AboutSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSettings.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000001 /* WatchSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSnapshot.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000002 /* WatchSnapshotBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSnapshotBuilder.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000003 /* WatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000004 /* AppleWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleWorkout.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000009 /* PacivoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacivoWatchApp.swift; sourceTree = "<group>"; };
+		B113A7C4000000000000000A /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
+		B113A7C4000000000000000B /* WatchViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchViews.swift; sourceTree = "<group>"; };
+		B113A7C4000000000000000C /* WatchTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTheme.swift; sourceTree = "<group>"; };
+		B113A7C4000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B113A7C4000000000000000E /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B113A7C4000000000000000F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B113A7C40000000000000010 /* HealthDashboardWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboardWatch.entitlements; sourceTree = "<group>"; };
+		B113A7C40000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B113A7C40000000000000012 /* PacivoComplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacivoComplication.swift; sourceTree = "<group>"; };
+		B113A7C40000000000000013 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B113A7C40000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B113A7C40000000000000015 /* HealthDashboardWatchWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthDashboardWatchWidget.entitlements; sourceTree = "<group>"; };
+		B113A7C40000000000000016 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B113A7C40000000000000017 /* HealthDashboardWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HealthDashboardWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B113A7C40000000000000018 /* HealthDashboardWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HealthDashboardWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -200,6 +277,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B113A7C4000000000000002E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B113A7C4000000000000002F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -208,6 +299,8 @@
 			children = (
 				AA000060000000000000000A /* HealthDashboard */,
 				AA000114000000000000000A /* HealthDashboardWidget */,
+				B113A7C40000000000000019 /* HealthDashboardWatch */,
+				B113A7C4000000000000001A /* HealthDashboardWatchWidget */,
 				AA000093000000000000000A /* Config */,
 				AA000005000000000000000A /* Products */,
 			);
@@ -228,6 +321,8 @@
 			children = (
 				AA000003000000000000000A /* HealthDashboard.app */,
 				AA000113000000000000000A /* HealthDashboardWidget.appex */,
+				B113A7C40000000000000017 /* HealthDashboardWatch.app */,
+				B113A7C40000000000000018 /* HealthDashboardWatchWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -235,6 +330,10 @@
 		AA000060000000000000000A /* HealthDashboard */ = {
 			isa = PBXGroup;
 			children = (
+				B113A7C40000000000000001 /* WatchSnapshot.swift */,
+				B113A7C40000000000000002 /* WatchSnapshotBuilder.swift */,
+				B113A7C40000000000000003 /* WatchBridge.swift */,
+				B113A7C40000000000000004 /* AppleWorkout.swift */,
 				AA000023000000000000000A /* HealthDashboardApp.swift */,
 				AA000024000000000000000A /* ContentView.swift */,
 				AA000025000000000000000A /* Models.swift */,
@@ -319,6 +418,34 @@
 			path = HealthDashboardWidget;
 			sourceTree = "<group>";
 		};
+		B113A7C40000000000000019 /* HealthDashboardWatch */ = {
+			isa = PBXGroup;
+			children = (
+				B113A7C40000000000000009 /* PacivoWatchApp.swift */,
+				B113A7C4000000000000000A /* PhoneLink.swift */,
+				B113A7C4000000000000000B /* WatchViews.swift */,
+				B113A7C4000000000000000C /* WatchTheme.swift */,
+				B113A7C4000000000000000D /* Assets.xcassets */,
+				B113A7C4000000000000000E /* Localizable.xcstrings */,
+				B113A7C4000000000000000F /* Info.plist */,
+				B113A7C40000000000000010 /* HealthDashboardWatch.entitlements */,
+				B113A7C40000000000000011 /* PrivacyInfo.xcprivacy */,
+			);
+			path = HealthDashboardWatch;
+			sourceTree = "<group>";
+		};
+		B113A7C4000000000000001A /* HealthDashboardWatchWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B113A7C40000000000000012 /* PacivoComplication.swift */,
+				B113A7C40000000000000013 /* Localizable.xcstrings */,
+				B113A7C40000000000000014 /* Info.plist */,
+				B113A7C40000000000000015 /* HealthDashboardWatchWidget.entitlements */,
+				B113A7C40000000000000016 /* PrivacyInfo.xcprivacy */,
+			);
+			path = HealthDashboardWatchWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -330,11 +457,13 @@
 				AA000007000000000000000A /* Resources */,
 				AA000008000000000000000A /* Frameworks */,
 				AA000121000000000000000A /* Embed Foundation Extensions */,
+				B113A7C40000000000000031 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				AA000126000000000000000A /* PBXTargetDependency */,
+				B113A7C40000000000000037 /* PBXTargetDependency */,
 			);
 			name = HealthDashboard;
 			productName = HealthDashboard;
@@ -358,6 +487,42 @@
 			productReference = AA000113000000000000000A /* HealthDashboardWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B113A7C40000000000000034 /* HealthDashboardWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B113A7C4000000000000003C /* Build configuration list for PBXNativeTarget "HealthDashboardWatch" */;
+			buildPhases = (
+				B113A7C40000000000000021 /* Sources */,
+				B113A7C4000000000000002E /* Frameworks */,
+				B113A7C4000000000000002A /* Resources */,
+				B113A7C40000000000000033 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B113A7C40000000000000039 /* PBXTargetDependency */,
+			);
+			name = HealthDashboardWatch;
+			productName = HealthDashboardWatch;
+			productReference = B113A7C40000000000000017 /* HealthDashboardWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B113A7C40000000000000035 /* HealthDashboardWatchWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B113A7C4000000000000003F /* Build configuration list for PBXNativeTarget "HealthDashboardWatchWidget" */;
+			buildPhases = (
+				B113A7C40000000000000026 /* Sources */,
+				B113A7C4000000000000002F /* Frameworks */,
+				B113A7C4000000000000002D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HealthDashboardWatchWidget;
+			productName = HealthDashboardWatchWidget;
+			productReference = B113A7C40000000000000018 /* HealthDashboardWatchWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -373,6 +538,12 @@
 					};
 					AA000122000000000000000A = {
 						CreatedOnToolsVersion = 15.0;
+					};
+					B113A7C40000000000000034 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					B113A7C40000000000000035 = {
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -392,6 +563,8 @@
 			targets = (
 				AA000002000000000000000A /* HealthDashboard */,
 				AA000122000000000000000A /* HealthDashboardWidget */,
+				B113A7C40000000000000034 /* HealthDashboardWatch */,
+				B113A7C40000000000000035 /* HealthDashboardWatchWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -418,6 +591,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B113A7C4000000000000002A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B113A7C40000000000000027 /* Assets.xcassets in Resources */,
+				B113A7C40000000000000028 /* Localizable.xcstrings in Resources */,
+				B113A7C40000000000000029 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B113A7C4000000000000002D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B113A7C4000000000000002B /* Localizable.xcstrings in Resources */,
+				B113A7C4000000000000002C /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -425,6 +617,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B113A7C40000000000000005 /* WatchSnapshot.swift in Sources */,
+				B113A7C40000000000000006 /* WatchSnapshotBuilder.swift in Sources */,
+				B113A7C40000000000000007 /* WatchBridge.swift in Sources */,
+				B113A7C40000000000000008 /* AppleWorkout.swift in Sources */,
 				AA000040000000000000000A /* HealthDashboardApp.swift in Sources */,
 				AA000041000000000000000A /* ContentView.swift in Sources */,
 				AA000042000000000000000A /* Models.swift in Sources */,
@@ -498,6 +694,30 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B113A7C40000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B113A7C4000000000000001B /* PacivoWatchApp.swift in Sources */,
+				B113A7C4000000000000001C /* PhoneLink.swift in Sources */,
+				B113A7C4000000000000001D /* WatchViews.swift in Sources */,
+				B113A7C4000000000000001E /* WatchTheme.swift in Sources */,
+				B113A7C4000000000000001F /* WatchSnapshot.swift in Sources */,
+				B113A7C40000000000000020 /* Tokens.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B113A7C40000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B113A7C40000000000000022 /* PacivoComplication.swift in Sources */,
+				B113A7C40000000000000023 /* WatchTheme.swift in Sources */,
+				B113A7C40000000000000024 /* WatchSnapshot.swift in Sources */,
+				B113A7C40000000000000025 /* Tokens.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -505,6 +725,16 @@
 			isa = PBXTargetDependency;
 			target = AA000122000000000000000A /* HealthDashboardWidget */;
 			targetProxy = AA000127000000000000000A /* PBXContainerItemProxy */;
+		};
+		B113A7C40000000000000037 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B113A7C40000000000000034 /* HealthDashboardWatch */;
+			targetProxy = B113A7C40000000000000036 /* PBXContainerItemProxy */;
+		};
+		B113A7C40000000000000039 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B113A7C40000000000000035 /* HealthDashboardWatchWidget */;
+			targetProxy = B113A7C40000000000000038 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -720,6 +950,112 @@
 			};
 			name = Release;
 		};
+		B113A7C4000000000000003A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000090000000000000000A /* xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWatch/HealthDashboardWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		B113A7C4000000000000003B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000091000000000000000A /* xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWatch/HealthDashboardWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		B113A7C4000000000000003D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000090000000000000000A /* xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWatchWidget/HealthDashboardWatchWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWatchWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).watchkitapp.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		B113A7C4000000000000003E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA000091000000000000000A /* xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HealthDashboardWatchWidget/HealthDashboardWatchWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HealthDashboardWatchWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.braunholz.HealthDashboard$(APP_BUNDLE_SUFFIX).watchkitapp.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -746,6 +1082,24 @@
 			buildConfigurations = (
 				AA000124000000000000000A /* Debug */,
 				AA000125000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B113A7C4000000000000003C /* Build configuration list for PBXNativeTarget "HealthDashboardWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B113A7C4000000000000003A /* Debug */,
+				B113A7C4000000000000003B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B113A7C4000000000000003F /* Build configuration list for PBXNativeTarget "HealthDashboardWatchWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B113A7C4000000000000003D /* Debug */,
+				B113A7C4000000000000003E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
