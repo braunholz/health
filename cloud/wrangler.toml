@@ -43,7 +43,7 @@ crons = ["7 * * * *", "37 2 * * *"]
 pattern = "braunholz.com/health/cb*"
 zone_name = "braunholz.com"
 
-# The old static dashboard under braunholz.com/health/ (Host Europe) held real data without a password: these routes send every
+# The old static pages under braunholz.com/health/ (Host Europe) are closed: these routes send every
 # other /health path to the Worker, which answers 410 (src/index.js). Keep them even after the files are deleted there.
 [[env.production.routes]]
 pattern = "braunholz.com/health"
