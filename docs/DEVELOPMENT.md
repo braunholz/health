@@ -57,6 +57,13 @@ GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository 
 
 Until these exist the staging deploy step prints a warning and skips; nothing fails.
 
+### 3.2 TestFlight from GitHub (B38)
+Workflow `.github/workflows/testflight.yml`, manual only: Actions -> **TestFlight** -> Run workflow (optional test notes). It archives the
+Release build on macos-26 / Xcode 26, signs it with cloud-managed signing through the App Store Connect API key and uploads it; build
+number = run number, version = `MARKETING_VERSION`. It reads `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (whole .p8 file) from the repository settings. The key
+needs the Admin role, or App Manager with "Access to Cloud Managed Distribution Certificate". The build appears in App Store Connect ->
+TestFlight after Apple's processing (about 10-30 min); export compliance is answered by `ITSAppUsesNonExemptEncryption = false`.
+
 ### 3.2 GitHub Environment `production` with a required reviewer
 **Settings -> Environments -> New environment -> `production`** -> tick **Required reviewers** -> add yourself -> *Save protection rules*.
 (Optional: *Deployment branches and tags* -> only tags matching `v*`.) Also create an environment named `staging` (no rules).
