@@ -340,6 +340,7 @@ struct DayPlanCard: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    if let vs = s.vs { PlannedVsRows(vs: vs) }          // B112: done against planned
                 }
 
                 if let c = day.compliance { ComplianceRow(compliance: c) }   // planned key session nobody rode
@@ -370,6 +371,17 @@ struct DayPlanCard: View {
                 if let s = day.sess {
                     if !day.done.isEmpty { Divider() }
                     sessionView(s)
+                } else if let p = day.planned, let line = day.plannedLine {
+                    // B112: a done or past day keeps the session planned that morning, one tap away
+                    if p.code == "REST" {
+                        Text(line).font(.footnote).foregroundColor(.secondary)
+                    } else {
+                        DisclosureGroup {
+                            sessionView(p)
+                        } label: {
+                            Text(line).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 } else if let adj = day.adj {
                     note(adj)
                 }

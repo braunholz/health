@@ -6293,6 +6293,17 @@
         }
       }
     },
+    "Opens the planned session" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die geplante Einheit"
+          }
+        }
+      }
+    },
     "Opens the session with its workout profile" : {
       "extractionState" : "manual",
       "localizations" : {

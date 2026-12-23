@@ -439,6 +439,8 @@ struct CoachPlanDay: Decodable, Identifiable {
     var eventRole: String? = nil          // race | opener | rest | tkey | easy | recovery
     var compliance: CoachCompliance? = nil   // a key session planned for this day that nobody rode (B07)
     var weather: CoachWeather? = nil      // forecast for the riding window (B16; absent without a home location)
+    var planned: CoachSession? = nil      // B112: done and past days: the session planned that morning (sess is nil there)
+    var plannedLine: String? = nil        // B112: "Planned: Threshold intervals · 1 h 05" / "Planned: Rest day"
 
     var hasTraining: Bool { !done.isEmpty }
 }
@@ -469,11 +471,27 @@ struct CoachDoneSession: Decodable, Identifiable {
     let tss: Double
     let intensity: Double?
     var compliance: CoachCompliance? = nil   // planned vs done (B07)
+    var vs: CoachPlannedVs? = nil            // B112: duration, load (and intervals) against the planned session
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sport, type, dur, tss, compliance
+        case id, name, sport, type, dur, tss, compliance, vs
         case intensity = "if"
     }
+}
+
+/// B112: a done training against the session planned for it (coach_engine.js _plannedVs). Rows: label, done, planned.
+struct CoachPlannedVs: Decodable {
+    let name: String                      // the planned session's name
+    var plannedDate: String? = nil
+    var head: String? = nil               // "Done / planned"
+    let rows: [CoachPlannedVsRow]
+}
+
+struct CoachPlannedVsRow: Decodable, Identifiable {
+    var id: String { label }
+    let label: String                     // Duration | Training load | Intervals | Power vs target | Time in target range
+    let done: String
+    let planned: String
 }
 
 struct CoachCommutes: Decodable {
