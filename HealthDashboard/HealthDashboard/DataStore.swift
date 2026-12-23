@@ -111,7 +111,11 @@ final class DataStore: ObservableObject {
     @Published private(set) var activities: [Activity] = []
     @Published private(set) var coach: CoachModel? {
         // morning notification + widget snapshot follow every rebuild of the plan (B14)
-        didSet { if let model = coach { Task { await MorningBrief.publish(model) } } }
+        didSet {
+            guard let model = coach else { return }
+            Task { await MorningBrief.publish(model) }
+            Task { await WatchBridge.shared.publish(from: self) }      // Apple Watch snapshot (B113)
+        }
     }
     @Published private(set) var coachError: String?
     /// app/power.json for the Power tab (B77): text, because the shared engine parses it; nil until downloaded once.

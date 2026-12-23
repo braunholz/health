@@ -191,7 +191,7 @@ jobs:
     # Liquid Glass (glassEffect, .glass button styles, tab bar minimise) needs the iOS 26 SDK, i.e. Xcode 26.
     # macos-26 ships it; the next step pins the newest Xcode 26.x so a later default (Xcode 27) can't change the build.
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -211,11 +211,40 @@ jobs:
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphonesimulator
-      - name: xcodebuild
+      - name: "watchOS platform for the watch app (B113): SDK and simulator runtime"
+        # The iOS app embeds the watch app, so its build needs the watchOS platform. The image ships it; download it if that changes.
+        run: |
+          xcodebuild -showsdks | grep -i watchsimulator || { echo "::error::Xcode has no watchOS simulator SDK."; exit 1; }
+          if ! xcrun simctl list runtimes | grep -q "^watchOS .*com.apple.CoreSimulator"; then
+            echo "No watchOS runtime on this image: downloading the platform"
+            xcodebuild -downloadPlatform watchOS
+          fi
+          xcrun simctl list runtimes
+      - name: xcodebuild (iOS app, widget, watch app, complication)
         run: |
           xcodebuild -project HealthDashboard/HealthDashboard.xcodeproj -scheme HealthDashboard \
             -configuration ${{ matrix.configuration }} -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             build CODE_SIGNING_ALLOWED=NO
+      - name: "The watch app was compiled and embedded, bundle ids and versions match"
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/${{ matrix.configuration }}-iphonesimulator/HealthDashboard.app"
+          WATCH="$APP/Watch/HealthDashboardWatch.app"
+          EXT="$WATCH/PlugIns/HealthDashboardWatchWidget.appex"
+          for f in "$WATCH/HealthDashboardWatch" "$EXT/HealthDashboardWatchWidget"; do
+            [ -f "$f" ] || { echo "::error::missing in the iOS build: ${f#$APP/}"; exit 1; }
+          done
+          v() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          ID=$(v "$APP" CFBundleIdentifier)
+          same() { [ "$2" = "$3" ] || { echo "::error::$1: '$2', expected '$3'"; exit 1; }; }
+          same "watch app id" "$(v "$WATCH" CFBundleIdentifier)" "$ID.watchkitapp"
+          same "companion id" "$(v "$WATCH" WKCompanionAppBundleIdentifier)" "$ID"
+          same "complication id" "$(v "$EXT" CFBundleIdentifier)" "$ID.watchkitapp.widget"
+          for k in CFBundleShortVersionString CFBundleVersion; do
+            same "watch app $k" "$(v "$WATCH" $k)" "$(v "$APP" $k)"
+            same "complication $k" "$(v "$EXT" $k)" "$(v "$APP" $k)"
+          done
+          echo "ok: $ID with watch app and complication"
 
   # One required status check for the branch ruleset on main (auto-merge waits for it). Skipped jobs (iOS when
   # HealthDashboard/ didn't change) count as fine; a failed or cancelled job fails the gate.

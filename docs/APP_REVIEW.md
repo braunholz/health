@@ -145,6 +145,7 @@ Do not put competitor names or "medical", "diagnose", "cure" in text, keywords o
 - [ ] Account deletion and "Export my data" present on the account screen (5.1.1(v)); doctor reminder and no-medical-claims copy checked (1.4.1)
 - [ ] Sign in with Apple not required (4.8 applies to third-party or social sign-in; Pacivo has its own e-mail + passkey login, Strava is a data connection, not a login)
 - [ ] Trader status (EU DSA) declared in App Store Connect: address, phone and e-mail are shown publicly in the EU storefronts (use a business address, not a private one)
-- [ ] Export compliance: `ITSAppUsesNonExemptEncryption` is false (B104); privacy manifests for app and widget present
+- [ ] Export compliance: `ITSAppUsesNonExemptEncryption` is false (B104); privacy manifests for app and widget present, watch app and complication included
+- [ ] Apple Watch screenshots uploaded (the build contains a watch app, B113)
 - [ ] Age rating computed from section 4; screenshots show only synthetic data; no real health data anywhere (CLAUDE.md rule 8)
 - [ ] Production smoke test green (`scripts/smoke_deploy.sh`); Worker stays live until the review ends
