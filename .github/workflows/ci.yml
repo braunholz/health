@@ -74,6 +74,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_strength_profile.mjs
       - name: "Exercise detail: steps, mistakes, plausible animated figures for every exercise (B99)"
         run: TZ=Europe/Berlin node tests/test_coach_exercises.mjs
+      - name: "Now message: one status line for the time of day, every branch, German (B110)"
+        run: TZ=Europe/Berlin node tests/test_coach_now.mjs
       - name: "Weather: indoor / outdoor suggestion on mocked forecasts (B16)"
         run: TZ=Europe/Berlin node tests/test_coach_weather.mjs
       - name: "Season plan: weeks ahead, phases, recovery rhythm, blocks, hours, moves and skips (B59)"
@@ -138,7 +140,7 @@ jobs:
       - name: No secrets beyond the reviewed baseline
         # Compares secret hashes, not line numbers, so editing a file that has a known entry doesn't fail the check.
         run: |
-          detect-secrets scan --exclude-files '(^|/)(package-lock\.json|.*\.png|\.secrets\.baseline)$' > /tmp/now.json
+          detect-secrets scan --exclude-files '(^|/)(package-lock\.json|.*\.png|.*\.webp|.*\.jpg|cloud/assets/site_bundle\.txt|\.secrets\.baseline)$' > /tmp/now.json
           python3 - <<'PY'
           import json
           base = {(f, s['hashed_secret']) for f, v in json.load(open('.secrets.baseline'))['results'].items() for s in v}

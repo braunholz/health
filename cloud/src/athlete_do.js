@@ -23,7 +23,7 @@ import { coachChatRoute, coachUsage } from './coach_chat.js';
 import { consentRoute } from './consent.js';
 import { weeklyReview } from './coach_review.js';
 import { exportResponse, exportStep, markFailed, pruneExports, startExport } from './data_export.js';
-import { receiveEvent, webhookStatus, webhookStep } from './strava_webhook.js';
+import { receiveEvent, webhookStatus, webhookStep, removeActivity } from './strava_webhook.js';
 import { polarConnect, polarConnected, polarDisconnect, polarEnabled, polarEvent, polarPull, polarStatus, polarStep } from './polar.js';
 import DASHBOARD from '../assets/dashboard.html';
 import ENGINE from '../assets/coach_engine.js.txt';
@@ -405,6 +405,34 @@ export class AthleteDO extends DurableObject {
         out.new += batch.length;
         if (batch.length < 200) break;
       }
+      // 1b. deletions (safety net for missed webhook events): at most every 20 h, list the last 60 days on Strava; a stored Strava
+      //     activity in that window that Strava no longer lists is removed only after GET /activities/{id} answers 404 (as the webhook does)
+      const rc = this.kvGet('strava_reconciled');
+      if ((!rc || Date.now() - rc > 20 * 3600e3) && (await s.room()) >= 4) {
+        const fromSec = Math.floor(Date.now() / 1000) - 60 * 86400;
+        const seen = new Set();
+        let complete = true;
+        for (let page = 1; page <= 3; page++) {
+          if ((await s.room()) < 2) { complete = false; break; }
+          const b = await s.get('/athlete/activities', { page, per_page: 200, after: fromSec });
+          for (const a of b) seen.add(Number(a.id));
+          if (b.length < 200) break;
+          if (page === 3) complete = false;
+        }
+        if (complete) {
+          const cut = new Date(fromSec * 1000 + 3600e3).toISOString();   // an hour inside the window: no edge cases at the boundary
+          const gone = this.db.all('SELECT id FROM activities WHERE id > 0 AND start_date >= ?', cut).map(r => Number(r.id)).filter(id => !seen.has(id));
+          out.deleted = 0;
+          for (const id of gone.slice(0, 20)) {
+            if ((await s.room()) < 2) break;
+            let still = true;
+            try { await s.get(`/activities/${id}`); } catch (e) { if (e.status === 404) still = false; else if (e instanceof RateLimitError) throw e; }
+            if (!still && removeActivity(this, id) !== null) out.deleted++;
+          }
+          if (out.deleted) this.kvPut('dirty', true);
+          this.kvPut('strava_reconciled', Date.now());
+        }
+      }
       // 2. watts streams of powered activities without one
       const todo = this.db.all(`SELECT a.id FROM activities a
           WHERE a.id > 0 AND a.average_watts IS NOT NULL AND a.average_watts > 0
@@ -452,7 +480,7 @@ export class AthleteDO extends DurableObject {
       out.error = String(e && e.message || e);
     }
     // 5. duplicates (the same session from two devices) and bookkeeping
-    if (out.new) { const [n, added, removed] = dedupeRun(this.db, null, now); out.dedupe = { n, added, removed }; }
+    if (out.new || out.deleted) { const [n, added, removed] = dedupeRun(this.db, null, now); out.dedupe = { n, added, removed }; }
     if (!out.error) this.db.run("INSERT OR REPLACE INTO config(key,value) VALUES('last_sync', ?)", JSON.stringify(pyIsoNow(now)));
     out.calls = s.calls;
     this.db.run('INSERT INTO sync_log(started_at, finished_at, trigger, ok, summary) VALUES (?,?,?,?,?)',
@@ -461,7 +489,7 @@ export class AthleteDO extends DurableObject {
     // rebuild when data changed, when the app asked (it waits for a new last_sync) or on a new day;
     // and at least hourly, so summary.json's sync block (last successful sync, B11) stays current
     const lb = this.kvGet('last_build');
-    if (out.new || out.streams || out.gear || out.weight || trigger !== 'cron' || this.kvGet('dirty')
+    if (out.new || out.deleted || out.streams || out.gear || out.weight || trigger !== 'cron' || this.kvGet('dirty')
         || !lb || lb.local_date !== localDate(now, this.env.TIMEZONE || 'Europe/Berlin') || Date.now() - Date.parse(lb.at) > 60 * 60e3) {
       out.build = await this.rebuild({ now });
     }

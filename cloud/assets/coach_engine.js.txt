@@ -1617,7 +1617,8 @@ const _DE_SKIP = new Set(['id', 'key', 'kind', 'code', 'base', 'type', 'date', '
   'keys', 'ref', 'fmt', 'status', 'mode', 'terms', 'style', 'rhythm', 'url', 'icon', 'sym', 'tag', 'tags', 'route', 'src', 'source', 'weekType', 'phases',
   'sheet', 'confidence', 'ftpSource', 'ftpConfidence', 'method', 'chart', 'basis', 'eventRole', 'grade', 'platform', 'sportKey', 'unit', 'dir', 'trend', 'band', 'role', 'cat',
   'paceMethod', 'lthrMethod', 'paceConfidence', 'raceDistance', 'dist', 'family',   // B85
-  'pattern', 'place', 'block', 'group']);   // B93
+  'pattern', 'place', 'block', 'group',   // B93
+  'holdBack', 'lang']);   // B110
 const _DE_SKIPTREE = new Set(['stored']);   // B93: the stored strength profile (keys and ids) stays as it is
 // The German table is built on first use (German output or the DE tests), not at load: building it costs ~100 ms of CPU,
 // which together with the session variants broke the Worker's startup limit (engine 36).
@@ -3413,6 +3414,39 @@ Object.assign(_DE_RAW, {
   "Indoor: # of your last # rides on this weekday were indoors": "Drinnen: # deiner letzten # Fahrten an diesem Wochentag waren drinnen",
   "Outdoor: # of your last # rides on this weekday were indoors": "Draußen: # deiner letzten # Fahrten an diesem Wochentag waren drinnen",
   "Outdoor: not enough rides on this weekday to tell": "Draußen: zu wenige Fahrten an diesem Wochentag, um es zu erkennen",
+});
+// B110: the now message (CoachEngine.now)
+Object.assign(_DE_RAW, {
+  "Bedtime is overdue: time to sleep": "Deine Schlafenszeit ist vorbei: Zeit zu schlafen",
+  "Time to sleep": "Zeit zu schlafen",
+  "It's late: time to sleep": "Es ist spät: Zeit zu schlafen",
+  "Up next: ¤": "Als Nächstes: ¤",
+  "Tomorrow: ¤": "Morgen: ¤",
+  "Up next: race day, ¤": "Als Nächstes: Renntag, ¤",
+  "Tomorrow: race day, ¤": "Morgen: Renntag, ¤",
+  "Tomorrow is a rest day": "Morgen ist Ruhetag",
+  "Today is a rest day": "Heute ist Ruhetag",
+  "Time to wind down: bed around #:#": "Zeit, runterzufahren: ins Bett gegen #:#",
+  "Time to wind down for the night": "Zeit, für heute runterzufahren",
+  "You reported being sick: rest today, no training": "Du hast dich krank gemeldet: heute Pause, kein Training",
+  "You reported a cold: rest, or an easy spin at most": "Du hast eine Erkältung gemeldet: Pause oder höchstens locker rollen",
+  "Familiar food, kit checked, start steady": "Gewohntes Essen, Ausrüstung geprüft, gleichmäßig starten",
+  "Done for today: refuel within the hour, carbs and protein": "Fertig für heute: innerhalb einer Stunde auftanken, Kohlenhydrate und Eiweiß",
+  "Done for today: easy evening, eat well and get to bed on time": "Fertig für heute: ruhiger Abend, gut essen und rechtzeitig ins Bett",
+  "Rest day: take it easy": "Ruhetag: lass es locker angehen",
+  "Rest day: take it easy, sleep is training too": "Ruhetag: lass es locker angehen, Schlaf ist auch Training",
+  "Keep it easy": "Bleib locker",
+  "Today: ¤": "Heute: ¤",
+  "usually around #:#": "meist gegen #:#",
+  "¤ in about # h: eat a proper meal now, then only a light snack": "¤ in etwa # h: jetzt eine richtige Mahlzeit, danach nur noch ein kleiner Snack",
+  "¤ in about # h: a light snack beforehand is enough": "¤ in etwa # h: ein kleiner Snack vorher reicht",
+  "¤ soon: snack, bottles and kit ready": "Gleich geht es los (¤): Snack, Flaschen und Ausrüstung bereitlegen",
+  "¤ soon: bottle and kit ready": "Gleich geht es los (¤): Flasche und Ausrüstung bereitlegen",
+  "Eat a proper meal #–# h before you start": "Iss #–# h vor dem Start eine richtige Mahlzeit",
+  "A light snack beforehand is enough": "Ein kleiner Snack vorher reicht",
+  "No pressure today: keep ¤ easy, or let it go": "Kein Druck heute: ¤ locker halten oder ausfallen lassen",
+  "Still time for ¤: start by #:#": "Noch Zeit für ¤: Start bis #:#",
+  "Too late for ¤ today: let it go and rest well": "Zu spät für ¤ heute: lass es gut sein und erhol dich",
 });
 // B85: running and both sports
 Object.assign(_DE_RAW, {
@@ -9303,6 +9337,158 @@ function _brief(c, today, P, RS, SC, day, card) {
            fresh, lastHealth: last };
 }
 
+// ── Now message (B110) ────────────────────────────────────────────────────────
+// One short status line for the Coach tab that fits the time of day. Two halves, so the engine never reads the clock:
+//   model.nowCtx (built with the model): today's state and session, the usual start time, when today's training ended,
+//     whether to hold back (sick, low readiness, feeling off), usual bedtime and wake time from the sleep data, tomorrow.
+//   CoachEngine.now(modelOrCtx, now, opts): { text, kind, until } for a local time ("YYYY-MM-DDTHH:MM" or a Date);
+//     until = "HH:MM" local, the next time the line can change (clients refresh then). null for a day the context
+//     does not cover (other than the model day and the day after) or an old engine without nowCtx.
+// Priority, first match wins:
+//   1 night (past bedtime, or before the morning starts = wake − 1 h, 04:00–07:00): sleep; "bedtime is overdue" with a known bedtime
+//   2 evening (the hour before bedtime): wind down, with the bedtime and tomorrow's session
+//   3 sick: rest, no training (cold above the neck: an easy spin at most)
+//   4 race day · 5 done today: refuel in the first hour, then an easy evening · 6 rest day
+//   7 session to do: today's plan → meal 2–3 h before → kit ready → still time (start by the latest start: done 2 h before bed)
+//     → too late, let it go. Held back (sick, low readiness, feeling off, easing back in): no "still time" push.
+// Usual start: median start of training on the same weekday (at least 3 in 8 weeks), else of all training (at least 5).
+// Bedtime: usual wake time − sleep need − 15 min (at least 4 of the last 14 nights with a wake time, and a sleep need),
+// else the median time you fell asleep; 20:30–00:30. Without sleep data: 22:30 for the timing, no time named.
+const NOW = { bedDefault: 1350, wakeDefault: 390, windDown: 60, gap: 120, soon: 60, prep: 180, grace: 45, refuel: 60, nightLate: 1380 };
+const _nowHM = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const _nowMin = t => typeof t === 'string' && /^\d{2}:\d{2}/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : null;
+const _nowMed = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const _now15 = m => Math.round(m / 15) * 15;
+// the usual start of training (minutes of the day) for the weekday of `day`
+function _nowStart(acts, day) {
+  const from = _addDays(day, -56), wd = new Date(day + 'T12:00:00').getDay(), all = [], same = [];
+  for (const a of acts) {
+    if (a.kind !== 'training' || !a.start || a.date < from || a.date >= day) continue;
+    const m = _nowMin(String(a.start).slice(11, 16));
+    if (m == null) continue;
+    all.push(m);
+    if (new Date(a.date + 'T12:00:00').getDay() === wd) same.push(m);
+  }
+  const m = same.length >= 3 ? _nowMed(same) : all.length >= 5 ? _nowMed(all) : null;
+  return m == null ? null : _nowHM(_now15(m));
+}
+// usual bedtime and wake time from the last 14 nights (onset / wake: minutes from midnight of the wake-up day)
+function _nowSleep(c, day, need) {
+  const H = _healthIndex(c), on = [], wa = [];
+  for (let i = 0; i < 14; i++) { const h = H[_addDays(day, -i)]; if (!h) continue;
+    if (h.onset != null && isFinite(h.onset)) on.push(h.onset < 720 ? h.onset + 1440 : h.onset);
+    if (h.wake != null && isFinite(h.wake) && h.wake > 0 && h.wake < 720) wa.push(h.wake); }
+  const wake = wa.length >= 4 ? _now15(_nowMed(wa)) : null;
+  let bed = wake != null && need > 0 ? _now15(wake + 1440 - need * 60 - 15) : on.length >= 4 ? _now15(_nowMed(on)) : null;
+  if (bed != null) bed = Math.max(1230, Math.min(1470, bed));
+  return { bed: bed == null ? null : _nowHM(bed), wake: wake == null ? null : _nowHM(wake) };
+}
+function _nowDay(d, start) {
+  if (!d) return null;
+  const s = d.sess, race = d.role === 'race' || !!(s && s.race), ev = d.evs && d.evs.length ? d.evs[d.evs.length - 1] : null;
+  return { state: race ? 'race' : !s || s.code === 'REST' || s.base === 'REST' || !(s.dur > 0) ? 'rest' : 'session',
+           name: race && ev && ev.name ? String(ev.name) : s && s.base !== 'REST' ? s.name : null, minutes: s && s.dur ? Math.round(s.dur) : null,
+           key: !!(s && s.key && !race), start };
+}
+function _nowCtx(c, today, P, acts, SC) {
+  const R = P.readiness, bx = (P.short && P.short.brief) || {}, p = P.plan.find(x => x.date === today);
+  if (!p) return undefined;
+  const tm = _addDays(today, 1), pt = P.plan.find(x => x.date === tm);
+  const day = _nowDay(p, _nowStart(acts, today));
+  if (p.status === 'today-done') day.state = 'done';
+  let doneAt = null;
+  for (const a of p.done || []) if (a.kind === 'training' && a.start) {
+    const m = _nowMin(String(a.start).slice(11, 16)); if (m != null) { const e = m + Math.round((a.mt || 0) / 60); if (doneAt == null || e > doneAt) doneAt = e; } }
+  const ill = bx.ill || (p.ill || null);
+  const hold = ill === 'body' ? 'sick' : ill === 'neck' ? 'mild' : ill === 'return' || bx.src === 'feel' || bx.src === 'both' || (R && R.hasData && R.level === 'r') ? 'easy' : null;
+  const need = SC && SC.sleep && SC.sleep.need > 0 ? SC.sleep.need : null;
+  const sl = _nowSleep(c, today, need);
+  return { date: today, lang: c._lang || 'en', ...day, doneAt: doneAt == null ? null : _nowHM(Math.min(doneAt, 1439)), holdBack: hold,
+           bed: sl.bed, wake: sl.wake, tomorrow: pt ? _nowDay(pt, _nowStart(acts, tm)) : null };
+}
+// "40 min" / "1 h 05" after the session name
+const _nowSess = (d) => d.minutes ? `${d.name} · ${_durTxt(d.minutes)}` : d.name;
+function _nowText(x, now) {
+  const L = typeof now === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(now) : null;
+  const D = now && typeof now === 'object' && typeof now.getHours === 'function' && !isNaN(now.getTime()) ? now : null;   // a Date (any realm)
+  const date = D ? _iso(D) : L ? L[1] : null;
+  const m = D ? D.getHours() * 60 + D.getMinutes() : L && L[2] != null ? +L[2] * 60 + +L[3] : null;
+  if (!x || !x.date || !date || m == null) return null;
+  const wake = _nowMin(x.wake), bedK = _nowMin(x.bed), bed = bedK == null ? null : bedK < 720 ? bedK + 1440 : bedK;
+  const bedRef = bed == null ? NOW.bedDefault : bed, morn = Math.max(240, Math.min(420, (wake == null ? NOW.wakeDefault : wake) - 60));
+  const off = date === x.date ? 0 : date === _addDays(x.date, 1) ? 1 : null;
+  if (off == null) return null;
+  const early = m < morn, mm = early ? m + 1440 : m;        // after midnight, before the morning: minutes counted on from the evening
+  // the day the line is about, and the one after it
+  const day = off === 0 ? x : x.tomorrow ? { ...x.tomorrow, doneAt: null, holdBack: null } : null;
+  const next = off === 0 ? x.tomorrow : null;
+  const out = (text, kind, until) => ({ text, kind, until: _nowHM(until) });
+  const sessDay = d => d && (d.state === 'session' || d.state === 'race') && d.name;
+  const upTxt = (d, word) => !d ? '' : d.state === 'race' && d.name ? ` ${word}: race day, ${d.name}.` : sessDay(d) ? ` ${word}: ${_nowSess(d)}.`
+    : d.state === 'rest' ? (word === 'Tomorrow' ? ' Tomorrow is a rest day.' : ' Today is a rest day.') : '';
+  // 1 night: past bedtime (22:30 counts as known only for the timing), or after midnight
+  if (bed != null ? mm >= bed : mm >= NOW.nightLate) {
+    const head = bed != null ? 'Bedtime is overdue: time to sleep.' : early ? 'Time to sleep.' : "It's late: time to sleep.";
+    const tail = early ? (day && day.state !== 'done' ? upTxt(day, 'Up next') : '') : upTxt(next, 'Tomorrow');
+    return out(head + tail, 'sleep', morn);
+  }
+  if (!day) return null;
+  const wind = bedRef - NOW.windDown;
+  // 2 evening: wind down
+  if (mm >= wind) {
+    const head = bed != null ? `Time to wind down: bed around ${_nowHM(bed)}.` : 'Time to wind down for the night.';
+    return out(head + (early ? '' : upTxt(next, 'Tomorrow')), 'winddown', bed != null ? bed : NOW.nightLate);
+  }
+  const hold = day.holdBack;
+  // 3 sick
+  if (hold === 'sick' && day.state !== 'done') return out('You reported being sick: rest today, no training.', 'rest', wind);
+  if (hold === 'mild' && day.state !== 'done') return out('You reported a cold: rest, or an easy spin at most.', 'rest', wind);
+  // 4 race day
+  if (day.state === 'race') return out(`${day.name ? `Race day: ${day.name}.` : 'Race day.'} Familiar food, kit checked, start steady.`, 'race', wind);
+  // 5 done
+  if (day.state === 'done') {
+    const da = _nowMin(day.doneAt);
+    if (da != null && m >= da && m < da + NOW.refuel) return out('Done for today: refuel within the hour, carbs and protein.', 'refuel', da + NOW.refuel);
+    return out('Done for today: easy evening, eat well and get to bed on time.', 'recover', wind);
+  }
+  // 6 rest
+  if (day.state !== 'session' || !day.name) {
+    const t = off === 0 ? next : null;
+    return out(sessDay(t) ? `Rest day: take it easy. Tomorrow: ${_nowSess(t)}.` : 'Rest day: take it easy, sleep is training too.', 'rest', wind);
+  }
+  // 7 session to do
+  const big = day.key || (day.minutes || 0) >= 75, S = _nowMin(day.start);
+  const latest = Math.floor((bedRef - NOW.gap - (day.minutes || 60)) / 15) * 15;
+  const easy = hold === 'easy' ? ' Keep it easy.' : '';
+  const late = () => m < latest
+    ? (hold ? out(`No pressure today: keep ${day.name} easy, or let it go.`, 'late', latest)
+            : out(`Still time for ${day.name}: start by ${_nowHM(latest)}.`, 'late', latest))
+    : out(`Too late for ${day.name} today: let it go and rest well.`, 'skip', wind);
+  if (S != null) {
+    if (m < S - NOW.prep) return out(`Today: ${_nowSess(day)} · usually around ${_nowHM(S)}.${easy}`, 'plan', S - NOW.prep);
+    if (m < S - NOW.soon) {
+      const h = Math.max(1, Math.round((S - m) / 60));
+      return out(big ? `${day.name} in about ${h} h: eat a proper meal now, then only a light snack.`
+                     : `${day.name} in about ${h} h: a light snack beforehand is enough.`, 'prepare', S - NOW.soon);
+    }
+    if (m < S + NOW.grace && m < latest) return out(`${day.name} soon: ${big ? 'snack, bottles and kit ready' : 'bottle and kit ready'}.`, 'prepare', Math.min(S + NOW.grace, latest));
+    return late();
+  }
+  if (m < 720 && m < latest) return out(`Today: ${_nowSess(day)}. ${big ? 'Eat a proper meal 2–3 h before you start.' : 'A light snack beforehand is enough.'}${easy}`, 'plan', Math.min(720, latest));
+  return late();
+}
+function _now(src, now, opts) {
+  const x = src && (src.nowCtx || (src.date && src.state ? src : null));
+  const r = _nowText(x, now);
+  if (!r) return null;
+  const lang = (opts && opts.lang) || (x && x.lang);
+  if (typeof lang === 'string' && /^de/i.test(lang)) {
+    const names = [x.name, x.tomorrow && x.tomorrow.name].filter(Boolean).map(String).sort((a, b) => b.length - a.length);
+    r.text = _deStr(r.text, names);
+  }
+  return r;
+}
+
 // ── Public: full view model for a given "today" ───────────────────────────────
 // ── Glance block (UX PR 1) ────────────────────────────────────────────────────
 // week: training done against the week target (percent), what the remaining plan brings it to, and key sessions.
@@ -9796,6 +9982,7 @@ function _model(c, todayIso) {
                  history: c._noComp ? undefined : _readinessHistory(c, S.today, P.readiness) },
     scores: SCORES,
     brief: BRIEF,
+    nowCtx: c._noComp ? undefined : _nowCtx(c, S.today, P, acts, SCORES),   // B110: the status line's facts; CoachEngine.now words it for a time
     glance,
     // B85: sport mode, thresholds and load per sport, run zones; what the app shows per sport
     sport: c._sport, sportOptions: SPORT_PREFS.map(k => ({ key: k, label: SPORT_LABEL[k] })),
@@ -10916,7 +11103,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 42;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up)
+const ENGINE_VERSION = 43;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up); 43 now message (B110): model.nowCtx and CoachEngine.now / nowJSON, one status line for the time of day
 const API_COMPAT = 1;
 
 return {
@@ -10991,6 +11178,9 @@ return {
                    return _sess(cc, code, 1, 1, !!o.short, o.venue || null); } },
   // Exercise detail (B99): one exercise of the B18 / B93 library for the detail sheet, on demand (not in the model).
   // opts = { lang, subs (the session row's swaps), profile (strength profile), gym }; ids / lib for tests and tools
+  // Now message (B110): one status line for a local time ("YYYY-MM-DDTHH:MM" or a Date) from model.nowCtx (or the model itself)
+  now: (m, now, opts) => _now(m, now, opts || {}),
+  nowJSON: (json, now, optsJson) => JSON.stringify(_now(JSON.parse(json), now, JSON.parse(optsJson || '{}'))),
   exercise: (id, opts) => _exercise(String(id), opts || {}),
   exerciseJSON: (id, optsJson) => JSON.stringify(_exercise(String(id), JSON.parse(optsJson || '{}'))),
   exercises: { ids: () => Object.keys(_exdLib()), lib: () => _exdLib(), pose: (id, f, ov) => _exdPose(_exdLib()[id], f, ov || {}), joints: EXD_J, len: EXD_LEN, steps: EXD_STEPS },

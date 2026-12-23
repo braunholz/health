@@ -123,10 +123,14 @@ async function claimLegacy(request, env) {
   if (own === REVIEW_ATHLETE) return fail(403, 'not allowed for the review account');
   if (own === legacy) return fail(409, 'already claimed');
   const e = await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request('https://athlete/account/empty', { method: 'POST', headers: { 'X-Athlete': own } }));
-  if (!e.ok || !(await e.json()).empty) return fail(409, 'this account already has data');
+  // X-Replace-Own-Data: 1 = the user confirmed that this new account's own data (typically the first Apple Health upload right after
+  // sign-in) is thrown away; the account's own athlete "u-<id>" is wiped below after the claim, the legacy data stays untouched.
+  const replace = request.headers.get('X-Replace-Own-Data') === '1';
+  if (!e.ok) return fail(500, 'check failed');
+  if (!replace && !(await e.json()).empty) return fail(409, 'this account already has data');
   if ((await dir(env, 'claimLegacy', s.account.id, legacy)) !== 'ok') return fail(409, 'already claimed');
   console.log(`owner claim: account ${s.account.id.slice(0, 6)}… now owns the legacy athlete`);   // no key, no e-mail
-  // the unused empty athlete of the new account goes away (best effort; it holds nothing)
+  // the new account's own athlete goes away (best effort; empty, or its data was given up with X-Replace-Own-Data)
   await env.ATHLETE.get(env.ATHLETE.idFromName(`athlete:${own}`)).fetch(new Request(`https://athlete/account/wipe?athlete=${encodeURIComponent(own)}`, { method: 'POST' })).catch(() => {});
   return reply({ ok: true, athlete: legacy });
 }

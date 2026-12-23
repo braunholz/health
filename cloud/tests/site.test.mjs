@@ -29,8 +29,8 @@ const tokenOf = (h) => h.mails.at(-1).text.match(/t=(hb_[\w-]+)/)[1];
 
 test('pages: only the listed paths on braunholz.com, with CSP and no cookies', async () => {
   const h = harness();
-  for (const [p, needle, type] of [['/', 'Pacivo', 'text/html'], ['/de/', 'lang="de"', 'text/html'], ['/privacy', 'Entwurf – vor Veröffentlichung prüfen lassen', 'text/html'],
-    ['/imprint', '[[ANSCHRIFT]]', 'text/html'], ['/terms', 'Nutzungsbedingungen', 'text/html'], ['/site.css', '--pv-accent', 'text/css']]) {
+  for (const [p, needle, type] of [['/', 'Pacivo', 'text/html'], ['/de/', 'lang="de"', 'text/html'], ['/privacy', 'Datenschutzerklärung', 'text/html'],
+    ['/imprint', 'Angaben gemäß § 5 DDG', 'text/html'], ['/terms', 'Nutzungsbedingungen', 'text/html'], ['/site.css', '--pv-accent', 'text/css']]) {
     const r = await h.call(SITE + p);
     assert.equal(r.status, 200, p);
     assert.match(r.headers.get('Content-Type'), new RegExp(type), p);
@@ -42,6 +42,14 @@ test('pages: only the listed paths on braunholz.com, with CSP and no cookies', a
   assert.equal((await h.call(SITE + '/', { method: 'HEAD' })).status, 200);
   const html = await (await h.call(SITE + '/')).text();
   assert.ok(!/<script|https?:\/\/(?!braunholz\.com)/.test(html.replace(/xmlns="[^"]*"/g, '')), 'no scripts, no external URLs');
+  // B109 hero artwork: served from the bundle as SVG (no scripts, no external refs), AI note on both pages
+  const art = await h.call(SITE + '/img/hero-ride-run.webp');
+  assert.equal(art.status, 200);
+  assert.match(art.headers.get('Content-Type'), /image\/webp/);
+  assert.ok((await art.arrayBuffer()).byteLength < 400_000, 'hero photo stays small');
+  assert.ok(html.includes('src="/img/hero-ride-run.webp"') && html.includes('AI-generated image'));
+  const de = await (await h.call(SITE + '/de/')).text();
+  assert.ok(de.includes('src="/img/hero-ride-run.webp"') && de.includes('KI-generiertes Bild'));
   // not listed → falls through to the normal routing (READ_KEY set: 404; the Worker never invents a page)
   for (const p of ['/img/nothing.png', '/index.html', '/privacy.html', '/app/summary.json', '/de/privacy', '/admin/x']) assert.notEqual((await h.call(SITE + p)).status, 200, p);
   // other hosts do not get the site

@@ -672,7 +672,9 @@ struct CoachChatView: View {
 
 struct CoachChatSettingsSection: View {
     @AppStorage(CoachChatSettings.key) private var useClaude = false
-    @State private var showConsent = false
+    /// Owned by the page that holds the Form: a .sheet attached inside a Form section, on a page pushed inside the Settings sheet,
+    /// dismissed the whole Settings sheet instead of presenting (the toggle could not be switched on). See `coachChatConsentSheet`.
+    @Binding var showConsent: Bool
 
     /// Switching on asks for consent first (B106); switching off records the withdrawal.
     private var toggle: Binding<Bool> {
@@ -696,9 +698,23 @@ struct CoachChatSettingsSection: View {
             Text("Your message and a short training summary are sent to Anthropic to write the reply. No GPS, no names." +
                  (useClaude ? "" : " Off: the message bar still works and saves your text as a note."))
         }
-        .sheet(isPresented: $showConsent) {
+    }
+}
+
+extension View {
+    /// The AI consent sheet for Settings › Coach, attached to the page (not to the Form section).
+    func coachChatConsentSheet(isPresented: Binding<Bool>) -> some View {
+        modifier(CoachChatConsentSheet(isPresented: isPresented))
+    }
+}
+
+private struct CoachChatConsentSheet: ViewModifier {
+    @AppStorage(CoachChatSettings.key) private var useClaude = false
+    @Binding var isPresented: Bool
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
             AIConsentSheet(info: Consent.isCurrent(.aiCoach) && useClaude) { agreed in
-                showConsent = false
+                isPresented = false
                 if agreed { useClaude = true }
             }
         }
