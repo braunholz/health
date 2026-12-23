@@ -38,9 +38,28 @@ crons = ["7 * * * *", "37 2 * * *"]
 
 # Private dashboard entry point https://braunholz.com/health/cb (Basic Auth, see src/private_dashboard.js and README).
 # ONLY this path of the zone reaches the Worker; the apex / www stay proxied to the WordPress at Host Europe.
-# No www route on purpose. Needs the secret CB_AUTH_SHA256 and an API token with Zone > Workers Routes > Edit. Staging gets none.
+# www only for /health (redirect to the apex, see below). Needs the secret CB_AUTH_SHA256 and an API token with Zone > Workers Routes > Edit. Staging gets none.
 [[env.production.routes]]
 pattern = "braunholz.com/health/cb*"
+zone_name = "braunholz.com"
+
+# The old static pages under braunholz.com/health/ (Host Europe) are closed: these routes send every
+# other /health path to the Worker, which answers 410 (src/index.js). Keep them even after the files are deleted there.
+[[env.production.routes]]
+pattern = "braunholz.com/health"
+zone_name = "braunholz.com"
+
+[[env.production.routes]]
+pattern = "braunholz.com/health/*"
+zone_name = "braunholz.com"
+
+# The same old pages answered on www too: these send www.braunholz.com/health… to the Worker, which redirects (301) to the apex.
+[[env.production.routes]]
+pattern = "www.braunholz.com/health"
+zone_name = "braunholz.com"
+
+[[env.production.routes]]
+pattern = "www.braunholz.com/health/*"
 zone_name = "braunholz.com"
 
 # Passkeys on iOS need https://<AUTH_RP_ID>/.well-known/apple-app-site-association (src/auth/aasa.js; 404 until APPLE_TEAM_ID is set).

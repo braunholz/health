@@ -167,6 +167,17 @@ export default {
     // Passkeys on iOS: /.well-known/apple-app-site-association on the rpId host (404 until APPLE_TEAM_ID is set)
     const aasa = handleAasa(request, env, url);
     if (aasa) return aasa;
+    // www.braunholz.com/health…: 301 to the apex (the private dashboard and the shut-off below live only there; routes
+    // www.braunholz.com/health and www.braunholz.com/health/*). Other www paths never reach the Worker.
+    if (url.hostname.toLowerCase() === 'www.braunholz.com' && (url.pathname === '/health' || url.pathname.startsWith('/health/'))) {
+      return new Response(null, { status: 301, headers: { Location: `https://braunholz.com${url.pathname}${url.search}`, 'Cache-Control': 'no-store' } });
+    }
+    // braunholz.com/health/… outside /health/cb: the old FTP-hosted static dashboard (Host Europe) is shut off here (routes
+    // braunholz.com/health and braunholz.com/health/*), so nothing of it reaches the public, whatever is still on that server.
+    if (isCbHost(url) && (url.pathname === '/health' || url.pathname.startsWith('/health/'))
+        && !(url.pathname === '/health/cb' || url.pathname.startsWith('/health/cb/'))) {
+      return new Response('gone', { status: 410, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+    }
     // braunholz.com (route braunholz.com/health/cb*): Basic-Auth protected dashboard; this host NEVER reaches the resolvers below.
     // Writes from that page (feedback, coach chat, sync request) go through `write` = athleteWrite as the default athlete; the upload token is never involved.
     if (isCbHost(url)) return handlePrivateDashboard(request, env, url, (rest, req) => readOutput(env, env.DEFAULT_ATHLETE || 'default', rest, req),
