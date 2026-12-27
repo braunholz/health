@@ -150,8 +150,47 @@ t('Sunday run: Monday is known, has no key session or heavy strength, and the lo
     assert.ok(m.season.weeks[0].tsb < none.season.weeks[0].tsb || day(none, SUN).sess, 'the run is in the projected fatigue');
     const u = day(m, SUN).unplanned;
     if (u) assert.match(u.lines.join(' '), /Next week's plan already counts today's load/);
-    if (u && /Tomorrow is a rest day/.test(u.lines.join(' '))) assert.equal(m.nowCtx.tomorrow.state, 'rest');
   }
+});
+
+// Every forward-looking claim against the next day's model on the same data (nothing new came in overnight)
+const WDE = { Mon: 'Mo', Tue: 'Di', Wed: 'Mi', Thu: 'Do', Fri: 'Fr', Sat: 'Sa', Sun: 'So' };
+const HEAVY = (S) => [ride(add(S, -1), { hr: 150, mt: 9000, tss: 150, dist: 70 }), ride(add(S, -2), { hr: 150, mt: 9000, tss: 150, dist: 70 }), ride(add(S, -3), { hr: 158, mt: 5400, tss: 140, dist: 50 })];
+const isEasy = (s) => !!s && /^(REC|END)/.test(s.code);
+t('Sunday claims hold in Monday\'s model: rest days and other days, light, heavy and very heavy weeks, low readiness, EN and DE', () => {
+  let rest = 0, none = 0, key = 0;
+  for (const S of ['2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22', SUN]) for (const load of [0, 1, 2, 3]) for (const long of [null, 7, 1, 3]) {
+    const extra = load === 0 ? [] : load === 3 ? HEAVY(S).slice(1) : [...HEAVY(S), ...(load === 2 ? [ride(S, { hr: 150, mt: 9000, tss: 150, dist: 70 })] : [])];
+    const c = mk(S, [...extra, run(S)], long ? [{ id: 'ld', type: 'long_day', created: '2026-10-01T08:00:00Z', weekday: long, value: long }] : []);
+    if (load === 3) c.health = c.health.map((h) => (h.date > add(S, -6) && h.hrv ? { ...h, hrv: h.hrv * 0.6 } : h));   // Monday sees a low HRV trend
+    const m = M(c, S), mon = M(c, add(S, 1)), d0 = mon.plan.days[0], k = mon.plan.days.find((x) => x.sess && x.sess.key), tag = `${S} load ${load} long ${long}`;
+    const tm = m.nowCtx.tomorrow, own = mon.nowCtx;
+    assert.deepEqual([tm.state, tm.name, tm.minutes, tm.key], [own.state, own.name, own.minutes, own.key], tag);
+    const u = day(m, S).unplanned; if (!u) continue;
+    if (day(m, S).planned.code === 'REST') rest++;
+    const line = u.lines.at(-1), said = line.match(/As things stand: (.+)\.$/); assert.ok(said, `${tag}: ${line}`);
+    const want = [d0.sess.code === 'REST' ? 'rest day tomorrow' : isEasy(d0.sess) ? 'easy day tomorrow' : null, k ? `next key session on ${k.weekday}` : 'no key session next week'].filter(Boolean);
+    assert.equal(said[1], want.join(', '), tag); if (k) key++; else none++;
+    const de = day(M(c, S, 'de'), S).unplanned.lines.at(-1), wantDe = [d0.sess.code === 'REST' ? 'morgen Ruhetag' : isEasy(d0.sess) ? 'morgen ein lockerer Tag' : null,
+      k ? `nächste Schlüsseleinheit am ${WDE[k.weekday]}` : 'nächste Woche keine Schlüsseleinheit'].filter(Boolean);
+    assert.ok(de.endsWith(`Nach jetzigem Stand: ${wantDe.join(', ')}.`), `${tag}: ${de}`);
+  }
+  assert.ok(rest >= 5 && none >= 3 && key >= 3, `covers rest-day Sundays (${rest}), weeks without (${none}) and with (${key}) a key session`);
+});
+t('claims on the other days hold in the next day\'s model', () => {
+  let n1 = 0;
+  for (const w of ['2026-11-02', '2026-11-09', '2026-11-16', MON]) for (let i = 0; i < 6; i++) for (const heavy of [false, true]) {
+    const d = add(w, i), c = mk(d, [...(heavy ? HEAVY(d) : []), run(d)]), m = M(c, d), u = day(m, d).unplanned; if (!u) continue;
+    const txt = u.lines.join(' '), nx = M(c, add(d, 1)), s = nx.plan.days[i + 1].sess, tag = `${d} ${heavy}: ${txt}`; n1++;
+    if (/Tomorrow is a rest day/.test(txt)) assert.equal(s.code, 'REST', tag);
+    if (/Tomorrow stays easy/.test(txt)) assert.ok(isEasy(s), tag);
+    for (const [, wd] of txt.matchAll(/moves from \w+ to (\w+)\./g)) assert.ok(nx.plan.days.find((x) => x.weekday === wd).sess.key, tag);
+    for (const [, wd] of txt.matchAll(/planned for (Mon|Tue|Wed|Thu|Fri|Sat|Sun) drops out/g)) assert.ok(day(m, nx.plan.days.find((x) => x.weekday === wd).date).sess, tag);
+    if (/No strength or core work today/.test(txt)) assert.equal(nx.plan.days[i].extra, null, tag);
+    const keys = (q) => q.plan.days.filter((x) => x.date > d && x.sess && x.sess.key).map((x) => x.date + x.sess.code).join();
+    assert.equal(keys(nx), keys(m), tag);
+  }
+  assert.ok(n1 >= 10, String(n1));
 });
 
 t('past days keep the assessment without claims about changes', () => {

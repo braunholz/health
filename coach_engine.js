@@ -4297,7 +4297,8 @@ Object.assign(_DE_RAW, {
     'the impact is more work for your legs than the load number shows': 'Die Stoßbelastung fordert deine Beine mehr, als der Lastwert zeigt',
     'Run instead of the ride': 'Lauf statt Radfahrt', 'Run on a rest day': 'Lauf am Ruhetag', 'Ride on a rest day': 'Fahrt am Ruhetag', 'Training on a rest day': 'Training am Ruhetag',
     'Next week\'s plan already counts today\'s load': 'Der Plan für nächste Woche rechnet die Last von heute schon ein',
-    'Tomorrow is a rest day': 'Morgen ist Ruhetag', 'Tomorrow stays easy': 'Morgen bleibt es locker', 'The next key session is planned for §': 'Die nächste Schlüsseleinheit ist für § geplant',
+    'Tomorrow is a rest day': 'Morgen ist Ruhetag', 'Tomorrow stays easy': 'Morgen bleibt es locker', 'As things stand': 'Nach jetzigem Stand', 'rest day tomorrow': 'morgen Ruhetag', 'easy day tomorrow': 'morgen ein lockerer Tag',
+    'next key session on §': 'nächste Schlüsseleinheit am §', 'no key session next week': 'nächste Woche keine Schlüsseleinheit',
     'The rest of the week stays as planned': 'Der Rest der Woche bleibt wie geplant',
     'No strength or core work today: your legs have done enough': 'Heute kein Kraft- oder Core-Training: Deine Beine haben genug getan',
     'Give your legs a rest now': 'Gönn deinen Beinen jetzt Ruhe',
@@ -6970,7 +6971,10 @@ function _compReact(c, today) {
 // A training on a planned rest day, or (cycling mode, no compliance record) a run where a ride was planned: day.unplanned
 // { kind: 'rest' | 'swap', title, lines[] }: how hard it was, what it means for the legs, and
 // (today only) what changed. Changes are never assumed: this morning's plan is re-run without today's training (same
-// forecast) and compared with the plan as it is now; across Sunday the season's projected next week is read.
+// forecast) and compared with the plan as it is now. On Sunday the week ends, so Monday's plan is made with Monday's own
+// rules on today's data (_mondayPlan), not read from the season: a projected week uses wider limits (build to TSB −20 and
+// ACWR 1.5) and knows no readiness, so it can differ from Monday's plan. New data (last night, a training) can still
+// change it: the wording says "as things stand".
 const _doneVerb = acts => acts.length && acts.every(_isRun) ? 'run' : acts.length && acts.every(_isBike) ? 'ridden' : 'trained';
 function _offPlan(day, trained, ill) {
   const p = day.planned;
@@ -6978,16 +6982,26 @@ function _offPlan(day, trained, ill) {
   if (p.code === 'REST') return 'rest';
   return p.sport !== 'run' && trained.every(_isRun) && !day.done.some(d => d.compliance) ? 'swap' : null;
 }
-function _unplanned(c, today, kind, day, trained, planDays, SEA) {
+function _unplanned(c, today, kind, day, trained, planDays, next) {
   const v = _doneVerb(trained), lines = [];
   const top = trained.filter(_isRun).sort((x, y) => y.mt - x.mt)[0], J = top ? _runJudge(top, c) : null, L = top ? _runLegs(top, c) : null;
   if (top) lines.push([_runBasisTxt(top, J), _runDoubtTxt(top, J)].filter(Boolean).join(' '));
   const lt = _runLegsTxt(L); if (lt) lines.push(lt);
-  if (day.isToday && !c._noComp) { const ch = _planChange(c, today, !!(L && L.loaded), planDays, SEA); if (ch.length) lines.push(ch.join(' ')); }
+  if (day.isToday && !c._noComp) { const ch = _planChange(c, today, !!(L && L.loaded), planDays, next); if (ch.length) lines.push(ch.join(' ')); }
   return lines.length ? { kind, title: kind === 'swap' ? 'Run instead of the ride' : v === 'run' ? 'Run on a rest day' : v === 'ridden' ? 'Ride on a rest day' : 'Training on a rest day', lines } : undefined;
 }
+// On Sunday: the plan days tomorrow's model will show when nothing new comes in (null on other days).
+function _mondayPlan(c, today) {
+  const mon = _addDays(today, 1);
+  if (c._noComp || _mondayOf(mon) !== mon) return null;
+  const keep = [_evOut.today, _evOut.ctl], from = _addDays(mon, -(COMP_DAYS - 1));      // Monday's scoring window
+  try {
+    return _model({ ..._compCopy(c, mon, (c._compHist || []).filter(r => (r.date || r.plannedDate) >= from)), weather: c.weather || null }, mon).plan.days;
+  } catch (e) { return null; }
+  finally { [_evOut.today, _evOut.ctl] = keep; }
+}
 // what today's training changed: this morning's plan against the plan now
-function _planChange(c, today, legs, planDays, SEA) {
+function _planChange(c, today, legs, planDays, next) {
   let M;
   try { M = _model({ ..._compCopy(c, today, (c._compHist || []).filter(r => (r.date || r.plannedDate) < today)), weather: c.weather || null }, today); } catch (e) { return []; }
   const was = M.plan.days.filter(d => d.date >= today), now = planDays.filter(d => d.date > today), out = [];
@@ -7011,11 +7025,12 @@ function _planChange(c, today, legs, planDays, SEA) {
     if (!keyChange && Math.abs(diff) < 10 && now.some(d => d.sess && d.sess.code !== 'REST')) out.push('The rest of the week stays as planned.');
     const t = now[0].sess;
     if (legs && t && !t.key) out.push(t.code === 'REST' ? 'Tomorrow is a rest day.' : /^(REC|END)/.test(t.code) ? 'Tomorrow stays easy.' : '');
-  } else if (SEA) {
-    const nx = SEA.days[_addDays(today, 1)] || [], t = nx[0] && nx[0].sess, k = nx.find(d => d.sess && d.sess.key && !d.sess.race);
+  } else if (next && next.length) {
+    const t = next[0].sess, k = next.find(isKey);
     out.push("Next week's plan already counts today's load.");
-    if (t) out.push(t.code === 'REST' ? 'Tomorrow is a rest day.' : /^(REC|END)/.test(t.code) ? 'Tomorrow stays easy.' : '');
-    if (k) out.push(`The next key session is planned for ${k.weekday}.`);
+    const x = [t && t.code === 'REST' ? 'rest day tomorrow' : t && /^(REC|END)/.test(t.code) ? 'easy day tomorrow' : null,
+               k ? `next key session on ${k.weekday}` : 'no key session next week'].filter(Boolean);
+    out.push(`As things stand: ${x.join(', ')}.`);
   }
   return out.filter(Boolean);
 }
@@ -9662,8 +9677,8 @@ function _nowCtx(c, today, P, acts, SC) {
   if (!p) return undefined;
   const tm = _addDays(today, 1);
   let pt = P.plan.find(x => x.date === tm);
-  if (!pt && c._seasonDays && c._seasonDays[tm]) {         // B116: on Sunday, tomorrow is in the season's next week
-    const d = c._seasonDays[tm][0], x = d.sess;
+  if (!pt && c._nextMon && c._nextMon[0]) {                // B116: on Sunday, tomorrow comes from Monday's plan
+    const d = c._nextMon[0], x = d.sess;
     pt = { sess: x ? { code: x.code, base: x.code, name: x.name, dur: x.minutes, key: x.key, race: x.race } : null, role: d.eventRole, evs: d.event ? [{ name: d.event.name }] : null };
   }
   const day = _nowDay(p, _nowStart(acts, today));
@@ -10117,10 +10132,11 @@ function _model(c, todayIso) {
       weather: p.weather || undefined,                    // forecast, B16 (absent without a home location)
     };
   });
+  const NEXT = _mondayPlan(c, S.today); c._nextMon = NEXT;
   if (!c._noComp) P.plan.forEach((p, i) => {              // B116: training on a rest day, a run instead of the ride
     if (p.status !== 'past' && p.status !== 'today-done') return;
     const trained = p.done.filter(a => a.kind === 'training'), kind = _offPlan(planDays[i], trained, p.ill);
-    if (kind) planDays[i].unplanned = _unplanned(c, S.today, kind, planDays[i], trained, planDays, SEA);
+    if (kind) planDays[i].unplanned = _unplanned(c, S.today, kind, planDays[i], trained, planDays, NEXT);
   });
   const plan = {
     type: P.type, typeLabel: TL[1], typeLevel: TL[0], why: P.why, notes: P.notes,
