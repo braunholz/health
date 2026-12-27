@@ -56,6 +56,17 @@
         }
       }
     },
+    "Preview the session and send it to the Workout app on your watch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau der Einheit, von dort an die Trainings-App auf deiner Watch senden"
+          }
+        }
+      }
+    },
     "Start" : {
       "extractionState" : "manual",
       "localizations" : {

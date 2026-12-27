@@ -10,6 +10,7 @@ struct HealthDashboardApp: App {
 
     init() {
         NotificationRouter.shared.install()       // taps on the morning notification open the Coach tab (B14)
+        WatchBridge.shared.activate()             // Apple Watch: snapshot out, feedback in (B113)
         BriefConfig.migrate()                     // old single brief time → "At the latest" (before the settings read it)
     }
 

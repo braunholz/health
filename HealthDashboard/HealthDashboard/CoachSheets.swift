@@ -714,6 +714,7 @@ struct WorkoutExportBox: View {
                         Label("FIT", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityHint("Workout file for Garmin, Wahoo and Hammerhead")
+                    AppleWorkoutButton(session: session, date: date, context: context)      // B113: Apple's Workout app
                     if session.sport != "run" && session.venue != "outdoor" {        // B85: run workouts are FIT only; B82: outdoor sessions too (ranges and laps, no ERG)
                         ShareLink(item: files.zwo, preview: SharePreview(files.zwo.fileName)) {
                             Label("Zwift (.zwo)", systemImage: "square.and.arrow.up")
