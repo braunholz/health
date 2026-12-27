@@ -253,9 +253,9 @@ struct SessionDetailSheet: View {
     let model: CoachModel
     @EnvironmentObject var store: DataStore
 
-    /// The Coach tab's day.
+    /// The Coach tab's day; on a done or past day the session as planned that morning (B112).
     init(day: CoachPlanDay, model: CoachModel) {
-        self.init(session: day.sess, date: day.date, label: day.label, model: model)
+        self.init(session: day.sess ?? day.planned, date: day.date, label: day.label, model: model)
     }
 
     /// Any planned session with the engine's full fields (the Plan tab's week sheet passes `SeasonSession.engine`).

@@ -435,11 +435,13 @@ A block counts when at least one of these has data in both weeks; the last three
 - Status: completed, partly done, missed, or too hard.
 - Reaction (key sessions only): after the last two rides of a session family were not completed, targets drop by 2%; a nailed session keeps its targets.
 
+- Done and past days keep their plan: once a day has a training, the plan moves on to the next day, but the day still shows the session planned that morning (from the same rebuilt plans, no extra planning run). Each done training is compared with the session it was scored against: duration and training load, and for a key session with a power stream the intervals done, their average power against target and the time in the target range. A ride on a planned rest day has no comparison. The morning's weather forecast is not stored, so a session the forecast moved indoors or to another day can differ from what was shown.
+
 **Data.** Power streams at 30-second averages (`watts30`), for rides from the last 15 days. The Worker has no heart-rate stream, so heart-rate rides are scored from duration and average HR.
 
 **Limits.** Short pieces of intervals, a different bike or terrain, or a missing stream can change the score. Missed sessions are not used to change the planned targets.
 
-**Validation.** `tests/test_coach_compliance.mjs` (nailed, faded, cut short, too hard, moved, missed, heart-rate, reaction), `tests/test_watts30.py` and `cloud/tests/watts30.test.mjs` (shared vectors).
+**Validation.** `tests/test_coach_compliance.mjs` (nailed, faded, cut short, too hard, moved, missed, heart-rate, reaction), `tests/test_coach_planned_done.mjs` (planned session on done and past days, comparison), `tests/test_watts30.py` and `cloud/tests/watts30.test.mjs` (shared vectors).
 
 ## Weather: indoor or outdoor
 

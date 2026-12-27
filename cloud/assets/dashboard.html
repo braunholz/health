@@ -795,6 +795,12 @@
   .cbtn-grp > span { font-size: 12px; color: var(--muted); font-weight: 600; }
   .cbtn-grp .cbtn { height: 30px; padding: 0 11px; }
   .ctd-done { margin-top: 12px; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  /* B112: planned vs done on done and past days */
+  .ctd-plan { margin-top: 10px; font-size: 13.5px; display: inline-flex; gap: 4px; align-items: center; }
+  .pvd { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--pv-hairline, #ddd); font-size: 13px; max-width: 360px; }
+  .pvd-h { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: 2px; }
+  .pvd-r { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+  .pvd-r span:first-child { opacity: .75; }
   .ctd-next { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: .5px solid var(--c-sep); font-size: 14px;
               width: 100%; text-align: left; background: none; border-left: none; border-right: none; border-bottom: none; font-family: inherit; color: inherit; cursor: pointer; }
   .ctd-next:hover .ctd-nx b { text-decoration: underline; }
@@ -2407,10 +2413,11 @@
 <li>Endurance, long and recovery sessions: duration plus an intensity cap (75% of FTP for endurance, 55% for recovery, plus 5%). Too hard when more than 20% of the ride is above the cap (30% for long rides).</li>
 <li>Status: completed, partly done, missed, or too hard.</li>
 <li>Reaction (key sessions only): after the last two rides of a session family were not completed, targets drop by 2%; a nailed session keeps its targets.</li>
+<li>Done and past days keep their plan: once a day has a training, the plan moves on to the next day, but the day still shows the session planned that morning (from the same rebuilt plans, no extra planning run). Each done training is compared with the session it was scored against: duration and training load, and for a key session with a power stream the intervals done, their average power against target and the time in the target range. A ride on a planned rest day has no comparison. The morning's weather forecast is not stored, so a session the forecast moved indoors or to another day can differ from what was shown.</li>
 </ul>
 <p><strong>Data.</strong> Power streams at 30-second averages (<code>watts30</code>), for rides from the last 15 days. The Worker has no heart-rate stream, so heart-rate rides are scored from duration and average HR.</p>
 <p><strong>Limits.</strong> Short pieces of intervals, a different bike or terrain, or a missing stream can change the score. Missed sessions are not used to change the planned targets.</p>
-<p><strong>Validation.</strong> <code>tests/test_coach_compliance.mjs</code> (nailed, faded, cut short, too hard, moved, missed, heart-rate, reaction), <code>tests/test_watts30.py</code> and <code>cloud/tests/watts30.test.mjs</code> (shared vectors).</p>
+<p><strong>Validation.</strong> <code>tests/test_coach_compliance.mjs</code> (nailed, faded, cut short, too hard, moved, missed, heart-rate, reaction), <code>tests/test_coach_planned_done.mjs</code> (planned session on done and past days, comparison), <code>tests/test_watts30.py</code> and <code>cloud/tests/watts30.test.mjs</code> (shared vectors).</p>
 <h3 class="how-h">Weather: indoor or outdoor</h3>
 <p><strong>What it means.</strong> If you set a home location (Settings &gt; Weather), the coach reads the forecast for the next 7 days and tells you when an outdoor endurance or long ride (an hour or more) is a bad idea, with an indoor version or a dry day instead. Without a location there is no weather at all.</p>
 <p><strong>Source and privacy.</strong> Open-Meteo (free, no account), asked by your server for hourly temperature, rain, rain probability, wind and gusts, plus sunrise and sunset. The location is rounded to 2 decimals (about 1 km) on the phone, before anything is stored or sent; the exact position never leaves it. Only the forecast is published in the coach data, never the coordinates. The forecast is cached for about 3 hours.</p>
@@ -4485,9 +4492,23 @@ function _sdReadout(P, i) {
   const g = P.segs[i];
   return `<b>${escHtml(t(g.name))}</b> · ${escHtml(g.min < 1 ? g.sec + ' s' : minTxt(g.min))} (${escHtml(minTxt(g.start))} → ${escHtml(minTxt(g.start + g.min))}) · ${escHtml(_sdTarget(P, g))}${g.note ? `<br><span class="text-muted">${escHtml(g.note)}</span>` : ''}`;
 }
+// B112: done and past days keep the session planned that morning (engine: day.planned, day.plannedLine, done[].vs)
+function _plannedHtml(src, d) {
+  if (!d || !d.plannedLine) return '';
+  const p = d.planned, open = p && p.code !== 'REST' && p.minutes > 0;
+  return open ? `<button type="button" class="ui-link ctd-plan" onclick="openSessionDetail('${src}','${d.date}')" aria-label="${escHtml(t('Session details'))}: ${escHtml(d.plannedLine)}">${escHtml(d.plannedLine)}<span class="cchev" aria-hidden="true">›</span></button>`
+              : `<div class="ctd-plan text-muted">${escHtml(d.plannedLine)}</div>`;
+}
+function _vsHtml(a) {
+  const v = a && a.vs;
+  if (!v || !v.rows || !v.rows.length) return '';
+  return `<div class="pvd">${v.head ? `<div class="pvd-h">${escHtml(v.head)}</div>` : ''}` +
+    v.rows.map(r => `<div class="pvd-r"><span>${escHtml(r.label)}</span><span><b>${escHtml(r.done)}</b> / ${escHtml(r.planned)}</span></div>`).join('') + `</div>`;
+}
 function openSessionDetail(src, date) {
   const M = src === 'p' ? _planM : _coachModel, reg = _sdReg[src + date];
-  const d = reg || (M && M.plan && M.plan.days.find(x => x.date === date));
+  let d = reg || (M && M.plan && M.plan.days.find(x => x.date === date));
+  if (d && !d.sess && d.planned) d = { ...d, sess: d.planned, isPast: false };   // B112: the planned session of a done or past day
   if (!M || !d || !d.sess) return;
   const s = d.sess, P = _sdProfile(M, d);
   let dlg = document.getElementById('sd-dlg');
@@ -4980,6 +5001,7 @@ function renderCoachToday(M) {
     const c = doneAct.compliance;
     h += `<div class="ctd-done">${_compBadge(c)}<span>${escHtml(c.short || c.line || '')}</span></div>`;
   }
+  if (doneAct) { h += (d.done || []).map(_vsHtml).join(''); h += _plannedHtml('c', d); }     // B112
   if (d.weather && !d.isPast && d.weather.line) h += `<div class="ctd-wx${d.weather.alert ? ' alert' : ''}">${_wxHtml(d.weather).replace(/^<div[^>]*>|<\/div>$/g, '')}</div>`;
   const btns = [];
   if (sdP) btns.push(`<button type="button" class="cbtn primary" onclick="openSessionDetail('c','${d.date}')">${t('Session details')}</button>`);
@@ -5311,8 +5333,9 @@ function _dayDetailHtml(M, d) {
     if (d.rest) inner += `<div class="cday-s">${uiIco('rest', -1, 'xs')} ${t('Rest day')}</div>`;
     d.done.forEach(a => {
       inner += `<div class="cday-s">${uiIco('done', null, 'xs', t('Done'))} ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.type)}</div>
-                <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a><br>${a.dur} · TSS ${a.tss}${a.if ? ` · IF ${a.if.toFixed(2)}` : ''}</div>${_compHtml(a.compliance)}`;
+                <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a><br>${a.dur} · TSS ${a.tss}${a.if ? ` · IF ${a.if.toFixed(2)}` : ''}</div>${_compHtml(a.compliance)}${_vsHtml(a)}`;
     });
+    if (!d.sess && d.plannedLine) inner += `<div class="cday-m">${_plannedHtml('c', d)}</div>`;     // B112
     if (d.compliance) inner += _compHtml(d.compliance);          // key session planned for this day that nobody rode
     if (d.commutes) inner += `<div class="cday-m">+ ${d.commutes.n} commute${d.commutes.n > 1 ? 's' : ''} · TSS ${d.commutes.tss}</div>`;
     (d.strength || []).forEach(a => {
@@ -6713,6 +6736,7 @@ function planWeekHtml(c, w0, S) {
     } else body = `<div class="pl-dname" style="color:var(--pv-secondary)">${escHtml(d.off || (s && s.code !== 'REST' && s.name) || t('Rest day'))}</div>`;
     if (s && d.off && train) body += `<div class="pl-ds">${escHtml(d.off)}</div>`;
     d.done.forEach(x => { body += `<div class="pl-done">${uiSvg('check')}${t('Done')}: ${escHtml(x.name)}${x.minutes ? ' · ' + minTxt(x.minutes) : ''}</div>`; });
+    if (!s && d.plannedLine) { if (d.planned) _sdReg['p' + d.date] = { ...d, sess: d.planned, isPast: false }; body += _plannedHtml('p', d); }   // B112
     if (d.adj) body += `<div class="pl-ds">${escHtml(d.adj)}</div>`;
     if (d.extra && d.extra.name) {                                        // core / strength / mobility: its own line with the exercises behind "Session details"
       const ex = !past && d.extra.exercises && d.extra.exercises.length;

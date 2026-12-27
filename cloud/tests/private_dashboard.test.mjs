@@ -110,11 +110,11 @@ test('no auth bypass via encoded paths, double slashes, case variants, dot segme
     '/health/cb/./', '/health/cb/..;/', '/health/cb%5C', `/k/${READ_KEY}/`, '/admin/status', '/app/health_upload.php', '/healthz'];   // '/' is the public landing page since B55 (tests/site.test.mjs)
   for (const p of paths) {
     const noAuth = await go('https://braunholz.com' + p);
-    assert.equal(noAuth.status, 401, `${p} must challenge`);
+    assert.ok([401, 410].includes(noAuth.status), `${p} must challenge or be gone (old /health pages: 410)`);
     assert.ok(!(await noAuth.text()).includes('dashboard'));
     // even WITH valid credentials nothing outside /health/cb/ is served or leaks the Worker's other routes
     const r = await go('https://braunholz.com' + p, auth());
-    assert.ok([200, 302, 404].includes(r.status), `${p} -> ${r.status}`);
+    assert.ok([200, 302, 404, 410].includes(r.status), `${p} -> ${r.status}`);
     if (r.status === 200) assert.ok(new URL('https://braunholz.com' + p).pathname.startsWith('/health/cb/'), `${p} served from outside /health/cb/`);
   }
   // X-Read-Key / the read-key path give nothing on this host
@@ -125,7 +125,7 @@ test('no auth bypass via encoded paths, double slashes, case variants, dot segme
 test('host matching is exact and case-insensitive; www and look-alike hosts are not the CB host', async () => {
   assert.equal((await go('https://BRAUNHOLZ.com/health/cb/')).status, 401);
   // other hosts behave as before: /k/<key>/ works without Basic Auth, /health/cb is just an unknown path
-  for (const h of ['health-coach-api.post-071.workers.dev', 'www.braunholz.com', 'braunholz.com.evil.example', 'notbraunholz.com']) {
+  for (const h of ['health-coach-api.post-071.workers.dev', 'braunholz.com.evil.example', 'notbraunholz.com']) {
     assert.equal((await go(`https://${h}/health/cb/`, auth())).status, 404, h);
     const k = await go(`https://${h}/k/${READ_KEY}/`);
     assert.equal(k.status, 200, h);
@@ -177,7 +177,9 @@ test('wrangler.toml: production-only route for braunholz.com/health/cb*, staging
   const SITE = ['braunholz.com/', 'braunholz.com/de', 'braunholz.com/de/', 'braunholz.com/img/*', 'braunholz.com/imprint', 'braunholz.com/privacy', 'braunholz.com/site.css', 'braunholz.com/site/beta*', 'braunholz.com/terms'];
   const AASA = 'braunholz.com/.well-known/apple-app-site-association';   // passkeys (B36): exact path, 404 from the Worker until APPLE_TEAM_ID is set
   assert.ok(patterns.includes(AASA));
-  assert.ok(patterns.filter((p) => p !== 'braunholz.com/health/cb*' && p !== AASA).every((p) => SITE.includes(p)), 'only the cb route, the AASA path and (when switched on) the exact website routes');
+  const OLD = ['braunholz.com/health', 'braunholz.com/health/*', 'www.braunholz.com/health', 'www.braunholz.com/health/*'];   // close the old static dashboard (410, src/index.js)
+  assert.ok(OLD.every((p) => patterns.includes(p)));
+  assert.ok(patterns.filter((p) => p !== 'braunholz.com/health/cb*' && p !== AASA && !OLD.includes(p)).every((p) => SITE.includes(p)), 'only the cb route, the AASA path, the old-dashboard shut-off and the exact website routes');
   assert.ok(!/^routes\s*=|^\[\[routes\]\]/m.test(toml), 'no top-level route (would apply to staging)');
 });
 
@@ -272,4 +274,24 @@ test('PWA files: manifest + icons on cb (after login) and on /k/<key>/, relative
       const b = Buffer.from(await r.arrayBuffer()); assert.equal(b.readUInt32BE(16), n);   // IHDR width
     }
   }
+});
+
+test('old static dashboard: every braunholz.com/health path outside /health/cb is 410, with or without credentials', async () => {
+  for (const p of ['/health', '/health/', '/health/index.html', '/health/app/coach.json', '/health/app/activities.json', '/health/cbx', '/health/data/x']) {
+    for (const init of [{}, auth()]) {
+      const r = await go(`https://braunholz.com${p}`, init);
+      assert.equal(r.status, 410, p);
+      assert.equal(r.headers.get('X-Robots-Tag'), 'noindex');
+    }
+  }
+  assert.equal((await go('https://braunholz.com/health/cb/')).status, 401);   // the private dashboard is unchanged
+});
+
+test('www.braunholz.com/health… redirects to the apex (the bookmark with www used to land on the old server)', async () => {
+  for (const p of ['/health', '/health/cb', '/health/cb/', '/health/app/coach.json']) {
+    const r = await go(`https://www.braunholz.com${p}?x=1`);
+    assert.equal(r.status, 301, p);
+    assert.equal(r.headers.get('Location'), `https://braunholz.com${p}?x=1`);
+  }
+  assert.equal((await go('https://www.braunholz.com/k/x/')).status, 404);   // nothing else on www
 });

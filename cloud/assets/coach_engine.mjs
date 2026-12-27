@@ -3448,6 +3448,32 @@ Object.assign(_DE_RAW, {
   "Still time for ¤: start by #:#": "Noch Zeit für ¤: Start bis #:#",
   "Too late for ¤ today: let it go and rest well": "Zu spät für ¤ heute: lass es gut sein und erhol dich",
 });
+// B112: planned vs done on done and past days
+Object.assign(_DE_RAW, {
+  "Planned": "Geplant",
+  "Done / planned": "Erledigt / geplant",
+  "Training load": "Trainingslast",
+  "Intervals": "Intervalle",
+  "Power vs target": "Leistung zum Ziel",
+  "Time in target range": "Zeit im Zielbereich",
+  // reasons of earlier mornings, now shown again with the planned session (red readiness on a key day)
+  "Easy spin or rest": "Locker ausrollen oder Pause",
+  "the VO#max waits": "VO#max wartet",
+  "the threshold waits": "die Schwelle wartet",
+  "the sweet spot waits": "der Sweet Spot wartet",
+  "the anaerobic waits": "die anaerobe Einheit wartet",
+  "the gravel waits": "die Gravel-Einheit wartet",
+  "the tempo waits": "das Tempo wartet",
+  "the hill waits": "die Bergeinheit wartet",
+  "The VO#max moves to ¶": "VO#max wandert auf ¶",
+  "The sweet spot moves to ¶": "Der Sweet Spot wandert auf ¶",
+  "The anaerobic moves to ¶": "Die anaerobe Einheit wandert auf ¶",
+  "The gravel moves to ¶": "Die Gravel-Einheit wandert auf ¶",
+  "The tempo moves to ¶": "Das Tempo wandert auf ¶",
+  "The hill moves to ¶": "Die Bergeinheit wandert auf ¶",
+  "If you feel good by § # µ": "Wenn du dich bis § # µ gut fühlst",
+  "put a short version into the long ride (# × # min hard after the warm-up)": "baue eine kurze Version in die lange Fahrt ein (# × # min hart nach dem Einfahren)",
+});
 // B85: running and both sports
 Object.assign(_DE_RAW, {
   "TSS # (pace)": "TSS # (Pace)",
@@ -6692,9 +6718,20 @@ function _compScoreRun(cx, s, a) {
 const _compScoreAny = (cx, s, a) => s.sport === 'run' ? _compScoreRun(cx, s, a)
   : _compScore(cx, s.brick ? { ...s, minutes: s.minutes - s.brick.run } : s, a);
 
+// the plan as it stood on the morning of day x: the model re-run with only the data known before x (no forecast is
+// stored, so no weather); hist = the compliance records before x. Used by the scoring below and for B112 (planned vs done).
+function _compCopy(c, x, hist) {
+  return { ...c, weather: null, activities: c.activities.filter(a => a.date < x), series: c.series.filter(r => r.date < x),
+           _noComp: true, _compHist: hist, _plannedDays: null };
+}
 function _compRun(c, today) {
-  const out = { days: COMP_DAYS, sessions: [], byId: {}, byPlanned: {} };
+  const out = { days: COMP_DAYS, sessions: [], byId: {}, byPlanned: {}, planned: {} };
   if (c._noComp || !c.activities || !c.series || !c.series.length) return out;
+  // B112: a training done today with nothing else in the window still needs this morning's plan (one re-run, rare)
+  const morning = () => {
+    if (!c.activities.some(a => a.date === today && a.kind === 'training')) return;
+    try { const pd = _model(_compCopy(c, today, []), today).plan.days.find(p => p.date === today); if (pd) out.planned[today] = pd.sess; } catch (e) { /* no plan */ }
+  };
   // session variants: the window starts COMP_DAYS before this week's Monday at the latest, so the level as of Monday
   // (which the plan keeps all week) sees the same scored sessions on every day of the week; shown are the last COMP_DAYS days
   const show = _addDays(today, -(COMP_DAYS - 1)), m0 = _addDays(_mondayOf(today), -(COMP_DAYS - 1)), from = m0 < show ? m0 : show;
@@ -6702,15 +6739,14 @@ function _compRun(c, today) {
   const acts = { bike: {}, run: {} };              // trainings of the window by family and day; short runs only count on a brick day
   c.activities.filter(a => a.kind === 'training' && (_isBike(a) || _isRun(a)) && a.mt >= (_isRun(a) ? 600 : 1200) && a.date >= from && a.date <= today)
     .forEach(a => { const f = _isRun(a) ? 'run' : 'bike'; (acts[f][a.date] = acts[f][a.date] || []).push(a); });
-  if (![...Object.keys(acts.bike), ...Object.keys(acts.run)].some(d => d >= show)) return out;   // nothing ridden in the shown days
+  if (![...Object.keys(acts.bike), ...Object.keys(acts.run)].some(d => d >= show)) { morning(); return out; }   // nothing ridden in the shown days
   const usable = s => s && !s.test && (s.sport === 'run' ? RUN_COMP_CODES : ['VO2', 'THR', 'SST', 'AN', 'GRV', 'END', 'LONG', 'REC']).includes(s.code) ? s : null;
   const famOf = s => s.sport === 'run' ? 'run' : 'bike';
   const brickOf = s => s && s.brick ? { code: 'BRICK', name: 'Brick run', sport: 'run', key: false, minutes: s.brick.run,
                                          targets: { pace: s.brick.pace ? { lo: s.brick.pace.lo, hi: s.brick.pace.hi } : null } } : null;
   const plan = {}, next = {}, claimed = new Set(), res = [];
   for (let x = from; x <= today; x = _addDays(x, 1)) {
-    const cc = { ...c, weather: null, activities: c.activities.filter(a => a.date < x), series: c.series.filter(r => r.date < x),
-                 _noComp: true, _compHist: res.slice() };
+    const cc = _compCopy(c, x, res.slice());
     let M;
     try { M = _model(cc, x); } catch (e) { continue; }
     const pd = M.plan.days.find(p => p.date === x), nd = M.plan.days.find(p => p.date === _addDays(x, 1));
@@ -6774,6 +6810,7 @@ function _compRun(c, today) {
       }
     }
   }
+  out.planned = plan;                              // B112: date -> the session planned that morning (null = nothing planned)
   out.all = res.slice().sort((p, q) => (q.date || q.plannedDate).localeCompare(p.date || p.plannedDate));
   out.sessions = out.all.filter(r => (r.date || r.plannedDate) >= show);
   out.sessions.forEach(r => { if (r.id != null) out.byId[r.id] = r; else out.byPlanned[r.plannedDate] = r; });
@@ -6783,6 +6820,35 @@ function _compRun(c, today) {
 const _compOut = r => r ? { id: r.id, status: r.status, label: r.label, level: r.level, score: r.score, line: r.line, short: r.short, method: r.method,
   code: r.code, name: r.name, key: r.key, date: r.date, plannedDate: r.plannedDate, dayLabel: r.dayLabel, moved: r.moved || undefined,
   sport: r.sport, intervals: r.intervals, swap: r.swap || undefined } : undefined;
+
+// ── Planned vs done on done and past days (B112) ──────────────────────────────
+// Once a day has a training, the plan moves on (firstPlan) and the day's sess is gone. The session the athlete saw
+// that morning comes from the compliance re-runs above (COMP.planned, no extra model run): day.planned has the shape
+// of day.sess, day.plannedLine says it in one line. Each done training gets vs: duration and load against the session
+// it was scored against (a moved key session: the day it was planned for); a key session scored from the power
+// stream adds the intervals, their power against target and the time in the target range. A ride without a
+// compliance record (race, opener, test, unscored sport) is compared with the day's plan when it is the day's longest.
+function _plannedLine(s) { return s ? `Planned: ${s.name}${s.code !== 'REST' && s.dur ? ` · ${s.dur}` : ''}` : undefined; }
+function _plannedVs(COMP, day, trained, a) {
+  const pl = COMP.planned || {}, rec = COMP.byId[a.id];
+  let s = null;
+  if (rec && rec.plannedDate) { const q = pl[rec.plannedDate]; if (q && (q.code === rec.code || rec.swap)) s = q; }
+  else if (!rec) {
+    const q = pl[day], longest = trained.slice().sort((x, y) => y.mt - x.mt)[0];
+    if (q && q.code !== 'REST' && longest === a && !trained.some(t => COMP.byId[t.id])) s = q;
+  }
+  if (!s || s.code === 'REST') return undefined;
+  const rows = [];
+  if (s.minutes) rows.push({ label: 'Duration', done: _fmtH(a.mt), planned: _fmtH(s.minutes * 60) });
+  if (s.tss) rows.push({ label: 'Training load', done: String(Math.round(a.tss)), planned: String(Math.round(s.tss)) });
+  const iv = rec && rec.intervals;
+  if (iv) {
+    rows.push({ label: 'Intervals', done: String(iv.done), planned: String(iv.planned) });
+    if (iv.pct && iv.pct.length) rows.push({ label: 'Power vs target', done: `${Math.round(_compMean(iv.pct))}%`, planned: '100%' });
+    if (iv.plannedMin) rows.push({ label: 'Time in target range', done: `${iv.inRangeMin} min`, planned: `${iv.plannedMin} min` });
+  }
+  return rows.length ? { name: s.name, plannedDate: rec ? rec.plannedDate : day, head: 'Done / planned', rows } : undefined;
+}
 
 // How the plan reacts (key sessions only; the readiness functions are untouched). Families: VO2, THR (= THR + SST).
 // Last two scored rides of a family within 3 weeks:
@@ -9548,6 +9614,7 @@ const _extraOut = x => x ? { code: x.code, name: x.name, zone: x.zone, dur: _fmt
 function _seasonDays(c, Pw) {
   return Pw.plan.map(p => {
     const s = p.sess, bl = Pw.user.off[p.date] || null;
+    const pl = (p.status === 'past' || p.status === 'today-done') && c._plannedDays ? c._plannedDays[p.date] || null : null;
     return {
       date: p.date, label: _fmtDay(p.date), weekday: _fmtDay(p.date, 'wd'), status: p.status,
       sess: s ? { code: s.base, name: s.name, zone: s.zone, zi: s.zi, key: !!s.key, race: !!s.race,
@@ -9559,6 +9626,7 @@ function _seasonDays(c, Pw) {
       extra: _extraOut(p.extra),   // same fields as the week days, so the Plan tab can open the full session
       adj: p.adj, off: bl, cap: p.cap, ill: p.ill || null,
       eventRole: p.role || null, event: p.evs ? _evOut(p.evs[p.evs.length - 1]) : null,
+      planned: pl || undefined, plannedLine: _plannedLine(pl),                       // B112: done and past days of this week
     };
   });
 }
@@ -9578,7 +9646,7 @@ function _season(c, S, P, acts, weeks, d6) {
   const comm = d => FB.blocked(d) ? 0 : commDay;
   const mins = p => (p.sess && p.sess.dur ? p.sess.dur : 0) + p.done.filter(a => a.kind === 'training').reduce((x, a) => x + (a.mt || 0) / 60, 0);
   // the projection context: no health data, weather, FTP test or compliance history (a week ahead can't know them)
-  const c2 = { ...c, health: [], _hIdx: null, weather: null, _ftpInfo: null, _compHist: [], _noComp: true, _proj: true };
+  const c2 = { ...c, health: [], _hIdx: null, weather: null, _ftpInfo: null, _compHist: [], _plannedDays: null, _noComp: true, _proj: true };
   // an illness you have not closed with "well again" is assumed over by next Monday (then the usual easy days back)
   const wellBy = FB.open ? _addDays(mon0, 7) : null;
   if (wellBy) c2._wellBy = wellBy;
@@ -9721,7 +9789,7 @@ function _model(c, todayIso) {
   const todayD = todayIso || _iso(new Date());
   _sportPrep(c, todayD);                         // B85: sport mode, run thresholds, run load (before the compliance re-runs copy c)
   const COMP = _compRun(c, todayD);              // before anything else: it runs the plan for earlier days (copies of c)
-  if (!c._noComp) c._compHist = COMP.all || COMP.sessions;
+  if (!c._noComp) { c._compHist = COMP.all || COMP.sessions; c._plannedDays = COMP.planned; }   // B112: the season's week days read it
   const S = _coachSeries(c, todayD);
   const PR = _prefs(c);
   c._L = PR.L; c._Lm = PR.m; c._pref = PR.pref; c._terms = PR.terms; c._focus = PR.focus;
@@ -9814,8 +9882,11 @@ function _model(c, todayIso) {
       status: p.status, isToday: p.status === 'today' || p.status === 'today-done', isPast: p.status === 'past',
       rest: (p.status === 'past' || p.status === 'today-done') && !trained.length,
       done: trained.map(a => ({ id: a.id, name: a.name, sport: a.sport_type, type: _classify(a, c).type,
-                                dur: _fmtH(a.mt), tss: Math.round(a.tss), if: a.if, compliance: _compOut(COMP.byId[a.id]) })),
+                                dur: _fmtH(a.mt), tss: Math.round(a.tss), if: a.if, compliance: _compOut(COMP.byId[a.id]),
+                                vs: _plannedVs(COMP, p.date, trained, a) })),
       compliance: _compOut(COMP.byPlanned[p.date]),
+      planned: p.status === 'past' || p.status === 'today-done' ? COMP.planned[p.date] || undefined : undefined,     // B112
+      plannedLine: p.status === 'past' || p.status === 'today-done' ? _plannedLine(COMP.planned[p.date]) : undefined,
       commutes: com.length ? { n: com.length, tss: Math.round(com.reduce((x, a) => x + a.tss, 0)) } : null,
       strength: p.done.filter(a => a.kind === 'strength').map(a => ({ id: a.id, name: a.name, dur: _fmtH(a.mt) })),
       extra: _extraOut(p.extra),   // B93 (profile only)
@@ -11103,7 +11174,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 43;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up); 43 now message (B110): model.nowCtx and CoachEngine.now / nowJSON, one status line for the time of day
+const ENGINE_VERSION = 44;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up); 43 now message (B110): model.nowCtx and CoachEngine.now / nowJSON, one status line for the time of day; 44 planned vs done (B112): plan.days[].planned / plannedLine on done and past days, done[].vs
 const API_COMPAT = 1;
 
 return {

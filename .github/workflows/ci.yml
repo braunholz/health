@@ -62,6 +62,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_scores.mjs
       - name: "Planned vs done: compliance scoring on synthetic 30 s power series (B07)"
         run: TZ=Europe/Berlin node tests/test_coach_compliance.mjs
+      - name: "Planned vs done on done and past days: morning plan kept, comparison (B112, synthetic data)"
+        run: TZ=Europe/Berlin node tests/test_coach_planned_done.mjs
       - name: "Workout files: FIT / zwo / mrc encoder round-trips through the Worker's FIT decoder (B06)"
         run: TZ=Europe/Berlin node tests/test_workout_export.mjs
       - name: Health trends on synthetic series (tests/test_health_trends.mjs)
