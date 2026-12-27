@@ -330,7 +330,7 @@ struct DayPlanCard: View {
                                 .foregroundColor(Palette.level("g"))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(s.type).font(.subheadline.weight(.semibold))
+                                Text(s.typeText).font(.subheadline.weight(.semibold))
                                 Text(s.name).font(.footnote).foregroundColor(.secondary).lineLimit(1)
                                 Text(doneLine(s)).font(.caption).foregroundColor(.secondary).monospacedDigit()
                                 if let c = s.compliance { ComplianceRow(compliance: c).padding(.top, 2) }
@@ -342,6 +342,8 @@ struct DayPlanCard: View {
                     .buttonStyle(.plain)
                     if let vs = s.vs { PlannedVsRows(vs: vs) }          // B112: done against planned
                 }
+
+                if let u = day.unplanned { UnplannedNote(note: u) }              // B116: training off the plan
 
                 if let c = day.compliance { ComplianceRow(compliance: c) }   // planned key session nobody rode
 
@@ -1081,7 +1083,7 @@ struct AssessmentRow: View {
                         Text(activity.dayLabel).font(.caption).foregroundColor(.secondary)
                     }
                     HStack(spacing: 6) {
-                        Pill(text: activity.type, color: activity.key ? Palette.tintText : Color(.systemGray), filled: false)
+                        Pill(text: activity.typeText, color: activity.key ? Palette.tintText : Color(.systemGray), filled: false)
                         Text(Terms.t("\(activity.dur) · TSS \(Int(activity.tss))"))
                             .font(.caption)
                             .foregroundColor(.secondary)
