@@ -36,7 +36,8 @@ function _sgn(x, d = 1) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d)
 //   feel    {date, value, tags}    2 worse · 3 normal · 4 good · 5 great; tags: legs, stress, sleep, sore
 //   sick    {date, value}          'neck' (cold above the neck) or 'body' (fever, chest, aches)
 //   well    {date}                 feeling well again → gradual return
-//   rpe     {activity, value}      how a session felt: 1 easy … 4 very hard, 5 couldn't finish
+//   rpe     {activity, value}      how a session felt: 1 easy … 4 very hard, 5 couldn't finish. Asked after key sessions and, in every
+//                                  sport mode, after runs of 20 min or more (askFeel); what a run's rating does: _runJudge, _runFeltAdj (B117)
 //   core    {value}                core / strength sessions per week (default 2)
 //   strength {strength}            B93 strength profile: where, gym, gymDays, equip, dbMax, dbKind, kbKg, minutes, focus, exp, skip, days (see _spClean); value null = cleared
 //   lthr    {value}                threshold HR in bpm (120–210), null = automatic (see _prefs)
@@ -1558,7 +1559,7 @@ function _prefs(c) {
   const sport = sp ? sp.value : SPORT_PREFS.includes(c.sportPref) ? c.sportPref : 'cycling';
   const runPace = rp ? (rp.value == null ? null : Math.round(+rp.value)) : _okRunPace(c.runPaceOverride) ? Math.round(+c.runPaceOverride) : null;
   const venue = _cleanVenue(vn ? vn.venue : c.venuePref);       // B82: only the days set to indoor / outdoor; the rest is auto
-  return { L, m, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm, sport, runPace, venue };
+  return { L, m, ltDate: lt ? String(lt.created || lt.date || '').slice(0, 10) || null : null, pref, terms, focus, modules, autoL: auto.v, autoM: auto.m, style, crunch, rhythm, sport, runPace, venue };
 }
 function _lthr(c) { return c._L || c.lthr || Math.round((c.max_hr || 190) * 0.89); }
 // Heart-rate intensity factor, the same scale as hrTSS in load_model.py: IF_hr = (HR − rest) / (LTHR − rest)
@@ -4281,6 +4282,13 @@ Object.assign(_DE_RAW, {
 // B116: runs in a cycling plan
 (() => {
   const o = {
+    // B117: how a run felt
+    'That threshold is estimated from the bike and adjusted by how your runs felt, so take the zone as approximate': 'Diese Schwelle ist vom Rad abgeleitet und danach angepasst, wie sich deine Läufe angefühlt haben, die Zone ist daher nur ungefähr',
+    'That threshold is the highest average you held in a run': 'Diese Schwelle ist die höchste Durchschnitts-Herzfrequenz, die du in einem Lauf gehalten hast', 'It may be higher, so take the zone as approximate': 'Sie kann höher liegen, die Zone ist daher nur ungefähr',
+    'the highest average heart rate you held in a run, # bpm above the estimate from the bike': 'die höchste Durchschnitts-Herzfrequenz, die du in einem Lauf gehalten hast, # bpm über der Ableitung vom Rad',
+    'estimated from the bike, lowered by # bpm after a very hard run': 'vom Rad abgeleitet, nach einem sehr harten Lauf um # bpm gesenkt',
+    'A rating moves the verdict by one step at most': 'Eine Bewertung verschiebt die Einordnung höchstens um eine Stufe',
+    'Heat, hills or tired legs can make a run feel harder': 'Hitze, Hügel oder müde Beine können einen Lauf schwerer wirken lassen',
     'Steady to tempo run': 'Zügiger Dauerlauf', 'Tempo to threshold run': 'Tempo- bis Schwellenlauf', 'Threshold run': 'Schwellenlauf', 'Hard run': 'Harter Lauf',
     'Run': 'Lauf', 'Long # min': 'Lang # min', 'Long session': 'Lange Einheit', 'Hard session': 'Harte Einheit', 'Unmeasured': 'Ohne Messung', 'Commute': 'Arbeitsweg', 'Mixed ride': 'Gemischte Fahrt',
     'Threshold': 'Schwelle', 'Max effort': 'Maximale Belastung',
@@ -4309,6 +4317,19 @@ Object.assign(_DE_RAW, {
     'Only #% of # weeks was easy running (aim for #%)': 'Nur #% der letzten # Wochen waren lockeres Laufen (Ziel: #%)', 'Only #% of # weeks was easy training (aim for #%)': 'Nur #% der letzten # Wochen waren lockeres Training (Ziel: #%)',
   };
   const dur = [['# min', '# min'], ['# h', '# h'], ['# h #', '# h #']];
+  const W = { 'very easy': 'sehr locker', easy: 'locker', 'steady to tempo': 'zügig bis Tempo', tempo: 'Tempo', 'tempo to threshold': 'Tempo bis Schwelle', 'at threshold': 'an der Schwelle', hard: 'hart' };
+  for (const [en, de] of [['easy', 'locker'], ['hard', 'hart'], ['very hard', 'sehr hart']]) {                    // B117
+    const e = `You rated it ${en}`, d = `Du hast den Lauf als ${de} bewertet`;
+    o[e] = d; o[`${e}, which fits`] = `${d}, das passt`;
+    o['Long runs get hard through their length, so the verdict stays'] = 'Lange Läufe werden durch ihre Länge hart, die Einordnung bleibt daher';
+    for (const [b, bd] of [['heart rate', 'die Herzfrequenz liegt'], ['pace', 'das Tempo liegt']]) o[`${e}, but the ${b} is clearly in this zone, so the verdict stays`] = `${d}, aber ${bd} klar in dieser Zone, die Einordnung bleibt daher`;
+    for (const w of Object.keys(W)) {
+      o[`${e}, so the verdict is ${w}`] = `${d}, deshalb lautet die Einordnung „${W[w]}“`;
+      o[`${e} and it was close to the zone border, so the verdict is ${w}`] = `${d} und er lag nahe an der Zonengrenze, deshalb lautet die Einordnung „${W[w]}“`;
+    }
+  }
+  for (const [en, de, r, rd] of [['raised', 'angehoben', 'easy', 'lockeren'], ['lowered', 'gesenkt', 'hard', 'harten']])
+    o[`adjusted by how your runs felt (bike threshold HR + #, ${en} by # bpm after # ${r} runs)`] = `angepasst nach dem Gefühl deiner Läufe (Schwellen-HF Rad + #, nach {#3} ${rd} Läufen um {#2} bpm ${de})`;
   for (const [t, d] of dur) {
     o[`The rest of the week gets ${t} shorter`] = `Der Rest der Woche wird ${d} kürzer`;
     for (const [en, de] of [['run', 'gelaufen'], ['ridden', 'gefahren'], ['trained', 'trainiert']]) {
@@ -5457,14 +5478,27 @@ function _weekVerdict(w) {
 
 // A run (B116): how hard against the run thresholds, what makes that uncertain, and what it means for the legs
 function _runBasisTxt(a, J) {
-  if (J.basis === 'pace') return `Average graded pace ${_paceTxt(J.gp)} /km, ${_pct(J.x)} of your run threshold speed: ${J.word}.`;
-  if (J.basis === 'hr') return `Average heart rate ${_pct(J.x)} of your run threshold (${J.RT.lthr} bpm): ${J.word}.`;
+  if (J.basis === 'pace') return `Average graded pace ${_paceTxt(J.gp)} /km, ${_pct(J.x)} of your run threshold speed: ${RUN_WORD[J.k0]}.`;
+  if (J.basis === 'hr') return `Average heart rate ${_pct(J.x)} of your run threshold (${J.RT.lthr} bpm): ${RUN_WORD[J.k0]}.`;
   return 'No pace or heart rate to judge how hard it was: load estimated from duration.';
 }
 function _runDoubtTxt(a, J) {
+  if (J.basis === 'hr' && J.RT.lthrMethod === 'from-feel') return 'That threshold is estimated from the bike and adjusted by how your runs felt, so take the zone as approximate.';
+  if (J.basis === 'hr' && J.RT.lthrMethod === 'from-run' && J.RT.lthrAdj && J.RT.lthrAdj.bpm > 0) return 'That threshold is the highest average you held in a run. It may be higher, so take the zone as approximate.';
   if (J.basis === 'hr' && J.RT.lthrMethod !== 'runs') return 'That threshold is estimated from the bike, so take the zone as approximate.';
   if (J.basis === 'pace' && !J.sure) return 'Your threshold pace is a rough estimate, so take the zone as approximate.';
   return null;
+}
+// What the athlete's rating did to the verdict (B117): moved it one step, agreed, or lost against clear numbers
+function _runFeltTxt(a, J) {
+  if (!J.dir && !J.fits) return null;
+  const said = `You rated it ${RUN_FELT[J.felt]}`, i = RUN_K.indexOf(J.k);
+  if (J.fits) return `${said}, which fits.`;
+  if (J.moved) return `${said}${J.est ? '' : ' and it was close to the zone border'}, so the verdict is ${J.word}.` +
+    ((J.dir < 0 ? i >= 2 : i <= 2) ? ' A rating moves the verdict by one step at most.' : '');
+  if (J.dir > 0 && a.mt >= RUN_LONG) return `${said}. Long runs get hard through their length, so the verdict stays.`;
+  return `${said}, but the ${J.basis === 'hr' ? 'heart rate' : 'pace'} is clearly in this zone, so the verdict stays.` +
+    (J.dir > 0 ? ' Heat, hills or tired legs can make a run feel harder.' : '');
 }
 function _runLegsTxt(L) {
   if (!L || !L.loaded || !(L.rare || L.spike)) return null;
@@ -5472,8 +5506,9 @@ function _runLegsTxt(L) {
   return `${why}: the impact is more work for your legs than the load number shows.`;
 }
 function _runVerdict(a, J, c, S) {
-  const out = [['n', _runBasisTxt(a, J)]], d = _runDoubtTxt(a, J), l = _runLegsTxt(_runLegs(a, c));
+  const out = [['n', _runBasisTxt(a, J)]], d = _runDoubtTxt(a, J), e = _runFeltTxt(a, J), l = _runLegsTxt(_runLegs(a, c));
   if (d) out.push(['n', d]);
+  if (e) out.push(['n', e]);
   if (J.basis === 'hr' && a.dist >= 1 && _climbKm(a) > RUN_CLIMB) out.push(['n', `${Math.round(a.elev)} m of climbing: average pace says little here, heart rate counts.`]);
   if (l) out.push(['a', l]);
   const ctl = (S.byDate[_addDays(a.date, -1)] || {}).ctl;
@@ -6985,7 +7020,7 @@ function _offPlan(day, trained, ill) {
 function _unplanned(c, today, kind, day, trained, planDays, next) {
   const v = _doneVerb(trained), lines = [];
   const top = trained.filter(_isRun).sort((x, y) => y.mt - x.mt)[0], J = top ? _runJudge(top, c) : null, L = top ? _runLegs(top, c) : null;
-  if (top) lines.push([_runBasisTxt(top, J), _runDoubtTxt(top, J)].filter(Boolean).join(' '));
+  if (top) lines.push([_runBasisTxt(top, J), _runDoubtTxt(top, J), _runFeltTxt(top, J)].filter(Boolean).join(' '));
   const lt = _runLegsTxt(L); if (lt) lines.push(lt);
   if (day.isToday && !c._noComp) { const ch = _planChange(c, today, !!(L && L.loaded), planDays, next); if (ch.length) lines.push(ch.join(' ')); }
   return lines.length ? { kind, title: kind === 'swap' ? 'Run instead of the ride' : v === 'run' ? 'Run on a rest day' : v === 'ridden' ? 'Ride on a rest day' : 'Training on a rest day', lines } : undefined;
@@ -7536,7 +7571,7 @@ function _rhythm(c, S, acts, mon) {
     const m = _addDays(mon, -7 * k), p = S.byDate[_addDays(m, -1)], e = S.byDate[_addDays(m, 6)];
     const days = [...Array(7)].map((_, i) => _addDays(m, i));
     const avg = key => { const v = days.map(d => H[d] && H[d][key]).filter(x => x != null && x > 0); return v.length >= 3 ? _mean(v) : null; };
-    const rp = acts.filter(a => a.kind === 'training' && a.date >= m && a.date <= days[6] && FB.rpe[a.id] != null && _classify(a, c).key).map(a => FB.rpe[a.id]);
+    const rp = acts.filter(a => a.kind === 'training' && a.date >= m && a.date <= days[6] && FB.rpe[a.id] != null && !(_isRun(a) && c._sport === 'cycling') && _classify(a, c).key).map(a => FB.rpe[a.id]);   // B117: no unplanned runs
     const cs = (c._compHist || []).filter(r => r.key && (r.date || r.plannedDate) >= m && (r.date || r.plannedDate) <= days[6]);
     W.push({ mon: m, dCtl: p && e ? e.ctl - p.ctl : null, hrv: avg('hrv'), rhr: avg('rhr'), sleep: avg('sleep'),
              rpe: rp.length ? _mean(rp) : null, comp: cs.length >= 2 ? cs.filter(r => r.status === 'completed').length / cs.length : null });
@@ -7906,7 +7941,7 @@ function _coachPlan(c, S, acts, weeks, d6) {
   c._kf = {};
   const rated = {};
   const KTYPE = { 'VO2max / intervals': 'VO2', 'Threshold / sweet spot': 'THR', 'Hard ride': 'THR' };
-  acts.filter(a => a.kind === 'training' && a.date >= _addDays(today, -21) && FB.rpe[a.id] != null)
+  acts.filter(a => a.kind === 'training' && !_isRun(a) && a.date >= _addDays(today, -21) && FB.rpe[a.id] != null)   // B117: a run's rating never moves bike targets
       .sort((x, y) => x.date.localeCompare(y.date))
       .forEach(a => {
         const k = kKind(KTYPE, a);
@@ -8843,8 +8878,9 @@ function _weekChipsRaw(w) {
 //   [date, '5k'|'10k'|'hm'|'m', seconds]) converted to the pace you could hold for about 60 min (Riegel, exponent 1.06;
 //   the fastest one counts) > an estimate from your runs with heart rate (pace on the flat × heart-rate intensity
 //   against run LTHR, median of the 3 fastest) > none (targets by heart rate and feel only).
-// Run LTHR: the highest average heart rate of a 20–75 min run in the last 90 days when it reaches 98 % of the bike LTHR
-//   (at most bike LTHR + 12 and 97 % of max HR); otherwise bike LTHR + 5 (runners use more muscle, HR runs higher).
+// Run LTHR: bike LTHR + 5 (runners use more muscle, HR runs higher; at most 95 % of max HR), corrected by the runs of the last
+//   90 days (B117, _runLthr): an average held for 20–75 min is a lower bound, so it can only raise the estimate; only a race or a
+//   very hard run can lower it; several rated runs that agree move it by at most 5 bpm (_runFeltAdj).
 // Run load: rTSS = hours × IF² × 100 with IF = threshold pace / graded pace (normalised graded pace a.ngp when the
 //   activity has it, else average pace with 0.5 km added per 100 m climbed); trail runs and runs without distance use
 //   hrTSS from run LTHR. In running and both mode these replace the export's bike-based numbers for runs (and the load
@@ -8861,12 +8897,97 @@ const _clock = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Mat
 const _paceTxt = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const RUN_PACE_SRC = { override: 'set manually', 'best-efforts': 'from your best efforts', 'hr-estimate': 'estimated from heart rate' };
 const RUN_LTHR_SRC = { runs: 'from your hardest runs', 'from-bike': 'bike threshold HR + 5' };
+const _runLthrSrc = RT => {
+  const A = RT.lthrAdj, n = A && Math.abs(A.bpm);
+  if (RT.lthrMethod === 'from-feel') return `adjusted by how your runs felt (bike threshold HR + 5, ${A.bpm > 0 ? 'raised' : 'lowered'} by ${n} bpm after ${A.runs} ${A.bpm > 0 ? 'easy' : 'hard'} runs)`;
+  if (RT.lthrMethod === 'from-run') return A.bpm > 0 ? `the highest average heart rate you held in a run, ${n} bpm above the estimate from the bike` : `estimated from the bike, lowered by ${n} bpm after a very hard run`;
+  return RUN_LTHR_SRC[RT.lthrMethod];
+};
+// How the ratings of several runs correct the estimate (B117), in bpm (a real number). Stateless: worked out anew from the ratings
+// of the last 42 days against bike LTHR + 5 (= base), so the order of the answers, a deleted or changed one and a new bike
+// threshold resolve by themselves. All steps are continuous in heart rate: 1 bpm more or less never tips the result.
+// Usable: runs of 20–75 min with heart rate, after the last change of the bike threshold setting, not on days with illness
+// (or the return from it), a "worse" feeling or a tag (heavy legs, sore, slept badly, stressed), or red readiness.
+//   felt easy at more than 90 % of base          → base is too low, 1 bpm for each bpm above 90 %; moderate or harder there speaks against it
+//   felt hard or very hard at 80–90 % of base    → base is too high, by the distance to the nearer end of that range; easy or moderate there speaks against it
+//   A "hard" has many other causes, so it does not count with more than 10 m climbing per km, after 60 min or more, when the
+//   maximum heart rate reached base (intervals), or with at most 2 runs in the 28 days before (legs not used to running).
+//   Below 80 % of base and "couldn't finish" say nothing about the threshold.
+// n days that each support a move of k bpm allow it when n is 3 or more (2 bpm for 3 days, 1 more per further day, at most 5) and
+// two of them are 7 or more days apart. One day in four may disagree; what the next one says against it is subtracted.
+// Limits: bike + 12 and 95 % of max HR, down to the bike LTHR.
+const RF = { days: 42, min: 3, out: 4, span: 7, step: 2, max: 5 };
+function _rpeMap(c, today) {                                      // activity → rating; a plan re-run (_noComp) knows only the ratings given before its day
+  const m = {};
+  (c.feedback || []).filter(f => f && f.type === 'rpe' && !(c._noComp && f.created && String(f.created).slice(0, 10) >= today))
+    .sort((a, b) => String(a.created || a.date || '').localeCompare(String(b.created || b.date || '')))
+    .forEach(f => { if (f.value == null) delete m[f.activity]; else m[f.activity] = +f.value; });
+  return m;
+}
+const _runUsable = a => a.hr && a.mt >= 1200 && a.mt <= 4500;
+// Can a hard feeling come from the heart rate, not from hills, length or legs that are not used to running?
+const _runHardOk = (a, runs) => a.mt < 3600 && _climbKm(a) <= RUN_CLIMB && runs.filter(x => x.date < a.date && x.date >= _addDays(a.date, -28)).length > 2;
+function _runOffDay(c) {
+  const FB = _feedback(c), rdy = c._rdyDay || (c._rdyDay = {});
+  return d => !!(FB.illness(d) || (FB.feel[d] && (+FB.feel[d].value <= 2 || (FB.feel[d].tags || []).length)) || (rdy[d] || (rdy[d] = _readiness(c, d).level)) === 'r');
+}
+function _runFeltAdj(c, today, P, base, bikeL, mx, runs, felt, off) {
+  const from = _addDays(today, -RF.days), lo = 0.8 * base, hi = 0.9 * base;
+  const cand = runs.filter(a => a.date > from && felt[a.id] != null && _runUsable(a) && !(P.ltDate && a.date <= P.ltDate));
+  if (cand.length < RF.min) return null;
+  const D = {};                                                                   // per day: bpm for a higher (up) or lower (dn) threshold, and against each
+  cand.forEach(a => {
+    const v = felt[a.id], h = a.hr;
+    if (h <= lo || v > 4 || off(a.date)) return;
+    const ok = v >= 3 && !(a.maxhr >= base) && _runHardOk(a, runs), d = D[a.date] = D[a.date] || { up: 0, dn: 0, noUp: 0, noDn: 0 };
+    const put = (k, x) => { d[k] = Math.max(d[k], x); };
+    if (v === 1) put('up', h - hi);
+    if (v >= 2) put('noUp', ok ? h - lo : h - hi);
+    if (ok) put('dn', Math.min(h - lo, hi - h));
+    if (v <= 2) put('noDn', h - lo);
+  });
+  const days = Object.keys(D).sort();
+  for (const [k, no, sg] of [['up', 'noUp', 1], ['dn', 'noDn', -1]]) {
+    const pro = days.map(d => ({ d, x: D[d][k] - D[d][no] })).filter(e => e.x > 0), v = pro.map(e => e.x).sort((x, y) => y - x);
+    const con = days.map(d => D[d][no]).filter(x => x > 0).sort((x, y) => y - x);
+    let apart = 0, best = 0;
+    pro.forEach((e, i) => pro.slice(i + 1).forEach(q => { if (q.d >= _addDays(e.d, RF.span)) apart = Math.max(apart, Math.min(e.x, q.x)); }));
+    for (let n = RF.min; n <= v.length; n++)
+      best = Math.max(best, Math.min(RF.max, RF.step + n - RF.min, v[n - 1], apart) - (con[Math.floor(n / (RF.out - 1))] || 0));
+    const room = sg > 0 ? Math.min(bikeL + 12, Math.floor(mx * 0.95)) - base : base - bikeL;
+    best = Math.min(best, Math.max(0, room));
+    if (best > 0) return { bpm: sg * best, runs: pro.length };
+  }
+  return null;
+}
+// Run LTHR (B117). An average heart rate held for 20–75 min is a LOWER bound of the threshold: at or below the estimate it says
+// nothing, above it the threshold is at least that high (at most bike + 12 and 97 % of max HR), whatever the rating. An easy or
+// moderate one does not raise it further on its own: how much higher the threshold is, only several ratings can say.
+// Lower than the estimate only with a run that was demonstrably close to the limit: 30–60 min, on the day of a run race in the
+// plan (not rated easy or moderate; every sport mode), or rated very hard in Cycling mode (elsewhere hard runs are intervals, whose
+// average is low), on a usable day, not hilly, legs used to running. "Hard" alone is what the estimate predicts at 95 %, so it does
+// not count. Such an average is close to the threshold, but not proof of it: its weight grows from 0 at 90 % of the estimate to
+// 1 at 100 %. That lowers it by at most 2.5 % (about 4 bpm, at 95 %), and there is no jump anywhere.
+// Methods: from-bike; from-feel (ratings); from-run (moved by a run, still an estimate); runs (measured: the run that sets it was
+// demonstrably hard and at 95 % of the estimate or more).
+function _runLthr(c, today, P, runs, bikeL, mx) {
+  const base = Math.round(Math.min(bikeL + 5, mx * 0.95)), cap = Math.max(base, Math.min(bikeL + 12, mx * 0.97)), felt = c._felt || _rpeMap(c, today);
+  const use = runs.filter(_runUsable), off = _runOffDay(c);
+  const F = _runFeltAdj(c, today, P, base, bikeL, mx, runs, felt, off), est = base + (F ? F.bpm : 0);
+  const races = new Set(_events(c).filter(e => RUN_EV.includes(e.sport)).map(e => e.date)), plans = P.sport !== 'cycling';
+  const limit = a => a.mt >= 1800 && a.mt <= 3600 && (races.has(a.date) ? !(felt[a.id] <= 2) : !plans && felt[a.id] === 4 && _runHardOk(a, runs) && !off(a.date));
+  const top = L => Math.min(cap, L.reduce((x, a) => Math.max(x, a.hr), 0)), held = top(use), hard = top(use.filter(limit));
+  const low = hard > 0.9 * est && hard < est ? est - (est - hard) * (hard - 0.9 * est) / (0.1 * est) : est;
+  const L = Math.max(low, held), lthr = Math.round(L), bpm = lthr - base;
+  if (hard >= 0.95 * est && L <= Math.max(low, hard)) return { lthr, lthrMethod: 'runs', lthrAdj: null };
+  if (lthr > Math.round(est)) return { lthr, lthrMethod: 'from-run', lthrAdj: { bpm, runs: 1, base } };
+  if (lthr < Math.round(est) && bpm < 0) return { lthr, lthrMethod: 'from-run', lthrAdj: { bpm, runs: 1, base } };
+  return bpm ? { lthr, lthrMethod: 'from-feel', lthrAdj: { bpm, runs: F.runs, base } } : { lthr, lthrMethod: 'from-bike', lthrAdj: null };
+}
 function _runThr(c, today, P) {
   const bikeL = P.L || _lthr(c), mx = c.max_hr || 190, rest = c.rest_hr || 50;
   const runs = (c.activities || []).filter(a => _isRun(a) && a.kind !== 'commute' && a.date >= _addDays(today, -90) && a.date <= today);
-  const top = runs.filter(a => a.hr && a.mt >= 1200 && a.mt <= 4500).map(a => a.hr).sort((x, y) => y - x)[0];
-  const [lthr, lthrMethod] = top && top >= bikeL * 0.98 ? [Math.round(Math.min(top, bikeL + 12, mx * 0.97)), 'runs']
-                                                        : [Math.round(Math.min(bikeL + 5, mx * 0.95)), 'from-bike'];
+  const { lthr, lthrMethod, lthrAdj } = _runLthr(c, today, P, runs, bikeL, mx);      // B117
   let pace = null, method = null, confidence = null, source = null;
   if (P.runPace) [pace, method, confidence] = [P.runPace, 'override', 'high'];
   else {
@@ -8885,7 +9006,7 @@ function _runThr(c, today, P) {
     }
   }
   if (pace != null) pace = Math.max(150, Math.min(600, pace));
-  return { pace, method, confidence, source, lthr, lthrMethod, rest };
+  return { pace, method, confidence, source, lthr, lthrMethod, lthrAdj, rest };
 }
 // rTSS (pace) or hrTSS (heart rate) of one run; null when neither works (the export's number stays)
 function _runTss(a, RT) {
@@ -8907,9 +9028,15 @@ function _runTss(a, RT) {
 function _sportPrep(c, today) {
   const P = _prefs(c);
   c._sport = P.sport;
+  c._felt = _rpeMap(c, today);                                     // B117: activity → rating
   c._rt = _runThr(c, today, P);
+  // The web keeps one coach object across answers: when the sport or a run threshold changed since, start again from the export's loads
+  const sig = [c._sport, c._rt.pace, c._rt.lthr, c._rt.rest].join('|');
+  if (c._sportDone && !c._noComp && c._sport0 && c.activities === c._sport0.done && sig !== c._sport0.sig) {
+    c.activities = c._sport0.acts; c.series = c._sport0.series; c._sportDone = false; c._scS = c._scHC = null;
+  }
   if (c._sport === 'cycling' || c._sportDone || !c.activities || !c.series || !c.series.length) return;
-  const delta = {};
+  const delta = {}, acts0 = c.activities, series0 = c.series;
   c.activities = c.activities.map(a => {
     if (!_isRun(a)) return a;
     const r = _runTss(a, c._rt);
@@ -8925,6 +9052,7 @@ function _sportPrep(c, today) {
     return t || dc || da ? { ...x, tss: +(x.tss + t).toFixed(1), train: +((x.train || 0) + t).toFixed(1), ctl: +(x.ctl + dc).toFixed(2), atl: +(x.atl + da).toFixed(2) } : x;
   });
   c._sportDone = true;
+  c._sport0 = { sig, acts: acts0, series: series0, done: c.activities };
 }
 // Per-family load (model.load): EWMA fitness / fatigue per sport from the activities, seeded at the window start with
 // the combined fitness split by each sport's share of the first 28 days; combined = the plan's series.
@@ -8966,8 +9094,14 @@ function _sportLoad(c, S, acts) {
 // half in each band: heart rate ±2 % of run LTHR while that is only estimated from the bike, ±1 % once your runs set it;
 // pace: 86–90 % of threshold speed (83–90 % when runs are planned: an interval run averages that), upper border ±2 % for a rough pace.
 // key: a quality session. Cycling: threshold or harder on average. Running / both: load IF 0.83 or more (as before B116).
+// Rating (B117): "easy" points down, "hard" and "very hard" point up (not for runs of 90 min or more: length makes them hard),
+// "moderate" and "couldn't finish" give no direction, nor does any rating of a planned key run (its average hides the intervals). It moves the label and the bands by at most one step of RUN_K, and only
+// when the threshold is an estimate (LTHR from the bike, rough pace) or the run is within 2 % of the border on that side.
+// k0 = the verdict of the numbers alone. The hard-day rules (key, _runLegs) use k0, so a rating never moves a session
+// of the plan, and with it the bike levels.
 const RUN_WORD = { rec: 'very easy', easy: 'easy', lowmid: 'steady to tempo', mid: 'tempo', midhigh: 'tempo to threshold', thr: 'at threshold', hard: 'hard' };
 const RUN_TYPE = { rec: 'Recovery run', easy: 'Easy run', lowmid: 'Steady to tempo run', mid: 'Tempo run', midhigh: 'Tempo to threshold run', thr: 'Threshold run', hard: 'Hard run' };
+const RUN_K = Object.keys(RUN_WORD), RUN_FELT = { 1: 'easy', 3: 'hard', 4: 'very hard' }, RUN_NEAR = 0.02;
 const RUN_LONG = 90 * 60, RUN_CLIMB = 10;
 const _climbKm = a => a.dist >= 1 ? (a.elev || 0) / a.dist : 0;                    // m of climbing per km
 function _runJudge(a, c) {
@@ -8976,18 +9110,28 @@ function _runJudge(a, c) {
   const sure = px != null && (RT.confidence === 'high' || RT.confidence === 'medium') && (a.ngp > 0 || _climbKm(a) <= RUN_CLIMB);
   const hx = a.hr && RT.lthr ? a.hr / RT.lthr : null;
   const basis = sure ? 'pace' : hx != null ? 'hr' : px != null ? 'pace' : null, x = basis === 'pace' ? px : hx;
-  let k = null;
+  let cuts = null;                                                                // upper borders of RUN_K (the last one belongs to its zone)
   if (basis === 'hr') {
     const m = RT.lthrMethod === 'runs' ? 0.01 : 0.02;
-    k = x < 0.85 ? 'rec' : x < 0.90 - m ? 'easy' : x < 0.90 + m ? 'lowmid' : x < 0.95 - m ? 'mid' : x < 0.95 + m ? 'midhigh' : x <= 1.01 ? 'thr' : 'hard';
+    cuts = [0.85, 0.90 - m, 0.90 + m, 0.95 - m, 0.95 + m, 1.01];
   } else if (basis === 'pace') {
     const m = sure ? 0 : 0.02;
-    k = x < 0.78 ? 'rec' : x < (plans ? 0.83 : 0.86) ? 'easy' : x < 0.88 + 0.02 ? 'lowmid' : x < 0.95 - m ? 'mid' : x < 0.95 + m ? 'midhigh' : x <= 1.02 ? 'thr' : 'hard';
+    cuts = [0.78, plans ? 0.83 : 0.86, 0.88 + 0.02, 0.95 - m, 0.95 + m, 1.02];
   }
-  const key = plans && a.if != null ? a.if >= 0.83 : x != null && x >= 0.95;
-  if (key && plans && (k === 'rec' || k === 'easy')) k = 'lowmid';
-  const long = a.mt >= RUN_LONG && (k === 'rec' || k === 'easy' || k === null);
-  return { basis, x, k, sure, key, word: k ? RUN_WORD[k] : null, type: long ? 'Long run' : k ? RUN_TYPE[k] : 'Run',
+  let i0 = cuts ? cuts.findIndex((v, j) => j === 5 ? x <= v : x < v) : null;
+  if (i0 === -1) i0 = 6;
+  const est = basis === 'hr' ? RT.lthrMethod !== 'runs' : basis === 'pace' && !sure;
+  const keyN = plans && a.if != null ? a.if >= 0.83 : x != null && x >= 0.95, floor = keyN && plans ? 2 : 0;
+  if (i0 != null) i0 = Math.max(i0, floor);
+  // B117: the athlete's rating
+  const felt = c._felt ? c._felt[a.id] : undefined, hardFelt = felt === 3 || felt === 4;
+  const dir = i0 == null || floor ? 0 : felt === 1 && i0 > 1 ? -1 : hardFelt && i0 < 5 ? 1 : 0;
+  const near = dir && (i0 === 2 || i0 === 4 || (dir < 0 ? x - cuts[i0 - 1] : cuts[i0] - x) <= RUN_NEAR + 1e-9);
+  const moved = !!dir && (est || near) && !(dir > 0 && a.mt >= RUN_LONG), i = moved ? i0 + dir : i0;
+  const k0 = i0 == null ? null : RUN_K[i0], k = i == null ? null : RUN_K[i];
+    const long = a.mt >= RUN_LONG && (k === 'rec' || k === 'easy' || k === null);
+  return { basis, x, k, k0, sure, est, key: keyN, felt, dir, moved, fits: i0 != null && ((felt === 1 && i0 <= 1) || (hardFelt && i0 >= 5)),
+           word: k ? RUN_WORD[k] : null, type: long ? 'Long run' : k ? RUN_TYPE[k] : 'Run',
            band: { rec: 'low', easy: 'low', lowmid: 'lowmid', mid: 'mid', midhigh: 'midhigh', thr: 'high', hard: 'high' }[k] || null, gp, RT };
 }
 // Impact of a run on legs that are not used to it (B116). TSS measures heart and lungs, not the impact. A run of 20 min or
@@ -9001,12 +9145,14 @@ function _runLegs(a, c) {
   const n28 = before.filter(x => x.date >= _addDays(a.date, -28)).length, top = Math.max(0, ...before.map(x => x.mt || 0));
   // without 4 weeks of data before the run nothing is said about how unusual it was
   const known = (c.activities || []).some(x => x.date <= _addDays(a.date, -28)) || (c.window_start && c.window_start <= _addDays(a.date, -28));
-  const rare = known && n28 <= 2, spike = known && top > 0 && a.mt > 1.3 * top, hard = J.k === 'thr' || J.k === 'hard';
-  const real = a.mt >= 2400 || ['lowmid', 'mid', 'midhigh'].includes(J.k) || _climbKm(a) > 15;
+  const rare = known && n28 <= 2, spike = known && top > 0 && a.mt > 1.3 * top, hard = J.k0 === 'thr' || J.k0 === 'hard';
+  const real = a.mt >= 2400 || ['lowmid', 'mid', 'midhigh'].includes(J.k0) || _climbKm(a) > 15;
   return { loaded: a.mt >= 1200 && (hard || ((rare || spike) && real)), n28, rare, spike, top, hard };
 }
 // the day's trainings load the legs with unusual running
 const _legsDay = (c, acts, d) => acts.some(a => a.date === d && _isRun(a) && (_runLegs(a, c) || {}).loaded);
+// "How did the run feel?" is asked after every run of 20 min or more, in every sport mode (B117); the apps ask when askFeel is set
+const _askFeel = a => _isRun(a) && a.kind === 'training' && a.mt >= 1200 || undefined;
 // Pace zones (fractions of threshold speed; pace = threshold pace / fraction) and run HR zones (% of run LTHR)
 const RUN_PACE_Z = [['Z1', 'Recovery', null, 0.78], ['Z2', 'Easy', 0.78, 0.88], ['Z3', 'Tempo', 0.88, 0.95], ['Z4', 'Threshold', 0.95, 1.01],
                     ['Z5', 'VO2max', 1.01, 1.11], ['Z6', 'Speed', 1.11, null]];
@@ -9843,7 +9989,7 @@ function _seasonDays(c, Pw) {
                   struct: s.struct || null, short: !!s.short, level: s.level, levelText: s.levelText, late: s.late,
                   cadence: s.cadence || undefined, venue: s.venue || undefined, format: s.format || undefined,
                   sport: _sessSport(s), pace: s.pace || undefined, targets: s.targets || undefined, brick: s.brick || undefined } : null,   // B85, as on the Coach tab
-      done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss) })),
+      done: p.done.filter(a => a.kind === 'training').map(a => ({ id: a.id, name: a.name, type: _classify(a, c).type, minutes: Math.round(a.mt / 60), tss: Math.round(a.tss), askFeel: _askFeel(a) })),
       extra: _extraOut(p.extra),   // same fields as the week days, so the Plan tab can open the full session
       adj: p.adj, off: bl, cap: p.cap, ill: p.ill || null,
       eventRole: p.role || null, event: p.evs ? _evOut(p.evs[p.evs.length - 1]) : null,
@@ -10104,7 +10250,7 @@ function _model(c, todayIso) {
       rest: (p.status === 'past' || p.status === 'today-done') && !trained.length,
       done: trained.map(a => ({ id: a.id, name: a.name, sport: a.sport_type, type: _classify(a, c).type, typeLabel: _classify(a, c).type,   // typeLabel: in the output language (B116)
                                 dur: _fmtH(a.mt), tss: Math.round(a.tss), if: a.if, compliance: _compOut(COMP.byId[a.id]),
-                                vs: _plannedVs(COMP, p.date, trained, a) })),
+                                vs: _plannedVs(COMP, p.date, trained, a), askFeel: _askFeel(a) })),
       compliance: _compOut(COMP.byPlanned[p.date]),
       planned: p.status === 'past' || p.status === 'today-done' ? COMP.planned[p.date] || undefined : undefined,     // B112
       plannedLine: p.status === 'past' || p.status === 'today-done' ? _plannedLine(COMP.planned[p.date]) : undefined,
@@ -10201,7 +10347,7 @@ function _model(c, todayIso) {
         line3: [a.hr ? `HR ${Math.round(a.hr)} (${run ? `${Math.round(a.hr / c._rt.lthr * 100)}% run LTHR` : c._hr ? `${Math.round(a.hr / _lthr(c) * 100)}% LTHR` : `${Math.round(a.hr / c.max_hr * 100)}%`})` : null, a.ef ? `EF ${a.ef.toFixed(2)}` : null,
                 a.cad ? `${a.cad} ${run ? 'spm' : 'rpm'}` : null, a.re ? `RE ${a.re}` : null].filter(Boolean).join(' · '),
         tss: Math.round(a.tss), dur: _fmtH(a.mt), compliance: _compOut(COMP.byId[a.id]),
-        zones: a.z ? a.z : (a.hr ? _bands(a, c) : null), zoneKind: a.z ? 'power' : (a.hr ? 'hr' : null),
+        zones: a.z ? a.z : (a.hr ? _bands(a, c) : null), zoneKind: a.z ? 'power' : (a.hr ? 'hr' : null), askFeel: _askFeel(a),
       };
     }),
   }));
@@ -10291,7 +10437,7 @@ function _model(c, todayIso) {
     thresholds: { bike: { ftp: c.ftp ? Math.round(c.ftp) : null, lthr: L },
                   run: { pace: c._rt.pace, paceText: c._rt.pace ? `${_paceTxt(c._rt.pace)} /km` : null, paceMethod: c._rt.method,
                          paceSource: c._rt.method ? RUN_PACE_SRC[c._rt.method] : null, paceConfidence: c._rt.confidence, best: c._rt.source,
-                         paceOverride: PR.runPace, lthr: c._rt.lthr, lthrMethod: c._rt.lthrMethod, lthrSource: RUN_LTHR_SRC[c._rt.lthrMethod] } },
+                         paceOverride: PR.runPace, lthr: c._rt.lthr, lthrMethod: c._rt.lthrMethod, lthrSource: _runLthrSrc(c._rt), lthrAdj: c._rt.lthrAdj ? { bpm: c._rt.lthrAdj.bpm, runs: c._rt.lthrAdj.runs, base: c._rt.lthrAdj.base } : undefined } },
     load: c._load, runZones: _runZones(c._rt),
     zoneTime: _zoneTime(c, acts, S.today),   // Fitness tab: seconds per zone over 7 / 28 / 42 days (engine 36)
     fitnessTrend: _fitnessTrend(S),          // Fitness tab hero: fitness now vs 6 weeks ago, 43-day sparkline (engine 40)
@@ -11405,7 +11551,7 @@ function _powerSummary(c, today) {
 //   API_COMPAT      the contract with its consumers (coach.json input + the model's JSON shape).
 //                   Bump ONLY on a breaking change; the iOS app keeps its bundled engine when the
 //                   downloaded one has an API_COMPAT it does not support (CoachEngineRunner).
-const ENGINE_VERSION = 45;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up); 43 now message (B110): model.nowCtx and CoachEngine.now / nowJSON, one status line for the time of day; 44 planned vs done (B112): plan.days[].planned / plannedLine on done and past days, done[].vs; 45 runs in a cycling plan (B116): runs judged by run thresholds in every sport mode, contiguous run HR zones, sport-correct wording, day.unplanned, legs rule after unusual running, typeLabel
+const ENGINE_VERSION = 46;   // 16 focus (B62), 17 power tab (B77), 18 = both; 19 progression levels (B76); 20 gravel and durability (B78); 21 style and rhythm (B80, B81); 22 sport mode: running and both (B85, B17); 23 run compliance and run levels, run fallbacks in both mode, season sport info; 24 score effect labels (debt, stress) and score history (B86); 25 power model: bounded decay, FTP from tested efforts, 12-month and per-sport bests (B89); 26 morning brief (B14 v2); 28 indoor / outdoor per weekday (B82; 27 is taken by a parallel branch); 29 German leftovers (B86); 31 week share card data (B25; 30 is taken by a parallel branch); 32 unplanned other-sport sessions scored as a swap in both mode (B89; 30 was its working number); 33 race-day profile block in session detail; 34 session formats: VO2max, threshold and sweet spot rotate weekly across formats (phase, race demand, power-curve limiter); 35 run session formats: VO2max, threshold, tempo and hill runs rotate weekly across formats (phase, run race distance, best-effort limiter; B91); 36 time in zones over 7 / 28 / 42 days for the Fitness tab (model.zoneTime); 37 strength profile and pattern-based strength, core and mobility sessions, indoor rowing alternative (B93); 38 Health redesign copy (B92): trend and readiness sentences, sleep as "7 h 12" / "−25 min", readiness contributors with usual range, status and action; 39 season days carry the full extra session (exercises, desc) for the Plan tab; 40 fitness hero: model.fitnessTrend (fitness now vs 6 weeks ago, 43-day sparkline; 39 is taken by plan extras); 41 exercise detail (B99): CoachEngine.exercise / exerciseJSON (steps, common mistakes, animated figure, swaps), no model change; 42 gravel (GRV) and anaerobic (AN) families rotate weekly across formats with variants (B90 follow-up); 43 now message (B110): model.nowCtx and CoachEngine.now / nowJSON, one status line for the time of day; 44 planned vs done (B112): plan.days[].planned / plannedLine on done and past days, done[].vs; 45 runs in a cycling plan (B116): runs judged by run thresholds in every sport mode, contiguous run HR zones, sport-correct wording, day.unplanned, legs rule after unusual running, typeLabel
 const API_COMPAT = 1;
 
 return {

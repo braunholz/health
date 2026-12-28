@@ -336,12 +336,15 @@ struct SeasonDone: Decodable, Hashable {
     var name: String = ""
     var dur: String? = nil
     var tss: Int? = nil
+    var id: Int? = nil                   // the activity
+    var askFeel: Bool? = nil             // B117: a run of 20 min or more: ask how it felt
 
-    enum CodingKeys: String, CodingKey { case name, dur, tss }
+    enum CodingKeys: String, CodingKey { case name, dur, tss, id, askFeel }
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
         name = c.opt(.name) ?? "Ride"; dur = c.opt(.dur)
         if let t: Double = c.opt(.tss) { tss = Int(t.rounded()) }
+        id = c.opt(.id); askFeel = c.opt(.askFeel)
     }
 }
 

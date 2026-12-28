@@ -120,10 +120,16 @@ struct CoachView: View {
         .coachComposer(context: CoachChatContext(tab: "coach", date: Fmt.isoDay(Date())), request: $chat)
     }
 
-    /// One inline question after today's finished session when it has no rating or feel yet.
+    /// One inline question after today's finished session when it has no rating or feel yet. A run of 20 min or more is always
+    /// asked for itself (B117), also when the day already has a feel; once answered it can be changed on the activity.
     @ViewBuilder
     private func feelPrompt(_ model: CoachModel) -> some View {
-        if let day = model.todayPlan, let done = day.done.first,
+        if let day = model.todayPlan, let run = day.done.first(where: { $0.askFeel == true && fb.rating(for: $0.id) == nil }) {
+            RPEPrompt(activity: run.id, date: day.date, isRun: true) {
+                chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: day.date), prefill: "\(run.name) felt ")
+            }
+            .padding(.horizontal, 4)
+        } else if let day = model.todayPlan, let done = day.done.first, done.askFeel != true,
            SessionFeelPrompt.isDue(date: day.date, activity: done.id, fb: fb) {
             SessionFeelPrompt(sessionName: done.name, date: day.date, activity: done.id) { text in
                 chat = CoachChatRequest(context: CoachChatContext(tab: "coach", date: day.date), prefill: text)

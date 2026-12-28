@@ -10384,6 +10384,105 @@
           }
         }
       }
+    },
+    "How did the run feel?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie hat sich der Lauf angefühlt?"
+          }
+        }
+      }
+    },
+    "How the run felt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So hat sich der Lauf angefühlt"
+          }
+        }
+      }
+    },
+    "Helps to judge this run. Several answers can adjust an estimated run threshold." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilft, diesen Lauf einzuordnen. Mehrere Antworten können eine geschätzte Laufschwelle anpassen."
+          }
+        }
+      }
+    },
+    "How did it feel?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie hat es sich angefühlt?"
+          }
+        }
+      }
+    },
+    "How it felt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So hat es sich angefühlt"
+          }
+        }
+      }
+    },
+    "Moderate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
+          }
+        }
+      }
+    },
+    "Hard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hart"
+          }
+        }
+      }
+    },
+    "Very hard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr hart"
+          }
+        }
+      }
+    },
+    "Couldn't finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geschafft"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

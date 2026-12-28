@@ -648,34 +648,58 @@ struct FeelRow: View {
     }
 }
 
-// MARK: - How did a ride feel? (RPE), asked on the ride itself
+// MARK: - How did a session feel? (RPE): key sessions and every run of 20 min or more (B117)
 
 struct RPEPrompt: View {
-    let activity: CoachActivity
+    let activity: Int
+    let date: String
+    /// A run (`askFeel`): the answer also counts for its label and for the estimated run threshold.
+    let isRun: Bool
+    var onTell: (() -> Void)? = nil
     @EnvironmentObject var store: DataStore
     @ObservedObject private var fb = FeedbackStore.shared
 
     private static let rpe: [(Int, String)] = [(1, "Easy"), (2, "Moderate"), (3, "Hard"), (4, "Very hard"), (5, "Couldn't finish")]
 
-    /// A key session of the last 3 days that has no rating yet.
+    init(activity: CoachActivity) {
+        self.init(activity: activity.id, date: activity.date, isRun: activity.askFeel == true)
+    }
+    init(activity: Int, date: String, isRun: Bool, onTell: (() -> Void)? = nil) {
+        self.activity = activity
+        self.date = date
+        self.isRun = isRun
+        self.onTell = onTell
+    }
+
+    /// Sessions that can be rated: key sessions, and runs of 20 min or more in every sport mode.
+    static func canRate(_ a: CoachActivity) -> Bool { (a.key || a.askFeel == true) && !a.isCommute }
+
+    /// A session of the last 3 days that can be rated and has no rating yet.
     @MainActor
     static func isDue(_ a: CoachActivity, fb: FeedbackStore) -> Bool {
         let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -3, to: Date()) ?? Date())
-        return a.key && !a.isCommute && a.date >= cutoff && fb.rating(for: a.id) == nil
+        return canRate(a) && a.date >= cutoff && fb.rating(for: a.id) == nil
     }
 
-    private var rating: Int? { fb.rating(for: activity.id) }
+    private var rating: Int? { fb.rating(for: activity) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(rating == nil ? "How did it feel?" : "How it felt").font(.subheadline.weight(.semibold))
+            Group {
+                if isRun {
+                    if rating == nil { Text("How did the run feel?") } else { Text("How the run felt") }
+                } else {
+                    if rating == nil { Text("How did it feel?") } else { Text("How it felt") }
+                }
+            }
+            .font(.subheadline.weight(.semibold))
             FlowLayout(spacing: 6) {
                 ForEach(Self.rpe, id: \.0) { r in
                     let on = rating == r.0
                     Button {
-                        Task { await fb.rate(activity: activity.id, date: activity.date, value: on ? nil : r.0, store: store) }
+                        Task { await fb.rate(activity: activity, date: date, value: on ? nil : r.0, store: store) }
                     } label: {
-                        Text(r.1)
+                        Text(LocalizedStringKey(r.1))
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
@@ -688,7 +712,17 @@ struct RPEPrompt: View {
                     .sensoryFeedback(.selection, trigger: on)
                 }
             }
-            Text("Adjusts the targets of your next session of this kind.").font(.caption2).foregroundStyle(.secondary)
+            if let onTell {
+                Button("Tell your coach\u{2026}") { onTell() }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.tintText)
+                    .frame(minHeight: 32)
+            }
+            Group {
+                if isRun { Text("Helps to judge this run. Several answers can adjust an estimated run threshold.") }
+                else { Text("Adjusts the targets of your next session of this kind.") }
+            }
+            .font(.caption2).foregroundStyle(.secondary)
         }
     }
 }

@@ -66,6 +66,8 @@ jobs:
         run: TZ=Europe/Berlin node tests/test_coach_planned_done.mjs
       - name: "Runs in a cycling plan: run thresholds, sport-correct wording, rest-day training (B116, synthetic data)"
         run: TZ=Europe/Berlin node tests/test_coach_run_in_cycling.mjs
+      - name: "How a run felt: label, estimated run threshold, no effect on bike training (B117, synthetic data)"
+        run: TZ=Europe/Berlin node tests/test_coach_run_feel.mjs
       - name: "Workout files: FIT / zwo / mrc encoder round-trips through the Worker's FIT decoder (B06)"
         run: TZ=Europe/Berlin node tests/test_workout_export.mjs
       - name: Health trends on synthetic series (tests/test_health_trends.mjs)

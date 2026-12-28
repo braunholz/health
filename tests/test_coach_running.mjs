@@ -72,10 +72,12 @@ t('threshold pace from best efforts (Riegel to 60 min), override wins, heart-rat
   const old = mk([], { runs: false }); old.runBest = [['2026-03-01', '5k', 1100]];
   assert.equal(E.run.thresholds(old, TODAY).pace, null);
 });
-t('run LTHR: hardest 20–75 min run, else bike LTHR + 5', () => {
+t('run LTHR: bike LTHR + 5; an average held in a run raises it, never lowers it (B117)', () => {
   const c = mk();
   const rt = E.run.thresholds(c, TODAY);
-  assert.deepEqual([rt.lthr, rt.lthrMethod], [165, 'runs']);
+  assert.deepEqual([rt.lthr, rt.lthrMethod], [Math.round(Math.min(c.lthr + 5, c.max_hr * 0.95)), 'from-bike'], 'runs at 165 bpm at most');
+  const up = mk(); up.activities.find(a => a.sport_type === 'Run' && a.mt >= 1200 && a.mt <= 4500).hr = 176;
+  assert.deepEqual([E.run.thresholds(up, TODAY).lthr, E.run.thresholds(up, TODAY).lthrMethod], [176, 'from-run']);
   const easy = mk(); easy.activities.forEach(a => { if (a.sport_type === 'Run') a.hr = 140; });
   const r2 = E.run.thresholds(easy, TODAY);
   assert.deepEqual([r2.lthr, r2.lthrMethod], [Math.round(Math.min(c.lthr + 5, c.max_hr * 0.95)), 'from-bike']);

@@ -266,7 +266,12 @@ struct PlanWeekSheet: View {
                     }
                 }
                 if let a = day.adj, !a.isEmpty { Text(a).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                if day.date == promptDate(days), let first = day.done.first {
+                if day.date == promptDate(days), let run = unratedRun(day), let id = run.id {
+                    RPEPrompt(activity: id, date: day.date, isRun: true) {
+                        chat = CoachChatRequest(context: CoachChatContext(tab: "plan", week: week.monday, date: day.date), prefill: "\(run.name) felt ")
+                    }
+                    .padding(.top, 4)
+                } else if day.date == promptDate(days), let first = day.done.first {
                     SessionFeelPrompt(sessionName: first.name, date: day.date, activity: activityID(on: day.date)) { text in
                         chat = CoachChatRequest(context: CoachChatContext(tab: "plan", week: week.monday, date: day.date), prefill: text)
                     }
@@ -314,8 +319,14 @@ struct PlanWeekSheet: View {
         let cutoff = Fmt.isoDay(Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date())
         return days.last {
             $0.isPast && !$0.done.isEmpty && $0.date >= cutoff
-                && SessionFeelPrompt.isDue(date: $0.date, activity: activityID(on: $0.date), fb: fb)
+                && (unratedRun($0) != nil
+                    || ($0.done.first?.askFeel != true && SessionFeelPrompt.isDue(date: $0.date, activity: activityID(on: $0.date), fb: fb)))
         }?.date
+    }
+
+    /// B117: the day's first run of 20 min or more without a rating (asked for itself, whatever the day's feel).
+    private func unratedRun(_ day: SeasonDay) -> SeasonDone? {
+        day.done.first { d in d.askFeel == true && d.id.map { fb.rating(for: $0) == nil } == true }
     }
 
     /// The ride's id when the Coach model knows that day (current week), so the answer becomes its RPE.

@@ -480,10 +480,11 @@ struct CoachDoneSession: Decodable, Identifiable {
     var compliance: CoachCompliance? = nil   // planned vs done (B07)
     var vs: CoachPlannedVs? = nil            // B112: duration, load (and intervals) against the planned session
     var typeLabel: String? = nil             // B116: type in the output language
+    var askFeel: Bool? = nil                 // B117: a run of 20 min or more: ask how it felt
     var typeText: String { typeLabel ?? type }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sport, type, dur, tss, compliance, vs, typeLabel
+        case id, name, sport, type, dur, tss, compliance, vs, typeLabel, askFeel
         case intensity = "if"
     }
 }
@@ -790,6 +791,7 @@ struct CoachActivity: Decodable, Identifiable, Hashable {
     let zoneKind: String?     // power | hr | nil
     var compliance: CoachCompliance? = nil   // planned vs done (B07)
     var typeLabel: String? = nil             // B116: type in the output language
+    var askFeel: Bool? = nil                 // B117: a run of 20 min or more: ask how it felt
     var typeText: String { typeLabel ?? type }
 
     var isCommute: Bool { kind == "commute" }
