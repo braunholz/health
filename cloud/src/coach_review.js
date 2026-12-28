@@ -63,10 +63,10 @@ export function reviewContext(d, today) {
   const fb = new Map();
   for (const e of c.feedback || []) if (e && e.id) fb.set(e.id, e);
   const rows = [...fb.values()].filter((e) => e.value !== null);
-  const actDate = new Map((c.activities || []).map((a) => [a.id, a.date]));
+  const actDate = new Map((c.activities || []).map((a) => [a.id, a.date])), actSport = new Map((c.activities || []).map((a) => [a.id, a.sport_type]));
   const athlete = {
     feel: rows.filter((e) => e.type === 'feel' && inWeek(e.date)).map((e) => ({ date: e.date, value: e.value, ...(e.tags ? { tags: e.tags } : {}) })),
-    rpe: rows.filter((e) => e.type === 'rpe' && inWeek(actDate.get(e.activity) || '')).map((e) => ({ date: actDate.get(e.activity), value: e.value })),
+    rpe: rows.filter((e) => e.type === 'rpe' && inWeek(actDate.get(e.activity) || '')).map((e) => ({ date: actDate.get(e.activity), sport: actSport.get(e.activity), value: e.value })),   // B117: ordinary runs are rated too
     notes: rows.filter((e) => e.type === 'note' && inWeek(e.date)).map((e) => ({ date: e.date, text: clip(e.text, 280) })),
   };
   const next = contextFrom(cur.M, c, today);

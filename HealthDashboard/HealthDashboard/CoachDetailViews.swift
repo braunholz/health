@@ -234,7 +234,7 @@ struct ActivityAssessmentView: View {
                     }
                 }
 
-                if activity.key && !activity.isCommute {
+                if RPEPrompt.canRate(activity) {
                     Card { RPEPrompt(activity: activity) }
                 }
 

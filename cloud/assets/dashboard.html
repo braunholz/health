@@ -2360,9 +2360,19 @@
 <h3 class="how-h">Running</h3>
 <p><strong>What it means.</strong> Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.</p>
 <p><strong>Threshold pace.</strong> The pace you could hold for about an hour, in min/km. Your own setting wins. Otherwise the fastest of your Strava best efforts (5k, 10k, half marathon, marathon) of the last 180 days, converted with Riegel's formula (time grows with distance to the power 1.06). Without best efforts: your runs with heart rate, the pace on the flat times your heart-rate intensity (heart rate above resting, against threshold), the median of the three fastest (confidence low). Without any of these, run targets go by heart rate and feel.</p>
-<p><strong>Run threshold heart rate.</strong> The highest average heart rate of a 20–75 min run of the last 90 days, when it reaches 98% of your cycling threshold heart rate (at most cycling threshold + 12 bpm and 97% of max HR). Otherwise cycling threshold + 5 bpm: running uses more muscle, so heart rate usually sits higher. The 5 bpm are <strong>chosen</strong>, the real difference varies between athletes, so zones from it are approximate and the texts say so.</p>
+<p><strong>Run threshold heart rate.</strong> The highest average heart rate of a 20–75 min run of the last 90 days, when it reaches 98% of your cycling threshold heart rate (at most cycling threshold + 12 bpm and 97% of max HR). Otherwise cycling threshold + 5 bpm, adjusted by at most 5 bpm when several runs felt clearly easier or harder than it says (below): running uses more muscle, so heart rate usually sits higher. The 5 bpm are <strong>chosen</strong>, the real difference varies between athletes, so zones from it are approximate and the texts say so.</p>
 <p><strong>Zones.</strong> Pace, as a share of threshold speed: Z1 recovery under 78%, Z2 easy 78–88%, Z3 tempo 88–95%, Z4 threshold 95–101%, Z5 VO2max 101–111%, Z6 speed above. Heart rate, % of run threshold: Z1 under 85, Z2 85 to 90, Z3 90 to 95, Z4 95 to 100, Z5 above; each zone starts where the one before ends, so every heart rate belongs to a zone. These are the cut points of Joe Friel's running zones (85–89, 90–94, 95–99% of threshold; his cycling zones start Z2 at 81%), which he sets from a separate test per sport.</p>
 <p><strong>How hard a run was.</strong> In every sport mode a run is judged by the run thresholds, never by the cycling ones or by max HR. There is no stream for runs, so the verdict is for the whole run. It uses the graded pace when the threshold pace has high or medium confidence and the course has at most 10 m of climbing per km; otherwise the average heart rate; otherwise a rough pace. Close to a zone border the label names both sides ("Steady to tempo run", "Tempo to threshold run") and the time counts half in each band: within 2% of run threshold heart rate while that is estimated from the bike, 1% when it comes from your runs, and at 86–90% of threshold speed (83–90% when runs are planned, because an interval run averages that). <strong>(margins: chosen.)</strong></p>
+<p><strong>How the run felt.</strong> After every run of 20 min or more, in every sport mode, the app asks how it felt: easy, moderate, hard, very hard, couldn't finish. The answer can be changed or cleared later on the activity. It is used for two things, both with limits <strong>(all numbers: chosen)</strong>.</p>
+<p>*The label of that run.* "Easy" points to the easier side, "hard" and "very hard" to the harder side; "moderate" and "couldn't finish" give no direction. The label and the time in the intensity bands move by at most one step, and only when the threshold is an estimate (heart rate threshold taken from the bike, rough pace) or the run is within 2% of the zone border on that side. Otherwise the numbers win and the text says so: a run at 100% of a threshold measured in your hard runs stays a threshold run, however easy it felt. "Hard" does not move runs of 90 min or more (length makes them hard), and no rating moves a planned key run (its average hides the intervals). Whether a run counts as a hard day for the plan follows the numbers alone.</p>
+<p>*The estimated run threshold.* Only while it is cycling threshold + 5 bpm, because there is no hard run yet. A run that felt easy although it was at 90% or more of the estimate suggests that the estimate is too low; a run that felt hard at 80–90% suggests that it is too high. One answer never changes it:</p>
+<ul>
+<li>at least 3 different days agree, they are at least 75% of the days that say something, and there are 7 days or more between the first and the last: a cold, a hot week or a tiring block should not decide it;</li>
+<li>only runs of the last 42 days count (the window of runs the coach has), so the adjustment fades when the answers get old;</li>
+<li>2 bpm for 3 days, 1 bpm more for each further day, at most 5 bpm: day-to-day heart rate at the same effort already differs by a few beats, and the estimate itself is only + 5. It never moves further than those runs need to count as easy (89%) or tempo (90%), never above cycling threshold + 12 bpm or 95% of max HR, never below the cycling threshold;</li>
+<li>left out: runs under 20 or over 75 min, days when you were ill or coming back, felt worse or reported heavy legs, soreness, stress or bad sleep, and days with red readiness. "Hard" has more causes than heart rate, so it also does not count with more than 10 m of climbing per km, from 60 min on, when the maximum heart rate reached the threshold (intervals), or with at most 2 runs in the 4 weeks before (legs not used to running). Heat is not recorded with an activity, so it cannot be left out.</li>
+</ul>
+<p>A hard run that sets the threshold itself replaces the adjustment at once, and changing the cycling threshold in the settings starts it anew. The source line then reads "adjusted by how your runs felt", with the bpm and the number of runs. It stays an estimate. Ratings of runs never change the targets or levels of bike sessions.</p>
 <p><strong>Runs in a cycling plan.</strong> The load number (TSS) shows effort, not the impact on the legs. In Cycling mode a run of 20 min or more counts as a hard day for the legs when it averaged threshold or harder, or when running is unusual for you (at most 2 runs in the 4 weeks before, or more than 30% longer than your longest run of the last 30 days) and it lasted 40 min or more, was near tempo or harder, or climbed more than 15 m per km. Then no key session and no heavy strength is planned for the next day (also from Sunday to Monday), and no strength or core work for the same day. <strong>(limits: chosen.)</strong> In a cohort of about 5,200 runners, single runs more than 10% longer than the longest of the last 30 days went along with more overuse injuries (British Journal of Sports Medicine, 2025); that is an association in runners, not a proven limit for cyclists.</p>
 <p><strong>Load (rTSS).</strong> Hours × IF² × 100 with IF = threshold pace / graded pace. Graded pace is normalised graded pace when the activity has it, otherwise the average pace with 0.5 km added per 100 m of climbing. Trail runs and runs without pace use heart rate (hrTSS against run threshold). In Running and Bike-and-run mode these numbers replace the cycling-based estimates for runs, and fitness and fatigue follow. In Cycling mode the load of a run stays the one from the cycling threshold: with the estimated + 5 bpm it is about 9% higher than with the run threshold for a tempo run (about 6 TSS for 45 min, 0.1 fitness points), which is less than the uncertainty of that estimate, and every other chart uses the same number. Fitness, fatigue and form are also shown per sport (each sport's load alone; the plan uses the combined numbers).</p>
 <p><strong>Sessions.</strong> Easy run, recovery run, easy run with strides, pre-race shakeout, long run (with a progression or fast-finish ending at higher levels), tempo run (20 → 50 min), cruise intervals (3 × 8 → 2 × 20 min at threshold), VO2max (30/30s, then 6 × 800 m → 6 × 1200 m) and hill repeats (6 × 1 → 8 × 3 min). These are the classic ladders; the key runs rotate across formats from week to week (see Formats and rotation, run formats). Each has a ladder of levels like the bike sessions; the level starts from running fitness and rises half a level per hard run of the last 8 weeks (at most 3). Targets are a pace range and a heart-rate range; workout files (.fit) carry a speed range from your threshold pace, or heart rate without one.</p>
@@ -2375,7 +2385,7 @@
 </ul>
 <p><strong>Races.</strong> Run and trail races take a standard distance (5k, 10k, half, marathon); without a duration, the time comes from your threshold pace (Riegel). The taper is 7 days, 10 for a half marathon, 14 for a marathon: volume down, intensity kept. In Running mode a half marathon or longer focuses on tempo, threshold and the long run.</p>
 <p><strong>Limits.</strong> Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. A run has no stream, so planned-versus-done scoring uses duration plus the average pace (or average heart rate): interval detail inside a run is not checked.</p>
-<p><strong>Validation.</strong> <code>tests/test_coach_running.mjs</code>: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode; <code>tests/test_coach_run_in_cycling.mjs</code>: labels, zones, wording and the plan's reaction to runs in Cycling mode.</p>
+<p><strong>Validation.</strong> <code>tests/test_coach_running.mjs</code>: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode; <code>tests/test_coach_run_in_cycling.mjs</code>: labels, zones, wording and the plan's reaction to runs in Cycling mode; <code>tests/test_coach_run_feel.mjs</code>: ratings at and away from the zone borders, the threshold adjustment with its limits, exclusions and resets, bike training unchanged.</p>
 <h3 class="how-h">Both sports</h3>
 <p><strong>What it means.</strong> Bike and run in one plan: one weekly load budget for both sports (the combined fitness), one key session per sport, the long ride and a long run (the day after the long ride), an easy run midweek. Hard sessions are never on consecutive days, whatever the sport. The same run-day and run-volume limits as in Running mode apply, with fewer run days (2 below running fitness 20, 3 below 40, otherwise 4).</p>
 <p><strong>Races.</strong> Triathlon (sprint, olympic, 70.3, full) and duathlon (sprint, standard) are race types. In build and peak weeks before one, the long ride ends with a brick: 10–20 min easy running straight off the bike. A run race puts the run key session first.</p>
@@ -3065,6 +3075,12 @@ const I18N_DE = {
  "Cool-down": "Ausfahren",
  "Work": "Belastung",
  "Easy": "Locker",
+ "How did the run feel?": "Wie hat sich der Lauf angefühlt?",
+ "How the run felt": "So hat sich der Lauf angefühlt",
+ "Moderate": "Mittel",
+ "Hard": "Hart",
+ "Very hard": "Sehr hart",
+ "Couldn't finish": "Nicht geschafft",
  "Endurance": "Grundlage",
  "Long endurance": "Lange Grundlage",
  "Recovery spin": "Lockeres Ausrollen",
@@ -5726,7 +5742,7 @@ function renderCoachActivities(M) {
         <div><b>${a.dayLabel}</b><br><span class="text-muted">${a.time}</span></div>
         <div class="nm">${SPORT_ICONS[a.sport] || '🏅'} <a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a>
           <span class="cbadge ${a.key ? 'cb-a' : 'cb-n'}">${escHtml(a.typeLabel || a.type)}</span>
-          <div class="vd">${a.compliance ? `<div class="cact-comp">${_compBadge(a.compliance)} ${escHtml(a.compliance.line)}</div>` : ''}${a.verdict.map(v => `<div class="st st-${_stLevel(v.level)}">${_stIcon(v.level)}<span><span class="sr">${STATUS[_stLevel(v.level)].word}: </span>${escHtml(v.text)}</span></div>`).join('')}</div></div>
+          <div class="vd">${a.compliance ? `<div class="cact-comp">${_compBadge(a.compliance)} ${escHtml(a.compliance.line)}</div>` : ''}${a.verdict.map(v => `<div class="st st-${_stLevel(v.level)}">${_stIcon(v.level)}<span><span class="sr">${STATUS[_stLevel(v.level)].word}: </span>${escHtml(v.text)}</span></div>`).join('')}${a.askFeel ? runFeelHtml(a.id, a.date) : ''}</div></div>
         <div>${a.line1}<br>${a.line2}${a.line3 ? '<br>' + a.line3 : ''}</div>
         <div>${zone}</div>
       </div>`;
@@ -6525,6 +6541,28 @@ async function webReloadCoach() {
 
 // ── Session feel prompt ("How did <session> feel?") ──
 // With a ride id the answer is its RPE (Easy 1, Right 2, Hard 3); without one it is that day's feel (4, 3, 2).
+// Runs of 20 min or more (askFeel, B117) are asked for themselves on the app's five-step scale, whatever the day's feel;
+// the row in the activity list changes the answer later (tap the chosen one again to clear it).
+const RUN_RPE = [[1, 'Easy'], [2, 'Moderate'], [3, 'Hard'], [4, 'Very hard'], [5, "Couldn't finish"]];
+function runRating(id) { const f = webFbEffective().filter(x => x.type === 'rpe' && x.activity === id).pop(); return f && f.value != null ? +f.value : null; }
+function runFeelHtml(id, date, name) {
+  if (webWriteMode() !== 'on') return '';
+  const cur = runRating(id), q = t(cur == null ? 'How did the run feel?' : 'How the run felt');
+  return `<div class="feelq" role="group" aria-label="${escHtml(q)}"><span class="feelq-q">${escHtml(q)}</span>` +
+    RUN_RPE.map(([v, l]) => `<button type="button" class="pl-chip${cur === v ? ' primary' : ''}" data-web="rate" data-date="${date}" data-activity="${+id}" data-rpe="${v}" aria-pressed="${cur === v}">${escHtml(t(l))}</button>`).join('') +
+    (name ? `<button type="button" class="pl-chip" data-web="tell" data-date="${date}" data-text="${escHtml(name)} felt " aria-label="Tell your coach how it felt">Tell coach…</button>` : '') + `</div>`;
+}
+function runRate(btn) {
+  const id = +btn.dataset.activity, v = +btn.dataset.rpe;
+  webFbRecord({ id: 'rpe-' + id, type: 'rpe', date: btn.dataset.date, value: runRating(id) === v ? null : v, activity: id });
+}
+// The one question of a finished day: its first run without a rating, else its first session (as before); '' = nothing to ask
+function dayFeelHtml(d) {
+  const r = d.done.find(x => x.askFeel && runRating(x.id) == null);
+  if (r) return runFeelHtml(r.id, d.date, r.name);
+  const f = d.done[0];
+  return f && !f.askFeel && feelDue(d.date, f.id) ? feelPromptHtml(f.name, d.date, f.id) : '';
+}
 const FEEL_ANSWERS = [['Easy', 1, 4], ['Right', 2, 3], ['Hard', 3, 2]];
 function feelDue(date, activity) {
   const F = webFbEffective();
@@ -6548,8 +6586,8 @@ function coachFeelRender(M) {
   const host = document.getElementById('coach-today'); if (!host) return;
   host.querySelectorAll('.feelq').forEach(e => e.remove());
   const cutoff = new Date(new Date(M.today + 'T12:00:00').getTime() - 7 * 864e5).toLocaleDateString('sv');
-  const d = M.plan.days.filter(x => x.date <= M.today && x.date >= cutoff && x.done && x.done.length && feelDue(x.date, x.done[0].id)).pop();
-  if (d) host.insertAdjacentHTML('beforeend', feelPromptHtml(d.done[0].name, d.date, d.done[0].id));
+  const d = M.plan.days.filter(x => x.date <= M.today && x.date >= cutoff && x.done && x.done.length && dayFeelHtml(x)).pop();
+  if (d) host.insertAdjacentHTML('beforeend', dayFeelHtml(d));
 }
 
 // ── Plan tab (B59 on the web): the season at a glance, one click to a week ──
@@ -6729,7 +6767,7 @@ function planWeekHtml(c, w0, S) {
     ${w.races[0] ? `<div class="pl-pills" style="margin-top:8px"><span class="ui-pill race">${uiSvg('flag')}${escHtml(w.races[0].name)}${w.races[0].weekday ? ' · ' + escHtml(w.races[0].weekday) : ''}</span></div>` : ''}
     ${notes.length ? `<h5>${_planSaved ? 'Plan updated' : 'Notes'}</h5><ul class="pl-notes">${notes.map(n => `<li>${escHtml(n)}</li>`).join('')}</ul>` : ''}<h5>Days</h5>`;
   if (!days.length) h += '<div class="pl-ds">The days of this week are not available with this coach engine.</div>';
-  const prompt = mode === 'on' ? days.filter(d => d.status === 'past' && d.done.length && d.date >= planCutoff() && feelDue(d.date, d.done[0].id)).pop() : null;
+  const prompt = mode === 'on' ? days.filter(d => d.status === 'past' && d.done.length && d.date >= planCutoff() && dayFeelHtml(d)).pop() : null;
   let rows = '';
   days.forEach(d => {
     const past = d.status === 'past', skipped = (I.skips || []).includes(d.date), movedHere = (I.moves || []).find(m => m.to === d.date), editable = mode === 'on' && !past && !d.done.length;
@@ -6752,7 +6790,7 @@ function planWeekHtml(c, w0, S) {
       body += `<div class="pl-sub2">${uiIco('core', 0, 'xs')}<div><div class="pl-dname" style="font-size:13px">${escHtml(d.extra.name)}<span class="pl-ds" style="margin:0;font-weight:400">${d.extra.minutes ? minTxt(d.extra.minutes) : escHtml(d.extra.dur || '')}</span></div>` +
         (ex ? `<details class="pl-ex"><summary>${t('Session details')}<span class="cchev" aria-hidden="true">›</span></summary>${d.extra.desc ? `<div class="cday-d">${escHtml(d.extra.desc)}</div>` : ''}${_exChecklist(d.extra)}</details>` : '') + `</div></div>`;
     }
-    if (prompt && prompt.date === d.date) body += feelPromptHtml(d.done[0].name, d.date, d.done[0].id);
+    if (prompt && prompt.date === d.date) body += dayFeelHtml(d);
     let act = '';
     if (editable && (skipped || s || movedHere)) {
       if (skipped) act += `<button type="button" class="pl-btn" data-plan="skip" data-date="${d.date}" data-on="0" aria-label="Restore session on ${escHtml(d.label)}">Restore</button>`;
@@ -6951,6 +6989,7 @@ document.addEventListener('click', ev => {
     const a = w.dataset.web;
     if (a === 'unlock-toggle') { const f = w.parentElement.querySelector('[data-web=unlock-form]'); f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) f.querySelector('input').focus(); }
     else if (a === 'feel') feelAnswer(w);
+    else if (a === 'rate') runRate(w);
     else if (a === 'tell') coachChatOpen(coachChatCtx(document.getElementById('plan-page').classList.contains('hidden') ? 'coach' : 'plan'), w.dataset.text, false);
     return;
   }
