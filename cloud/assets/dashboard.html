@@ -2360,9 +2360,11 @@
 <h3 class="how-h">Running</h3>
 <p><strong>What it means.</strong> Settings → Training → Sport: Cycling (the default, the plan as before), Running or Bike and run. Running plans run-only weeks with their own thresholds, zones, load and sessions. Thresholds, zones, load, sessions and progression are kept per sport, so swimming can be added the same way later.</p>
 <p><strong>Threshold pace.</strong> The pace you could hold for about an hour, in min/km. Your own setting wins. Otherwise the fastest of your Strava best efforts (5k, 10k, half marathon, marathon) of the last 180 days, converted with Riegel's formula (time grows with distance to the power 1.06). Without best efforts: your runs with heart rate, the pace on the flat times your heart-rate intensity (heart rate above resting, against threshold), the median of the three fastest (confidence low). Without any of these, run targets go by heart rate and feel.</p>
-<p><strong>Run threshold heart rate.</strong> The highest average heart rate of a 20–75 min run of the last 90 days, when it reaches 98% of your cycling threshold heart rate (at most cycling threshold + 12 bpm and 97% of max HR). Otherwise cycling threshold + 5 bpm: running uses more muscle, so heart rate sits higher.</p>
-<p><strong>Zones.</strong> Pace, as a share of threshold speed: Z1 recovery under 78%, Z2 easy 78–88%, Z3 tempo 88–95%, Z4 threshold 95–101%, Z5 VO2max 101–111%, Z6 speed above. Heart rate, % of run threshold: Z1 under 85, Z2 85–89, Z3 90–94, Z4 95–100, Z5 above.</p>
-<p><strong>Load (rTSS).</strong> Hours × IF² × 100 with IF = threshold pace / graded pace. Graded pace is normalised graded pace when the activity has it, otherwise the average pace with 0.5 km added per 100 m of climbing. Trail runs and runs without pace use heart rate (hrTSS against run threshold). In Running and Bike-and-run mode these numbers replace the cycling-based estimates for runs, and fitness and fatigue follow. Fitness, fatigue and form are also shown per sport (each sport's load alone; the plan uses the combined numbers).</p>
+<p><strong>Run threshold heart rate.</strong> The highest average heart rate of a 20–75 min run of the last 90 days, when it reaches 98% of your cycling threshold heart rate (at most cycling threshold + 12 bpm and 97% of max HR). Otherwise cycling threshold + 5 bpm: running uses more muscle, so heart rate usually sits higher. The 5 bpm are <strong>chosen</strong>, the real difference varies between athletes, so zones from it are approximate and the texts say so.</p>
+<p><strong>Zones.</strong> Pace, as a share of threshold speed: Z1 recovery under 78%, Z2 easy 78–88%, Z3 tempo 88–95%, Z4 threshold 95–101%, Z5 VO2max 101–111%, Z6 speed above. Heart rate, % of run threshold: Z1 under 85, Z2 85 to 90, Z3 90 to 95, Z4 95 to 100, Z5 above; each zone starts where the one before ends, so every heart rate belongs to a zone. These are the cut points of Joe Friel's running zones (85–89, 90–94, 95–99% of threshold; his cycling zones start Z2 at 81%), which he sets from a separate test per sport.</p>
+<p><strong>How hard a run was.</strong> In every sport mode a run is judged by the run thresholds, never by the cycling ones or by max HR. There is no stream for runs, so the verdict is for the whole run. It uses the graded pace when the threshold pace has high or medium confidence and the course has at most 10 m of climbing per km; otherwise the average heart rate; otherwise a rough pace. Close to a zone border the label names both sides ("Steady to tempo run", "Tempo to threshold run") and the time counts half in each band: within 2% of run threshold heart rate while that is estimated from the bike, 1% when it comes from your runs, and at 86–90% of threshold speed (83–90% when runs are planned, because an interval run averages that). <strong>(margins: chosen.)</strong></p>
+<p><strong>Runs in a cycling plan.</strong> The load number (TSS) shows effort, not the impact on the legs. In Cycling mode a run of 20 min or more counts as a hard day for the legs when it averaged threshold or harder, or when running is unusual for you (at most 2 runs in the 4 weeks before, or more than 30% longer than your longest run of the last 30 days) and it lasted 40 min or more, was near tempo or harder, or climbed more than 15 m per km. Then no key session and no heavy strength is planned for the next day (also from Sunday to Monday), and no strength or core work for the same day. <strong>(limits: chosen.)</strong> In a cohort of about 5,200 runners, single runs more than 10% longer than the longest of the last 30 days went along with more overuse injuries (British Journal of Sports Medicine, 2025); that is an association in runners, not a proven limit for cyclists.</p>
+<p><strong>Load (rTSS).</strong> Hours × IF² × 100 with IF = threshold pace / graded pace. Graded pace is normalised graded pace when the activity has it, otherwise the average pace with 0.5 km added per 100 m of climbing. Trail runs and runs without pace use heart rate (hrTSS against run threshold). In Running and Bike-and-run mode these numbers replace the cycling-based estimates for runs, and fitness and fatigue follow. In Cycling mode the load of a run stays the one from the cycling threshold: with the estimated + 5 bpm it is about 9% higher than with the run threshold for a tempo run (about 6 TSS for 45 min, 0.1 fitness points), which is less than the uncertainty of that estimate, and every other chart uses the same number. Fitness, fatigue and form are also shown per sport (each sport's load alone; the plan uses the combined numbers).</p>
 <p><strong>Sessions.</strong> Easy run, recovery run, easy run with strides, pre-race shakeout, long run (with a progression or fast-finish ending at higher levels), tempo run (20 → 50 min), cruise intervals (3 × 8 → 2 × 20 min at threshold), VO2max (30/30s, then 6 × 800 m → 6 × 1200 m) and hill repeats (6 × 1 → 8 × 3 min). These are the classic ladders; the key runs rotate across formats from week to week (see Formats and rotation, run formats). Each has a ladder of levels like the bike sessions; the level starts from running fitness and rises half a level per hard run of the last 8 weeks (at most 3). Targets are a pace range and a heart-rate range; workout files (.fit) carry a speed range from your threshold pace, or heart rate without one.</p>
 <p><strong>Running weeks.</strong> Two key runs and a long run, easy runs in between, never two hard days in a row and no key run the day after the long run. Safety rules for the impact of running <strong>(chosen, may be tuned)</strong>:</p>
 <ul>
@@ -2373,7 +2375,7 @@
 </ul>
 <p><strong>Races.</strong> Run and trail races take a standard distance (5k, 10k, half, marathon); without a duration, the time comes from your threshold pace (Riegel). The taper is 7 days, 10 for a half marathon, 14 for a marathon: volume down, intensity kept. In Running mode a half marathon or longer focuses on tempo, threshold and the long run.</p>
 <p><strong>Limits.</strong> Best efforts come only with activities fetched in detail (new runs via the Strava webhook). Grade adjustment without a stream is a rough estimate. A run has no stream, so planned-versus-done scoring uses duration plus the average pace (or average heart rate): interval detail inside a run is not checked.</p>
-<p><strong>Validation.</strong> <code>tests/test_coach_running.mjs</code>: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode.</p>
+<p><strong>Validation.</strong> <code>tests/test_coach_running.mjs</code>: thresholds from synthetic best efforts, rTSS and hrTSS, the ramp guard, running weeks, unchanged cycling mode; <code>tests/test_coach_run_in_cycling.mjs</code>: labels, zones, wording and the plan's reaction to runs in Cycling mode.</p>
 <h3 class="how-h">Both sports</h3>
 <p><strong>What it means.</strong> Bike and run in one plan: one weekly load budget for both sports (the combined fitness), one key session per sport, the long ride and a long run (the day after the long ride), an easy run midweek. Hard sessions are never on consecutive days, whatever the sport. The same run-day and run-volume limits as in Running mode apply, with fewer run days (2 below running fitness 20, 3 below 40, otherwise 4).</p>
 <p><strong>Races.</strong> Triathlon (sprint, olympic, 70.3, full) and duathlon (sprint, standard) are race types. In build and peak weeks before one, the long ride ends with a brick: 10–20 min easy running straight off the bike. A run race puts the run key session first.</p>
@@ -2413,7 +2415,7 @@
 <li>Endurance, long and recovery sessions: duration plus an intensity cap (75% of FTP for endurance, 55% for recovery, plus 5%). Too hard when more than 20% of the ride is above the cap (30% for long rides).</li>
 <li>Status: completed, partly done, missed, or too hard.</li>
 <li>Reaction (key sessions only): after the last two rides of a session family were not completed, targets drop by 2%; a nailed session keeps its targets.</li>
-<li>Done and past days keep their plan: once a day has a training, the plan moves on to the next day, but the day still shows the session planned that morning (from the same rebuilt plans, no extra planning run). Each done training is compared with the session it was scored against: duration and training load, and for a key session with a power stream the intervals done, their average power against target and the time in the target range. A ride on a planned rest day has no comparison. The morning's weather forecast is not stored, so a session the forecast moved indoors or to another day can differ from what was shown.</li>
+<li>Done and past days keep their plan: once a day has a training, the plan moves on to the next day, but the day still shows the session planned that morning (from the same rebuilt plans, no extra planning run). Each done training is compared with the session it was scored against: duration and training load, and for a key session with a power stream the intervals done, their average power against target and the time in the target range. Training on a planned rest day has no comparison but a short assessment (so does a run instead of the ride in Cycling mode): how hard it was, what it means for the legs, and what changed. The changes come from planning the day again without the training and comparing the two plans. On Sunday the look at the next week comes from Monday's own planning rules on today's data, not from the season projection, and it is worded as provisional: a night of poor recovery can still change it. The morning's weather forecast is not stored, so a session the forecast moved indoors or to another day can differ from what was shown.</li>
 </ul>
 <p><strong>Data.</strong> Power streams at 30-second averages (<code>watts30</code>), for rides from the last 15 days. The Worker has no heart-rate stream, so heart-rate rides are scored from duration and average HR.</p>
 <p><strong>Limits.</strong> Short pieces of intervals, a different bike or terrain, or a missing stream can change the score. Missed sessions are not used to change the planned targets.</p>
@@ -4505,6 +4507,12 @@ function _vsHtml(a) {
   return `<div class="pvd">${v.head ? `<div class="pvd-h">${escHtml(v.head)}</div>` : ''}` +
     v.rows.map(r => `<div class="pvd-r"><span>${escHtml(r.label)}</span><span><b>${escHtml(r.done)}</b> / ${escHtml(r.planned)}</span></div>`).join('') + `</div>`;
 }
+// B116: training off the plan (engine: day.unplanned): how hard it was and what it changes
+function _unplannedHtml(d) {
+  const u = d && d.unplanned;
+  if (!u || !u.lines || !u.lines.length) return '';
+  return `<div class="pvd"><div class="pvd-h">${escHtml(u.title)}</div>${u.lines.map(x => `<p style="margin:4px 0">${escHtml(x)}</p>`).join('')}</div>`;
+}
 function openSessionDetail(src, date) {
   const M = src === 'p' ? _planM : _coachModel, reg = _sdReg[src + date];
   let d = reg || (M && M.plan && M.plan.days.find(x => x.date === date));
@@ -5001,7 +5009,7 @@ function renderCoachToday(M) {
     const c = doneAct.compliance;
     h += `<div class="ctd-done">${_compBadge(c)}<span>${escHtml(c.short || c.line || '')}</span></div>`;
   }
-  if (doneAct) { h += (d.done || []).map(_vsHtml).join(''); h += _plannedHtml('c', d); }     // B112
+  if (doneAct) { h += _unplannedHtml(d) + (d.done || []).map(_vsHtml).join(''); h += _plannedHtml('c', d); }     // B112
   if (d.weather && !d.isPast && d.weather.line) h += `<div class="ctd-wx${d.weather.alert ? ' alert' : ''}">${_wxHtml(d.weather).replace(/^<div[^>]*>|<\/div>$/g, '')}</div>`;
   const btns = [];
   if (sdP) btns.push(`<button type="button" class="cbtn primary" onclick="openSessionDetail('c','${d.date}')">${t('Session details')}</button>`);
@@ -5120,7 +5128,7 @@ function renderCoachStrip(M) {
   const top = Math.max(90, ...P.days.map(minsOf));
   document.getElementById('coach-strip').innerHTML = P.days.map(d => {
     const dot = _dayDot(d), s = d.sess, a0 = d.done && d.done[0];
-    const name = a0 ? a0.type : s && s.minutes > 0 ? s.name : d.extra ? d.extra.name : '';
+    const name = a0 ? a0.typeLabel || a0.type : s && s.minutes > 0 ? s.name : d.extra ? d.extra.name : '';
     const dur = a0 ? a0.dur : s && s.minutes > 0 ? s.dur : d.extra ? d.extra.dur : '';
     const kind = sportShow(M) ? (a0 ? actKind(a0) : sessKind(s && s.minutes > 0 ? s : null)) : null;
     const aria = `${d.label}${d.isToday ? ', ' + t('today') : ''}: ${kind ? t(SPORT_WORD[kind]) + ', ' : ''}${name || t('rest')}, ${t(dot.t)}${dur ? ', ' + dur : ''}`;
@@ -5332,9 +5340,10 @@ function _dayDetailHtml(M, d) {
     if (d.cap != null && !d.isPast) inner += `<div class="cday-cap">${d.cap === 0 ? 'No time' : `${d.cap} min available`}</div>`;
     if (d.rest) inner += `<div class="cday-s">${uiIco('rest', -1, 'xs')} ${t('Rest day')}</div>`;
     d.done.forEach(a => {
-      inner += `<div class="cday-s">${uiIco('done', null, 'xs', t('Done'))} ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.type)}</div>
+      inner += `<div class="cday-s">${uiIco('done', null, 'xs', t('Done'))} ${sportShow(M) ? sportIco(actKind(a)) + ' ' : ''}${escHtml(a.typeLabel || a.type)}</div>
                 <div class="cday-m"><a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a><br>${a.dur} · TSS ${a.tss}${a.if ? ` · IF ${a.if.toFixed(2)}` : ''}</div>${_compHtml(a.compliance)}${_vsHtml(a)}`;
     });
+    inner += _unplannedHtml(d);                                                                      // B116
     if (!d.sess && d.plannedLine) inner += `<div class="cday-m">${_plannedHtml('c', d)}</div>`;     // B112
     if (d.compliance) inner += _compHtml(d.compliance);          // key session planned for this day that nobody rode
     if (d.commutes) inner += `<div class="cday-m">+ ${d.commutes.n} commute${d.commutes.n > 1 ? 's' : ''} · TSS ${d.commutes.tss}</div>`;
@@ -5716,7 +5725,7 @@ function renderCoachActivities(M) {
       return `<div class="cact${a.kind === 'commute' ? ' commute' : ''}">
         <div><b>${a.dayLabel}</b><br><span class="text-muted">${a.time}</span></div>
         <div class="nm">${SPORT_ICONS[a.sport] || '🏅'} <a href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">${escHtml(a.name)}</a>
-          <span class="cbadge ${a.key ? 'cb-a' : 'cb-n'}">${escHtml(a.type)}</span>
+          <span class="cbadge ${a.key ? 'cb-a' : 'cb-n'}">${escHtml(a.typeLabel || a.type)}</span>
           <div class="vd">${a.compliance ? `<div class="cact-comp">${_compBadge(a.compliance)} ${escHtml(a.compliance.line)}</div>` : ''}${a.verdict.map(v => `<div class="st st-${_stLevel(v.level)}">${_stIcon(v.level)}<span><span class="sr">${STATUS[_stLevel(v.level)].word}: </span>${escHtml(v.text)}</span></div>`).join('')}</div></div>
         <div>${a.line1}<br>${a.line2}${a.line3 ? '<br>' + a.line3 : ''}</div>
         <div>${zone}</div>

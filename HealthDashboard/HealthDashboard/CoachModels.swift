@@ -441,6 +441,7 @@ struct CoachPlanDay: Decodable, Identifiable {
     var weather: CoachWeather? = nil      // forecast for the riding window (B16; absent without a home location)
     var planned: CoachSession? = nil      // B112: done and past days: the session planned that morning (sess is nil there)
     var plannedLine: String? = nil        // B112: "Planned: Threshold intervals · 1 h 05" / "Planned: Rest day"
+    var unplanned: CoachUnplanned? = nil  // B116: training on a rest day, or a run instead of the planned ride
 
     var hasTraining: Bool { !done.isEmpty }
 }
@@ -462,6 +463,12 @@ struct CoachWeatherAlt: Decodable {
     var tss: Int? = nil
 }
 
+/// B116: training off the plan, worded by the engine (coach_engine.js _unplanned).
+struct CoachUnplanned: Decodable {
+    let title: String                     // "Run on a rest day"
+    let lines: [String]                   // how hard it was, what it means for the legs, what it changes
+}
+
 struct CoachDoneSession: Decodable, Identifiable {
     let id: Int
     let name: String
@@ -472,9 +479,11 @@ struct CoachDoneSession: Decodable, Identifiable {
     let intensity: Double?
     var compliance: CoachCompliance? = nil   // planned vs done (B07)
     var vs: CoachPlannedVs? = nil            // B112: duration, load (and intervals) against the planned session
+    var typeLabel: String? = nil             // B116: type in the output language
+    var typeText: String { typeLabel ?? type }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, sport, type, dur, tss, compliance, vs
+        case id, name, sport, type, dur, tss, compliance, vs, typeLabel
         case intensity = "if"
     }
 }
@@ -780,10 +789,12 @@ struct CoachActivity: Decodable, Identifiable, Hashable {
     let zones: [Double]?
     let zoneKind: String?     // power | hr | nil
     var compliance: CoachCompliance? = nil   // planned vs done (B07)
+    var typeLabel: String? = nil             // B116: type in the output language
+    var typeText: String { typeLabel ?? type }
 
     var isCommute: Bool { kind == "commute" }
     var shareText: String {
-        ([name, "\(dayLabel) · \(type)", line1, line2] + verdict.map { "• " + $0.text }).filter { !$0.isEmpty }.joined(separator: "\n")
+        ([name, "\(dayLabel) · \(typeText)", line1, line2] + verdict.map { "• " + $0.text }).filter { !$0.isEmpty }.joined(separator: "\n")
     }
     var stravaURL: URL? { id > 0 ? URL(string: "https://www.strava.com/activities/\(id)") : nil }
     /// Most important verdict line: red, then amber, then green.

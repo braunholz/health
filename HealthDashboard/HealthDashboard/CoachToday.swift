@@ -255,7 +255,7 @@ struct TodayCard: View {
                             .foregroundStyle((s.compliance?.displayStatus ?? .ready).color)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(s.type) · \(Fmt.spokenDuration(s.dur))").font(.headline)
+                            Text("\(s.typeText) · \(Fmt.spokenDuration(s.dur))").font(.headline)
                             if let c = s.compliance {
                                 ComplianceBadge(compliance: c)
                                 Text(c.shortLine).font(.footnote).foregroundStyle(.secondary)
@@ -273,6 +273,7 @@ struct TodayCard: View {
                 .accessibilityHint("Shows the full assessment")
                 if let vs = s.vs { PlannedVsRows(vs: vs) }
             }
+            if let u = day.unplanned { UnplannedNote(note: u) }
             if let line = day.plannedLine, let p = day.planned { plannedRow(line, p, day) }
             if let r = card?.reason, day.sess == nil { reasonText(r) }
         }
@@ -293,6 +294,23 @@ struct TodayCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(open ? .isButton : [])
         .accessibilityHint(open ? Text("Opens the planned session") : Text(""))
+    }
+}
+
+/// B116: training on a rest day or a run instead of the ride: how hard it was and what it changes (engine text).
+struct UnplannedNote: View {
+    let note: CoachUnplanned
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: note.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            ForEach(Array(note.lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.leading, 10)
+        .leadingRule(Tokens.Colors.tertiary)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -598,10 +616,10 @@ struct WeekDots: View {
         switch DayMark(day: day) {
         case .done, .partly, .tooEasy, .tooHard:
             return day.done.map { s in
-                s.compliance.map { "\(s.type), \($0.label.lowercased())" } ?? "\(s.type), done"
+                s.compliance.map { "\(s.typeText), \($0.label.lowercased())" } ?? "\(s.typeText), done"
             }.joined(separator: "; ")
         case .missed:
-            return "\(day.compliance?.name ?? "key session") not ridden"
+            return "\(day.compliance?.name ?? "key session") not done"
         case .race:
             return "race: \(day.event?.name ?? "race day")"
         case .planned(_, let key, _):

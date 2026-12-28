@@ -214,7 +214,7 @@ struct ActivityAssessmentView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Pill(text: activity.type, color: activity.key ? Palette.tintText : Color(.systemGray), filled: false)
+                    Pill(text: activity.typeText, color: activity.key ? Palette.tintText : Color(.systemGray), filled: false)
                     if activity.isCommute { Pill(text: "Commute", color: Palette.commute, filled: false) }
                 }
 
@@ -293,7 +293,7 @@ struct ActivityAssessmentView: View {
             .padding(16)
         }
         .background(Palette.background)
-        .navigationTitle(activity.type)
+        .navigationTitle(activity.typeText)
         .navigationBarTitleDisplayMode(.inline)
     }
 

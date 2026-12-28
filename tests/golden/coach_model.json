@@ -169,6 +169,7 @@
       "name": "Zwift session 213",
       "sport": "VirtualRide",
       "type": "Tempo",
+      "typeLabel": "Tempo",
       "dur": "45 min",
       "tss": 49,
       "if": 0.803,
@@ -365,6 +366,7 @@
       "name": "Zwift session 214",
       "sport": "VirtualRide",
       "type": "VO2max / intervals",
+      "typeLabel": "VO2max / intervals",
       "dur": "1 h 08",
       "tss": 104,
       "if": 0.955,
@@ -3187,6 +3189,7 @@
      "time": "09:09",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3236,6 +3239,7 @@
      "time": "10:36",
      "kind": "training",
      "type": "Tempo",
+     "typeLabel": "Tempo",
      "key": false,
      "verdict": [
       {
@@ -3293,6 +3297,7 @@
      "time": "15:30",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3342,6 +3347,7 @@
      "time": "13:21",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3391,6 +3397,7 @@
      "time": "09:16",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3431,6 +3438,7 @@
      "time": "15:16",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3467,6 +3475,7 @@
      "time": "11:45",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3499,6 +3508,7 @@
      "time": "10:41",
      "kind": "training",
      "type": "Tempo",
+     "typeLabel": "Tempo",
      "key": false,
      "verdict": [
       {
@@ -3543,6 +3553,7 @@
      "time": "07:24",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3579,6 +3590,7 @@
      "time": "11:40",
      "kind": "training",
      "type": "Tempo",
+     "typeLabel": "Tempo",
      "key": false,
      "verdict": [
       {
@@ -3611,6 +3623,7 @@
      "time": "15:41",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3643,6 +3656,7 @@
      "time": "08:00",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3683,6 +3697,7 @@
      "time": "07:34",
      "kind": "training",
      "type": "Tempo",
+     "typeLabel": "Tempo",
      "key": false,
      "verdict": [
       {
@@ -3715,6 +3730,7 @@
      "time": "16:59",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3751,6 +3767,7 @@
      "time": "07:41",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3783,6 +3800,7 @@
      "time": "09:55",
      "kind": "training",
      "type": "Tempo",
+     "typeLabel": "Tempo",
      "key": false,
      "verdict": [
       {
@@ -3815,6 +3833,7 @@
      "time": "14:10",
      "kind": "training",
      "type": "Threshold / sweet spot",
+     "typeLabel": "Threshold / sweet spot",
      "key": true,
      "verdict": [
       {
@@ -3855,6 +3874,7 @@
      "time": "15:14",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3887,6 +3907,7 @@
      "time": "07:01",
      "kind": "training",
      "type": "Endurance",
+     "typeLabel": "Endurance",
      "key": false,
      "verdict": [
       {
@@ -3919,6 +3940,7 @@
      "time": "13:26",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -3951,6 +3973,7 @@
      "time": "12:46",
      "kind": "training",
      "type": "VO2max / intervals",
+     "typeLabel": "VO2max / intervals",
      "key": true,
      "verdict": [
       {
@@ -5384,11 +5407,11 @@
    ],
    [
     "Z2",
-    "147–154"
+    "147–156"
    ],
    [
     "Z3",
-    "156–163"
+    "156–164"
    ],
    [
     "Z4",

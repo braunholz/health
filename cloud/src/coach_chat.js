@@ -137,7 +137,10 @@ export function contextFrom(M, c, today) {
       week_load: w.target ? `${w.done}/${w.target} TSS, key sessions ${w.keyDone}/${w.keyPlanned}` : null };
     ctx.week = ((M.plan && M.plan.days) || []).filter((x) => x.sess || (x.done && x.done.length)).slice(0, 7).map((x) => ({
       date: x.date, day: x.weekday, session: x.sess ? clip(x.sess.name, 40) : null, min: x.sess ? x.sess.minutes : null,
-      status: x.done && x.done.length ? 'done' : x.compliance && x.compliance.status === 'missed' ? 'missed' : x.isPast ? 'none' : 'planned' }));
+      status: x.done && x.done.length ? 'done' : x.compliance && x.compliance.status === 'missed' ? 'missed' : x.isPast ? 'none' : 'planned',
+      // B116: what was really done (a run in a cycling week is a run) and what the day had planned
+      ...(x.done && x.done.length ? { done: clip(x.done.map((a) => `${a.type}, ${a.dur}`).join('; '), 80) } : {}),
+      ...(x.done && x.done.length && x.planned ? { was_planned: clip(x.planned.name, 40) } : {}) }));
     // The whole season horizon (about 12 weeks), so questions about Christmas or a race weeks ahead can be answered.
     const S = M.season || {};
     ctx.season = {

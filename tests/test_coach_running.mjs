@@ -365,7 +365,8 @@ t('swap: a run on a planned key ride is partly done at best; a ride on a planned
   const lv = m => m.runProgression.filter(r => r.family !== 'RLONG').map(r => r.family + r.level).join();   // the long run level reads the longest run itself
   const miss = m => m.plan.days.some(d => d.compliance && d.compliance.status === 'missed' && d.compliance.plannedDate === dk);
   const later = add(dk, 3);
-  const base = J(E.model(mk([set('sport', 'both')]), later)), sw = J(E.model(withAct('both', runAct(dk, { mt: sk.minutes * 60, dist: 10, hr: 165 })), later));
+  // (40 min: a longer run lifts run fitness over 25, where the default starting level is one higher)
+  const base = J(E.model(mk([set('sport', 'both')]), later)), sw = J(E.model(withAct('both', runAct(dk, { mt: 40 * 60, dist: 6, hr: 165 })), later));
   assert.ok(miss(base), 'without any activity the key ride is missed'); assert.ok(!miss(sw), 'a swapped key ride is not a missed key ride');
   // the run does not touch the run levels; the ride level only misses the penalty of a missed key ride (it does not rise)
   assert.equal(lv(sw), lv(base)); assert.ok(sw.progression.thr.level >= base.progression.thr.level && sw.progression.thr.level <= base.progression.thr.level + 0.5, `${sw.progression.thr.level} vs ${base.progression.thr.level}`);
